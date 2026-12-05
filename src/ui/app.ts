@@ -203,7 +203,7 @@ export class App {
     const track = trackOf(level);
     this.term.printHtml(
       'banner',
-      `<div class="banner-chapter">${esc(track.name)} 路線・第 ${stage.no} 章 ${esc(stage.title)}<span class="rank" data-rank="${esc(stage.rank)}">${esc(stage.rank)}</span></div><div class="banner-title">${esc(levelLabel(level))} ${esc(level.title)}</div><div class="banner-tip">輸入 <code>tldr 指令</code> 查咒語小抄，<code>help</code> 看全部指令，卡關輸入 <code>hint</code> 問游標。</div>`,
+      `<div class="banner-chapter">${esc(track.name)} 路線・第 ${stage.no} 章 ${esc(stage.title)}<span class="rank" data-rank="${esc(stage.rank)}">${esc(stage.rank)}</span></div><div class="banner-title">${esc(levelLabel(level))} ${esc(level.title)}</div><div class="banner-tip">先讀左側 <b>STEP 1 劇情</b>認識咒語，再依 <b>STEP 2 冒險筆記</b>在下方 <code>$</code> 旁施法；查範例打 <code>tldr 指令</code>，卡關打 <code>hint</code>。</div>`,
     );
     if (this.game.history.length) {
       this.term.print([{ text: `（已載入這一關的進度：你下過 ${this.game.history.length} 個指令）`, kind: 'dim' }]);
@@ -321,9 +321,15 @@ export class App {
       'mission-head',
       `${sceneSrc ? `<div class="mission-scene"><img class="pixel-art" src="${sceneSrc}" alt="" aria-hidden="true" decoding="async" /></div>` : ''}<div class="chapter-tag">${esc(track.name)}・第 ${stage.no} 章 ${esc(stage.title)}<span class="rank" data-rank="${esc(stage.rank)}">${esc(stage.rank)}</span></div><h1 class="level-title"><span class="level-no">${esc(levelLabel(level))}</span>${esc(level.title)}</h1>`,
     );
+    // 左側閱讀與遊玩順序導引：① 先讀劇情 → ② 照冒險筆記在終端機施法
+    const guide = el(
+      'div',
+      'flow-guide',
+      `<span class="flow-step active"><b>①</b> 先讀劇情找咒語</span><span class="flow-arrow" aria-hidden="true">→</span><button type="button" class="flow-step flow-jump"><b>②</b> 照冒險筆記施法</button>`,
+    );
     const story = el('details', 'story');
     story.open = true;
-    story.innerHTML = `<summary>劇情</summary>`;
+    story.innerHTML = `<summary class="step-head"><span class="step-pill">STEP 1</span><span class="step-title">先讀劇情</span><span class="step-sub">背景與新咒語都在這裡</span></summary>`;
     const list = el('div', 'story-list');
     for (const d of level.story) {
       list.append(el('div', `say say-${d.who}`, `<div class="avatar">${AVATAR[d.who]()}</div><div class="bubble"><div class="who">${SPEAKER_NAME[d.who]}</div><p>${rich(d.text)}</p></div>`));
@@ -332,7 +338,10 @@ export class App {
     // 冒險筆記：只顯示劇情式線索（clue），絕不顯示含指令的 objective.text
     const notes = el('section', 'quest-notes');
     notes.setAttribute('aria-labelledby', 'notes-title');
-    notes.innerHTML = `<div class="notes-head"><h2 id="notes-title">冒險筆記</h2><span class="notes-count"></span></div>`;
+    notes.innerHTML = `<div class="notes-head"><span class="step-pill step-2">STEP 2</span><h2 id="notes-title">冒險筆記</h2><span class="notes-count"></span></div>`;
+    guide.querySelector('.flow-jump')?.addEventListener('click', () => {
+      notes.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
     const ol = el('ol', 'clue-list');
     level.objectives.forEach((o, i) => {
       const li = el('li', 'clue');
@@ -350,13 +359,15 @@ export class App {
       ol.append(li);
     });
     ol.addEventListener('change', (e) => this.onClueToggle(e));
-    notes.append(ol, el('p', 'notes-tip', '線索達成時會自動打勾；還沒達成的也可以自己勾選，當作冒險筆記。'));
-    const actions = el('div', 'mission-actions');
+    notes.append(ol, el('p', 'notes-tip', '讀完劇情後，在右側終端機打指令；達成會自動打勾，未達成的也可手動勾當筆記。'));
+    const actions = el('div', 'mission-actions mission-sticky');
     this.hintBtn = button('btn hint-btn', '', () => this.showHint());
     actions.append(this.hintBtn, button('btn ghost', `${ICONS.restart}<span>重新開始</span>`, () => this.restartLevel()));
     const hintBox = el('div', 'hint-box');
     hintBox.hidden = true;
-    this.mission.append(head, notes, actions, hintBox, story);
+    // 自然閱讀順序：關卡標題 → 步驟導引 → STEP 1 劇情 → STEP 2 冒險筆記 → 提示框 → 固定底部操作列
+    this.mission.append(head, guide, story, notes, hintBox, actions);
+    this.mission.scrollTop = 0;
     this.lastShown = this.game.shownDone();
     this.updateClues();
     this.updateHintButton();

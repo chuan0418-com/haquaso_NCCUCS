@@ -564,6 +564,94 @@ code {
   margin-right: 10px;
 }
 
+/* 左側閱讀順序導引：STEP 1 劇情 → STEP 2 冒險筆記 */
+.flow-guide {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  padding: 7px 10px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 193, 94, 0.28);
+  background: rgba(255, 193, 94, 0.08);
+  font-size: 12.5px;
+  color: var(--text);
+}
+
+.flow-step {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--text);
+}
+
+.flow-step b {
+  color: var(--amber);
+}
+
+.flow-arrow {
+  color: var(--dim);
+  font-weight: 700;
+}
+
+.flow-jump {
+  border: 0;
+  background: transparent;
+  padding: 0;
+  font: inherit;
+  cursor: pointer;
+  text-decoration: underline;
+  text-decoration-style: dotted;
+  text-underline-offset: 3px;
+}
+
+.flow-jump:hover {
+  color: var(--amber);
+}
+
+.step-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  list-style: none;
+}
+
+.step-head::-webkit-details-marker {
+  display: none;
+}
+
+.step-pill {
+  flex: none;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(255, 193, 94, 0.22);
+  color: var(--amber);
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+.step-pill.step-2 {
+  background: rgba(114, 241, 184, 0.18);
+  color: var(--green);
+}
+
+.step-title {
+  color: var(--text);
+  font-size: 13.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+}
+
+.step-sub {
+  margin-left: auto;
+  color: var(--dim);
+  font-size: 11.5px;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+
 .story {
   border-top: 1px solid var(--line);
   padding-top: 12px;
@@ -625,17 +713,22 @@ code {
 }
 
 /* 冒險筆記：劇情式子任務（只顯示 clue，不顯示指令） */
+.quest-notes {
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+}
+
 .notes-head {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   gap: 8px;
 }
 
 .quest-notes h2 {
   margin: 0;
-  font-size: 13px;
-  color: var(--muted);
-  letter-spacing: 0.08em;
+  font-size: 13.5px;
+  color: var(--text);
+  letter-spacing: 0.06em;
 }
 
 .notes-count {
@@ -865,6 +958,16 @@ code {
   display: flex;
   gap: 8px;
   flex-wrap: wrap;
+}
+
+.mission-sticky {
+  position: sticky;
+  bottom: -16px;
+  margin: 4px -16px -16px;
+  padding: 10px 16px 14px;
+  background: linear-gradient(180deg, rgba(20, 17, 42, 0.72), rgba(20, 17, 42, 0.98) 28%);
+  border-top: 1px solid var(--line);
+  z-index: 2;
 }
 
 .btn {
@@ -2513,6 +2616,12 @@ code {
     border-top-left-radius: 0;
     padding: 12px;
     gap: 12px;
+  }
+
+  .mission-sticky {
+    bottom: -12px;
+    margin: 4px -12px -12px;
+    padding: 8px 12px 12px;
   }
 
   /* 手機：場景圖改當章節標題的背景，讓冒險筆記與劇情多一點空間 */
