@@ -10,6 +10,7 @@
 | [story.md](story.md) | 遊戲敘事設計師 | `src/game/levels-*.ts` 的 `story`／`clue` 文字 |
 | [qa.md](qa.md) | 測試和部署工程師 | 驗收、截圖、打包 zip |
 | [pm.md](pm.md) | 專案管理員 | 分工、WORKLOG 總整理 |
+| [agy.md](agy.md) | Sean 另一台電腦的 agy（Antigravity） | 依當下需要；開工前先看其他人 🟡 進行中的範圍 |
 
 ## 寫法（每個人都要照做）
 1. **開始一個步驟前**先寫一筆 `🟡 進行中`：要做什麼、會動哪些檔案。
