@@ -398,3 +398,75 @@ describe('腳本與權限', () => {
     expect(w.fs.can(HOME + '/run2.sh', 'x')).toBe(true);
   });
 });
+
+describe('Bash QA 回歸測試（QA-B01～B10）', () => {
+  it('QA-B01：算術展開 &&、||、?: 短路求值不執行死分支', () => {
+    expect(run('echo $((0 && 1/0))')).toBe('0');
+    expect(run('echo $((1 || 1/0))')).toBe('1');
+    expect(run('echo $((1 ? 10 : 1/0))')).toBe('10');
+    expect(run('n=0; echo $((0 && ++n)) $n')).toBe('0 0');
+    expect(run('n=0; echo $((1 || ++n)) $n')).toBe('1 0');
+  });
+
+  it('QA-B02：export -n 取消匯出；local x 未指派時為未定義', () => {
+    expect(run('export EX=1; export -n EX; printenv EX; echo $?')).toBe('1');
+    expect(run('x=outer; f() { local x; echo "${x-UNSET}"; }; f; echo "$x"')).toBe('UNSET\nouter');
+  });
+
+  it('QA-B03：set -e 腳本內 && 左側失敗不中止；頂層子 shell 內 set -e 生效', () => {
+    const w = world();
+    w.fs.write(HOME + '/e_and.sh', 'set -e\nfalse && echo no\necho survived\n');
+    expect(out(w, 'bash e_and.sh')).toBe('survived');
+    expect(out(w, '( set -e; false; echo nope )')).toBe('');
+  });
+
+  it('QA-B04：管線左側的 cd 與變數指派不洩漏到外層 shell', () => {
+    const w = world();
+    runLine(w, 'cd dir | cat');
+    expect(w.cwd).toBe(HOME);
+    expect(out(w, 'LEAK=99 | true; echo "[$LEAK]"')).toBe('[]');
+  });
+
+  it('QA-B05：指令前暫時指派支援 += 且重複指派還原順序正確', () => {
+    expect(run('X=1; X+=2 bash -c \'echo "$X"\'; echo "$X"')).toBe('12\n1');
+    expect(run('Y=old; Y=a Y=b true; echo "$Y"')).toBe('old');
+  });
+
+  it('QA-B06：未加引號的變數在模式位置保留萬用字元，有引號時照字面比對', () => {
+    expect(run('pat="*.txt"; [[ menu.txt == $pat ]] && echo hit')).toBe('hit');
+    expect(run('pat="*.txt"; [[ menu.txt == "$pat" ]] && echo hit || echo miss')).toBe('miss');
+    expect(run('pat="*.txt"; case menu.txt in $pat) echo hit ;; esac')).toBe('hit');
+    expect(run('p="*."; f="a.b.txt"; echo "${f#$p}"')).toBe('b.txt');
+  });
+
+  it('QA-B07：[[ ]] 的 &&／|| 短路求值不展開未執行的分支', () => {
+    const w = world();
+    runLine(w, '[[ 1 == 2 && $(touch should_not_exist.txt) == "" ]]');
+    expect(w.fs.exists(HOME + '/should_not_exist.txt')).toBe(false);
+    runLine(w, '[[ 1 == 1 || $(touch should_not_exist2.txt) == "" ]]');
+    expect(w.fs.exists(HOME + '/should_not_exist2.txt')).toBe(false);
+  });
+
+  it('QA-B08：exit 與 return 給非數字參數會報錯並回傳 2', () => {
+    const w = world();
+    const r1 = runLine(w, "bash -c 'exit abc'");
+    expect(r1.ok).toBe(false);
+    expect(w.sh?.status).toBe(2);
+    expect(out(w, 'f() { return abc; }; f; echo $?')).toContain('2');
+  });
+
+  it('QA-B09：輸入重新導向 < /dev/null 正常提供空輸入', () => {
+    const w = world();
+    const r = runLine(w, 'cat < /dev/null');
+    expect(r.ok).toBe(true);
+    expect(r.lines).toEqual([]);
+  });
+
+  it('QA-B10：chmod -R 遞迴套用到資料夾內檔案', () => {
+    const w = world();
+    expect(w.fs.can(HOME + '/dir/inner.txt', 'x')).toBe(false);
+    expect(runLine(w, 'chmod -R +x dir').ok).toBe(true);
+    expect(w.fs.can(HOME + '/dir', 'x')).toBe(true);
+    expect(w.fs.can(HOME + '/dir/inner.txt', 'x')).toBe(true);
+  });
+});

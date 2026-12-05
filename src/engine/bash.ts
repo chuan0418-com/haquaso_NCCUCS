@@ -1035,72 +1035,85 @@ class Arith {
     throw new BashError(`算式錯誤：${name} 的值不是數字`);
   }
 
-  private expr(): number {
-    let v = this.assign();
+  private expr(ev = true): number {
+    let v = this.assign(ev);
     while (this.peek() === ',') {
       this.i++;
-      v = this.assign();
+      v = this.assign(ev);
     }
     return v;
   }
 
-  private assign(): number {
+  private assign(ev = true): number {
     const name = this.peek();
     const op = this.peek(1);
     if (name && NAME_RE.test(name) && op && ASSIGN_OPS.has(op)) {
       this.i += 2;
-      const rhs = this.assign();
+      const rhs = this.assign(ev);
+      if (!ev) return 0;
       const v = op === '=' ? rhs : binop(op.slice(0, -1), this.num(name), rhs);
       this.vars.set(name, String(v));
       return v;
     }
-    const c = this.binary(1);
+    const c = this.binary(1, ev);
     if (this.peek() === '?') {
       this.i++;
-      const a = this.assign();
+      const a = this.assign(ev && c !== 0);
       if (this.peek() !== ':') throw new BashError('算式錯誤：? 後面要有 :');
       this.i++;
-      const b = this.assign();
-      return c ? a : b;
+      const b = this.assign(ev && c === 0);
+      return ev ? (c ? a : b) : 0;
     }
     return c;
   }
 
-  private binary(min: number): number {
-    let left = this.unary();
+  private binary(min: number, ev = true): number {
+    let left = this.unary(ev);
     for (;;) {
       const op = this.peek();
       const p = op === undefined ? undefined : PREC[op];
       if (p === undefined || p < min) return left;
       this.i++;
-      const right = op === '**' ? this.binary(p) : this.binary(p + 1);
-      left = binop(op!, left, right);
+      if (op === '&&') {
+        const right = this.binary(p + 1, ev && left !== 0);
+        left = ev ? (left && right ? 1 : 0) : 0;
+      } else if (op === '||') {
+        const right = this.binary(p + 1, ev && left === 0);
+        left = ev ? (left || right ? 1 : 0) : 0;
+      } else {
+        const right = op === '**' ? this.binary(p, ev) : this.binary(p + 1, ev);
+        left = ev ? binop(op!, left, right) : 0;
+      }
     }
   }
 
-  private unary(): number {
+  private unary(ev = true): number {
     const t = this.peek();
     if (t === '!') {
       this.i++;
-      return this.unary() ? 0 : 1;
+      const v = this.unary(ev);
+      return ev ? (v ? 0 : 1) : 0;
     }
     if (t === '-') {
       this.i++;
-      return -this.unary();
+      const v = this.unary(ev);
+      return ev ? -v : 0;
     }
     if (t === '+') {
       this.i++;
-      return this.unary();
+      return this.unary(ev);
     }
     if (t === '~') {
       this.i++;
-      return ~this.unary();
+      const v = this.unary(ev);
+      return ev ? ~v : 0;
     }
     if (t === '++' || t === '--') {
       this.i++;
       const name = this.peek();
       if (!name || !NAME_RE.test(name)) throw new BashError(`算式錯誤：${t} 後面要接變數名稱`);
       this.i++;
+      if (!ev) return 0;
       const v = this.num(name) + (t === '++' ? 1 : -1);
       this.vars.set(name, String(v));
       return v;
@@ -1109,24 +1122,25 @@ class Arith {
     const post = this.peek(1);
     if (name && NAME_RE.test(name) && (post === '++' || post === '--')) {
       this.i += 2;
+      if (!ev) return 0;
       const old = this.num(name);
       this.vars.set(name, String(old + (post === '++' ? 1 : -1)));
       return old;
     }
-    return this.primary();
+    return this.primary(ev);
   }
 
-  private primary(): number {
+  private primary(ev = true): number {
     const t = this.toks[this.i++];
     if (t === undefined) throw new BashError('算式錯誤：算式不完整');
     if (t === '(') {
-      const v = this.expr();
+      const v = this.expr(ev);
       if (this.toks[this.i++] !== ')') throw new BashError('算式錯誤：少了 )');
       return v;
     }
-    if (/^0[xX]/.test(t)) return parseInt(t, 16);
-    if (/^\d+$/.test(t)) return Number(t);
-    if (NAME_RE.test(t)) return this.num(t);
+    if (/^0[xX]/.test(t)) return ev ? parseInt(t, 16) : 0;
+    if (/^\d+$/.test(t)) return ev ? Number(t) : 0;
+    if (NAME_RE.test(t)) return ev ? this.num(t) : 0;
     throw new BashError(`算式錯誤：這裡不應該出現 ${t}`);
   }
 }
@@ -1638,7 +1652,7 @@ class Interp {
       if (p.q !== 0 || !split) {
         const f = get();
         f.text += val;
-        f.pat += escapeGlob(val);
+        f.pat += p.q !== 0 ? escapeGlob(val) : val;
         if (p.q !== 0) f.keep = true;
         return;
       }
@@ -1832,29 +1846,37 @@ class Interp {
   runList(list: List, io: IO): number {
     let code = 0;
     for (const item of list.items) {
-      code = this.runAndOr(item, io);
-      if (this.sh.opts.e && code !== 0 && this.condDepth === 0 && this.scriptDepth > 0) throw new Signal('exit', code);
+      const { code: c, errExit } = this.runAndOr(item, io);
+      code = c;
+      if (errExit && this.sh.opts.e && code !== 0 && this.condDepth === 0 && (this.scriptDepth > 0 || this.subDepth > 0)) {
+        throw new Signal('exit', code);
+      }
     }
     return code;
   }
 
-  private runAndOr(n: AndOr, io: IO): number {
+  private runAndOr(n: AndOr, io: IO): { code: number; errExit: boolean } {
     const all = [n.first, ...n.rest.map((r) => r.p)];
     let code = 0;
+    let errExit = false;
     for (let i = 0; i < all.length; i++) {
       if (i > 0) {
         const op = n.rest[i - 1].op;
-        if ((op === '&&' && code !== 0) || (op === '||' && code === 0)) continue;
+        if ((op === '&&' && code !== 0) || (op === '||' && code === 0)) {
+          errExit = false;
+          continue;
+        }
       }
       const last = i === all.length - 1;
       if (!last) this.condDepth++;
       try {
         code = this.runPipe(all[i], io);
+        errExit = last && !all[i].neg;
       } finally {
         if (!last) this.condDepth--;
       }
     }
-    return code;
+    return { code, errExit };
   }
 
   private runPipe(p: Pipeline, io: IO): number {
@@ -1866,7 +1888,17 @@ class Interp {
       p.cmds.forEach((c, i) => {
         const last = i === p.cmds.length - 1;
         const out: OutLine[] = last ? io.out : [];
-        code = this.runNode(c, { stdin, out, err: io.err, tty: last && io.tty });
+        const snap = this.saveState();
+        this.subDepth++;
+        try {
+          code = this.runNode(c, { stdin, out, err: io.err, tty: last && io.tty });
+        } catch (e) {
+          if (e instanceof Signal && e.kind === 'exit') code = e.n;
+          else throw e;
+        } finally {
+          this.subDepth--;
+          this.restoreState(snap);
+        }
         if (!last) stdin = { buf: toText(out), pos: 0 };
       });
     }
@@ -2028,9 +2060,10 @@ class Interp {
     let lastValue = '';
     for (const a of node.assigns) {
       const v = this.expandNoSplit(a.value, io);
-      lastValue = v;
+      const nextVal = a.append ? (this.sh.vars[a.name] ?? '') + v : v;
+      lastValue = nextVal;
       restore.push([a.name, this.sh.vars[a.name], this.sh.exported.includes(a.name)]);
-      this.sh.vars[a.name] = v;
+      this.sh.vars[a.name] = nextVal;
       if (!this.sh.exported.includes(a.name)) this.sh.exported.push(a.name);
     }
     if (this.sh.opts.x) pushLine(io.err, line('+ ' + argv.map(quoteIfNeeded).join(' '), 'dim'));
@@ -2043,7 +2076,8 @@ class Interp {
       }
       return code;
     } finally {
-      for (const [k, v, wasExported] of restore) {
+      for (let i = restore.length - 1; i >= 0; i--) {
+        const [k, v, wasExported] = restore[i];
         if (v === undefined) delete this.sh.vars[k];
         else this.sh.vars[k] = v;
         if (!wasExported) this.sh.exported = this.sh.exported.filter((x) => x !== k);
@@ -2081,6 +2115,10 @@ class Interp {
       }
       const target = targets[0];
       if (r.op === '<') {
+        if (target === '/dev/null') {
+          cur.stdin = { buf: '', pos: 0 };
+          continue;
+        }
         if (fs.notDirInPath(this.world.cwd, target)) {
           this.fail(io, `bash: ${target}：不是資料夾`);
           return 1;
@@ -2299,77 +2337,93 @@ class Interp {
     return 127;
   }
 
-  /** [[ ]]：不分詞，== 右邊可以用萬用字元，=~ 用正規表示式 */
+  /** [[ ]]：不分詞，== 右邊可以用萬用字元，=~ 用正規表示式；&&／|| 短路求值不展開未執行的分支 */
   evalCond(items: Array<Word | string>, io: IO): boolean {
     this.emit({ type: 'syntax', kind: 'test' }, 'syntax:test');
-    const toks = items.map((it) => (typeof it === 'string' ? { s: it, pat: it, op: it } : { s: this.expandNoSplit(it, io), pat: this.expandPattern(it, io), op: plainText(it) }));
+    const opOf = (k: number): string | null => {
+      const it = items[k];
+      if (it === undefined) return null;
+      return typeof it === 'string' ? it : plainText(it);
+    };
+    const evalStr = (it: Word | string): string => (typeof it === 'string' ? it : this.expandNoSplit(it, io));
+    const evalPat = (it: Word | string): string => (typeof it === 'string' ? it : this.expandPattern(it, io));
     let i = 0;
-    const isOp = (k: number, v: string) => toks[k] && toks[k].op === v;
-    const or = (): boolean => {
-      let v = and();
+    const isOp = (k: number, v: string) => opOf(k) === v;
+    const or = (ev: boolean): boolean => {
+      let v = and(ev);
       while (isOp(i, '||')) {
         i++;
-        const r = and();
-        v = v || r;
+        const r = and(ev && !v);
+        v = ev ? v || r : false;
       }
       return v;
     };
-    const and = (): boolean => {
-      let v = not();
+    const and = (ev: boolean): boolean => {
+      let v = not(ev);
       while (isOp(i, '&&')) {
         i++;
-        const r = not();
-        v = v && r;
+        const r = not(ev && v);
+        v = ev ? v && r : false;
       }
       return v;
     };
-    const not = (): boolean => {
+    const not = (ev: boolean): boolean => {
       if (isOp(i, '!')) {
         i++;
-        return !not();
+        const v = not(ev);
+        return ev ? !v : false;
       }
-      return primary();
+      return primary(ev);
     };
-    const primary = (): boolean => {
+    const primary = (ev: boolean): boolean => {
       if (isOp(i, '(')) {
         i++;
-        const v = or();
+        const v = or(ev);
         if (!isOp(i, ')')) throw new BashError('[[ ]]：少了 )');
         i++;
         return v;
       }
-      const a = toks[i];
-      if (!a) throw new BashError('[[ ]]：條件不完整');
-      if (a.op && UNARY_TESTS.has(a.op) && toks[i + 1] && !(toks[i + 2] && toks[i + 2].op && BINARY_TESTS.has(toks[i + 2].op!))) {
+      const a = items[i];
+      if (a === undefined) throw new BashError('[[ ]]：條件不完整');
+      const aOp = opOf(i);
+      const nextOp = opOf(i + 2);
+      if (aOp && UNARY_TESTS.has(aOp) && items[i + 1] !== undefined && !(nextOp && BINARY_TESTS.has(nextOp))) {
+        const argItem = items[i + 1];
         i += 2;
-        return unaryTest(this.world, a.op, toks[i - 1].s);
+        return ev ? unaryTest(this.world, aOp, evalStr(argItem)) : false;
       }
-      const op = toks[i + 1]?.op;
+      const op = opOf(i + 1);
       if (op && (BINARY_TESTS.has(op) || op === '=~')) {
-        const b = toks[i + 2];
-        if (!b) throw new BashError(`[[ ]]：${op} 右邊少了東西`);
+        const b = items[i + 2];
+        if (b === undefined) throw new BashError(`[[ ]]：${op} 右邊少了東西`);
         i += 3;
-        if (op === '==' || op === '=') return globMatch(b.pat, a.s);
-        if (op === '!=') return !globMatch(b.pat, a.s);
+        if (!ev) return false;
+        const as = evalStr(a);
+        if (op === '==' || op === '=') return globMatch(evalPat(b), as);
+        if (op === '!=') return !globMatch(evalPat(b), as);
+        const bs = evalStr(b);
         if (op === '=~') {
           try {
-            return new RegExp(b.s).test(a.s);
+            return new RegExp(bs).test(as);
           } catch {
-            throw new BashError(`[[ ]]：${b.s} 不是正確的正規表示式`);
+            throw new BashError(`[[ ]]：${bs} 不是正確的正規表示式`);
           }
         }
         if (op.startsWith('-')) {
-          const x = new Arith(a.s, { get: (n) => this.getVar(n), set: (n, v) => this.setVar(n, v) }).run();
-          const y = new Arith(b.s, { get: (n) => this.getVar(n), set: (n, v) => this.setVar(n, v) }).run();
+          const x = new Arith(as, { get: (n) => this.getVar(n), set: (n, v) => this.setVar(n, v) }).run();
+          const y = new Arith(bs, { get: (n) => this.getVar(n), set: (n, v) => this.setVar(n, v) }).run();
           return binaryTest(String(x), op, String(y));
         }
-        return binaryTest(a.s, op, b.s);
+        return binaryTest(as, op, bs);
       }
       i++;
-      return a.s !== '';
+      return ev ? evalStr(a) !== '' : false;
     };
-    const v = or();
-    if (i < toks.length) throw new BashError(`[[ ]]：看不懂「${toks.slice(i).map((t) => t.s).join(' ')}」`);
+    const v = or(true);
+    if (i < items.length) {
+      const leftover = items.slice(i).map((t) => (typeof t === 'string' ? t : t.raw)).join(' ');
+      throw new BashError(`[[ ]]：看不懂「${leftover}」`);
+    }
     return v;
   }
 }
@@ -2460,7 +2514,21 @@ const BUILTINS: Record<string, Builtin> = {
   },
 
   export(it, args, io) {
-    const list = args.filter((a) => a !== '-p' && a !== '-n');
+    let unexport = false;
+    const list: string[] = [];
+    let endOpts = false;
+    for (const a of args) {
+      if (!endOpts && a === '--') {
+        endOpts = true;
+        continue;
+      }
+      if (!endOpts && a === '-n') {
+        unexport = true;
+        continue;
+      }
+      if (!endOpts && a === '-p') continue;
+      list.push(a);
+    }
     if (!list.length) {
       for (const k of [...it.sh.exported].sort()) if (it.sh.vars[k] !== undefined) pushLine(io.out, line(`declare -x ${k}="${it.sh.vars[k]}"`));
       return 0;
@@ -2474,7 +2542,8 @@ const BUILTINS: Record<string, Builtin> = {
         continue;
       }
       if (m[2] !== undefined) it.setVar(m[1], m[2]);
-      if (!it.sh.exported.includes(m[1])) it.sh.exported.push(m[1]);
+      if (unexport) it.sh.exported = it.sh.exported.filter((x) => x !== m[1]);
+      else if (!it.sh.exported.includes(m[1])) it.sh.exported.push(m[1]);
       it.emit({ type: 'syntax', kind: 'export' }, 'syntax:export');
     }
     return code;
@@ -2502,7 +2571,8 @@ const BUILTINS: Record<string, Builtin> = {
       const m = varArg(a);
       if (!m) continue;
       if (!f.saved.has(m[1])) f.saved.set(m[1], has(it.sh.vars, m[1]) ? it.sh.vars[m[1]] : undefined);
-      it.sh.vars[m[1]] = m[2] ?? '';
+      if (m[2] === undefined) delete it.sh.vars[m[1]];
+      else it.sh.vars[m[1]] = m[2];
     }
     return 0;
   },
@@ -2588,10 +2658,11 @@ const BUILTINS: Record<string, Builtin> = {
   ':': () => 0,
 
   exit(it, args, io) {
-    const n = args[0] === undefined ? it.sh.status : Number(args[0]) & 255;
-    if (it.scriptDepth > 0 || it.subDepth > 0) throw new Signal('exit', Number.isFinite(n) ? n : 2);
-    pushLine(io.out, line('（這是遊戲裡的終端機，關不掉喔！想換關卡請按上方的關卡選單）', 'dim'));
-    return Number.isFinite(n) ? n : 2;
+    const { code, bad } = parseStatusArg(args[0], it.sh.status);
+    if (bad) it.fail(io, `${it.where()}exit: ${args[0]}：需要數字參數`);
+    if (it.scriptDepth > 0 || it.subDepth > 0) throw new Signal('exit', code);
+    if (!bad) pushLine(io.out, line('（這是遊戲裡的終端機，關不掉喔！想換關卡請按上方的關卡選單）', 'dim'));
+    return code;
   },
 
   return(it, args, io) {
@@ -2599,7 +2670,9 @@ const BUILTINS: Record<string, Builtin> = {
       it.fail(io, `${it.where()}return: 只能在函式或 source 執行的腳本裡用`);
       return 1;
     }
-    throw new Signal('return', args[0] === undefined ? it.sh.status : Number(args[0]) & 255);
+    const { code, bad } = parseStatusArg(args[0], it.sh.status);
+    if (bad) it.fail(io, `${it.where()}return: ${args[0]}：需要數字參數`);
+    throw new Signal('return', code);
   },
 
   break(it, args, io) {
@@ -2819,6 +2892,13 @@ const BUILTINS: Record<string, Builtin> = {
 BUILTINS['.'] = BUILTINS.source;
 BUILTINS.sh = BUILTINS.bash;
 BUILTINS.typeset = BUILTINS.declare;
+
+function parseStatusArg(arg: string | undefined, fallback: number): { code: number; bad: boolean } {
+  if (arg === undefined) return { code: fallback, bad: false };
+  const s = arg.trim();
+  if (!/^[+-]?\d+$/.test(s)) return { code: 2, bad: true };
+  return { code: ((Number(s) % 256) + 256) % 256, bad: false };
+}
 
 const NO_HELP = new Set(['echo', 'printf', 'test', '[', 'man', 'help', 'true', 'false', ':']);
 

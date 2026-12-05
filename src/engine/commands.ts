@@ -271,13 +271,31 @@ export const COMMANDS: Record<string, Cmd> = {
 
   chmod(ctx, args) {
     const { fs, cwd } = ctx.world;
-    const rest = args.filter((a) => !['-R', '-v', '-c', '-f', '--'].includes(a));
+    const recursive = args.some((a) => a === '-R' || a === '--recursive');
+    const rest = args.filter((a) => !['-R', '--recursive', '-v', '-c', '-f', '--'].includes(a));
     if (rest.length < 2) {
       ctx.err.push(line('chmod: 用法：chmod 權限 檔案，例如：chmod +x run.sh（加上執行權限）、chmod 600 .env', 'err'));
       return 1;
     }
     const [spec, ...targets] = rest;
     let code = 0;
+    const applyOne = (path: string, isDir: boolean): boolean => {
+      const m = applyMode(fs.mode(path), spec, isDir);
+      if (m === null) {
+        ctx.err.push(line(`chmod: 看不懂權限 '${spec}'。可以寫 +x、u+x、go-w、a=r，或三個數字像 755、644`, 'err'));
+        return false;
+      }
+      fs.setMode(path, m);
+      ctx.events.push({ type: 'chmod', path, mode: m });
+      return true;
+    };
+    const walk = (dir: string): boolean => {
+      for (const e of fs.children(dir)) {
+        if (!applyOne(e.path, e.dir)) return false;
+        if (e.dir && !walk(e.path)) return false;
+      }
+      return true;
+    };
     for (const t of targets) {
       const p = resolvePath(cwd, t);
       if (!fs.exists(p)) {
@@ -285,13 +303,8 @@ export const COMMANDS: Record<string, Cmd> = {
         code = 1;
         continue;
       }
-      const m = applyMode(fs.mode(p), spec, fs.isDir(p));
-      if (m === null) {
-        ctx.err.push(line(`chmod: 看不懂權限 '${spec}'。可以寫 +x、u+x、go-w、a=r，或三個數字像 755、644`, 'err'));
-        return 1;
-      }
-      fs.setMode(p, m);
-      ctx.events.push({ type: 'chmod', path: p, mode: m });
+      if (!applyOne(p, fs.isDir(p))) return 1;
+      if (recursive && fs.isDir(p) && !walk(p)) return 1;
     }
     return code;
   },
