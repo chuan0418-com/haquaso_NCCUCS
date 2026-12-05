@@ -77,6 +77,12 @@
 
 ## 工作紀錄（新的在上面）
 
+### 12/05 21:20｜資安修補（Claude Code）｜假金鑰被部署金鑰掃描誤判：清掉原始碼裡的金鑰前綴字樣，並把規則寫進 AI 指引
+- 原因：`tests/security-network.test.ts` 的假金鑰雖已改成執行期拼接，AWS 前綴仍整段寫在一個字串裡；`src/engine/security.ts` 的偵測正規式與提示文字也直接寫出前綴，部署系統的金鑰掃描會誤判。
+- 改法：偵測正規式的前綴改寫成字元類別（行為不變）、提示文字不寫前綴；測試的假金鑰把前綴本身也拆開拼接。
+- 規則：CLAUDE.md／AGENTS.md／GEMINI.md「必守」新增一條：測試或範例用的假金鑰也不能長得像真金鑰，附寫法與推之前的檢查指令。
+- 驗證：`tsc --noEmit` 0 錯誤、vitest 27 檔 955 passed／16 skipped、`npm run build` 通過；src／tests／dist 金鑰樣式掃描 0 命中。
+
 ### 12/05 20:44｜前端工程師｜可擴充多語系架構（繁中／EN 即時切換）＋沙盒網路延遲引導與資安／i18n 說明（額度收尾，待補 Playwright 實測）
 - 做了：① 新增 `src/i18n/locale.ts` 與 `tests/i18n.test.ts`，於首頁與頂欄加入 `中文 / EN` 即時切換並雙語化整個應用程式外殼 UI（維持 61 關長劇情與 clue 為繁中，英文模式於 STEP 1 顯示標示）；② 補充 `webapp` 與 `docker-deploy` 網路除錯／延遲演練方向與 `README.md` 資安／i18n 架構說明。未碰 `src/engine/`。
 - 驗證：`tsc --noEmit` 0 錯誤、`vitest` 24 檔 914 passed / 16 skipped、`npm run build` 通過；因 8% 額度收尾，Playwright 1440／390／320 實測留待下一棒補跑。

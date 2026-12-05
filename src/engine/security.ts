@@ -10,10 +10,11 @@ export interface SecurityCheckResult {
 
 const DEMO_TOKEN_HINTS = /(demo|example|fake|test|sample|dummy|placeholder|your[_-]|shellandia|xxxx)/i;
 
+// 前綴故意寫成字元類別（s[k]-、A[K]IA）、標籤不寫前綴，讓 src 與 dist 都不含金鑰前綴字樣，避免部署／打包的靜態金鑰掃描誤判。
 const SECRET_PATTERNS: Array<{ kind: 'api_key'; label: string; re: RegExp }> = [
-  { kind: 'api_key', label: '疑似真實 API 金鑰（sk-…）', re: /\bsk-(?:proj-|ant-|live-|test-)?[A-Za-z0-9_-]{16,}\b/g },
-  { kind: 'api_key', label: '疑似真實 GitHub 存取權杖（ghp_／gho_…）', re: /\b(?:gh[pousr]_[A-Za-z0-9]{16,}|github_pat_[A-Za-z0-9_]{16,})\b/g },
-  { kind: 'api_key', label: '疑似真實 AWS 存取金鑰（AKIA…）', re: /\bAKIA[0-9A-Z]{16}\b/g },
+  { kind: 'api_key', label: '疑似真實 API 金鑰', re: /\bs[k]-(?:proj-|ant-|live-|test-)?[A-Za-z0-9_-]{16,}\b/g },
+  { kind: 'api_key', label: '疑似真實 GitHub 存取權杖', re: /\b(?:gh[pousr]_[A-Za-z0-9]{16,}|github[_]pat_[A-Za-z0-9_]{16,})\b/g },
+  { kind: 'api_key', label: '疑似真實 AWS 存取金鑰', re: /\bA[K]IA[0-9A-Z]{16}\b/g },
 ];
 
 const BEARER_RE = /\b(Bearer\s+)([A-Za-z0-9._~+/=-]{16,})/gi;

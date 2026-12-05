@@ -1,6 +1,11 @@
 # 資安修補（Claude Code）｜即時進度紀錄
 > 寫法見 [README.md](README.md)。新的寫在最上面。
 
+### 12/05 21:20｜✅ 完成｜假金鑰被部署金鑰掃描誤判，清掉前綴字樣並寫進 AI 指引
+- 改了：src/engine/security.ts（前綴改字元類別、提示文字不寫前綴）、tests/security-network.test.ts（假金鑰前綴也拆開）、CLAUDE.md／AGENTS.md／GEMINI.md（新增必守規則）、README、WORKLOG。
+- 驗證：tsc 0 錯誤、vitest 27 檔 955 passed／16 skipped、npm run build 通過；src／tests／dist 掃描 0 命中。
+- 給所有人：以後寫假金鑰照 CLAUDE.md「必守」新規則，推之前跑裡面那行 git grep。
+
 ### 12/05 21:00｜✅ 完成｜修補資安檢查找到的 6 項問題＋4 項玩家作弊漏洞
 - 程式在哪：main @ 37e4763
 - 改了：src/engine/regex.ts（新）、src/engine/limits.ts（新）、bash.ts、commands.ts、extra-commands.ts、protect.ts、vfs.ts、src/game/game.ts、checks.ts、badges.ts、levels-bash.ts（bash-1-3／bash-2-1 三星門檻、bash-2-1 一條判定）、tests/security.test.ts（新，24 項）、README、WORKLOG。
