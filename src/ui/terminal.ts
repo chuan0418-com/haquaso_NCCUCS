@@ -1,4 +1,4 @@
-/** 終端機元件：輸出區、提示字元、輸入框（歷史紀錄、Tab 補完）與快捷指令。 */
+/** 終端機元件：真實行內輸入（直接接在 $ 提示字元旁）、歷史紀錄與 Tab 補完。 */
 import type { OutLine, Seg } from '../engine/types';
 import { el, esc } from './dom';
 
@@ -15,13 +15,13 @@ export class Terminal {
   readonly root: HTMLElement;
   readonly output: HTMLElement;
   readonly input: HTMLInputElement;
+  private readonly log: HTMLElement;
+  private readonly live: HTMLElement;
   private readonly prompt: HTMLLabelElement;
-  private readonly chips: HTMLElement;
   private hist: string[] = [];
   private histIdx = -1;
   private draft = '';
   private promptInfo: PromptInfo = { path: '~', branch: null };
-  private readonly form: HTMLElement;
   private readonly cancelBtn: HTMLButtonElement;
   /** 多行指令還沒打完：提示字元變成 > */
   private continuing = false;
@@ -33,14 +33,15 @@ export class Terminal {
   constructor() {
     this.root = el('section', 'term panel');
     this.root.setAttribute('aria-label', '終端機');
-    const bar = el('div', 'panel-bar term-bar', '<span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><span class="panel-title">終端機</span><span class="term-tip">Tab 補完・↑↓ 歷史指令</span>');
+    const bar = el('div', 'panel-bar term-bar', '<span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><span class="panel-title">終端機</span><span class="term-tip">Tab 補完・↑↓ 歷史指令・Ctrl+L 清除</span>');
     this.output = el('div', 'term-out');
     this.output.setAttribute('role', 'log');
     this.output.setAttribute('aria-live', 'polite');
     this.output.tabIndex = -1;
-    // 不用 <form>：平台的沙箱 iframe 可能不允許送出表單，改成自己處理 Enter 和按鈕
-    const form = el('div', 'term-form');
-    this.form = form;
+
+    this.log = el('div', 'term-log');
+    // 行內輸入列：直接接在最新一行輸出底下、緊貼 $ 旁邊，沒有獨立底部輸入框
+    this.live = el('div', 'term-live');
     this.prompt = el('label', 'prompt');
     this.prompt.htmlFor = 'term-input';
     this.input = el('input', 'term-input');
@@ -52,26 +53,19 @@ export class Terminal {
     this.input.setAttribute('autocorrect', 'off');
     this.input.setAttribute('enterkeyhint', 'send');
     this.input.setAttribute('aria-label', '輸入指令');
-    this.input.placeholder = '在這裡輸入指令，按 Enter 執行';
-    const run = el('button', 'run-btn', '執行');
-    run.type = 'button';
-    this.cancelBtn = el('button', 'cancel-btn', '取消');
+    this.cancelBtn = el('button', 'cancel-btn', '取消 (^C)');
     this.cancelBtn.type = 'button';
     this.cancelBtn.hidden = true;
     this.cancelBtn.setAttribute('aria-label', '取消還沒打完的多行指令');
-    this.cancelBtn.addEventListener('click', () => {
+    this.cancelBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
       this.cancel();
       this.focus();
     });
-    form.append(this.prompt, this.input, this.cancelBtn, run);
-    this.chips = el('div', 'chips');
-    this.chips.setAttribute('aria-label', '常用指令');
-    this.root.append(bar, this.output, form, this.chips);
+    this.live.append(this.prompt, this.input, this.cancelBtn);
+    this.output.append(this.log, this.live);
+    this.root.append(bar, this.output);
 
-    run.addEventListener('click', () => {
-      this.submit();
-      this.focus();
-    });
     this.input.addEventListener('keydown', (e) => this.onKey(e));
     this.output.addEventListener('mouseup', () => {
       if (!window.getSelection()?.toString()) this.focus();
@@ -87,6 +81,7 @@ export class Terminal {
     }
     this.histIdx = -1;
     this.onSubmit(cmd);
+    this.scrollBottom();
   }
 
   private onKey(e: KeyboardEvent): void {
@@ -140,10 +135,11 @@ export class Terminal {
   setContinuation(on: boolean): void {
     if (this.continuing === on) return;
     this.continuing = on;
-    this.form.classList.toggle('continuing', on);
+    this.live.classList.toggle('continuing', on);
     this.cancelBtn.hidden = !on;
-    this.input.placeholder = on ? '繼續輸入下一行（例如 done、fi、}）' : '在這裡輸入指令，按 Enter 執行';
+    this.input.placeholder = on ? '繼續輸入下一行（done / fi / EOF）' : '';
     this.prompt.innerHTML = this.promptHtml(this.promptInfo);
+    this.scrollBottom();
   }
 
   setValue(v: string): void {
@@ -180,7 +176,7 @@ export class Terminal {
     for (const l of lines) {
       const row = el('div', `line k-${l.kind ?? 'out'}`);
       if (l.segs) row.innerHTML = l.segs.map((s: Seg) => (s.cls ? `<span class="s-${s.cls}">${esc(s.text)}</span>` : esc(s.text))).join('');
-      else row.textContent = l.text === '' ? ' ' : l.text;
+      else row.textContent = l.text === '' ? '\u00a0' : l.text;
       this.append(row);
     }
   }
@@ -191,33 +187,29 @@ export class Terminal {
   }
 
   private append(node: HTMLElement): void {
-    this.output.append(node);
-    while (this.output.childElementCount > MAX_LINES) this.output.firstElementChild?.remove();
+    this.log.append(node);
+    while (this.log.childElementCount > MAX_LINES) this.log.firstElementChild?.remove();
+    this.scrollBottom();
+  }
+
+  private scrollBottom(): void {
     this.output.scrollTop = this.output.scrollHeight;
   }
 
   clear(): void {
-    this.output.innerHTML = '';
+    this.log.innerHTML = '';
+    this.scrollBottom();
   }
 
-  setChips(cmds: string[], onPick: (cmd: string) => void): void {
-    this.chips.innerHTML = '';
-    for (const c of cmds) {
-      const b = el('button', 'chip');
-      b.type = 'button';
-      b.textContent = c;
-      b.addEventListener('click', () => onPick(c));
-      this.chips.append(b);
-    }
-    this.chips.hidden = cmds.length === 0;
-  }
+  /** 不再於終端機下方顯示預填指令按鈕，保留介面相容性。 */
+  setChips(_cmds: string[], _onPick: (cmd: string) => void): void {}
 
   snapshot(): string {
-    return this.output.innerHTML;
+    return this.log.innerHTML;
   }
 
   restore(html: string): void {
-    this.output.innerHTML = html;
-    this.output.scrollTop = this.output.scrollHeight;
+    this.log.innerHTML = html;
+    this.scrollBottom();
   }
 }

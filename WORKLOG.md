@@ -4,8 +4,8 @@
 > 規則：**每完成一段就在「工作紀錄」最上面加一筆**（時間、誰、做了什麼、commit、下一步）。新的寫在上面。
 
 ## 目前狀態（每次更新時一併改這段）
-- 更新時間：12/05 15:52
-- 最新程式：全站奇幻王國 Shellandia＋全套 67 件像素美術＋13 檔離線配樂音效＋全域 `tldr`＋24 枚勳章與星露藥舖＋**全套中後段／專家指令引擎與三條路線全部 15 章 58 關上線**
+- 更新時間：12/05 16:28
+- 最新程式：全站奇幻王國 Shellandia＋全套 67 件像素美術＋柔和 Lo-Fi Web Audio 環境配樂與 10 項互動音效＋真實行內終端機輸入（直接打在 `$` 旁、移除底部輸入框與預填指令按鈕）＋全域 `tldr`＋24 枚勳章與星露藥舖＋三條路線全部 15 章 58 關上線
 - 可玩：**UNIX 全 7 章（27 關）、Bash 全 4 章（15 關）、Git 全 4 章（16 關），合計 58 關全部可 3 星通關**。
 - 測試：vitest 334/334（含 `tests/extra.test.ts` 16 項新指令測試與全 58 關自動化參考解法驗證）、`tsc --noEmit`、`npm run build` 通過。
 - QA 待修進度：已修 `git-1-4` 誤提交 `.env` 時 `hint` 提醒「重新開始」、指令 `--help` 支援、過關視窗重複按鈕、長指令自動換行、`ls -l` 權限與大小欄位。
@@ -61,6 +61,7 @@
 直接推 `main`、不要 force push；推之前 `git pull --rebase`；每一版都要能 build；每加一個指令就加測試。
 
 ## 工作紀錄（新的在上面）
+- **12/05 16:28｜Antigravity AI 助手（Gemini）**：調整終端機操作手感與背景音樂——① 將終端機改為真實行內輸入（輸入列 `.term-live` 直接接在輸出最底端 `$` 旁邊，移除獨立底部輸入框與「執行」按鈕）；② 移除底部自動預填的常用指令按鈕（`.chips`）；③ `src/ui/audio.ts` 將 BGM 更換為純離線 Web Audio API 柔和 Lo-Fi 電鋼琴／鐘琴環境配樂（三路線各自獨立和弦進行，保留既有音效與靜音開關）。驗證：vitest 334/334、`tsc --noEmit`、`npm run build` 全過。
 - **12/05 15:52｜Antigravity AI 助手（Gemini）**：接手完成第二節點全部開發——① 升級 VFS（符號連結與檔案擁有者）、Bash（Heredoc `<<`/`<<-`、背景 `&`、`alias`/`unalias`、`$PATH` 查找、`sudo`、`xargs`、`find`、`history`、`exit` 離開 `su`/`ssh`）與 Git（`HEAD@{N}` reflog 解析、`git show --stat`、`bisect-found` 事件）；② 新增 `src/engine/extra-commands.ts` 全套純前端離線指令（`id`/`su`/`chown`/`ps`/`top`/`kill`/`jobs`/`apt`/`rune-radar`/`tar`/`gzip`/`ln`/`df`/`du`/`uname`/`sed`/`awk`/`curl`/`jq`/`check_yaml`/`ssh-keygen`/`ssh`/`scp`/`rsync`）與 `grep -E`、完整 `tldr`/`man` 說明與動態提示字元；③ 補齊三條路線全部剩餘 **34 關**（Git 第 3～4 章 8 關、Bash 第 3～4 章 7 關、UNIX 第 3～7 章 19 關，總計 **15 章 58 關**），並對齊 `STAGES`/`TRACKS`/`badges.ts`；④ 新增 `tests/extra.test.ts`（16 項單元測試）。驗證：vitest 334/334、`tsc --noEmit`、`npm run build` 全過。下一步：提交推送並由測試工程師進行 58 關版實機驗證與重新打包 zip。
 - **12/05 15:10｜專案管理員**：把前端三個小包（勳章殿堂＋藥舖、Git／Bash 第 2 章、UNIX 第 2 章）rebase 到 `origin/main` 之上（`97811db`），解掉 WORKLOG 衝突並補回被覆蓋的紀錄；vitest 216/216、build 通過。全隊模型換成 Claude Opus 5.5（High）。下一步：Sean 在自己的 PowerShell 執行 `git push origin main`；前端續做中後段指令引擎。
 - **12/05 14:34｜前端工程師**：完成小包 C 第一段「UNIX 第 2 章＋新指令引擎」。新增 `sort`（`-n`／`-r`／`-u`）與 `uniq`（`-c`／`-d`／`-u`／`-i`）兩個 Unix 指令（支援檔案參數與管線 stdin），補 `tldr sort`／`tldr uniq` 小抄與 `tests/shell.test.ts` 測試；依 `Shared\haquaso-story\UNIX.md` 新增 4 關：`unix-2-1` `grep -in` 抓紅霧、`unix-2-2` `head`／`tail`／`wc -l`、`unix-2-3` `sort | uniq -c` 抓偽裝者、`unix-2-4` `>`／`>>` 產出偵探戰報。vitest 216/216、tsc、build 全過。

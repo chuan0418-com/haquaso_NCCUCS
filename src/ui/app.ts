@@ -188,10 +188,6 @@ export class App {
     if (this.game.history.length) {
       this.term.print([{ text: `（已載入這一關的進度：你下過 ${this.game.history.length} 個指令）`, kind: 'dim' }]);
     }
-    this.term.setChips(level.quick, (cmd) => {
-      this.term.setValue(cmd);
-      this.term.focus();
-    });
     this.audio.setBgm(track.id);
     this.refresh();
     this.setTab('mission');
