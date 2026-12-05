@@ -2,7 +2,7 @@
  * QA：UNIX 指令模擬器行為測試。
  * 標準是真實 Linux（GNU coreutils + bash）的行為；遊戲把錯誤訊息翻成中文，
  * 所以錯誤只比對「意思」（例如「沒有這個檔案或資料夾」對應 No such file or directory）和結束碼。
- * 還沒修好的差異用 it.todo / it.skip 標記，並在註解寫上 QA 編號。
+ * 還沒修好的差異用 it.skip 標記，並在註解寫上 QA 編號；QA-U01、U03～U07、U09、U10 已在 3847fed 修好，轉為正式測試。
  */
 import { describe, expect, it } from 'vitest';
 import { HOME } from '../src/engine/path';
@@ -90,16 +90,21 @@ describe('路徑解析：. .. ~ 絕對與相對', () => {
     expect(out(w, 'pwd')).toBe(`${HOME}/dir/sub`);
   });
 
-  it.skip('引號裡的 ~ 不會展開（bash：cd "~" → No such file or directory）', () => {
+  it('引號裡的 ~ 不會展開（bash：cd "~" → No such file or directory）', () => {
     const w = world();
-    // QA-U07：引號裡的 ~ 在 bash 不展開
+    // QA-U07（3847fed 已修好；原問題）：引號裡的 ~ 在 bash 不展開
     const r = run(w, 'ls "~"');
     expect(r.ok).toBe(false);
   });
 
-  // QA-U01：路徑中間是檔案時，真實系統會報 Not a directory，模擬器會把 .. 直接抵銷
-  it.todo('cd a.txt/.. 要失敗（bash：Not a directory），目前會成功回到家目錄');
-  it.todo('cat a.txt/ 要失敗（bash：Not a directory），目前會印出內容');
+  it('路徑中間是檔案時要報「不是資料夾」（bash：Not a directory）', () => {
+    // QA-U01（3847fed 已修好；原問題）：路徑中間是檔案時，模擬器會把 .. 直接抵銷
+    const w = world();
+    expect(run(w, 'cd a.txt/..').ok).toBe(false);
+    expect(w.cwd).toBe(HOME);
+    expect(errs(w, 'cd a.txt/..')).toContain('不是資料夾');
+    expect(run(w, 'cat a.txt/').ok).toBe(false);
+  });
 });
 
 describe('錯誤訊息與結束碼', () => {
@@ -207,8 +212,18 @@ describe('錯誤訊息與結束碼', () => {
     expect(r.lines.map((l) => l.text).join('\n')).toContain('權限不足');
   });
 
-  // QA-U02：touch 目前尚未檢查上層資料夾寫入權限
-  it.todo('對唯讀資料夾 touch 要出現 Permission denied');
+  it.skip('對唯讀資料夾 touch 或用 > 建檔要出現 Permission denied', () => {
+    // QA-U02（未修）：touch 與 > 沒有檢查上層資料夾的寫入權限，chmod 555 之後仍能在裡面建檔
+    // bash：chmod 555 dir; touch dir/new.txt → touch: cannot touch 'dir/new.txt': Permission denied
+    const w = world();
+    run(w, 'chmod 555 dir');
+    const r = run(w, 'touch dir/new.txt');
+    expect(r.ok).toBe(false);
+    expect(r.lines.map((l) => l.text).join('\n')).toContain('權限不足');
+    expect(w.fs.exists(`${HOME}/dir/new.txt`)).toBe(false);
+    expect(run(w, 'echo hi > dir/new2.txt').ok).toBe(false);
+    expect(w.fs.exists(`${HOME}/dir/new2.txt`)).toBe(false);
+  });
 });
 
 describe('mkdir / mv / cp 的邊界', () => {
@@ -264,16 +279,16 @@ describe('mkdir / mv / cp 的邊界', () => {
     expect(w.fs.isDir(w.cwd)).toBe(true);
   });
 
-  it.skip('mv 到不存在的資料夾（結尾有 /）要失敗，不能改名成那個名字', () => {
-    // QA-U03：GNU mv：mv a.txt nodir/ → cannot move 'a.txt' to 'nodir/': Not a directory
+  it('mv 到不存在的資料夾（結尾有 /）要失敗，不能改名成那個名字', () => {
+    // QA-U03（3847fed 已修好；原問題）：GNU mv：mv a.txt nodir/ → cannot move 'a.txt' to 'nodir/': Not a directory
     const w = world();
     const r = run(w, 'mv a.txt nodir/');
     expect(r.ok).toBe(false);
     expect(w.fs.isFile(`${HOME}/a.txt`)).toBe(true);
   });
 
-  it.skip('mkdir -p 經過檔案時要失敗，不能讓同一個路徑同時是檔案和資料夾', () => {
-    // QA-U04
+  it('mkdir -p 經過檔案時要失敗，不能讓同一個路徑同時是檔案和資料夾', () => {
+    // QA-U04（3847fed 已修好）
     const w = world();
     const r = run(w, 'mkdir -p a.txt/x');
     expect(r.ok).toBe(false);
@@ -381,8 +396,8 @@ describe('管線與重新導向', () => {
     expect(w.fs.exists(`${HOME}/after.txt`)).toBe(true);
   });
 
-  it.skip('wc -c 計算位元組（中文 UTF-8 一個字 3 bytes）', () => {
-    // QA-U06：GNU wc -c 是 bytes，-m 才是字元；printf '珍珠\n' | wc -c → 7
+  it('wc -c 計算位元組（中文 UTF-8 一個字 3 bytes）', () => {
+    // QA-U06（3847fed 已修好；原問題）：GNU wc -c 是 bytes，-m 才是字元；printf '珍珠\n' | wc -c → 7
     expect(out(world(), 'cat b.txt | wc -c')).toBe('14');
   });
 
@@ -423,8 +438,23 @@ describe('管線與重新導向', () => {
     expect(out(w, 'wc -l < a.txt')).toBe('3');
   });
 
-  // QA-U08：grep 目前仍只比對固定子字串，尚未支援正規表示式
-  it.todo('grep 支援正規表示式（^、$、.），目前只比對字串');
+  it.skip('grep 不加 -E 也支援基本正規表示式（^、$、.、[ ]）', () => {
+    // QA-U08（未修）：grep 不加 -E 時只比對固定字串；真實 grep 預設就是 BRE 正規表示式，
+    // unix-7-2 教了 Regex 之後，玩家照真實系統打 grep '^SPELL' 會什麼都找不到
+    const w = world();
+    expect(out(w, "grep '^香' a.txt")).toBe('香蕉');
+    expect(out(w, "grep '茶$' a.txt")).toBe('珍珠奶茶');
+    expect(out(w, "grep '珍.奶' a.txt")).toBe('珍珠奶茶');
+    expect(out(w, "grep '^[蘋香]' a.txt")).toBe('蘋果\n香蕉');
+    expect(out(w, "grep -c '果$' a.txt")).toBe('1');
+  });
+
+  it('grep -E 支援延伸正規表示式', () => {
+    const w = world();
+    expect(out(w, "grep -E '^香' a.txt")).toBe('香蕉');
+    expect(out(w, "grep -E '茶$' a.txt")).toBe('珍珠奶茶');
+    expect(out(w, "grep -E '^(蘋|香)' a.txt")).toBe('蘋果\n香蕉');
+  });
 });
 
 describe('引號與跳脫', () => {

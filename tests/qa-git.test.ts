@@ -1,6 +1,6 @@
 /**
  * QA：Git 模擬器行為測試。標準是真實 git 2.4x 的行為（狀態變化與結束碼），
- * 訊息是中文，只比對意思。還沒修好的差異用 it.skip / it.todo 標記並寫上 QA 編號。
+ * 訊息是中文，只比對意思。還沒修好的差異用 it.skip 標記並寫上 QA 編號；QA-G01～G05 已在 3847fed 修好，轉為正式測試。
  */
 import { describe, expect, it } from 'vitest';
 import { currentBranch, headId, treeOf } from '../src/engine/git';
@@ -206,8 +206,8 @@ describe('git branch / switch / checkout', () => {
     expect(runLine(w, 'git branch HEAD').ok).toBe(false);
   });
 
-  it.skip('以 - 開頭的分支名稱或未知選項應被拒絕（git：error: unknown switch）', () => {
-    // QA-G01：branch / switch / checkout 會把未知的 - 參數直接濾掉，不會報錯
+  it('以 - 開頭的分支名稱或未知選項應被拒絕（git：error: unknown switch）', () => {
+    // QA-G01（3847fed 已修好；原問題）：branch / switch / checkout 會把未知的 - 參數直接濾掉，不會報錯
     const w = committed();
     expect(runLine(w, 'git branch -bad').ok).toBe(false);
     expect(runLine(w, 'git branch --nope').ok).toBe(false);
@@ -366,8 +366,8 @@ describe('git merge 與衝突', () => {
     expect(runLine(w, 'git merge sweet').ok).toBe(false);
   });
 
-  it.skip('衝突中不能用 switch -c / checkout -b 切到新分支', () => {
-    // QA-G05：createAndSwitch 在 start 省略時沒有呼叫 busy()，衝突期間仍會切換分支
+  it('衝突中不能用 switch -c / checkout -b 切到新分支', () => {
+    // QA-G05（3847fed 已修好；原問題）：createAndSwitch 在 start 省略時沒有呼叫 busy()，衝突期間仍會切換分支
     const w = diverged();
     run(w, 'git merge sweet');
     expect(runLine(w, 'git switch -c escape').ok).toBe(false);
@@ -407,8 +407,8 @@ describe('git merge 與衝突', () => {
     expect(w.git!.merge).not.toBeNull();
   });
 
-  it.skip('我方刪除、對方修改的衝突，merge --abort 後不應殘留檔案', () => {
-    // QA-G03：writeConflicts 寫出的衝突檔不在 head 也不在 index，hardReset 沒刪掉它
+  it('我方刪除、對方修改的衝突，merge --abort 後不應殘留檔案', () => {
+    // QA-G03（3847fed 已修好；原問題）：writeConflicts 寫出的衝突檔不在 head 也不在 index，hardReset 沒刪掉它
     const w = committed();
     ok(w, 'git switch -c f', 'echo f >> note.txt', 'git commit -am "改"', 'git switch main', 'git rm note.txt', 'git commit -m "刪"');
     expect(runLine(w, 'git merge f').ok).toBe(false);
@@ -416,8 +416,8 @@ describe('git merge 與衝突', () => {
     expect(w.fs.exists(`${R}/note.txt`)).toBe(false);
   });
 
-  it.skip('modify/delete 衝突時用 git rm 接受刪除後，應該可以完成 commit', () => {
-    // QA-G04：git rm 沒有把檔案從 merge.conflicts 移除，導致永遠卡在衝突狀態
+  it('modify/delete 衝突時用 git rm 接受刪除後，應該可以完成 commit', () => {
+    // QA-G04（3847fed 已修好；原問題）：git rm 沒有把檔案從 merge.conflicts 移除，導致永遠卡在衝突狀態
     const w = committed();
     ok(w, 'git switch -c f', 'git rm note.txt', 'git commit -m "刪"', 'git switch main', 'echo m >> note.txt', 'git commit -am "改"');
     expect(runLine(w, 'git merge f').ok).toBe(false);
@@ -484,8 +484,8 @@ describe('git reset', () => {
     expect(msg(w)).toBe('first');
   });
 
-  it.skip('git reset HEAD <單檔> 只取消該檔暫存，不應把其他已暫存檔案一起取消', () => {
-    // QA-G02：reset 只看第一個參數是不是 ref，忽略後面的檔名，直接把整個暫存區重設
+  it('git reset HEAD <單檔> 只取消該檔暫存，不應把其他已暫存檔案一起取消', () => {
+    // QA-G02（3847fed 已修好；原問題）：reset 只看第一個參數是不是 ref，忽略後面的檔名，直接把整個暫存區重設
     const w = committed();
     ok(w, 'echo x >> note.txt', 'echo y >> menu.txt', 'git add .', 'git reset HEAD note.txt');
     expect(w.git!.index['note.txt']).toBe('hi\n');

@@ -2,7 +2,7 @@
  * QA：Bash 直譯器行為測試。
  * 標準是真實 GNU Bash 5.x 的行為（展開規則、結束碼、作用域與流程控制）；
  * 錯誤訊息是中文，只比對意思與結束碼。
- * 還沒修好的差異以 it.skip 標記並寫上 QA-B 編號。
+ * 還沒修好的差異以 it.skip 標記並寫上 QA-B 編號；QA-B01～B10 已在 1f82b60 修好，轉為正式測試。
  */
 import { describe, expect, it } from 'vitest';
 import { HOME } from '../src/engine/path';
@@ -84,20 +84,23 @@ describe('變數指派與展開', () => {
 
   it('預設環境變數與 PWD / OLDPWD 追蹤', () => {
     const w = world();
-    expect(out(w, 'echo "$HOME|$USER|$PWD"')).toBe(`${HOME}|you|${HOME}`);
+    // $USER 要和 whoami 一致，$HOME 要是 /home/<使用者>
+    const user = out(w, 'whoami');
+    expect(HOME).toBe(`/home/${user}`);
+    expect(out(w, 'echo "$HOME|$USER|$PWD"')).toBe(`${HOME}|${user}|${HOME}`);
     expect(out(w, 'cd dir; echo "$PWD|$OLDPWD"')).toBe(`${HOME}/dir|${HOME}`);
     expect(out(w, 'cd -')).toBe(HOME);
   });
 
-  it.skip('export -n 應取消匯出；local x（不給等號）應保持未定義而非空字串', () => {
-    // QA-B02：export -n 把 -n 濾掉後反而照常匯出；local x 預設設成 '' 而非未定義
+  it('export -n 應取消匯出；local x（不給等號）應保持未定義而非空字串', () => {
+    // QA-B02（1f82b60 已修好；原問題）：export -n 把 -n 濾掉後反而照常匯出；local x 預設設成 '' 而非未定義
     const w = world();
     expect(out(w, 'export EX=1; export -n EX; printenv EX; echo $?')).toBe('1');
     expect(out(w, 'x=outer; f() { local x; echo "${x-UNSET}"; }; f')).toBe('UNSET');
   });
 
-  it.skip('指令前暫時指派應支援 +=，且同變數多次暫時指派應正確還原原值', () => {
-    // QA-B05：runSimple 暫時指派忽略 a.append，且 finally 順向還原導致重複變數蓋掉舊值
+  it('指令前暫時指派應支援 +=，且同變數多次暫時指派應正確還原原值', () => {
+    // QA-B05（1f82b60 已修好；原問題）：runSimple 暫時指派忽略 a.append，且 finally 順向還原導致重複變數蓋掉舊值
     const w = world();
     expect(out(w, 'X=1; X+=2 bash -c \'echo "$X"\'')).toBe('12');
     expect(out(w, 'Y=old; Y=a Y=b true; echo "$Y"')).toBe('old');
@@ -154,8 +157,8 @@ describe('指令替換與算術展開', () => {
     expect(run(w, 'echo $((2 ** -1))').ok).toBe(false);
   });
 
-  it.skip('算術 && / || / ?: 應短路求值，不執行死分支', () => {
-    // QA-B01：Arith 的 binary() 與 assign() 先求值兩側，導致 0 && 1/0 除以 0 報錯且有副作用
+  it('算術 && / || / ?: 應短路求值，不執行死分支', () => {
+    // QA-B01（1f82b60 已修好；原問題）：Arith 的 binary() 與 assign() 先求值兩側，導致 0 && 1/0 除以 0 報錯且有副作用
     const w = world();
     expect(out(w, 'echo $((0 && 1/0))')).toBe('0');
     expect(out(w, 'echo $((1 || 1/0))')).toBe('1');
@@ -197,16 +200,16 @@ describe('條件判斷、流程控制與迴圈', () => {
     expect(out(w, 'for i in 1 2; do for j in a b; do echo "$i$j"; if [ "$j" = a ]; then break 2; fi; done; done')).toBe('1a');
   });
 
-  it.skip('未加引號的變數在 [[ == ]]、case、${x#pat} 應作為萬用字元比對', () => {
-    // QA-B06：expandPattern 呼叫 fields(w, io, false) 時 !split 把未引號變數的萬用字元全部跳脫
+  it('未加引號的變數在 [[ == ]]、case、${x#pat} 應作為萬用字元比對', () => {
+    // QA-B06（1f82b60 已修好；原問題）：expandPattern 呼叫 fields(w, io, false) 時 !split 把未引號變數的萬用字元全部跳脫
     const w = world();
     expect(out(w, 'pat="*.txt"; [[ menu.txt == $pat ]] && echo hit')).toBe('hit');
     expect(out(w, 'pat="*.txt"; case menu.txt in $pat) echo hit ;; esac')).toBe('hit');
     expect(out(w, 'p="*."; f="a.b.txt"; echo "${f#$p}"')).toBe('b.txt');
   });
 
-  it.skip('[[ ]] 裡的 && / || 應短路求值，不展開右側指令替換', () => {
-    // QA-B07：evalCond 一開始就展開全部 items，左側為假時右側 $() 仍會執行
+  it('[[ ]] 裡的 && / || 應短路求值，不展開右側指令替換', () => {
+    // QA-B07（1f82b60 已修好；原問題）：evalCond 一開始就展開全部 items，左側為假時右側 $() 仍會執行
     const w = world();
     run(w, '[[ 1 == 2 && $(touch should_not_exist.txt) == "" ]]');
     expect(w.fs.exists(`${HOME}/should_not_exist.txt`)).toBe(false);
@@ -261,39 +264,39 @@ describe('函式、腳本、重新導向與結束碼', () => {
     expect(out(w, 'true | false; echo $?')).toBe('1');
   });
 
-  it.skip('set -e 腳本裡 &&/|| 左側失敗不應中止腳本；子 shell 內 set -e 也應生效', () => {
-    // QA-B03：runList 在 runAndOr 回傳 1 後觸發 errexit；且頂層子 shell 的 scriptDepth 為 0
+  it('set -e 腳本裡 &&/|| 左側失敗不應中止腳本；子 shell 內 set -e 也應生效', () => {
+    // QA-B03（1f82b60 已修好；原問題）：runList 在 runAndOr 回傳 1 後觸發 errexit；且頂層子 shell 的 scriptDepth 為 0
     const w = world();
     w.fs.write(`${HOME}/e_and.sh`, 'set -e\nfalse && echo no\necho survived\n');
     expect(out(w, 'bash e_and.sh')).toBe('survived');
     expect(out(w, '( set -e; false; echo nope )')).toBe('');
   });
 
-  it.skip('管線左側的 cd 與變數指派不應洩漏到外層 shell', () => {
-    // QA-B04：runPipe 未將管線各段隔離在子 shell 中
+  it('管線左側的 cd 與變數指派不應洩漏到外層 shell', () => {
+    // QA-B04（1f82b60 已修好；原問題）：runPipe 未將管線各段隔離在子 shell 中
     const w = world();
     run(w, 'cd dir | cat');
     expect(w.cwd).toBe(HOME);
     expect(out(w, 'LEAK=99 | true; echo "[$LEAK]"')).toBe('[]');
   });
 
-  it.skip('exit / return 給非數字參數應報錯且回傳非 0（不可因 NaN & 255 變成 0）', () => {
-    // QA-B08：Number("abc") & 255 在 JS 中等於 0，導致 exit abc / return abc 誤判成功
+  it('exit / return 給非數字參數應報錯且回傳非 0（不可因 NaN & 255 變成 0）', () => {
+    // QA-B08（1f82b60 已修好；原問題）：Number("abc") & 255 在 JS 中等於 0，導致 exit abc / return abc 誤判成功
     const w = world();
     expect(run(w, "bash -c 'exit abc'").ok).toBe(false);
     expect(out(w, 'f() { return abc; }; f; echo $?')).not.toBe('0');
   });
 
-  it.skip('< /dev/null 應提供空輸入並成功', () => {
-    // QA-B09：withRedirs 的 < 輸入導向未特例處理 /dev/null
+  it('< /dev/null 應提供空輸入並成功', () => {
+    // QA-B09（1f82b60 已修好；原問題）：withRedirs 的 < 輸入導向未特例處理 /dev/null
     const w = world();
     const r = run(w, 'cat < /dev/null');
     expect(r.ok).toBe(true);
     expect(r.lines).toHaveLength(0);
   });
 
-  it.skip('chmod -R 應遞迴套用到子檔案權限', () => {
-    // QA-B10：commands.ts 的 chmod 直接過濾掉 -R，不會遞迴修改資料夾內容
+  it('chmod -R 應遞迴套用到子檔案權限', () => {
+    // QA-B10（1f82b60 已修好；原問題）：commands.ts 的 chmod 直接過濾掉 -R，不會遞迴修改資料夾內容
     const w = world();
     run(w, 'chmod -R +x dir');
     expect(w.fs.can(`${HOME}/dir/inner.txt`, 'x')).toBe(true);
