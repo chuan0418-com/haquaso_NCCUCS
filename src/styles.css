@@ -34,6 +34,10 @@
   box-sizing: border-box;
 }
 
+[hidden] {
+  display: none !important;
+}
+
 html,
 body {
   height: 100%;
@@ -252,6 +256,14 @@ code {
 
 .viz > .graph-panel {
   flex: 1 1 0;
+}
+
+.app[data-track='git'] .viz > .fs-panel {
+  flex: 1 1 0;
+}
+
+.app[data-track='git'] .viz > .graph-panel {
+  flex: 1.25 1 0;
 }
 
 /* 分支圖只在 Git 路線出現 */
@@ -894,6 +906,42 @@ code {
   padding: 0 6px;
   border-radius: 6px;
   font-family: var(--mono);
+  line-height: 18px;
+}
+
+.fs-badge.b-untracked {
+  color: var(--green);
+  background: rgba(126, 224, 138, 0.14);
+}
+
+.fs-badge.b-modified {
+  color: var(--amber);
+  background: rgba(255, 200, 87, 0.14);
+}
+
+.fs-badge.b-staged {
+  color: var(--teal);
+  background: rgba(62, 230, 196, 0.16);
+}
+
+.fs-badge.b-conflict {
+  color: #fff;
+  background: var(--red);
+}
+
+.fs-badge.b-ignored {
+  color: var(--dim);
+  background: rgba(255, 255, 255, 0.06);
+  font-family: var(--sans);
+  font-weight: 400;
+}
+
+.fs-badge.b-dot {
+  padding: 0;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--amber);
 }
 
 /* ───── 分支圖 ───── */
@@ -925,6 +973,254 @@ code {
 
 .graph-empty b {
   color: var(--text);
+}
+
+.graph-legend {
+  margin-left: auto;
+  font-size: 12px;
+  color: var(--dim);
+}
+
+.graph-svg {
+  display: block;
+  margin: 4px 6px;
+  overflow: visible;
+  font-family: var(--mono);
+  user-select: none;
+}
+
+.edge {
+  fill: none;
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.edge.enter {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: drawEdge 0.55s ease-out forwards;
+}
+
+.edge.ghost {
+  stroke: #6f6895 !important;
+  stroke-dasharray: 4 5;
+  opacity: 0.6;
+}
+
+.pending-edge {
+  stroke: var(--dim);
+  stroke-width: 2;
+  stroke-dasharray: 3 5;
+}
+
+.node,
+.tag {
+  transition: transform 0.45s cubic-bezier(0.3, 1.25, 0.5, 1);
+}
+
+.node {
+  cursor: pointer;
+}
+
+.node-body {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.node.enter .node-body {
+  animation: nodePop 0.55s cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+
+.node .ring {
+  stroke-width: 3;
+}
+
+.node .hash {
+  font-size: 11px;
+  fill: var(--muted);
+  text-anchor: middle;
+}
+
+.node .halo {
+  fill: none;
+  stroke: var(--amber);
+  stroke-width: 2;
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.node.is-head .halo {
+  opacity: 0.8;
+  animation: halo 1.8s ease-in-out infinite;
+}
+
+.node.is-head .hash {
+  fill: var(--amber);
+  font-weight: 700;
+}
+
+.node.selected .ring {
+  stroke: #fff;
+  stroke-width: 4;
+}
+
+.node.ghost {
+  opacity: 0.38;
+}
+
+.node.ghost .ring {
+  stroke-dasharray: 4 3;
+}
+
+.node:hover .node-body {
+  filter: brightness(1.35);
+}
+
+.tag rect {
+  stroke-width: 1.5;
+}
+
+.tag text {
+  font-size: 12px;
+  font-weight: 700;
+  fill: #170f2a;
+  text-anchor: middle;
+}
+
+.tag.detached rect {
+  stroke-dasharray: 4 3;
+}
+
+.tag.detached text {
+  fill: var(--amber);
+}
+
+.tag.current rect {
+  filter: drop-shadow(0 0 5px rgba(255, 200, 87, 0.65));
+}
+
+.tag.enter {
+  animation: fadeIn 0.4s ease-out;
+}
+
+.tag-pearl circle:first-child {
+  stroke: #fff4d6;
+  stroke-width: 1.2;
+}
+
+.pending {
+  animation: fadeIn 0.3s ease-out;
+}
+
+.pending-dot {
+  fill: rgba(255, 255, 255, 0.04);
+  stroke: var(--muted);
+  stroke-width: 2;
+  stroke-dasharray: 4 4;
+}
+
+.pending-mark {
+  font-size: 15px;
+  font-weight: 700;
+  fill: var(--muted);
+  text-anchor: middle;
+}
+
+.pending-label {
+  font-family: var(--sans);
+  font-size: 11.5px;
+  fill: var(--muted);
+  text-anchor: middle;
+}
+
+.graph-info {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-height: 38px;
+  padding: 7px 12px;
+  border-top: 1px solid var(--line);
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+.graph-info:empty {
+  display: none;
+}
+
+.gi-head {
+  font-family: var(--mono);
+  font-weight: 700;
+  color: var(--amber);
+}
+
+.gi-branch {
+  font-family: var(--mono);
+  font-weight: 700;
+  color: var(--accent);
+}
+
+.gi-arrow {
+  color: var(--dim);
+}
+
+.gi-commit {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text);
+}
+
+.gi-commit b {
+  font-family: var(--mono);
+  color: var(--amber);
+  margin-right: 2px;
+}
+
+.gi-chip {
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--text);
+  white-space: nowrap;
+}
+
+.gi-chip.good {
+  background: rgba(62, 230, 196, 0.18);
+  color: var(--teal);
+}
+
+.gi-chip.warn {
+  background: rgba(255, 200, 87, 0.16);
+  color: var(--amber);
+}
+
+.gi-chip.bad {
+  background: rgba(255, 107, 74, 0.2);
+  color: var(--red);
+}
+
+@keyframes drawEdge {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes nodePop {
+  from {
+    transform: scale(0);
+  }
+}
+
+@keyframes halo {
+  50% {
+    transform: scale(1.18);
+    opacity: 0.35;
+  }
 }
 
 /* ───── 對話框 ───── */

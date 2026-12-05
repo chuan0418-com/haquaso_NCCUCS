@@ -1,5 +1,6 @@
 /** 路線、章節與關卡資料。三條路線（UNIX、Bash、Git）各自從新手練到專家，玩家可以自由選。 */
 import type { GameEvent, World } from '../engine/types';
+import { GIT_LEVELS } from './levels-git';
 import { UNIX_LEVELS } from './levels-unix';
 
 export type Speaker = 'pearl' | 'grandma' | 'note';
@@ -36,6 +37,8 @@ export interface Level {
   setup: () => World;
   /** 資料夾樹要不要用「迷霧」：沒看過的資料夾先不顯示內容 */
   fog: boolean;
+  /** 一開始就攤開的資料夾（絕對路徑），例如 Git 關卡的專案資料夾 */
+  reveal?: string[];
   par: number;
   learned: string[];
   outro: string;
@@ -100,7 +103,7 @@ export const STAGES: Stage[] = [
   { id: 'git-4', track: 'git', no: 4, title: '專家', subtitle: 'rebase、cherry-pick、bisect、reflog', rank: '專家' },
 ];
 
-export const LEVELS: Level[] = [...UNIX_LEVELS];
+export const LEVELS: Level[] = [...UNIX_LEVELS, ...GIT_LEVELS];
 
 export function levelById(id: string): Level | undefined {
   return LEVELS.find((l) => l.id === id);

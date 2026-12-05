@@ -67,6 +67,10 @@ export class Game {
     this.revealHidden = new Set();
     this.known = new Set([this.world.cwd]);
     if (!level.fog) this.revealDirs.add('*');
+    for (const d of level.reveal ?? []) {
+      this.revealDirs.add(d);
+      this.known.add(d);
+    }
     this.persist();
   }
 

@@ -63,3 +63,4 @@ npm run build    # 型別檢查並輸出到 dist/
 ### 開發紀錄
 
 - 12/5：建立專案骨架（Vite + TypeScript），完成虛擬檔案系統、指令列解析與 UNIX 基本指令、終端機介面、資料夾樹（含探索迷霧）、標題畫面與三條路線的選單、UNIX 第 1 關。（AI：前端工程師）
+- 12/5：完成 Git 模擬引擎（add、commit、status、log、diff、branch、switch、checkout、merge 與衝突、stash、reset、revert、cherry-pick、rebase、reflog、bisect、.gitignore）、分支圖（珍珠節點、分支標籤、HEAD、合併線、等待中的提交）、資料夾樹的 Git 狀態標記，以及 Git 第 1 章四關。（AI：前端工程師）

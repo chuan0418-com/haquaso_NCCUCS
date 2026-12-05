@@ -33,6 +33,27 @@ export interface RebaseState {
   total: number;
 }
 
+/** cherry-pick 或 revert 遇到衝突、等待解決時的狀態 */
+export interface PickState {
+  kind: 'cherry-pick' | 'revert';
+  id: string;
+  message: string;
+  conflicts: string[];
+}
+
+export interface StashEntry {
+  base: string;
+  work: Tree;
+  message: string;
+}
+
+export interface BisectState {
+  bad: string | null;
+  good: string[];
+  orig: Head;
+  found: string | null;
+}
+
 export interface GitData {
   root: string;
   commits: Record<string, Commit>;
@@ -42,6 +63,10 @@ export interface GitData {
   index: Tree;
   merge: MergeState | null;
   rebase: RebaseState | null;
+  pick: PickState | null;
+  stash: StashEntry[];
+  reflog: Array<{ id: string; msg: string }>;
+  bisect: BisectState | null;
   seq: number;
 }
 
@@ -55,8 +80,22 @@ export function newRepo(root: string, branch = 'main'): GitData {
     index: {},
     merge: null,
     rebase: null,
+    pick: null,
+    stash: [],
+    reflog: [],
+    bisect: null,
     seq: 0,
   };
+}
+
+/** 目前等待解決的衝突檔案（合併、重定基底、cherry-pick、revert）。 */
+export function pendingConflicts(g: GitData): string[] {
+  return g.merge?.conflicts ?? g.rebase?.conflicts ?? g.pick?.conflicts ?? [];
+}
+
+export function logHead(g: GitData, msg: string): void {
+  const id = headId(g);
+  if (id) g.reflog.push({ id, msg });
 }
 
 function hash(str: string): string {
@@ -186,7 +225,7 @@ export interface StatusInfo {
 export function getStatus(fs: Vfs, g: GitData): StatusInfo {
   const head = treeOf(g, headId(g));
   const work = workTree(fs, g);
-  const conflicts = new Set(g.merge?.conflicts ?? g.rebase?.conflicts ?? []);
+  const conflicts = new Set(pendingConflicts(g));
   const info: StatusInfo = { staged: [], unstaged: [], untracked: [], conflicts: [...conflicts].sort() };
   const paths = [...new Set([...Object.keys(head), ...Object.keys(g.index), ...Object.keys(work)])].sort();
   for (const p of paths) {

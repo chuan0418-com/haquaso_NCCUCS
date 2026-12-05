@@ -7,7 +7,7 @@ import { LEVELS, STAGES, TRACKS, levelLabel, levelsOfStage, levelsOfTrack, nextL
 import { save } from '../game/storage';
 import { ICONS, grandmaSvg, noteSvg, pearlSvg } from './art';
 import { button, el, esc, rich } from './dom';
-import { FsTreeView } from './fstree';
+import { FsTreeView, gitBadges } from './fstree';
 import { GraphView } from './graph';
 import { Terminal } from './terminal';
 
@@ -185,7 +185,7 @@ export class App {
     const { world } = this.game;
     const branch = world.git ? (currentBranch(world.git) ?? (headId(world.git) ?? '').slice(0, 7)) : null;
     this.term.setPrompt({ path: displayPath(world.cwd), branch });
-    this.tree.render(this.game);
+    this.tree.render(this.game, gitBadges(world));
     this.graph.render(this.game);
     this.renderGoals();
   }

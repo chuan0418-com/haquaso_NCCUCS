@@ -1,5 +1,8 @@
 /** 資料夾樹：把虛擬檔案系統畫成樹狀圖，標出你所在的位置；沒探索過的地方蓋上迷霧。 */
-import { HOME } from '../engine/path';
+import { getStatus } from '../engine/git';
+import { isIgnored, parseIgnore } from '../engine/ignore';
+import { HOME, dirname, isInside, join } from '../engine/path';
+import type { World } from '../engine/types';
 import type { Entry } from '../engine/vfs';
 import type { Game } from '../game/game';
 import { ICONS, pearlSvg } from './art';
@@ -29,6 +32,33 @@ interface Row {
 
 export interface TreeBadges {
   [absPath: string]: { text: string; cls: string; title: string } | undefined;
+}
+
+/** Git 狀態標記：U 未追蹤、M 改過還沒 add、A／M（青色）已暫存、衝突、忽略；資料夾裡有變動就加一個點。 */
+export function gitBadges(world: World): TreeBadges {
+  const g = world.git;
+  if (!g) return {};
+  const st = getStatus(world.fs, g);
+  const rules = parseIgnore(world.fs.read(join(g.root, '.gitignore')) ?? '');
+  const out: TreeBadges = {};
+  const mark = (rel: string, badge: NonNullable<TreeBadges[string]>) => {
+    const abs = join(g.root, rel);
+    out[abs] = badge;
+    for (let d = dirname(abs); d !== g.root && isInside(d, g.root); d = dirname(d)) {
+      if (!out[d]) out[d] = { text: '', cls: 'b-dot', title: '裡面有還沒提交的變動' };
+    }
+  };
+  for (const s of st.staged) {
+    if (s.kind === 'new') mark(s.path, { text: 'A', cls: 'b-staged', title: '新檔案，已放進暫存區，等 git commit' });
+    else if (s.kind === 'modified') mark(s.path, { text: 'M', cls: 'b-staged', title: '修改已放進暫存區，等 git commit' });
+  }
+  for (const u of st.unstaged) if (u.kind === 'modified') mark(u.path, { text: 'M', cls: 'b-modified', title: '改過了，還沒 git add' });
+  for (const p of st.untracked) {
+    if (isIgnored(rules, p)) out[join(g.root, p)] = { text: '忽略', cls: 'b-ignored', title: '被 .gitignore 忽略，Git 不會追蹤它' };
+    else mark(p, { text: 'U', cls: 'b-untracked', title: '新檔案，Git 還沒開始追蹤（untracked）' });
+  }
+  for (const p of st.conflicts) mark(p, { text: '衝突', cls: 'b-conflict', title: '有衝突：打開檔案解決後再 git add' });
+  return out;
 }
 
 export class FsTreeView {
