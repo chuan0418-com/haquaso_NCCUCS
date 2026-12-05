@@ -5,11 +5,11 @@
 > **即時進度（12/05 16:50 起）**：每個角色在 [logs/](logs/README.md) 有自己的檔案，**邊做邊寫、寫完就推**，額度突然用完也看得到停在哪一步、半成品在哪個 `wip/<角色>` 分支。接手時先看本檔「目前狀態」，再看 `logs/` 各檔最上面一筆。
 
 ## 目前狀態（每次更新時一併改這段）
-- 更新時間：12/05 16:55（Claude 5 小時額度剩約 11%，全隊收尾中，21:29 重置）
+- 更新時間：12/05 17:24（agy 接手完成前端與後端暫停項目）
 - **接手先看**：`logs/` 各角色檔最上面一筆（停在哪一步、半成品分支 `wip/<角色>`）。
-- 已上 main：58 關全部可玩、行內終端機、拿掉 MP3 配樂改 Web Audio、`tldr`、24 勳章＋星露藥舖；**任務目標改成劇情式冒險筆記（`clue`）＋兩層提示**（330570e、5fc0f6d），畫面不再出現完整過關指令；UNIX 27 關劇情改寫＋88 條 clue（979039e）；後端 QA 測試已併入；ssh-keygen 假金鑰誤判已修（c181f54）。
-- 進行中（見 logs/）：敘事改寫 Bash／Git 劇情與 clue；後端 `src/engine/explain.ts` 錯誤分析＋新指令對照測試；前端錯誤分析卡片 UI → 沙盒練習模式 → 刪除不用的 `bgm_*.mp3`；測試工程師 58 關驗收。
-- 待做：`rm` 可隨意刪除關卡檔案的保護機制（見下方 0.5）。
+- 已上 main：58 關全部可玩、行內終端機（含手機 16px 與 Tab/↑/↓ 輔助鍵、P1 手機撐寬已修）、Web Audio 柔和 Lo-Fi 配樂（舊 `bgm_*.mp3` 已刪）、`tldr`、24 勳章＋星露藥舖、冒險筆記＋兩層提示（330570e、5fc0f6d）、UNIX 27 關劇情改寫＋88 條 clue（979039e）、**「為什麼錯？」錯誤分析（`explain.ts`＋`why.ts` 卡片）**、**三路線自由沙盒練習模式（`sandbox.ts`）**、後端 QA 測試已併入、假私鑰字樣已徹底清除。
+- 進行中（見 logs/）：敘事改寫 Bash／Git 劇情與 clue（`levels-bash.ts`、`levels-git.ts`）。
+- 待做：`rm` 可隨意刪除關卡檔案的保護機制（0.5）、`ls /root` 權限與過關判斷放寬（0.6）、後端 QA 36 項 skip 修復、58 關最終驗收與重新打包 zip。
 - 上傳測試包：`Shared\haquaso-qa\builds\ShellQuest_c181f54_20261205_1637.zip`（金鑰掃描 0 命中，**未逐關驗收、不含冒險筆記改版**）。最終版要等驗收後重打。
 - Higgsfield Plus 尚餘 **439.0 點**。本機預覽：`npx vite --port 5180` → http://127.0.0.1:5180/
 
@@ -68,6 +68,7 @@
 直接推 `main`、不要 force push；推之前 `git pull --rebase`；每一版都要能 build；每加一個指令就加測試。
 
 ## 工作紀錄（新的在上面）
+- **12/05 17:24｜Antigravity AI 助手（agy）**：接手完成前端與後端暫停的 3 項任務（避開敘事進行中的 `levels-bash.ts`/`levels-git.ts`）——① 修正手機 P1 版面撐寬（`.app` 加 `grid-template-columns: minmax(0, 1fr)`）、手機端終端機 16px 字級防 iOS 放大與行動端 `Tab`/`↑`/`↓`/`^C` 輔助鍵、刪除未使用的 3 首 `public/assets/audio/bgm_*.mp3`（省 1.35 MB）、清除 `extra-commands.ts` 壓縮後殘留的 `PRIVATE KEY` 字樣；② 實作錯誤分析引擎 `src/engine/explain.ts`、`tests/explain.test.ts`（7 項）、防暴雷卡片 `src/ui/why.ts` 並接入 `src/ui/app.ts`（`terminal.ts` 點擊略過 `details/summary`）；③ 實作三路線自由沙盒練習模式 `src/game/sandbox.ts`、`tests/sandbox.test.ts`（4 項），首頁與頂欄可進入、無目標／不算星／不給幣／不解勳章、純閱讀咒語手冊與一鍵重置世界。驗證：vitest 16 檔 820 passed / 36 skipped、`tsc --noEmit`、`npm run build` 全過，`dist` 零金鑰關鍵字殘留。
 - **12/05 16:55｜後端工程師（QA 測試）**：新增新指令引擎對照測試 `tests/qa-text-tools.test.ts`（find／xargs／sed／awk／jq／curl 離線，含不連網檢查）、`tests/qa-system.test.ts`（tar／gzip／ln -s／chown／sudo／alias／PATH／heredoc）、`tests/qa-git-advanced.test.ts`（reflog `HEAD@{N}`、`git show --stat`、bisect）。和真實 Bash／Git 不同的 34 項以 `it.skip` 標記（QA-U12～U41、QA-B11～B13、QA-G06～G07），每項註解寫了重現與預期。驗證（rebase 到最新 main 後）：vitest 14 檔 809 passed／36 skipped、`tsc --noEmit`、`npm run build` 全過，OpenCC 0 簡體字。下一步：把 bug 清單傳前端（尚未傳）、做 `src/engine/explain.ts`。
 - **12/05 16:58｜前端工程師**：依 Sean 需求拿掉照抄式「任務目標」——① 任務面板改成「冒險筆記」：只顯示 `Objective.clue`（沒有就「？？？」），達成自動打勾＋動畫＋音效，未達成的可自己勾選當筆記（不影響過關）；狀態型（`live`）目標等前面都完成才顯示打勾；② 終端機與 toast 改用 clue（沒有就「王國起了變化……（2/4）」），畫面不再出現含指令的 `objective.text`；③ 提示兩層：第 1 層＝線索＋「翻翻 `tldr <指令名>`」不扣星，第 2 層＝原本 hints、看過少 1 星（最低 1 星），規則寫在過關畫面，澄澈思路藥水改抵一次完整提示；④ 手機頁籤「任務」改名「劇情」，手機版章節標題疊在場景圖上；⑤ 新增 `tests/clues.test.ts`（clue 不得含反引號、`--`、`/`、Shell 符號、檔名或該關指令名，方向提示不得含完整解答；敘事設計師剛推的 UNIX 88 條 clue 全數通過）。驗證：tsc、vitest 757 通過／2 略過、build、Playwright 1440／390／320 共 44 項全過。已知：`git-2-4` 第 2 個目標開場就成立（初始檔案含「23:00」字樣），待敘事設計師推完 Git clue 後再修 check。
 - **12/05 16:55｜遊戲敘事與音訊設計師**：UNIX 路線 27 關改成「看劇情就能自己推理」——改寫 `src/game/levels-unix.ts`、`levels-unix-adv.ts` 的 `story`（說清楚要去哪、找什麼、做到什麼；新咒語只介紹名稱、真實指令與格式，不寫照抄就過的完整指令，地點與既有檔名交給玩家用 `ls`／`cat`／`tldr` 探索），並為 88 個目標補上劇情式子任務 `clue`（8～20 字、不含指令／路徑／檔名，順序對應 `check`）。只改 `story`／`clue`。驗證（rebase 到含後端 QA 測試的 main 後重跑）：vitest 634 passed／2 skipped、`tsc --noEmit`、`npm run build` 全過，零簡體字、零 Terminus 禁詞、無 `less`。

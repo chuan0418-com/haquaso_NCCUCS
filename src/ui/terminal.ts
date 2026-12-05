@@ -64,10 +64,33 @@ export class Terminal {
     });
     this.live.append(this.prompt, this.input, this.cancelBtn);
     this.output.append(this.log, this.live);
-    this.root.append(bar, this.output);
+
+    // 行動端輔助鍵（僅在 <=720px 透過 CSS 顯示；提供實體鍵盤才有的 Tab 補完與歷史上下鍵，絕不預填解答）
+    const mobileKeys = el('div', 'term-mobile-keys');
+    mobileKeys.setAttribute('aria-label', '終端機輔助鍵');
+    const mkBtn = (label: string, title: string, fn: () => void) => {
+      const b = el('button', 'term-key-btn', label);
+      b.type = 'button';
+      b.title = title;
+      b.addEventListener('pointerdown', (e) => e.preventDefault());
+      b.addEventListener('click', () => {
+        fn();
+        this.focus();
+      });
+      return b;
+    };
+    mobileKeys.append(
+      mkBtn('Tab 補完', '自動補完指令或檔名', () => this.triggerTab()),
+      mkBtn('↑', '上一筆歷史指令', () => this.historyPrev()),
+      mkBtn('↓', '下一筆歷史指令', () => this.historyNext()),
+      mkBtn('^C', '取消目前輸入', () => this.cancel()),
+    );
+    this.root.append(bar, this.output, mobileKeys);
 
     this.input.addEventListener('keydown', (e) => this.onKey(e));
-    this.output.addEventListener('mouseup', () => {
+    this.output.addEventListener('mouseup', (e) => {
+      const target = e.target as HTMLElement | null;
+      if (target?.closest('details, summary, button, a, input')) return;
       if (!window.getSelection()?.toString()) this.focus();
     });
   }
@@ -92,27 +115,14 @@ export class Terminal {
     } else if (e.key === 'ArrowUp') {
       if (!this.hist.length) return;
       e.preventDefault();
-      if (this.histIdx === -1) {
-        this.draft = this.input.value;
-        this.histIdx = this.hist.length - 1;
-      } else this.histIdx = Math.max(0, this.histIdx - 1);
-      this.setValue(this.hist[this.histIdx]);
+      this.historyPrev();
     } else if (e.key === 'ArrowDown') {
       if (this.histIdx === -1) return;
       e.preventDefault();
-      this.histIdx++;
-      if (this.histIdx >= this.hist.length) {
-        this.histIdx = -1;
-        this.setValue(this.draft);
-      } else this.setValue(this.hist[this.histIdx]);
+      this.historyNext();
     } else if (e.key === 'Tab') {
       e.preventDefault();
-      const res = this.onTab(this.input.value);
-      if (res.options.length > 1) {
-        this.echo(this.input.value);
-        this.print([{ text: res.options.join('  '), kind: 'dim' }]);
-      }
-      this.setValue(res.value);
+      this.triggerTab();
     } else if (e.key === 'l' && e.ctrlKey) {
       e.preventDefault();
       this.clear();
@@ -120,6 +130,33 @@ export class Terminal {
       e.preventDefault();
       this.cancel();
     }
+  }
+
+  private historyPrev(): void {
+    if (!this.hist.length) return;
+    if (this.histIdx === -1) {
+      this.draft = this.input.value;
+      this.histIdx = this.hist.length - 1;
+    } else this.histIdx = Math.max(0, this.histIdx - 1);
+    this.setValue(this.hist[this.histIdx]);
+  }
+
+  private historyNext(): void {
+    if (this.histIdx === -1) return;
+    this.histIdx++;
+    if (this.histIdx >= this.hist.length) {
+      this.histIdx = -1;
+      this.setValue(this.draft);
+    } else this.setValue(this.hist[this.histIdx]);
+  }
+
+  private triggerTab(): void {
+    const res = this.onTab(this.input.value);
+    if (res.options.length > 1) {
+      this.echo(this.input.value);
+      this.print([{ text: res.options.join('  '), kind: 'dim' }]);
+    }
+    this.setValue(res.value);
   }
 
   /** 放棄目前這一行（和還沒打完的多行指令） */

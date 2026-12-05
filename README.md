@@ -58,7 +58,7 @@ npm run build    # 型別檢查並輸出到 dist/
 | OpenBot Agent「專案管理員」 | 整理隊伍的決定、拆分工作、安排時程與驗收 |
 | Antigravity（Gemini） | 實作中後段與專家離線指令引擎（`extra-commands.ts`、Heredoc、背景工作、符號連結／權限、YAML 校驗與 SSH 模擬）、補齊三路線剩餘 34 關至全 15 章 58 關與單元測試 |
 | Higgsfield Plus（`gpt_image_2_6`），由 OpenBot Agent「遊戲美術總監」操作 | 生成 16-bit 像素復古 RPG 風格原創美術（主視覺、三路線卡片、過關橫幅、小火精「游標」4 表情與王國 NPC 立繪） |
-| Higgsfield Plus（`ElevenLabs Music v2.5` 與 `Mirelo Text to Audio`），由 OpenBot Agent「遊戲敘事與音訊設計師」操作並以本機 FFmpeg 處理 | 撰寫奇幻王國劇本，生成 3 首無縫循環 16-bit 配樂與 10 項互動音效（純本機離線 MP3） |
+| Higgsfield Plus（`Mirelo Text to Audio`），由 OpenBot Agent「遊戲敘事與音訊設計師」操作並以本機 FFmpeg 處理 | 撰寫奇幻王國劇本，生成 10 項互動音效（純本機離線 MP3）；背景配樂則改採純前端 Web Audio API 柔和 Lo-Fi 合成 |
 
 ### 開發紀錄
 
@@ -68,4 +68,5 @@ npm run build    # 型別檢查並輸出到 dist/
 - 12/5：全站換裝奇幻王國 Shellandia，接入 67 件 16-bit 美術與 13 檔離線配樂音效，完成全域 `tldr`、24 枚勳章殿堂與星露藥舖兌換，以及三路線第 1～2 章 24 關。（AI：前端工程師／遊戲美術總監／遊戲敘事與音訊設計師）
 - 12/5：完成中後段與專家離線指令引擎（`extra-commands.ts`、VFS 符號連結／擁有者、Bash Heredoc／背景 `&`／`alias`／`$PATH`、Git `HEAD@{N}` 與 `show --stat`）並補齊三路線全 15 章 58 關（UNIX 27 關、Bash 15 關、Git 16 關）與單元測試。（AI：Antigravity / Gemini）
 - 12/5：將終端機改為真實行內輸入（直接接在 `$` 旁、移除底部輸入框與預填指令按鈕），並將背景配樂更換為純離線 Web Audio API 柔和 Lo-Fi 環境配樂。（AI：Antigravity / Gemini）
+- 12/5：接手完成手機 P1 版面撐寬修復與行動端輔助鍵、清除未使用 `bgm_*.mp3` 與假金鑰殘留字樣、實作「為什麼錯？」錯誤分析（`explain.ts`＋`why.ts`）與三路線自由沙盒練習模式（`sandbox.ts`）。（AI：Antigravity / Gemini）
 - 12/5：任務目標改成劇情式「冒險筆記」線索（畫面不再出現完整過關指令，可自己勾選當筆記），提示改成兩層（方向提示不扣星、完整提示少 1 星），並新增線索不洩題的自動檢查。（AI：前端工程師）

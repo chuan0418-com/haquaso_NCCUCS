@@ -5,8 +5,9 @@ import { displayPath } from '../engine/path';
 import { Game, type TurnResult } from '../game/game';
 import { LEVELS, STAGES, TRACKS, levelLabel, levelsOfStage, levelsOfTrack, nextLevel, stageOf, trackOf, type Level, type Speaker, type TrackId } from '../game/levels';
 import { load, save } from '../game/storage';
-import { spellName } from '../engine/docs';
+import { COMMAND_DOCS, spellName } from '../engine/docs';
 import { BADGES, RewardStore, SHOP_ITEMS, type BadgeDef, type ShopItem } from '../game/badges';
+import { SANDBOX_PRESETS } from '../game/sandbox';
 import { APOTHECARY_SCENE, HERO_BANNER, ICONS, SCENE_ART, STARDUST_COIN, TRACK_ART, VICTORY_BANNER, characterImg, cursorImg, noteSvg, pearlSvg, setActiveFlame } from './art';
 import { AudioManager } from './audio';
 import { button, el, esc, rich } from './dom';
@@ -14,6 +15,7 @@ import { FsTreeView, gitBadges } from './fstree';
 import { GraphView } from './graph';
 import { Terminal } from './terminal';
 import { VarsView } from './vars';
+import { buildWhyCardHtml } from './why';
 
 type Tab = 'mission' | 'tree' | 'graph';
 
@@ -59,6 +61,8 @@ export class App {
   private lastShown: boolean[] = [];
   /** 玩家自己勾選的冒險筆記（只影響畫面，過關仍只看 check） */
   private clueNotes = new Set<number>();
+  /** 進入自由沙盒前的正式關卡，離開沙盒時可直接返回 */
+  private savedCampaignLevel: Level | null = null;
 
   constructor(private readonly root: HTMLElement) {
     this.game = new Game();
@@ -91,17 +95,24 @@ export class App {
   // ───────────── 版面 ─────────────
 
   private buildHeader(): void {
+    const sandbox = this.game.sandbox;
     const level = this.game.level;
-    const stage = stageOf(level);
-    const track = trackOf(level);
+    const track = sandbox ? TRACKS.find((t) => t.id === sandbox)! : trackOf(level);
     this.header.innerHTML = '';
     const brand = button('brand', `${pearlSvg(30)}<span class="brand-text"><b>Shell Quest</b><small>指令冒險</small></span>`, () => this.showTitle(), '回到標題畫面');
-    const pill = button(
-      'level-pill',
-      `${ICONS.map}<span class="pill-text"><small>${esc(track.name)}・${esc(stage.title)}</small><b>${esc(levelLabel(level))} ${esc(level.title)}</b></span>${ICONS.chevron}`,
-      () => this.showLevelSelect(track.id),
-      '開啟關卡選單',
-    );
+    const pill = sandbox
+      ? button(
+          'level-pill',
+          `${ICONS.map}<span class="pill-text"><small>自由沙盒練習</small><b>${esc(SANDBOX_PRESETS[sandbox].title)}</b></span>${ICONS.chevron}`,
+          () => this.showSandboxPicker(),
+          '切換沙盒路線',
+        )
+      : button(
+          'level-pill',
+          `${ICONS.map}<span class="pill-text"><small>${esc(track.name)}・${esc(stageOf(level).title)}</small><b>${esc(levelLabel(level))} ${esc(level.title)}</b></span>${ICONS.chevron}`,
+          () => this.showLevelSelect(track.id),
+          '開啟關卡選單',
+        );
     pill.dataset.track = track.id;
     const right = el('div', 'top-right');
     const coinBtn = button(
@@ -172,10 +183,12 @@ export class App {
   // ───────────── 關卡 ─────────────
 
   private enterLevel(level: Level, fresh: boolean): void {
-    const restarted = fresh || this.game.level.id !== level.id;
+    const restarted = fresh || this.game.sandbox !== null || this.game.level.id !== level.id;
     if (restarted) this.game.start(level);
+    this.savedCampaignLevel = level;
     this.loadClueNotes(restarted);
     save('lastLevel', level.id);
+    delete this.shell.dataset.sandbox;
     this.shell.dataset.track = trackOf(level).id;
     const hasVars = trackOf(level).id === 'bash' || !!level.vars;
     this.shell.dataset.vars = hasVars ? 'on' : 'off';
@@ -198,6 +211,103 @@ export class App {
     this.audio.setBgm(track.id);
     this.refresh();
     this.setTab('mission');
+  }
+
+  /** 進入自由沙盒練習模式：無目標、不算星、不給幣、不解勳章，側欄提供純閱讀咒語手冊與重置世界。 */
+  private enterSandbox(track: TrackId): void {
+    if (!this.game.sandbox) this.savedCampaignLevel = this.game.level;
+    this.game.startSandbox(track);
+    this.closeOverlay();
+    this.shell.dataset.sandbox = 'on';
+    this.shell.dataset.track = track;
+    const hasVars = track === 'bash';
+    this.shell.dataset.vars = hasVars ? 'on' : 'off';
+    const treeTab = this.tabs.querySelector<HTMLButtonElement>('.tab[data-tab="tree"]');
+    if (treeTab) treeTab.textContent = hasVars ? '資料夾／變數' : '資料夾';
+    this.vars.reset();
+    this.buildHeader();
+    this.renderSandboxPanel(track);
+    this.term.clear();
+    this.term.setContinuation(false);
+    const preset = SANDBOX_PRESETS[track];
+    this.term.printHtml(
+      'banner',
+      `<div class="banner-chapter">自由沙盒練習模式<span class="rank" data-rank="沙盒">自由探索</span></div><div class="banner-title">${esc(preset.title)}</div><div class="banner-tip">隨意嘗試任何指令——本模式不算星、不給星塵幣、不解鎖勳章；弄亂可隨時按左側「重置沙盒世界」。</div>`,
+    );
+    this.audio.setBgm(track);
+    this.refresh();
+    this.setTab('mission');
+    this.term.focus();
+  }
+
+  private renderSandboxPanel(track: TrackId): void {
+    const preset = SANDBOX_PRESETS[track];
+    this.mission.innerHTML = '';
+    this.hintBtn = null;
+    const sceneSrc = SCENE_ART[preset.scene];
+    const head = el(
+      'div',
+      'mission-head',
+      `${sceneSrc ? `<div class="mission-scene"><img class="pixel-art" src="${sceneSrc}" alt="" aria-hidden="true" decoding="async" /></div>` : ''}<div class="chapter-tag">自由沙盒練習<span class="rank" data-rank="沙盒">無目標</span></div><h1 class="level-title">${esc(preset.title)}</h1>`,
+    );
+    const note = el('p', 'sb-intro', `${rich(preset.intro)}<br><small>本模式不算星、不給星塵幣、不解鎖勳章，也不會影響你的冒險進度。</small>`);
+    const switcher = el('div', 'sb-tracks');
+    for (const t of TRACKS) {
+      const b = button(`btn sm ${t.id === track ? 'primary' : 'ghost'}`, esc(t.name), () => {
+        this.audio.play('page_turn');
+        this.enterSandbox(t.id);
+      });
+      switcher.append(b);
+    }
+    const actions = el('div', 'mission-actions');
+    actions.append(
+      button('btn ghost', `${ICONS.restart}<span>重置沙盒世界</span>`, () => {
+        this.audio.play('page_turn');
+        this.enterSandbox(track);
+        this.toast('沙盒世界已重置');
+      }),
+      button('btn', `${ICONS.map}<span>回到冒險</span>`, () => {
+        this.audio.play('page_turn');
+        this.enterLevel(this.savedCampaignLevel ?? LEVELS[0], false);
+        this.term.focus();
+      }),
+    );
+
+    // 咒語說明側欄（純閱讀，顯示 tldr 與範例，絕不自動填入終端機）
+    const docsSec = el('section', 'sb-docs');
+    docsSec.innerHTML = '<div class="notes-head"><h2>咒語速查手冊</h2><span class="notes-count">純閱讀・請親手輸入</span></div>';
+    const list = el('div', 'sb-doc-list');
+    const docs = COMMAND_DOCS.filter((d) => d.group === track || (track === 'bash' && d.group === 'unix') || d.group === 'game');
+    for (const d of docs) {
+      const det = el('details', 'sb-doc');
+      const label = d.spell ? `<code>${esc(d.name)}</code> <span class="sb-spell">｜${esc(d.spell)}</span>` : `<code>${esc(d.name)}</code>`;
+      const exHtml = (d.tldr?.length ? d.tldr : d.example ? [{ desc: d.usage, cmd: d.example }] : [])
+        .map((e) => `<div class="sb-ex"><small>${esc(e.desc)}</small><code>${esc(e.cmd)}</code></div>`)
+        .join('');
+      det.innerHTML = `<summary>${label}</summary><div class="sb-doc-body"><p>${esc(d.desc)}</p>${exHtml}</div>`;
+      list.append(det);
+    }
+    docsSec.append(list);
+    this.mission.append(head, note, switcher, actions, docsSec);
+  }
+
+  private showSandboxPicker(): void {
+    const box = el('div', 'modal sb-picker');
+    const head = el('div', 'modal-head', '<h2>自由沙盒練習</h2>');
+    head.append(button('icon-btn', ICONS.close, () => this.closeOverlay(true), '關閉'));
+    const desc = el('p', 'sb-picker-desc', '選一條路線的練習場，無任務目標、不算星、不給幣、不解勳章，隨時可一鍵重置世界：');
+    const grid = el('div', 'sb-picker-grid');
+    for (const t of TRACKS) {
+      const p = SANDBOX_PRESETS[t.id];
+      grid.append(
+        button('sb-pick-card', `<b>${esc(p.title)}</b><span>${esc(p.subtitle)}</span>`, () => {
+          this.audio.play('page_turn');
+          this.enterSandbox(t.id);
+        }),
+      );
+    }
+    box.append(head, desc, grid);
+    this.openOverlay(box, 'sheet', '選擇自由沙盒路線');
   }
 
   private renderMission(): void {
@@ -357,18 +467,41 @@ export class App {
     if (res.incomplete) return;
     if (res.effects.clear) this.term.clear();
     this.term.print(res.lines);
-    if (res.effects.hint) this.showHint();
+    if (res.effects.hint) {
+      if (this.game.sandbox) this.term.print([{ text: '（自由沙盒沒有關卡目標，想查指令範例可輸入 tldr <指令> 或看左側手冊）', kind: 'dim' }]);
+      else this.showHint();
+    }
     if (res.effects.tldr) {
       this.audio.play('cursor_chirp');
-      const r = this.rewards.onTldrUsed();
-      if (r.newBadges.length) {
-        this.announceBadges(r.newBadges);
-        this.buildHeader();
+      if (!this.game.sandbox) {
+        const r = this.rewards.onTldrUsed();
+        if (r.newBadges.length) {
+          this.announceBadges(r.newBadges);
+          this.buildHeader();
+        }
       }
     }
     if (res.effects.edit) this.openEditor(res.effects.edit);
-    if (!res.ok) this.audio.play('syntax_error');
-    else if (res.events.some((e) => e.type === 'git' && e.ok && (e.sub === 'commit' || e.sub === 'merge'))) this.audio.play('git_commit');
+    if (!res.ok) {
+      this.audio.play('syntax_error');
+      const stderr = res.lines
+        .filter((l) => l.kind === 'err' || l.kind === 'warn')
+        .map((l) => l.text)
+        .join('\n');
+      const knownPaths = this.game.world.fs.children(this.game.world.cwd).map((e) => e.name);
+      const card = buildWhyCardHtml(
+        {
+          input: cmd,
+          stderr,
+          exitCode: this.game.world.sh?.status ?? 1,
+          cwd: this.game.world.cwd,
+          levelId: this.game.sandbox ? undefined : this.game.level.id,
+          knownPaths,
+        },
+        this.game.sandbox ? undefined : this.game.level,
+      );
+      if (card) this.term.printHtml('why-line', card);
+    } else if (res.events.some((e) => e.type === 'git' && e.ok && (e.sub === 'commit' || e.sub === 'merge'))) this.audio.play('git_commit');
     else if (!res.newlyDone.length && res.events.some((e) => (e.type === 'ls' && e.all) || e.type === 'cd')) this.audio.play('fog_clear');
     this.afterTurn(res);
   }
@@ -508,10 +641,11 @@ export class App {
     }
     card.append(cards);
     const actions = el('div', 'title-actions');
-    const resume = this.game.level;
+    const resume = this.savedCampaignLevel ?? this.game.level;
     const cont = button('btn primary', `繼續上次：${esc(trackOf(resume).name)} ${esc(levelLabel(resume))} ${esc(resume.title)}`, () => {
       this.audio.play('page_turn');
-      this.audio.setBgm(trackOf(resume).id);
+      if (this.game.sandbox) this.enterLevel(resume, false);
+      else this.audio.setBgm(trackOf(resume).id);
       this.closeOverlay();
       this.term.focus();
     });
@@ -521,6 +655,10 @@ export class App {
       button('btn', `${ICONS.map}<span>關卡選單</span>`, () => {
         this.audio.play('page_turn');
         this.showLevelSelect(trackOf(resume).id);
+      }),
+      button('btn', `<span>自由沙盒練習</span>`, () => {
+        this.audio.play('page_turn');
+        this.showSandboxPicker();
       }),
       button(
         'btn',

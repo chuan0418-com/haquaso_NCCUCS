@@ -5,6 +5,7 @@ import type { GameEvent, World, WorldJSON } from '../engine/types';
 import { Vfs } from '../engine/vfs';
 import { directionHint } from './hints';
 import { LEVELS, STAGES, TRACKS, levelById, levelsOfStage, levelsOfTrack, type Level, type TrackId } from './levels';
+import { sandboxLevelFor } from './sandbox';
 import { load, save } from './storage';
 
 export interface LevelResult {
@@ -55,6 +56,8 @@ export class Game {
   lastHintLayer: 0 | 1 | 2 = 0;
   bonusPar = 0;
   completed = false;
+  /** 自由沙盒模式（非 null 時無目標、不算星、不給幣、不覆寫冒險進度） */
+  sandbox: TrackId | null = null;
   revealDirs = new Set<string>();
   revealHidden = new Set<string>();
   known = new Set<string>();
@@ -70,6 +73,7 @@ export class Game {
   }
 
   start(level: Level): void {
+    this.sandbox = null;
     this.level = level;
     this.world = level.setup();
     this.events = [];
@@ -93,6 +97,29 @@ export class Game {
       this.known.add(d);
     }
     this.persist();
+  }
+
+  /** 啟動指定路線的自由沙盒練習（不覆寫原本的正式關卡存檔）。 */
+  startSandbox(track: TrackId): void {
+    const lv = sandboxLevelFor(track);
+    this.sandbox = track;
+    this.level = lv;
+    this.world = lv.setup();
+    this.events = [];
+    this.history = [];
+    this.done = [];
+    this.hintIndex = 0;
+    this.commandCount = 0;
+    this.usedHint = false;
+    this.freeHints = 0;
+    this.hintDirFor = -1;
+    this.lastHintLayer = 0;
+    this.bonusPar = 0;
+    this.completed = false;
+    this.pending = [];
+    this.revealDirs = new Set(['*']);
+    this.revealHidden = new Set();
+    this.known = new Set([this.world.cwd]);
   }
 
   private restore(s: Snapshot): void {
@@ -128,6 +155,7 @@ export class Game {
   }
 
   persist(): void {
+    if (this.sandbox) return;
     const snap: Snapshot = {
       levelId: this.level.id,
       world: {
@@ -214,6 +242,7 @@ export class Game {
   }
 
   allDone(): boolean {
+    if (this.sandbox || !this.level.objectives.length) return false;
     return this.done.every(Boolean);
   }
 

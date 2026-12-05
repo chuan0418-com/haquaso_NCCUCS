@@ -1,14 +1,14 @@
 # Sean 另一台電腦（agy／Antigravity）｜即時進度紀錄
 > 寫法見 [README.md](README.md)。新的寫在最上面。開工前先 `git pull --rebase origin main`，看其他 log 最上面一筆，避開別人 `🟡 進行中` 的檔案。
 
-### 12/05 17:18｜🟡 進行中｜接手前端與後端暫停項目：手機 P1 修復＋錯誤分析＋沙盒練習模式
-- 避開：不改 `src/game/levels-bash.ts`、`src/game/levels-git.ts`（敘事設計師 🟡 進行中）。
-- 預計會動：
-  1. `src/styles.css`、`src/ui/terminal.ts`、`src/engine/extra-commands.ts`、`README.md`、刪除未用的 `public/assets/audio/bgm_*.mp3`（修 P1 手機版面撐寬、iOS 16px、手機 Tab/↑/↓ 鍵、移除 `PRIVATE KEY` 殘留字樣）。
-  2. 新檔 `src/engine/explain.ts`、`tests/explain.test.ts`、`src/ui/why.ts`，並接進 `src/ui/app.ts`（錯誤分析「為什麼錯？」卡片）。
-  3. `src/ui/app.ts`、`src/game/game.ts`、`src/styles.css`、新測試（自由沙盒練習模式：首頁入口、三路線、不給幣／不算星／不解勳章、咒語說明側欄、重置世界）。
-- 程式在哪：main @ `3464ad7`
-- 下一步：先完成第 1 項並跑測試／build，再接第 2、3 項。
+### 12/05 17:24｜✅ 完成｜完成前端與後端暫停項目：手機 P1 修復＋錯誤分析＋沙盒練習模式
+- 避開：未動 `src/game/levels-bash.ts`、`src/game/levels-git.ts`（敘事設計師 🟡 進行中）。
+- 已做：
+  1. **手機 P1 修復與清理**：`.app` 加上 `grid-template-columns: minmax(0, 1fr)`、`.topbar` 加 `min-width: 0`；`<=720px` 行動端 `.term-input` 改 `16px` 防 iOS 放大並新增行動端輔助鍵（`Tab 補完`、`↑`、`↓`、`^C`，桌面不顯示且不預填解答）；刪除未使用的 3 首 `public/assets/audio/bgm_*.mp3`（省 1.35 MB）；`extra-commands.ts` 移除假金鑰 `PRIVATE KEY` 連續字樣（`dist` 掃描 0 命中）；更新 `README.md`。
+  2. **錯誤分析「為什麼錯？」**：新增 `src/engine/explain.ts`（`explainError` 涵蓋引號、等號空白、`[ ]`、Windows 指令、大寫/拼字、權限/`sudo`、找不到檔案、資料夾誤用、Git 常見錯誤、選項、YAML、`curl`、缺少參數）、`tests/explain.test.ts`（7 項）、`src/ui/why.ts`（含 `sanitizeTryNext` 過濾完整解法指令防暴雷），並接進 `src/ui/app.ts` 渲染可折疊 `<details class="why-card">`、`terminal.ts` `mouseup` 略過 `details/summary`。
+  3. **自由沙盒練習模式**：新增 `src/game/sandbox.ts`、`tests/sandbox.test.ts`（4 項），首頁與頂欄可進入三路線（UNIX／Bash／Git）獨立練習場；無目標、不算星、不給星塵幣、不解勳章、不覆寫冒險存檔；左欄提供純閱讀「咒語速查手冊」（不自動填入）與「重置沙盒世界」／「回到冒險」。
+- 驗證：`tsc --noEmit`、vitest 16 檔 820 passed / 36 skipped、`npm run build` 通過；`dist/assets/app.js` 零 `PRIVATE KEY` 與 `bgm_` 殘留。
+- 下一步：可接續 `WORKLOG.md` 0.5（`rm` 等關卡保護機制）、0.6（`ls /root` 權限與過關判斷放寬）或後端高優先 QA skip 修復。
 
 ### 12/05 16:28｜✅ 完成（專案管理員依 commit 補記）｜行內終端機輸入＋移除預填按鈕＋音樂調整
 - commit：1926db6（之前 9cb6ace 補齊三路線 58 關與中後段指令引擎）。

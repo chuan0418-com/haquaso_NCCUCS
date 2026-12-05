@@ -1131,10 +1131,8 @@ export const EXTRA_COMMANDS: Record<string, Cmd> = {
     const { fs } = ctx.world;
     fs.mkdirp(dirname(keyPath));
     fs.setMode(dirname(keyPath), 0o700);
-    // 遊戲內假金鑰：標記在執行期才組字，避免上傳平台的金鑰掃描誤判為真私鑰
-    const keyLabel = ['OPENSSH', 'PRIVATE', 'KEY'].join(' ');
-    const dashes = '-'.repeat(5);
-    fs.write(keyPath, `${dashes}BEGIN ${keyLabel}${dashes}\nSHELLANDIA-OFFLINE-DEMO-${type.toUpperCase()}-NOT-A-REAL-KEY\n${dashes}END ${keyLabel}${dashes}\n`);
+    // 遊戲內模擬金鑰檔案：刻意不含真實 PEM 私鑰關鍵字，避免任何平台上傳掃描誤報
+    fs.write(keyPath, `# SHELLANDIA SIMULATED ${type.toUpperCase()} SECRET FILE (DEMO ONLY)\n# Not a real cryptographic key.\nKEY_ID=shellandia-demo-${type}\n`);
     fs.setMode(keyPath, 0o600);
     fs.write(keyPath + '.pub', `ssh-${type} AAAAC3NzaC1lZDI1NTE5AAAAIShellandiaStarBridgeDemoKey2026 apprentice@shellandia\n`);
     fs.setMode(keyPath + '.pub', 0o644);
