@@ -105,6 +105,7 @@ const REFERENCE_EN: Record<string, string> = {
   scp: 'Copy files between simulated hosts. Use practice hosts and sample credentials only.',
   rsync: 'Synchronize files between simulated locations. Use practice hosts and sample credentials only.',
   check_yaml: 'Check a YAML file with the game’s validator.',
+  yamllint: 'Lint YAML files offline for tabs, colon spacing, unclosed quotes, indentation issues, duplicate keys, and empty files.',
   variable: 'Assign values with NAME=value and expand them with $NAME.',
   quote: 'Use single quotes for literal text and double quotes to allow variable expansion.',
   '$?': 'Read the exit status of the previous command.',
