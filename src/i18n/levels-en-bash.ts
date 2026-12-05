@@ -6,9 +6,9 @@ export const BASH_LEVELS_EN: Record<string, LevelEn> = {
     title: 'The First Rune Box',
     story: [
       "Welcome to Star Academy! I am Archmage Elin. Retyping the exact same spell ingredients every time you open a gate—doesn't your hand ache?",
-      'That is where a **variable (Rune Box)** shines! Type `POTION=星露水`, and the rune tablet conjures a magic box labeled `POTION` with "星露水" (starlight dew) tucked inside.',
+      'That is where a **variable (Rune Box)** shines! Type `POTION=Stardew`, and the rune tablet conjures a magic box labeled `POTION` with "Stardew" tucked inside.',
       'Whenever you want to use it, place the mana sigil `$` before the label—like `$POTION`. Remember: **never put spaces around the equals sign**, or the tablet will mistake it for another spell!',
-      "Your first assignment: craft two Rune Boxes—store your apprentice title in `HERO` and today's spell `火球術` (Fireball) in `SPELL`, then summon both boxes aloud in a single sentence with an echo spell!",
+      "Your first assignment: craft two Rune Boxes—store your apprentice title in `HERO` and today's spell `Fireball` in `SPELL`, then summon both boxes aloud in a single sentence with an echo spell!",
     ],
     clues: [
       'Store your apprentice title in a Rune Box',
@@ -21,10 +21,10 @@ export const BASH_LEVELS_EN: Record<string, LevelEn> = {
   'bash-1-2': {
     title: 'Frozen Quotes and Living Quotes',
     story: [
-      'Just now a novice tried packing `星露草 3 束` (3 bundles of stardew) into a Rune Box without quotes—the tablet mistook `3` for an unknown incantation and froze solid!',
+      'Just now a novice tried packing `Stardew 3 bundles` into a Rune Box without quotes—the tablet mistook `3` for an unknown incantation and froze solid!',
       "Whenever text contains spaces, wrap it in quotes to bind it together! Just beware—**single quotes `'...'`** and **double quotes `\"...\"`** have completely different temperaments.",
       'Single quotes are **Frozen Quotes**: any `$` inside freezes solid and prints literally. Double quotes are **Living Quotes**: any `$rune` inside still expands into its value!',
-      'The apothecary is putting `月光藥水` (Moonlight Potion) on sale at `50` stardust coins a bottle: store the item name in `ITEM` and the price in `PRICE`. Then craft two labels—a customer sign `shop_sign.txt` showing the real name and price, and a novice study note `note.txt` showing `$PRICE` literally untouched. Inspect both afterward to compare!',
+      'The apothecary is putting `Moonlight Potion` on sale at `50` stardust coins a bottle: store the item name in `ITEM` and the price in `PRICE`. Then craft two labels—a customer sign `shop_sign.txt` showing the real name and price, and a novice study note `note.txt` showing `$PRICE` literally untouched. Inspect both afterward to compare!',
     ],
     clues: [
       'Store the potion name and price in Rune Boxes',
@@ -41,7 +41,7 @@ export const BASH_LEVELS_EN: Record<string, LevelEn> = {
       "The academy's auto-brewer blew up yesterday—the first step failed to find an herb, yet it blindly lit the cauldron anyway!",
       'After every incantation, the tablet records a status signal in **`$?`**: `0` means success, and **anything other than `0`** means failure! Speak it aloud with echo to inspect it.',
       'Run a quick test first: read the magic crystal ledger that truly exists in the pantry and check `$?` right away; then try reading a nonexistent phoenix ash ledger and check `$?` right away too.',
-      'Link those signals with two spell chains: the **Success Chain `&&`** (cast the next step only if the first succeeds) and the **Fallback Chain `||`** (step in only if the first fails). Use `&&` to announce the door open only if you truly enter the pantry, then use `||` to append `鳳凰灰` (phoenix ash) into `missing.txt` whenever it cannot be found!',
+      'Link those signals with two spell chains: the **Success Chain `&&`** (cast the next step only if the first succeeds) and the **Fallback Chain `||`** (step in only if the first fails). Use `&&` to announce the door open only if you truly enter the pantry, then use `||` to append `Phoenix Ash` into `missing.txt` whenever it cannot be found!',
     ],
     clues: [
       'Check the status signal after a successful spell',
@@ -58,7 +58,7 @@ export const BASH_LEVELS_EN: Record<string, LevelEn> = {
       "Tonight is the Starlight Festival, and the pantry's order scroll lists one reserved potion per line. Counting them by eye would take until dawn!",
       'Unleash **Result Capture `$(command)`**! It runs the spell inside the parentheses first and pours its output straight into a variable—like `FILES=$(ls)`. To count how many lines contain a word, pipe a search into a line counter: `grep keyword file | wc -l`.',
       'Pair that with **Star Arithmetic `$((expression))`** to calculate integers on the spot, such as `$((3 + 4))`—inside double parentheses, you can even omit the `$` before variable names!',
-      'Inspect the order scroll first, store the number of `月光藥水` (Moonlight Potion) bottles into the Rune Box `COUNT`, calculate the total cost in stardust coins (`50` coins per bottle), and record both the bottle count and total cost into `daily_report.txt`!',
+      'Inspect `orders.txt` first to see the most-ordered Moonlight Potion label (6 bottles), store its count into the Rune Box `COUNT`, calculate the total cost in stardust coins (`50` coins per bottle), and record both the bottle count and total cost into `daily_report.txt`!',
     ],
     clues: [
       'Inspect the Starlight Festival potion order scroll',
@@ -74,8 +74,8 @@ export const BASH_LEVELS_EN: Record<string, LevelEn> = {
     story: [
       'Apprentice, `&&` and `||` only handle quick reactions; for richer decision logic, you must raise a true **Conditional Ward**: `if condition; then spell; else spell; fi`!',
       'Square brackets `[ -f filename ]` (actually shorthand for the `test` command) check whether a scroll exists! Leave **a space inside both sides** of the brackets, and seal the ward at the end with **`fi`**—`if` spelled backwards.',
-      'The courtyard gate needs pass checks: first test with brackets alone whether the pass exists (and announce it on success), then raise a full ward that prints `歡迎入場` (Welcome in) when the pass exists, or `請先補辦` (Please apply for a pass) otherwise.',
-      'There is also the VIP zone! Check `vip_pass.txt` with a ward too: write `貴賓入場` (VIP entry) into `check_result.txt` when present, or `無貴賓證` (No VIP pass) when missing.',
+      'The courtyard gate needs pass checks: first test with brackets alone whether the pass exists (and announce it on success), then raise a full ward that prints `Welcome` when the pass exists, or `Please apply for a pass` otherwise.',
+      'There is also the VIP zone! Check `vip_pass.txt` with a ward too: write `VIP entry` into `check_result.txt` when present, or `No VIP pass` when missing.',
     ],
     clues: [
       'Verify on its own whether the pass exists',
@@ -88,10 +88,10 @@ export const BASH_LEVELS_EN: Record<string, LevelEn> = {
   'bash-2-2': {
     title: 'Multi-Branch Wards and Mana Grading',
     story: [
-      "The courtyard's mana crystal has three tiers: mana greater than or equal to 80 is `充沛` (Abundant), 50 to 79 is `普通` (Normal), and anything below 50 triggers `警報` (Alert)!",
+      "The courtyard's mana crystal has three tiers: mana greater than or equal to 80 is `Abundant`, 50 to 79 is `Normal`, and anything below 50 triggers `Alert`!",
       'When there are more than two cases, insert **`elif`** (short for else if) between `if` and `else` to branch as many ways as you need!',
       'Watch out for a classic trap: inside `[ ]`, **never compare numbers with `>` or `<`** (those redirect output to files!). Use letter flags instead: `-ge` for greater-or-equal, `-gt` for greater-than, `-lt` for less-than, and `-eq` for equal.',
-      'The crystal is down to 35 mana right now: store it in the Rune Box `MANA`, grade it with a multi-branch ward, and write the tier into `mana_status.txt`. Then recharge `MANA` to 90 and run the ward again so the status scroll ends up reading `充沛`!',
+      'The crystal is down to 35 mana right now: store it in the Rune Box `MANA`, grade it with a multi-branch ward, and write the tier into `mana_status.txt`. Then recharge `MANA` to 90 and run the ward again so the status scroll ends up reading `Abundant`!',
     ],
     clues: [
       'Record the crystal current mana level',
@@ -105,7 +105,7 @@ export const BASH_LEVELS_EN: Record<string, LevelEn> = {
   'bash-2-3': {
     title: 'The Loop Chant: Batch-Stamping Essays',
     story: [
-      "Five arcane essays (all ending in `.scroll`) are stacked on the courtyard table, and each one needs a stamp line containing `已通過星符檢核` (Passed Star-Rune Review) appended to its end—don't tell me you plan to append it by hand five times!",
+      "Five arcane essays (all ending in `.scroll`) are stacked on the courtyard table, and each one needs a stamp line containing `[PASSED Star-Rune Review]` appended to its end—don't tell me you plan to append it by hand five times!",
       'Time for the **Loop Chant `for`**! Its form is `for var in list; do spell; done`—each item in the list steps into the variable one by one and runs the spell, and the wildcard rune `*` grabs every matching filename at once.',
       "First inspect the table to confirm all five essays are there, then stamp them all in one sweep with a loop (be sure to append to the end so you don't overwrite the essays!), and finally spot-check to verify every scroll carries its seal.",
     ],
@@ -122,7 +122,7 @@ export const BASH_LEVELS_EN: Record<string, LevelEn> = {
     story: [
       '`for` shines when you already know the list of items; when you only know "keep going while a condition still holds," summon the **Sentinel Chant `while`**: `while [ condition ]; do spell; done`!',
       'Igniting the Starlight Tower takes a countdown from 3 to 1: set counter `N` to 3, write the condition "`$N` greater than 0" (`-gt`), append the number to `countdown.txt` each lap, and subtract one with `N=$((N - 1))`—forget to decrement and you will conjure an endless infinite loop!',
-      "Once the countdown finishes, append `點火成功！` (Ignition successful!) to the scroll. Then use `while read var; do spell; done < file` to read the courtyard's mage roster line by line and call roll for every mage!",
+      "Once the countdown finishes, append `Ignition successful!` to the scroll. Then use `while read var; do spell; done < file` to read the courtyard's mage roster line by line and call roll for every mage!",
     ],
     clues: [
       'Count down from three to one in the scroll',
@@ -137,7 +137,7 @@ export const BASH_LEVELS_EN: Record<string, LevelEn> = {
     story: [
       'When the same spell sequence gets invoked in many places with only the herb names changing, bundle it into a **Custom Incantation (Function)**!',
       'Write it as `name() { spell; }`—keep spaces inside the curly braces and a semicolon after the last command. Inside, **`$1`** holds the first ingredient passed in, **`$2`** holds the second, and **`$#`** tells you how many arrived! There is also a sample guide sitting in the room.',
-      'Design a potion-making spell named `brew` for the academy: the first argument is the potion name and the second is the quantity, printing `正在調配 $2 瓶 $1` (Brewing `$2` bottles of `$1`). Test it once with any potion, then craft 5 bottles of `星露草茶` (Stardew Tea) and save the output into `brew_log.txt`!',
+      'Design a potion-making spell named `brew` for the academy: the first argument is the potion name and the second is the quantity, printing `Brewing $2 bottles of $1`. Test it once with any potion, then craft 5 bottles of `Stardew Tea` and save the output into `brew_log.txt`!',
     ],
     clues: [
       'Define a custom incantation to mix potions',
@@ -153,7 +153,7 @@ export const BASH_LEVELS_EN: Record<string, LevelEn> = {
       'Functions typed straight into the terminal scatter the moment you close the window. To preserve a spell permanently and cast it on demand, inscribe it into a **`.sh` magic scroll**!',
       "Every proper scroll begins on line one with the activation seal **`#!/bin/bash`** (called a Shebang), telling Shellandia \"chant this with Bash!\" For multi-line scrolls, open the built-in editor with `edit filename`, or write several lines at once with `cat << 'EOF' > filename` (ending with `EOF` on its own line).",
       'A freshly written scroll cannot run yet: first break its seal with `chmod` to grant execute permission `x`, then invoke it with `./scrollname`; add arguments after a space, and catch the first one inside with `$1`.',
-      'Assignment: write a summoning scroll `summon.sh` that prints `歡迎 $1 踏入星符學院！` (Welcome `$1` to Star Academy!). Unseal it, run a quick test summon, then summon `冒險者` (Adventurer) and save the greeting into `welcome.txt`!',
+      'Assignment: write a summoning scroll `summon.sh` that prints `Welcome $1 to Star Academy!`. Unseal it, run a quick test summon, then summon `Adventurer` and save the greeting into `welcome.txt`!',
     ],
     clues: [
       'Inscribe the summoning scroll with its seal',
@@ -169,7 +169,7 @@ export const BASH_LEVELS_EN: Record<string, LevelEn> = {
       'Just now a novice called the summoning scroll without passing a name, and it cheerfully printed a blank gap in the greeting—how awkward!',
       'Well-crafted scrolls guard their doorway: check for a missing argument with `[ -z "$1" ]` (`-z` means the string is empty), print a helpful usage message, and bow out early with **`exit 1`** to signal failure!',
       'When everything finishes cleanly, end with **`exit 0`**. That way, any other scroll calling yours with `&&` or `||` knows for certain whether it succeeded!',
-      'Write a guarded scroll `safe_summon.sh`: if the name is missing, show usage and exit with failure; if given, print `召喚成功：$1` (Summon succeeded) and exit cleanly. Unseal it, then test both without a name and with `艾琳` (Elin), checking `$?` right after each run!',
+      'Write a guarded scroll `safe_summon.sh`: if the name is missing, show usage and exit with failure; if given, print `Summon succeeded: $1` and exit cleanly. Unseal it, then test both without a name and with `Elin`, checking `$?` right after each run!',
     ],
     clues: [
       'Craft a guarded summoning scroll and unseal it',
@@ -215,7 +215,7 @@ export const BASH_LEVELS_EN: Record<string, LevelEn> = {
     story: [
       'Every morning I have to inspect three outpost logs—North Gate, Mistwood, and the Mines—hunting for any `FAIL` entries. Checking them one by one takes forever!',
       'This is your Star Academy graduation exam! Fuse everything you have learned—**variables, `for` loops, `if` checks, and `grep -c` (counting matching lines)**—into one automated patrol scroll, `patrol_check.sh`!',
-      'Here is the spec: count how many times `FAIL` appears in each `.log` file. If greater than 0, write `[警報] filename：N 筆異常` (Alert: N anomalies) into `alert_summary.txt`; if 0, write `[正常] filename` (Normal). Pro tip: `grep -c` returns a non-zero exit code when it finds 0 matches, so with `set -e` always tack on `|| true`!',
+      'Here is the spec: count how many times `FAIL` appears in each `.log` file. If greater than 0, write `[ALERT] filename: N anomalies` into `alert_summary.txt`; if 0, write `[OK] filename`. Pro tip: `grep -c` returns a non-zero exit code when it finds 0 matches, so with `set -e` always tack on `|| true`!',
       'Once the scroll finishes running, read the patrol summary aloud so I can see with my own eyes which outposts are in trouble!',
     ],
     clues: [

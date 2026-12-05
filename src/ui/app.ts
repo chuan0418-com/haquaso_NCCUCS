@@ -170,6 +170,7 @@ export class App {
     this.updatePanelTitles();
     if (this.game.sandbox) this.renderSandboxPanel(this.game.sandbox);
     else this.renderMission();
+    this.refresh();
     this.vimView?.refreshLocale();
     this.tour.refreshLocale();
     if (curOv) {
@@ -223,11 +224,11 @@ export class App {
       },
       t('header.openRewards'),
     );
-    const layoutBtn = button('layout-reset', '<span aria-hidden="true">▦</span><span class="layout-reset-text">重設版面</span>', () => {
+    const layoutBtn = button('layout-reset', `<span aria-hidden="true">▦</span><span class="layout-reset-text">${esc(t('header.layoutReset'))}</span>`, () => {
       this.dock.reset();
-      this.toast('版面已恢復預設');
-    }, '重設面板版面（可拖曳面板標題列換位置、拖拉分隔線調整大小）');
-    layoutBtn.title = '拖曳面板標題列可換位置，拖拉分隔線可調整大小；按這裡恢復預設版面';
+      this.toast(t('header.layoutResetToast'));
+    }, t('header.layoutResetTitle'));
+    layoutBtn.title = t('header.layoutResetTitle');
     right.append(
       layoutBtn,
       this.makeLangBtn('top-lang'),
@@ -332,10 +333,11 @@ export class App {
     this.term.setContinuation(false);
     this.term.setConfirmMode(false);
     this.term.clear();
-    const kindLabel = preset.category === 'scenario' ? '實戰演練場景' : '自由沙盒練習模式';
+    const kindLabel = preset.category === 'scenario' ? t('sandbox.panelTagScenario') : t('sandbox.panelTagFree');
+    const sbTitle = t(`sandbox.${id}.title` as I18nKey);
     this.term.printHtml(
       'banner',
-      `<div class="banner-chapter">${kindLabel}<span class="rank" data-rank="沙盒">自由探索</span></div><div class="banner-title">${esc(preset.title)}</div><div class="banner-tip">隨意嘗試任何指令——本模式不算星、不給星塵幣、不解鎖勳章；弄亂可隨時按左側「重置場景」。</div>`,
+      `<div class="banner-chapter">${esc(kindLabel)}<span class="rank" data-rank="沙盒">${esc(tRank('自由探索'))}</span></div><div class="banner-title">${esc(sbTitle)}</div><div class="banner-tip">${esc(t('sandbox.bannerTip'))}</div>`,
     );
     this.refresh();
     this.setTab('mission');

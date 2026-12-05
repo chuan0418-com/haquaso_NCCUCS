@@ -146,7 +146,11 @@ export const UNIX_LEVELS: Level[] = [
     objectives: [
       { text: '在空地 `empty_lot` 裡用 `mkdir potion_shed` 蓋好見習藥棚', clue: '在空地上蓋好見習藥棚', check: (s) => isDir(s, 'village/empty_lot/potion_shed') },
       { text: '在 `potion_shed` 裡用 `touch ledger.txt` 建立一張空白帳本', clue: '在藥棚裡放一本空白帳本', check: (s) => isFile(s, 'village/empty_lot/potion_shed/ledger.txt') },
-      { text: '用 `echo "星露草 3 束" > supply.txt` 記錄第一筆藥材清單', clue: '把星露草記進藥材清單', check: (s) => fileHas(s, 'village/empty_lot/potion_shed/supply.txt', '星露草') },
+      {
+        text: '用 `echo "星露草 3 束" > supply.txt` 記錄第一筆藥材清單',
+        clue: '把星露草記進藥材清單',
+        check: (s) => /星露草|stardew|star\s*dew/i.test(s.world.fs.read(H('village/empty_lot/potion_shed/supply.txt')) ?? ''),
+      },
       { text: '用 `cat supply.txt` 檢查剛寫好的藥材清單', clue: '讀一遍藥材清單確認無誤', check: (s) => ev(s, 'read', (e) => e.path === H('village/empty_lot/potion_shed/supply.txt')) },
     ],
     hints: [

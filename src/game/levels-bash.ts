@@ -47,11 +47,11 @@ export const BASH_LEVELS: Level[] = [
     ],
     objectives: [
       { text: '建立變數 `HERO`，填入你的學徒稱號（例如 `HERO=見習法師`，等號兩邊不能有空格）', clue: '把學徒稱號裝進符文匣', check: (s) => varSet(s, 'HERO') },
-      { text: '建立變數 `SPELL=火球術`', clue: '把火球術裝進另一個符文匣', check: (s) => shVar(s, 'SPELL') === '火球術' },
+      { text: '建立變數 `SPELL=火球術`', clue: '把火球術裝進另一個符文匣', check: (s) => /^(火球術|fireball)$/i.test((shVar(s, 'SPELL') ?? '').trim()) },
       {
         text: '用 `echo "$HERO 施放了 $SPELL"` 喚出兩個符文匣裡的內容',
         clue: '喚出兩個符文匣唸成一句話',
-        check: (s) => varSet(s, 'HERO') && shVar(s, 'SPELL') === '火球術' && typedAll(s, /\$\{?HERO\b/, /\$\{?SPELL\b/) && ev(s, 'cmd', (e) => e.name === 'echo' && e.code === 0),
+        check: (s) => varSet(s, 'HERO') && /^(火球術|fireball)$/i.test((shVar(s, 'SPELL') ?? '').trim()) && typedAll(s, /\$\{?HERO\b/, /\$\{?SPELL\b/) && ev(s, 'cmd', (e) => e.name === 'echo' && e.code === 0),
       },
     ],
     hints: [
@@ -81,11 +81,11 @@ export const BASH_LEVELS: Level[] = [
       { who: 'elin', text: '藥舖要上架「月光藥水」，一瓶 50 枚星塵幣：先把品名裝進 `ITEM`、價格裝進 `PRICE`。再做兩張標籤——給客人看的招牌 `shop_sign.txt` 要印出真正的品名和價格；給新生的教學筆記 `note.txt` 要原封不動寫出 `$PRICE` 這幾個字。寫好後兩張都讀一遍比比看！' },
     ],
     objectives: [
-      { text: '設定 `ITEM="月光藥水"` 與 `PRICE=50`', clue: '把藥水品名和價格裝進符文匣', check: (s) => shVar(s, 'ITEM') === '月光藥水' && shVar(s, 'PRICE') === '50' },
+      { text: '設定 `ITEM="月光藥水"` 與 `PRICE=50`', clue: '把藥水品名和價格裝進符文匣', check: (s) => /^(月光藥水|moonlight\s*potion)$/i.test((shVar(s, 'ITEM') ?? '').trim()) && shVar(s, 'PRICE') === '50' },
       {
         text: '用雙引號寫進招牌：`echo "$ITEM 每瓶 $PRICE 枚星塵幣" > shop_sign.txt`',
         clue: '做好印出真實價格的招牌',
-        check: (s) => !!fileNamed(s, 'shop_sign.txt', (c) => c.includes('月光藥水') && c.includes('50') && !c.includes('$PRICE')),
+        check: (s) => !!fileNamed(s, 'shop_sign.txt', (c) => /月光藥水|moonlight\s*potion/i.test(c) && c.includes('50') && !c.includes('$PRICE')),
       },
       {
         text: "用單引號保留字面寫進筆記：`echo '價格變數寫法是 $PRICE' > note.txt`",
@@ -161,7 +161,7 @@ export const BASH_LEVELS: Level[] = [
       {
         text: '用備援鍊 `cat phoenix_ash.txt || echo "鳳凰灰" >> missing.txt`：找不到就自動補記缺料',
         clue: '找不到鳳凰灰就自動補記',
-        check: (s) => typed(s, /\|\|/) && !!fileNamed(s, 'missing.txt', (c) => c.includes('鳳凰灰')),
+        check: (s) => typed(s, /\|\|/) && !!fileNamed(s, 'missing.txt', (c) => /鳳凰灰|phoenix[\s_]*ash/i.test(c)),
       },
     ],
     hints: [
@@ -267,8 +267,8 @@ export const BASH_LEVELS: Level[] = [
     ],
     objectives: [
       { text: '用 `[ -f pass.txt ] && echo "找到通行證"` 單獨測試檔案存在檢查', clue: '單獨測試通行證在不在', check: (s) => typed(s, /\[[^\]]*-f\s+pass\.txt\s*\]/) },
-      { text: '寫一道完整的 `if ... else ... fi` 判斷 `pass.txt`，存在印「歡迎入場」、否則印「請先補辦」', clue: '築起判斷通行證的完整結界', check: (s) => typedWithText(s, [/\bif\b/], [/歡迎入場/, /請先補辦/]) },
-      { text: '再用 `if` 判斷不存在的 `vip_pass.txt`，讓 `else` 分支把「無貴賓證」寫進 `check_result.txt`', clue: '查驗貴賓證並寫下結果', check: (s) => typed(s, /vip_pass\.txt/) && !!fileNamed(s, 'check_result.txt', (c) => c.includes('無貴賓證')) },
+      { text: '寫一道完整的 `if ... else ... fi` 判斷 `pass.txt`，存在印「歡迎入場」、否則印「請先補辦」', clue: '築起判斷通行證的完整結界', check: (s) => typedWithText(s, [/\bif\b/], [/歡迎入場|welcome/i, /請先補辦|renew|apply|denied|pass/i]) },
+      { text: '再用 `if` 判斷不存在的 `vip_pass.txt`，讓 `else` 分支把「無貴賓證」寫進 `check_result.txt`', clue: '查驗貴賓證並寫下結果', check: (s) => typed(s, /vip_pass\.txt/) && !!fileNamed(s, 'check_result.txt', (c) => /無貴賓證|no\s*vip|denied|invalid/i.test(c)) },
     ],
     hints: [
       '輸入 [ -f pass.txt ] && echo "找到通行證"。中括號裡面左右都要留空白。',
@@ -308,7 +308,7 @@ export const BASH_LEVELS: Level[] = [
       { text: '設定變數 `MANA=35`', clue: '記下水晶目前的魔力值', check: (s) => typed(s, /MANA=35\b/) },
       { text: '寫一道 `if`／`elif`／`else` 多重結界，用 `-ge 80` 與 `-ge 50` 分級，把結果寫進 `mana_status.txt`', clue: '築起分級的多重結界', check: (s) => typedAll(s, /\bif\b/, /\belif\b/, /-ge\s+80/, /-ge\s+50/) },
       { text: '把 `MANA` 改設為 `90`，再跑一次同樣的多重結界', clue: '把水晶魔力充到九十點', check: (s) => typed(s, /MANA=90\b/) },
-      { text: '最終 `mana_status.txt` 的內容是「充沛」', clue: '讓狀態卷軸顯示充沛', check: (s) => !!fileNamed(s, 'mana_status.txt', (c) => c.includes('充沛')), live: true },
+      { text: '最終 `mana_status.txt` 的內容是「充沛」', clue: '讓狀態卷軸顯示充沛', check: (s) => !!fileNamed(s, 'mana_status.txt', (c) => /充沛|abundant|full|high/i.test(c)), live: true },
     ],
     hints: [
       '輸入 MANA=35。',
@@ -348,12 +348,12 @@ export const BASH_LEVELS: Level[] = [
     ],
     objectives: [
       { text: '用 `ls` 確認五份 `.scroll` 論文都在桌上', clue: '清點桌上的五份論文', check: (s) => ev(s, 'cmd', (e) => e.name === 'ls' && e.code === 0) },
-      { text: '用 `for f in *.scroll; do echo "【已通過星符檢核】" >> "$f"; done` 一口氣替全部五份論文蓋章', clue: '用迴圈替五份論文蓋章', check: (s) => typed(s, /for\s+\w+\s+in\s+\*\.scroll/) && ['fire', 'wind', 'water', 'earth', 'star'].every((n) => !!fileNamed(s, `${n}.scroll`, (c) => c.includes('已通過星符檢核'))) },
+      { text: '用 `for f in *.scroll; do echo "【已通過星符檢核】" >> "$f"; done` 一口氣替全部五份論文蓋章', clue: '用迴圈替五份論文蓋章', check: (s) => typed(s, /for\s+\w+\s+in\s+\*\.scroll/) && ['fire', 'wind', 'water', 'earth', 'star'].every((n) => !!fileNamed(s, `${n}.scroll`, (c) => /已通過星符檢核|passed|verified|approved/i.test(c))) },
       {
         text: '用 `grep 已通過 *.scroll`（或 `cat star.scroll`）驗證每一份尾巴都蓋上印章',
         clue: '抽查論文尾巴的印章',
         check: (s) =>
-          typed(s, /grep[^\n]*已通過/) ||
+          typed(s, /grep[^\n]*(已通過|passed|verified|approved)/i) ||
           typed(s, /\b(cat|tail)\b[^\n]*\.scroll/) ||
           ev(s, 'read', (e) => e.path.endsWith('.scroll')),
       },
@@ -395,7 +395,7 @@ export const BASH_LEVELS: Level[] = [
     ],
     objectives: [
       { text: '設定 `N=3`，用 `while [ $N -gt 0 ]` 把 `3`、`2`、`1` 依序寫入 `countdown.txt`，每次減 1', clue: '從三倒數到一寫進卷軸', check: (s) => typedAll(s, /\bwhile\b/, /-gt\s+0/) && !!fileNamed(s, 'countdown.txt', (c) => /3\n2\n1/.test(c)) },
-      { text: '用 `echo "點火成功！" >> countdown.txt` 標記完成倒數', clue: '在倒數卷軸補上點火成功', check: (s) => !!fileNamed(s, 'countdown.txt', (c) => c.includes('點火成功')) },
+      { text: '用 `echo "點火成功！" >> countdown.txt` 標記完成倒數', clue: '在倒數卷軸補上點火成功', check: (s) => !!fileNamed(s, 'countdown.txt', (c) => /點火成功|ignition|ignited|launch/i.test(c)) },
       { text: '用 `while read name; do echo "報到：$name"; done < mancers.txt` 逐行點名所有法師', clue: '逐行點名所有法師', check: (s) => typed(s, /while\s+read\s+\w+[\s\S]*mancers\.txt/) },
     ],
     hints: [
@@ -443,7 +443,7 @@ export const BASH_LEVELS: Level[] = [
     objectives: [
       { text: '定義函式 `brew`，印出 `正在調配 $2 瓶 $1`', clue: '創造配藥用的自創咒語', check: (s) => !!s.world.sh?.funcs.brew },
       { text: '以兩個參數呼叫 `brew`（例如 `brew 月光藥水 3`）', clue: '帶著兩樣材料試唸一次', check: (s) => ev(s, 'call', (e) => e.name === 'brew' && e.args.length >= 2) },
-      { text: '呼叫 `brew 星露草茶 5 > brew_log.txt`，把結果存進紀錄檔', clue: '把星露草茶的配方存進紀錄', check: (s) => !!fileNamed(s, 'brew_log.txt', (c) => c.includes('5') && c.includes('星露草茶')) },
+      { text: '呼叫 `brew 星露草茶 5 > brew_log.txt`，把結果存進紀錄檔', clue: '把星露草茶的配方存進紀錄', check: (s) => !!fileNamed(s, 'brew_log.txt', (c) => c.includes('5') && /星露草茶|stardew|star\s*dew|tea/i.test(c)) },
     ],
     hints: [
       '注意花括號內側要留空白、結尾指令要加分號：brew() { echo "正在調配 $2 瓶 $1"; }',
@@ -485,7 +485,7 @@ export const BASH_LEVELS: Level[] = [
         live: true,
       },
       { text: '用 `chmod +x summon.sh` 解開執行封印', clue: '解開召喚卷軸的執行封印', check: (s) => s.world.fs.can(join(STAR_ACADEMY, 'scrollroom/summon.sh'), 'x') },
-      { text: '用 `./summon.sh` 執行卷軸，並把 `./summon.sh 冒險者 > welcome.txt` 存成歡迎卷', clue: '召喚冒險者並存下歡迎卷', check: (s) => ev(s, 'script', (e) => e.via === 'exec' && e.code === 0 && e.path.endsWith('/summon.sh')) && !!fileNamed(s, 'welcome.txt', (c) => c.includes('歡迎 冒險者 踏入星符學院')) },
+      { text: '用 `./summon.sh` 執行卷軸，並把 `./summon.sh 冒險者 > welcome.txt` 存成歡迎卷', clue: '召喚冒險者並存下歡迎卷', check: (s) => ev(s, 'script', (e) => e.via === 'exec' && e.code === 0 && e.path.endsWith('/summon.sh')) && !!fileNamed(s, 'welcome.txt', (c) => c.includes('歡迎 冒險者 踏入星符學院') || (/welcome/i.test(c) && /adventurer/i.test(c))) },
     ],
     hints: [
       "用單引號 'EOF' 才不會讓 $1 在寫檔時提前被展開：cat << 'EOF' > summon.sh，接著輸入 #!/bin/bash 與 echo \"歡迎 $1 踏入星符學院！\"，最後一行打 EOF。",
@@ -698,9 +698,9 @@ export const BASH_LEVELS: Level[] = [
           const lines = c.split('\n');
           return (
             ev(s, 'script', (e) => e.path.endsWith('/patrol_check.sh') && e.code === 0) &&
-            lines.some((l) => l.includes('north.log') && l.includes('正常')) &&
-            lines.some((l) => l.includes('mist.log') && l.includes('2') && l.includes('警報')) &&
-            lines.some((l) => l.includes('mine.log') && l.includes('1') && l.includes('警報'))
+            lines.some((l) => l.includes('north.log') && (l.includes('正常') || /\b(ok|normal|clear)\b/i.test(l))) &&
+            lines.some((l) => l.includes('mist.log') && l.includes('2') && (l.includes('警報') || /\balert\b/i.test(l))) &&
+            lines.some((l) => l.includes('mine.log') && l.includes('1') && (l.includes('警報') || /\balert\b/i.test(l)))
           );
         },
         live: true,

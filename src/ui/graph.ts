@@ -1,6 +1,7 @@
 /** 時之書分支圖：每個提交是一顆時間節點，每條分支一種顏色；HEAD 標示目前所在的時刻。 */
 import { ancestors, currentBranch, getStatus, headId, type GitData } from '../engine/git';
 import type { Game } from '../game/game';
+import { t } from '../i18n/locale';
 import { ICONS, pearlSvg } from './art';
 import { el, esc } from './dom';
 
@@ -244,7 +245,7 @@ export class GraphView {
     this.lastGame = game;
     const g = game.world.git;
     if (!g) {
-      this.showEmpty(`${pearlSvg(56)}<p><b>還沒有 Git 儲存庫</b></p><p>輸入 <code>git init</code> 建立儲存庫。之後每次 <code>git commit</code>，這裡就會點亮一顆新的時間節點。</p>`);
+      this.showEmpty(`${pearlSvg(56)}${t('graph.noRepoHtml')}`);
       this.info.innerHTML = '';
       return;
     }
@@ -253,7 +254,7 @@ export class GraphView {
     if (!Object.keys(g.commits).length) {
       const staged = st.staged.length;
       this.showEmpty(
-        `${pearlSvg(56)}<p><b>儲存庫建立好了，還沒有任何提交</b></p><p>${staged ? `暫存區已經有 ${staged} 個檔案，輸入 <code>git commit -m "說明"</code> 就會點亮第一顆時間節點！` : '先用 <code>git add 檔名</code> 把檔案放進暫存區，再 <code>git commit</code>。'}</p>`,
+        `${pearlSvg(56)}<p><b>${esc(t('graph.noCommitHead'))}</b></p><p>${staged ? t('graph.noCommitStaged', { n: staged }) : t('graph.noCommitEmpty')}</p>`,
       );
       this.renderInfo(game);
       return;
@@ -272,7 +273,15 @@ export class GraphView {
       const y = hp.y;
       const taken = [...L.pos.values()].some((p) => Math.abs(p.x - x) < 1 && Math.abs(p.y - y) < 1);
       if (!taken) {
-        const label = g.merge ? (st.conflicts.length ? `合併中・${st.conflicts.length} 個衝突` : '合併中・可以 commit') : g.pick ? (st.conflicts.length ? `${g.pick.kind}・有衝突` : `${g.pick.kind} 中`) : '下一個提交';
+        const label = g.merge
+          ? st.conflicts.length
+            ? t('graph.pendingMergeConflict', { n: st.conflicts.length })
+            : t('graph.pendingMergeReady')
+          : g.pick
+            ? st.conflicts.length
+              ? t('graph.pendingPickConflict', { kind: g.pick.kind })
+              : t('graph.pendingPick', { kind: g.pick.kind })
+            : t('graph.pendingNext');
         pending = { x, y, label, mark: g.merge || g.pick ? '?' : '+', from: [hp, ...(tp ? [tp] : [])] };
       }
     }
@@ -317,7 +326,7 @@ export class GraphView {
         node.style.transform = `translate(${p.x}px, ${p.y}px)`;
       }
       node.querySelector('.ring')!.setAttribute('stroke', p.color);
-      node.querySelector('title')!.textContent = `${c.id.slice(0, 7)}：${c.message.split('\n')[0]}（點一下看詳細）`;
+      node.querySelector('title')!.textContent = t('graph.nodeTitle', { id: c.id.slice(0, 7), msg: c.message.split('\n')[0] });
       node.classList.toggle('ghost', !L.reachable.has(c.id));
       node.classList.toggle('is-head', c.id === head);
       node.classList.toggle('selected', c.id === this.selected);
@@ -344,18 +353,18 @@ export class GraphView {
     for (const [id, list] of L.tagsAt) {
       const p = L.pos.get(id);
       if (!p) continue;
-      list.forEach((t, k) => {
-        alive.add(t.key);
-        const w = tagWidth(t);
+      list.forEach((tagSpec, k) => {
+        alive.add(tagSpec.key);
+        const w = tagWidth(tagSpec);
         const x = p.x;
         const y = p.y - 30 - k * TAG_GAP;
-        let tag = this.tags.get(t.key);
+        let tag = this.tags.get(tagSpec.key);
         if (!tag) {
           tag = svg('g', {}, 'tag enter');
           tag.innerHTML = `<rect height="20" y="-10" rx="10"/><g class="tag-pearl"><circle r="5.5" fill="url(#gp)"/><circle r="1.6" cx="-1.6" cy="-1.8" fill="#fff" opacity=".45"/></g><text y="4.5"></text><title></title>`;
           tag.style.transform = `translate(${x}px, ${y}px)`;
           this.tagsLayer.append(tag);
-          this.tags.set(t.key, tag);
+          this.tags.set(tagSpec.key, tag);
         } else {
           tag.classList.remove('enter');
           tag.style.transform = `translate(${x}px, ${y}px)`;
@@ -363,17 +372,21 @@ export class GraphView {
         const rect = tag.querySelector('rect')!;
         rect.setAttribute('x', String(-w / 2));
         rect.setAttribute('width', String(w));
-        rect.setAttribute('fill', t.detached ? 'rgba(255,200,87,.16)' : t.color);
-        rect.setAttribute('stroke', t.color);
+        rect.setAttribute('fill', tagSpec.detached ? 'rgba(255,200,87,.16)' : tagSpec.color);
+        rect.setAttribute('stroke', tagSpec.color);
         const pearl = tag.querySelector<SVGGElement>('.tag-pearl')!;
-        pearl.style.display = t.current ? '' : 'none';
+        pearl.style.display = tagSpec.current ? '' : 'none';
         pearl.setAttribute('transform', `translate(${-w / 2 + 11}, 0)`);
         const text = tag.querySelector('text')!;
-        text.textContent = t.label;
-        text.setAttribute('x', String(t.current ? 7 : 0));
-        tag.classList.toggle('current', t.current);
-        tag.classList.toggle('detached', t.detached);
-        tag.querySelector('title')!.textContent = t.detached ? 'HEAD 直接指著這個提交（分離 HEAD）' : t.current ? `HEAD → ${t.label}：你現在在這個分支上` : `分支 ${t.label}`;
+        text.textContent = tagSpec.label;
+        text.setAttribute('x', String(tagSpec.current ? 7 : 0));
+        tag.classList.toggle('current', tagSpec.current);
+        tag.classList.toggle('detached', tagSpec.detached);
+        tag.querySelector('title')!.textContent = tagSpec.detached
+          ? t('graph.tagDetached')
+          : tagSpec.current
+            ? t('graph.tagCurrent', { label: tagSpec.label })
+            : t('graph.tagBranch', { label: tagSpec.label });
       });
     }
     for (const [key, tag] of this.tags) {
@@ -410,22 +423,22 @@ export class GraphView {
     const parts: string[] = [];
     const sel = this.selected ? g.commits[this.selected] : undefined;
     if (sel) {
-      parts.push(`<span class="gi-commit"><b>${esc(sel.id)}</b>「${esc(sel.message.split('\n')[0])}」</span>`);
-      parts.push(`<span class="gi-chip">${Object.keys(sel.tree).length} 個檔案</span>`);
-      if (sel.parents.length > 1) parts.push('<span class="gi-chip">合併提交</span>');
+      parts.push(`<span class="gi-commit"><b>${esc(sel.id)}</b> "${esc(sel.message.split('\n')[0])}"</span>`);
+      parts.push(`<span class="gi-chip">${esc(t('graph.filesCount', { n: Object.keys(sel.tree).length }))}</span>`);
+      if (sel.parents.length > 1) parts.push(`<span class="gi-chip">${esc(t('graph.mergeCommit'))}</span>`);
     } else if (head) {
       const c = g.commits[head];
       parts.push(
-        `<span class="gi-head">HEAD</span><span class="gi-arrow">→</span>${cur ? `<span class="gi-branch">${esc(cur)}</span><span class="gi-arrow">→</span>` : '<span class="gi-chip warn">分離 HEAD</span>'}<span class="gi-commit"><b>${esc(head)}</b>「${esc(c.message.split('\n')[0])}」</span>`,
+        `<span class="gi-head">HEAD</span><span class="gi-arrow">→</span>${cur ? `<span class="gi-branch">${esc(cur)}</span><span class="gi-arrow">→</span>` : `<span class="gi-chip warn">${esc(t('graph.detachedHead'))}</span>`}<span class="gi-commit"><b>${esc(head)}</b> "${esc(c.message.split('\n')[0])}"</span>`,
       );
-    } else parts.push(`<span class="gi-head">HEAD</span><span class="gi-arrow">→</span><span class="gi-branch">${esc(cur ?? 'main')}</span><span class="gi-chip">還沒有提交</span>`);
+    } else parts.push(`<span class="gi-head">HEAD</span><span class="gi-arrow">→</span><span class="gi-branch">${esc(cur ?? 'main')}</span><span class="gi-chip">${esc(t('graph.noCommits'))}</span>`);
     const st = getStatus(game.world.fs, g);
-    if (st.conflicts.length) parts.push(`<span class="gi-chip bad">${st.conflicts.length} 個衝突</span>`);
-    if (st.staged.length) parts.push(`<span class="gi-chip good">已暫存 ${st.staged.length}</span>`);
-    if (st.unstaged.length) parts.push(`<span class="gi-chip warn">未暫存 ${st.unstaged.length}</span>`);
+    if (st.conflicts.length) parts.push(`<span class="gi-chip bad">${esc(t('graph.conflicts', { n: st.conflicts.length }))}</span>`);
+    if (st.staged.length) parts.push(`<span class="gi-chip good">${esc(t('graph.staged', { n: st.staged.length }))}</span>`);
+    if (st.unstaged.length) parts.push(`<span class="gi-chip warn">${esc(t('graph.unstaged', { n: st.unstaged.length }))}</span>`);
     if (g.stash.length) parts.push(`<span class="gi-chip">stash ${g.stash.length}</span>`);
-    if (g.rebase) parts.push('<span class="gi-chip warn">rebase 中</span>');
-    if (g.bisect) parts.push('<span class="gi-chip warn">bisect 中</span>');
+    if (g.rebase) parts.push(`<span class="gi-chip warn">${esc(t('graph.rebasing'))}</span>`);
+    if (g.bisect) parts.push(`<span class="gi-chip warn">${esc(t('graph.bisecting'))}</span>`);
     this.info.innerHTML = parts.join('');
   }
 }

@@ -1,6 +1,12 @@
 # Sean 另一台電腦（agy／Antigravity）｜即時進度紀錄
 > 寫法見 [README.md](README.md)。新的寫在最上面。開工前先 `git pull --rebase origin main`，看其他 log 最上面一筆，避開別人 `🟡 進行中` 的檔案。
 
+### 12/05 21:44｜✅ 完成｜清掉英文版殘留中文（變數盒子、資料夾樹、Git 分支圖、重設版面與 61 關純英文劇情＋雙語過關判定）
+- 改了：`src/i18n/locale.ts`、`src/ui/vars.ts`、`src/ui/fstree.ts`、`src/ui/graph.ts`、`src/ui/app.ts`、`src/game/levels-unix.ts`、`src/game/levels-unix-adv.ts`、`src/game/levels-bash.ts`、`src/game/levels-git.ts`、`src/i18n/levels-en-unix.ts`、`src/i18n/levels-en-bash.ts`、`src/i18n/levels-en-git.ts`、`tests/i18n.test.ts`、`WORKLOG.md`、`README.md`。
+- 內容：
+  - 依桌面 3 張截圖補齊英文版全部殘留中文：① **變數盒子**（`vars.ts` 副標、空狀態提示、`$?` 成功／失敗、`函式`、`(empty)`）；② **資料夾樹**（`fstree.ts` 全 27 個王國資料夾英文註解如 `workshop/ Rune Workshop`、迷霧提示、`你在這裡`、`顯示其餘 N 項`、Git 狀態標籤，並於快取簽章納入語系以即時重繪）；③ **Git 分支圖與頂欄**（`graph.ts` 空狀態／提交狀態／提示字、`app.ts` `重設版面` 與沙盒橫幅）；④ 放寬 17 關過關判定（同時接受原本中文與對應英文內容），並清除 `levels-en-*.ts` 全 61 關中所有殘留中文字元（例如 `bash-4-3` 改為 `[ALERT]`／`[OK]`）。
+- 驗證：`tsc --noEmit`、vitest 1004 passed / 16 skipped（`i18n.test.ts` 新增零中文字元斷言＋英文解答通關測試）、`npm run build`、金鑰掃描 0 命中。
+
 ### 12/05 21:35｜✅ 完成｜英文版全 61 關劇情、關卡名稱、章節名稱、冒險筆記線索與過關結語完整英文化
 - 改了：`src/i18n/levels-en-types.ts`（新）、`src/i18n/levels-en-unix.ts`（新，30 關）、`src/i18n/levels-en-bash.ts`（新，15 關）、`src/i18n/levels-en-git.ts`（新，16 關）、`src/i18n/levels-en.ts`（新，彙整＋15 章節／7 角色／18 稱號雙語函式）、`src/i18n/locale.ts`、`src/game/hints.ts`、`src/ui/app.ts`、`tests/i18n.test.ts`、`WORKLOG.md`、`README.md`。
 - 內容：

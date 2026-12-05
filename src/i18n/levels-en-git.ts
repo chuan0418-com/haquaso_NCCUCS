@@ -22,7 +22,7 @@ export const GIT_LEVELS_EN: Record<string, LevelEn> = {
   'git-1-2': {
     title: 'Amending the Edict and Comparing Changes',
     story: [
-      'Baldo, apprentice — append a new article to the end of the royal edict for me: `第二條：每日黎明清掃晨露營地。` ("Article Two: Sweep Dawn Dew Camp every morning at sunrise.") — and do not overwrite the first article!',
+      'Baldo, apprentice — append a new article to the end of the royal edict for me: `Article Two: Sweep Dawn Dew Camp every morning at sunrise.` — and do not overwrite the first article!',
       'To append to the end of an existing scroll, remember to use the double-arrow append redirect `>>`. Before sealing it, cast **Compare Changes `git diff`** to inspect the red-and-green lines and make sure there are no typos!',
       'Once everything looks right, place it on the Sealing Pedestal, stamp your second wax seal, and cast **Read Chronicle `git log --oneline`** to admire the two crisp pages of history you have inscribed!',
     ],
@@ -72,7 +72,7 @@ export const GIT_LEVELS_EN: Record<string, LevelEn> = {
     story: [
       'The Star-Rune Academy wants to test a new "energy-saving dim glow after midnight" lantern policy in the royal edict, but we do not know yet if the mist will thicken — we must never edit the official `main` timeline directly!',
       'Time for the Book of Time’s greatest magic: **Parallel Timelines (Branches)**! Cast **`git branch`** to view all existing timelines, and cast **Timeline Split `git switch -c <branch>`** to spin off a brand-new timeline in an instant!',
-      'First check the existing timelines, then open a Parallel Timeline named `feat-lantern`. On that branch, update the rampart lantern rule to include `午夜後改為節能微光` ("switch to energy-saving dim glow after midnight") and seal it. Finally, switch back to `main` and read the same scroll to witness firsthand that the main timeline remains untouched!',
+      'First check the existing timelines, then open a Parallel Timeline named `feat-lantern`. On that branch, update the rampart lantern rule to `Switch to eco dim glow after midnight` and seal it. Finally, switch back to `main` and read the same scroll to witness firsthand that the main timeline remains untouched!',
     ],
     clues: [
       'Check which timelines currently exist in the Book of Time',
@@ -104,7 +104,7 @@ export const GIT_LEVELS_EN: Record<string, LevelEn> = {
     story: [
       'Trouble! Both `main` and `feat-festival` **edited the exact same line of the Starlight Festival banner scroll** — one says opening at 19:00, and the other says 20:00 with fireworks!',
       'Casting merge here triggers a **`CONFLICT` (Timeline Conflict)**! Do not panic — a conflict does not mean anything is broken. The Book of Time is simply asking you politely to step in as judge and decide which wording stays!',
-      'Try merging `feat-festival` into `main`, then read the banner scroll to inspect the three conflict markers. King Arwen has ruled on a compromise: `星光祭 19:30 開場（附煙火）` ("Starlight Festival opens at 19:30, with fireworks") — clear away all markers, write in that final decree, stage it, and seal the merge!',
+      'Try merging `feat-festival` into `main`, then read the banner scroll to inspect the three conflict markers. King Arwen has ruled on a compromise: `Starlight Festival opens at 19:30 with fireworks` — clear away all markers, write in that final decree, stage it, and seal the merge!',
     ],
     clues: [
       'Attempt to fuse the festival timeline and trigger the conflict',
@@ -149,9 +149,9 @@ export const GIT_LEVELS_EN: Record<string, LevelEn> = {
   'git-3-2': {
     title: 'Gentle Time Rewind: reset --soft',
     story: [
-      'This time you just stamped a fresh wax seal — thankfully before sharing it with the guild — only to realize the seal note was garbled nonsense and the herbal compendium is missing `月光露` ("Moonlight Dew")!',
+      'This time you just stamped a fresh wax seal — thankfully before sharing it with the guild — only to realize the seal note was garbled nonsense and the herbal compendium is missing `Moon Dew`!',
       'For local mistakes that have not been shared yet, cast **Pointer Rewind `git reset`** back one step to `HEAD~1`! Choose the gentle **`--soft`** mode — it rolls the timeline pointer back one notch while keeping all your changes right on the Sealing Pedestal so you can finish them.',
-      'By contrast, **`--hard`** is a destructive wipe that erases your desk changes too, so never mix them up! First inspect the compact chronicle to spot that sloppy entry, gently rewind one step, append `月光露` to the herbal compendium, reseal it with a proper message, and check the chronicle again to admire your clean record!',
+      'By contrast, **`--hard`** is a destructive wipe that erases your desk changes too, so never mix them up! First inspect the compact chronicle to spot that sloppy entry, gently rewind one step, append `Moon Dew` to the herbal compendium, reseal it with a proper message, and check the chronicle again to admire your clean record!',
     ],
     clues: [
       'Inspect the compact chronicle to spot the messy entry',
@@ -213,7 +213,7 @@ export const GIT_LEVELS_EN: Record<string, LevelEn> = {
   'git-4-2': {
     title: 'Plucking a Single Star: git cherry-pick',
     story: [
-      'Help! The experimental branch `exp-magic` holds three entries, and only the middle one actually fixes the moat leak (`fix: 修復護城河漏水`). The other two dye the moat purple and unleash rainbow fish — we absolutely cannot pull those onto `main`!',
+      'Help! The experimental branch `exp-magic` holds three entries, and only the middle one actually fixes the moat leak (`fix:` commit). The other two dye the moat purple and unleash rainbow fish — we absolutely cannot pull those onto `main`!',
       'Do not merge the whole branch — use **Star Plucking `git cherry-pick <commit-id>`** to lift out a single star with surgical precision! First browse the experimental branch’s compact chronicle to find the moat-fix entry’s ID (or refer to it relatively as `<branch>~1`).',
       'Stay on `main`, pluck only that single leak-fix page, and read the moat status scroll afterward to confirm the moat is sealed with zero bizarre experiments sneaking along!',
     ],
@@ -246,7 +246,7 @@ export const GIT_LEVELS_EN: Record<string, LevelEn> = {
     story: [
       'Th-the sky is falling!! While tidying up just now, I accidentally cast a hard rewind on `main` and wiped our freshly signed Royal Peace Treaty right off the surface chronicle!!',
       'Dry your eyes, Chronicler! Inside the Book of Time, any moment you have ever sealed — even after it vanishes from the main log — lingers inside the hidden **Time Afterimages `git reflog`**, which faithfully records every leap the timeline pointer has ever made!',
-      'First glance at the compact chronicle to confirm the treaty is gone, then unfurl the Time Afterimages to spot the code for the peace treaty’s seal (`HEAD@{1}` or its short hash, labeled `封存王國和平條約`). Cast a hard rewind straight back to that afterimage, and read the recovered treaty with your own eyes!',
+      'First glance at the compact chronicle to confirm the treaty is gone, then unfurl the Time Afterimages to spot the code for the peace treaty’s seal (`HEAD@{1}` or its short hash). Cast a hard rewind straight back to that afterimage, and read the recovered treaty with your own eyes!',
     ],
     clues: [
       'Confirm the Royal Peace Treaty has vanished from the surface chronicle',

@@ -640,14 +640,14 @@ export const UNIX_ADV_LEVELS: Level[] = [
         clue: '在符文刻台補齊缺少的封印碑文並存檔離開',
         check: (s) =>
           ev(s, 'vim', (e) => e.saved && e.path === H('workshop/seal.txt')) &&
-          (s.world.fs.read(H('workshop/seal.txt')) ?? '').includes('迷霧退散'),
+          /迷霧退散|mist.*clear|clear.*mist|begone|disperse/i.test(s.world.fs.read(H('workshop/seal.txt')) ?? ''),
       },
       {
         text: '用 `cat seal.txt` 確認碑文已成功寫入',
         clue: '重新詠讀碑文確認刻字完整',
         check: (s) =>
           ev(s, 'read', (e) => e.path === H('workshop/seal.txt')) &&
-          (s.world.fs.read(H('workshop/seal.txt')) ?? '').includes('迷霧退散'),
+          /迷霧退散|mist.*clear|clear.*mist|begone|disperse/i.test(s.world.fs.read(H('workshop/seal.txt')) ?? ''),
       },
     ],
     hints: [

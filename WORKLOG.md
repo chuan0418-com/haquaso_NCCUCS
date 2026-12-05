@@ -77,6 +77,11 @@
 
 ## 工作紀錄（新的在上面）
 
+### 12/05 21:44｜Antigravity AI 助手（agy）｜英文版殘留中文全清（變數盒子／資料夾樹／分支圖＋61 關純英文劇情與雙語判定）
+- 雙語化 `src/ui/vars.ts`、`src/ui/fstree.ts`（含 27 個資料夾英文註解與語系簽章快取）、`src/ui/graph.ts` 與 `src/ui/app.ts`（重設版面／沙盒橫幅與即時 `refresh()`）。
+- 放寬 `levels-unix.ts`／`levels-unix-adv.ts`／`levels-bash.ts`／`levels-git.ts` 共 17 關過關檢查以同時接受中英文內容，並清除 `src/i18n/levels-en-*.ts` 全 61 關所有殘留中文字元（如 `bash-4-3` 的 `[ALERT]`／`[OK]`）。
+- `tests/i18n.test.ts` 新增全 61 關英文內容零中文字元斷言及英文解答實跑過關測試。驗證：`tsc --noEmit`、vitest 1004 passed / 16 skipped、`npm run build`、金鑰掃描 0 命中。
+
 ### 12/05 21:35｜Antigravity AI 助手（agy）｜英文版全 61 關劇情、關卡名稱、章節與冒險筆記線索完整翻譯
 - 新增 `src/i18n/levels-en-types.ts`、`levels-en-unix.ts`（30 關含 3 關 Vim）、`levels-en-bash.ts`（15 關）、`levels-en-git.ts`（16 關）與 `levels-en.ts`（含 15 章節名稱／副標、7 角色名、18 項路線稱號與雙語查詢函式）。
 - 串接至 `src/ui/app.ts`、`src/i18n/locale.ts`（移除英文版「劇情仍為繁中」提示，補齊終端機橫幅／STEP 2 標題／線索達成回饋雙語）與 `src/game/hints.ts`（第 1 層方向提示雙語）；切換 `中文 / EN` 即時更新所有關卡名稱、劇情、冒險筆記、選單與過關卡。

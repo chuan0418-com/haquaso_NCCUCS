@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { Game } from '../src/game/game';
 import { LEVELS, STAGES, TRACKS, type Speaker } from '../src/game/levels';
 import {
   LEVELS_EN,
@@ -134,18 +135,41 @@ describe('多語系架構（src/i18n/locale.ts）', () => {
       expect(tLevelOutro(lv, 'en')).toBe(en.outro);
 
       const enStory = tLevelStory(lv, 'en');
+      expect(en.title, `${lv.id} 英文標題不應殘留中文字`).not.toMatch(/[\u4e00-\u9fff]/);
       for (const d of enStory) {
         expect(d.text.trim().length).toBeGreaterThan(0);
+        expect(d.text, `${lv.id} 英文劇情不應殘留中文字`).not.toMatch(/[\u4e00-\u9fff]/);
         expect(rich(d.text), `${lv.id} 英文劇情渲染後不可殘留 **`).not.toContain('**');
       }
+      expect(en.outro, `${lv.id} 英文結語不應殘留中文字`).not.toMatch(/[\u4e00-\u9fff]/);
       expect(rich(en.outro), `${lv.id} 英文結語渲染後不可殘留 **`).not.toContain('**');
 
       lv.objectives.forEach((_o, idx) => {
         const clue = tLevelClue(lv, idx, 'en');
         expect(clue.length, `${lv.id}#${idx} 英文線索不可為空`).toBeGreaterThan(0);
+        expect(clue, `${lv.id}#${idx} 英文線索不應殘留中文字`).not.toMatch(/[\u4e00-\u9fff]/);
         expect(clue, `${lv.id}#${idx} 英文線索不可含反引號或旗標`).not.toMatch(/`|--|\/|\||>|\$/);
         expect(rich(clue), `${lv.id}#${idx} 英文線索渲染後不可殘留 **`).not.toContain('**');
       });
     }
+  });
+
+  it('英文玩家使用純英文內容（例如 bash-1-1 Fireball、bash-4-3 [ALERT]/[OK]）也能順利過關', () => {
+    const g1 = new Game('bash-1-1');
+    g1.start(LEVELS.find((l) => l.id === 'bash-1-1')!);
+    g1.run('HERO=Apprentice');
+    g1.run('SPELL=Fireball');
+    g1.run('echo "$HERO cast $SPELL"');
+    expect(g1.completed).toBe(true);
+
+    const g2 = new Game('bash-4-3');
+    g2.start(LEVELS.find((l) => l.id === 'bash-4-3')!);
+    g2.run(
+      "cat << 'EOF' > patrol_check.sh\n#!/bin/bash\nset -e\n> alert_summary.txt\nfor f in *.log; do\n  ERR=$(grep -c FAIL \"$f\" || true)\n  if [ \"$ERR\" -gt 0 ]; then\n    echo \"[ALERT] $f: $ERR anomalies\" >> alert_summary.txt\n  else\n    echo \"[OK] $f\" >> alert_summary.txt\n  fi\ndone\nEOF",
+    );
+    g2.run('chmod +x patrol_check.sh');
+    g2.run('./patrol_check.sh');
+    g2.run('cat alert_summary.txt');
+    expect(g2.completed).toBe(true);
   });
 });

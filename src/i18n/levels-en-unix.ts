@@ -39,7 +39,7 @@ export const UNIX_LEVELS_EN: Record<string, LevelEn> = {
     story: [
       'Now that you hold the Moon Seal, Mistwood Village has granted you an empty lot! Let us build your very own apprentice potion shed named `potion_shed`.',
       'To build a new room, cast the **Build Spell `mkdir`**. To conjure blank parchment, cast the **Touch Spell `touch`**. To write text into a file, pair the **Echo Spell `echo`** with the **Write Spell `>`** like this: `echo "content" > filename`.',
-      'Once the shed is built, place a blank ledger `ledger.txt` inside, record your first herb entry `"星露草 3 束"` (3 bundles of Star Dew) into the supply list `supply.txt`, and read it back to make sure it was written right.',
+      'Once the shed is built, place a blank ledger `ledger.txt` inside, record your first herb entry `"Stardew 3 bundles"` into the supply list `supply.txt`, and read it back to make sure it was written right.',
     ],
     clues: [
       'Build your potion shed on the empty lot',
@@ -333,7 +333,7 @@ export const UNIX_LEVELS_EN: Record<string, LevelEn> = {
   'unix-6-5': {
     title: 'First Carving at the Rune Table: vim Modes & Save-Quit',
     story: [
-      'Apprentice, reading and moving scrolls is not enough—on windowless servers, artificers edit files on the **Rune Carving Table `vim`**! This workshop seal stele `seal.txt` is still missing the line `第二句：迷霧退散` (Line 2: Begone, Mist).',
+      'Apprentice, reading and moving scrolls is not enough—on windowless servers, artificers edit files on the **Rune Carving Table `vim`**! This workshop seal stele `seal.txt` is still missing the line `Line 2: Begone, Mist`.',
       'Beginners always joke about "getting trapped inside Vim," yet it only takes three modes! A file opens in **NORMAL mode**, where keys are commands, not typing. Press `i` (or `o` for a new line) to enter **INSERT mode** and type, press `Esc` to return to Normal mode, then type `:wq` and press Enter to save and quit!',
       'Open the stele with `vim seal.txt`, carve in the missing seal line, save and quit, then verify the finished inscription with `cat`!',
     ],
@@ -348,7 +348,7 @@ export const UNIX_LEVELS_EN: Record<string, LevelEn> = {
     story: [
       'Every carver slips now and then! If you accidentally nudge a sacred scroll like `royal_oath.txt`, do not panic—press `Esc` to return to Normal mode and type **`:q!`** to discard every change and retreat without a trace!',
       'If you made edits and only type `:q`, Vim flashes `E37` to warn you about unsaved changes! Also, in Normal mode, move around with `h`/`j`/`k`/`l` (or arrow keys), tap **`dd`** twice to delete an entire line, and hit **`u`** right away to undo a slip!',
-      'Two artificer drills: first open `royal_oath.txt` and retreat unsaved with `:q!` (leaving it untouched); second open `draft_spell.txt`, delete the stray noise line (`雜訊`) with `dd`, and save with `:wq`!',
+      'Two artificer drills: first open `royal_oath.txt` and retreat unsaved with `:q!` (leaving it untouched); second open `draft_spell.txt`, delete the stray noise line with `dd`, and save with `:wq`!',
     ],
     clues: [
       'Retreat from the royal oath without saving changes',

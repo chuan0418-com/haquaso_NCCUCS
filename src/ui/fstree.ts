@@ -5,6 +5,7 @@ import { HOME, dirname, isInside, join } from '../engine/path';
 import type { World } from '../engine/types';
 import type { Entry } from '../engine/vfs';
 import type { Game } from '../game/game';
+import { getLocale, t } from '../i18n/locale';
 import { ICONS, pearlSvg } from './art';
 import { el, esc } from './dom';
 
@@ -44,6 +45,41 @@ const NOTES: Record<string, string> = {
   inbox: '待整理收件匣',
   '.git': '時之書核心',
 };
+
+const NOTES_EN: Record<string, string> = {
+  satchel: 'Satchel',
+  village: 'Mistwood Village',
+  mistwood: 'Mistwood Forest',
+  lantern_path: 'Lantern Path',
+  hollow: 'Whispering Hollow',
+  empty_lot: 'Empty Lot',
+  potion_shed: 'Potion Shed',
+  warehouse: 'Supply Warehouse',
+  backup: 'Backup Area',
+  shelf: 'Herb Shelf',
+  staracademy: 'Star Academy',
+  workshop: 'Rune Workshop',
+  pantry: 'Ingredient Pantry',
+  whitetower: 'White Tower Castle',
+  chronicle: 'Chronicle Desk',
+  etc: 'Kingdom Edicts',
+  var: 'Kingdom Records',
+  log: 'Watchtower Logs',
+  tmp: 'Dawn Dew Camp',
+  bin: 'Spell Archive',
+  echomine: 'Echo Mine',
+  root: 'Royal Vault',
+  webapp: 'Web App',
+  'docker-app': 'Docker App',
+  workspace: 'Workspace',
+  inbox: 'Inbox',
+  '.git': 'Book of Time Core',
+};
+
+function noteFor(name: string): string | undefined {
+  const dict = getLocale() === 'en' ? NOTES_EN : NOTES;
+  return Object.prototype.hasOwnProperty.call(dict, name) ? dict[name] : undefined;
+}
 
 export interface TreeRow {
   entry: Entry;
@@ -90,19 +126,19 @@ export function gitBadges(world: World): TreeBadges {
     const abs = join(g.root, rel);
     out[abs] = badge;
     for (let d = dirname(abs); d !== g.root && isInside(d, g.root); d = dirname(d)) {
-      if (!out[d]) out[d] = { text: '', cls: 'b-dot', title: '裡面有還沒提交的變動' };
+      if (!out[d]) out[d] = { text: '', cls: 'b-dot', title: t('tree.gitDotTitle') };
     }
   };
   for (const s of st.staged) {
-    if (s.kind === 'new') mark(s.path, { text: 'A', cls: 'b-staged', title: '新檔案，已放進暫存區，等 git commit' });
-    else if (s.kind === 'modified') mark(s.path, { text: 'M', cls: 'b-staged', title: '修改已放進暫存區，等 git commit' });
+    if (s.kind === 'new') mark(s.path, { text: 'A', cls: 'b-staged', title: t('tree.gitStagedNew') });
+    else if (s.kind === 'modified') mark(s.path, { text: 'M', cls: 'b-staged', title: t('tree.gitStagedMod') });
   }
-  for (const u of st.unstaged) if (u.kind === 'modified') mark(u.path, { text: 'M', cls: 'b-modified', title: '改過了，還沒 git add' });
+  for (const u of st.unstaged) if (u.kind === 'modified') mark(u.path, { text: 'M', cls: 'b-modified', title: t('tree.gitMod') });
   for (const p of st.untracked) {
-    if (isIgnored(rules, p)) out[join(g.root, p)] = { text: '忽略', cls: 'b-ignored', title: '被 .gitignore 忽略，Git 不會追蹤它' };
-    else mark(p, { text: 'U', cls: 'b-untracked', title: '新檔案，Git 還沒開始追蹤（untracked）' });
+    if (isIgnored(rules, p)) out[join(g.root, p)] = { text: t('tree.gitIgnored'), cls: 'b-ignored', title: t('tree.gitIgnoredTitle') };
+    else mark(p, { text: 'U', cls: 'b-untracked', title: t('tree.gitUntracked') });
   }
-  for (const p of st.conflicts) mark(p, { text: '衝突', cls: 'b-conflict', title: '有衝突：打開檔案解決後再 git add' });
+  for (const p of st.conflicts) mark(p, { text: t('tree.gitConflict'), cls: 'b-conflict', title: t('tree.gitConflictTitle') });
   return out;
 }
 
@@ -229,7 +265,7 @@ export function buildTreeModel(game: Game, rawBadges: TreeBadges = {}, opts: Tre
     rootLabel,
     rows,
     badges,
-    signature: parts.join('|'),
+    signature: `${getLocale()}|${parts.join('|')}`,
   };
 }
 
@@ -355,13 +391,13 @@ export class FsTreeView {
 
     if (r.fog) {
       node.classList.add('fog');
-      node.innerHTML = '<span class="fs-icon">？</span><span class="fs-name">還沒看過，用 <code>ls</code> 探索</span>';
+      node.innerHTML = `<span class="fs-icon">?</span><span class="fs-name">${t('tree.fogHtml')}</span>`;
       return node;
     }
 
     if (r.moreFor && r.moreCount) {
       node.classList.add('fs-more');
-      const btn = el('button', 'fs-more-btn', `顯示其餘 ${r.moreCount} 項`);
+      const btn = el('button', 'fs-more-btn', esc(t('tree.moreBtn', { n: r.moreCount })));
       btn.type = 'button';
       btn.dataset.moreDir = r.moreFor;
       node.append(btn);
@@ -386,13 +422,13 @@ export class FsTreeView {
       : '<span class="fs-caret spacer" aria-hidden="true"></span>';
     const icon = entry.dir ? (isCwd || !r.collapsed ? ICONS.folderOpen : ICONS.folder) : ICONS.file;
     // 檔名是玩家取的：只看自己的鍵，`mkdir constructor` 才不會讀到 Object 的函式而讓畫面當掉
-    const note = Object.prototype.hasOwnProperty.call(NOTES, entry.name) ? NOTES[entry.name] : undefined;
+    const note = noteFor(entry.name);
     const badge = badges[entry.path];
     const collapsedCount =
       collapsible && r.collapsed && typeof r.childCount === 'number' && r.childCount > 0
-        ? `<span class="fs-count">${r.childCount} 項</span>`
+        ? `<span class="fs-count">${esc(t('tree.count', { n: r.childCount }))}</span>`
         : '';
-    const linkHint = r.symlink ? `<span class="fs-link" title="符號連結指向 ${esc(r.symlink)}">→ ${esc(r.symlink)}</span>` : '';
+    const linkHint = r.symlink ? `<span class="fs-link" title="${esc(t('tree.symlinkTitle', { target: r.symlink }))}">→ ${esc(r.symlink)}</span>` : '';
 
     node.innerHTML =
       caret +
@@ -401,7 +437,7 @@ export class FsTreeView {
       collapsedCount +
       linkHint +
       (badge ? `<span class="fs-badge ${badge.cls}" title="${esc(badge.title)}">${esc(badge.text)}</span>` : '') +
-      (isCwd ? `<span class="fs-here">${pearlSvg(22)}<span>你在這裡</span></span>` : '');
+      (isCwd ? `<span class="fs-here">${pearlSvg(22)}<span>${esc(t('tree.here'))}</span></span>` : '');
     node.title = entry.path;
     return node;
   }

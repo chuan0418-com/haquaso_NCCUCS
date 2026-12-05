@@ -110,7 +110,7 @@ export const GIT_LEVELS: Level[] = [
         clue: '在法典末尾續寫新條文',
         check: (s) => {
           const c = s.world.fs.read(join(CHRONICLE, 'edict.txt')) ?? '';
-          return c.includes('第一條') && c.includes('晨露營地');
+          return c.includes('第一條') && /晨露營地|dawn\s*dew/i.test(c);
         },
         live: true,
       },
@@ -122,7 +122,7 @@ export const GIT_LEVELS: Level[] = [
       {
         text: '用 `git add edict.txt` 和 `git commit -m "新增晨露營地清掃條文"` 封存第二個時刻',
         clue: '把更新後的法典封存起來',
-        check: (s) => commitCount(s) >= 2 && !!headFile(s, 'edict.txt')?.includes('晨露營地') && !!headFile(s, 'edict.txt')?.includes('第一條'),
+        check: (s) => commitCount(s) >= 2 && /晨露營地|dawn\s*dew/i.test(headFile(s, 'edict.txt') ?? '') && !!headFile(s, 'edict.txt')?.includes('第一條'),
         live: true,
       },
       {
@@ -271,7 +271,7 @@ export const GIT_LEVELS: Level[] = [
     objectives: [
       { text: '用 `git branch` 確認目前只有 `main` 一條時間線', clue: '確認目前有哪些時間線', check: (s) => ev(s, 'git', (e) => e.sub === 'branch' && e.ok) },
       { text: '用 `git switch -c feat-lantern` 開啟平行時間線 `feat-lantern`', clue: '開啟節能燈火的平行時間線', check: (s) => !!repo(s)?.branches['feat-lantern'] },
-      { text: '在 `feat-lantern` 上把 `lantern_rule.txt` 改成節能微光並封存', clue: '在支線改寫燈火條文並封存', check: (s) => !!branchFile(s, 'feat-lantern', 'lantern_rule.txt')?.includes('節能微光') },
+      { text: '在 `feat-lantern` 上把 `lantern_rule.txt` 改成節能微光並封存', clue: '在支線改寫燈火條文並封存', check: (s) => /節能微光|dim|low[\s-]*power|eco/i.test(branchFile(s, 'feat-lantern', 'lantern_rule.txt') ?? '') },
       {
         text: '用 `git switch main` 切回主線，再用 `cat lantern_rule.txt` 確認主線仍是「夜間全亮」',
         clue: '切回主線確認條文維持原狀',
@@ -348,7 +348,7 @@ export const GIT_LEVELS: Level[] = [
           const c = headFile(s, 'banner.txt') ?? '';
           const g = repo(s);
           const id = g && headId(g);
-          return c.includes('19:30') && c.includes('煙火') && !c.includes('<<<<<<<') && !c.includes('>>>>>>>') && !!g && !!id && g.commits[id].parents.length > 1;
+          return c.includes('19:30') && /煙火|fireworks?/i.test(c) && !c.includes('<<<<<<<') && !c.includes('>>>>>>>') && !!g && !!id && g.commits[id].parents.length > 1;
         },
         live: true,
       },
@@ -514,7 +514,7 @@ export const GIT_LEVELS: Level[] = [
           const g = repo(s);
           const id = g && headId(g);
           const c = headFile(s, 'herbs.txt') ?? '';
-          return !!g && !!id && commitCount(s) === 2 && !g.commits[id].message.includes('asdf') && c.includes('星露草') && c.includes('藍螢花') && c.includes('月光露');
+          return !!g && !!id && commitCount(s) === 2 && !g.commits[id].message.includes('asdf') && c.includes('星露草') && c.includes('藍螢花') && /月光露|moon\s*dew/i.test(c);
         },
         live: true,
       },
