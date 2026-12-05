@@ -1,5 +1,14 @@
-﻿# 前端工程師｜即時進度紀錄
+# 前端工程師｜即時進度紀錄
 > 寫法見 [README.md](README.md)。新的寫在最上面。
+
+### 12/06 01:04｜✅ 完成｜「Linux 環境介紹」收納進 UNIX 關卡選單 `0-0`＋精簡首頁按鈕
+- 分支：`frontend/unix-0-0-intro`（自 `main @ b1e6191` 獨立 worktree 開），未推遠端、未部署。
+- 改了：`src/ui/app.ts`、`src/ui/linux-intro.ts`、`src/i18n/locale.ts`、`src/styles.css`、`tests/intro-map.test.ts`、`logs/frontend.md`。未改動 61 關過關條件、星數與總關數。
+- 內容：
+  1. 在 UNIX 路線關卡選單最前面（第 1 章之前）加入獨立行前準備卡片 `0-0 Linux 環境介紹`／`0-0 Linux Basics`（不計入 61 關、Bash／Git 分頁不顯示），點開 4 張雙語圖文介紹，最後一頁按鈕可直接進入 `unix-1-1`（支援中英即時切換）。
+  2. 移除首頁獨立「Linux 環境介紹」按鈕讓首頁更簡潔；保留 UNIX `1-1` 全新進度的非阻擋引導條與關卡操作列重開入口。
+- 驗證：`npx tsc --noEmit` 0 錯誤、`npx vitest run` 35 檔 **1,135 passed / 16 skipped**、`npm run build` 通過；OpenCC `s2tw` diff 0 簡體字；離線 `file://` Playwright 1440／390 × 繁中／EN 共 4 組 **86/86 通過**（0 console 錯誤、0 外部請求、0 橫向捲動、EN 0 漢字），截圖於 `preview/sq/unix-0-0/`。
+
 
 ### 12/06 00:58｜✅ 完成｜程度測驗：用介面引導、精簡文字
 - 已做：拿掉說明段與備註、改一般專業用語；分路線進度格、A–D／1–4 作答、Enter 下一題；新玩家首頁突顯「程度測驗」按鈕。題目與解說保留。
