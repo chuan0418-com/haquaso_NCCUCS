@@ -1,6 +1,11 @@
 # 前端工程師｜即時進度紀錄
 > 寫法見 [README.md](README.md)。新的寫在最上面。
 
+### 12/05 21:10｜🟡 進行中｜鍵盤快速鍵（Esc 關視窗、點外面關 modal）＋ `sudo !!`／`!!` 歷史展開
+- 要做：① 所有 modal／彈窗按 Esc 關閉、點背景（modal 外面）關閉；② 補常用快速鍵並在 help 列出；③ 終端機支援 `!!`（上一條指令）與 `sudo !!`。
+- 會動：src/ui/app.ts、src/ui/terminal.ts、src/engine/bash.ts（只動歷史展開）、tests/ 新測試、README、WORKLOG。
+- 下一步：完成後附 commit。
+
 ### 12/05 20:40｜✅ 完成｜VS Code 式自由版面：面板拖曳換位（上下左右）＋拖拉調整長寬（`40244b3`）
 - 新增 `src/ui/dock.ts`、`src/ui/dock-tree.ts`、`tests/dock.test.ts`；改 `src/ui/app.ts`（stage 組裝、頂欄「重設版面」）、`src/styles.css`（dock 樣式附在檔尾）。
 - 只在桌機（>1100px）啟用，平板／手機維持原版面；版面存 localStorage `dockLayout`。
