@@ -85,6 +85,11 @@
 - 測試：新增 `tests/security-2.test.ts`（13 項）；`tsc`、vitest、build 全過，全 61 關參考解法仍三星。
 - 給後端：`src/engine/explain.ts` 第 327 行 `WINDOWS_ALIASES[lower]` 也要改成 `hasOwnProperty` 檢查（本機有人正在改這個檔，我沒動）。
 
+### 12/05 22:50｜前端工程師（Claude Code）｜UI 動畫回饋（彈簧物理）
+- 新增 `src/ui/motion.ts`：阻尼彈簧（半隱式歐拉、固定 1/240 秒小步、保留速度可中途反轉），提供 `animate`／`popIn`／`popOut`／`shake`／`bump`／`installPressFeedback`。只寫 `scale`／`translate`／`rotate`／`opacity` 個別屬性，動畫結束自動清掉 inline style；`prefers-reduced-motion` 直接跳到終點。
+- 接上：所有按鈕（含分頁、`[role=button]`、`summary`）按壓縮放＋放開回彈（大元素縮得少，Vim 畫面不套用）；`openOverlay` 彈入、`closeOverlay` 縮小淡出後才移除（`.leaving` 期間 `inert`，換對話框時不播離場）；首頁點背景搖一下；`toast`、成就橫幅彈簧滑入滑出；指令失敗時輸入列輕搖。
+- 驗證：tsc／vitest 999 passed／build 全過；headless Chrome 1440 實測對話框彈入有回彈、離場淡出後移除、焦點回終端機、按壓縮放、搖晃衰減、減少動態效果時不動、0 錯誤 0 外部請求。
+
 ### 12/05 22:20｜前端工程師（Claude Code）｜tldr 指令名可點擊，點了顯示該指令說明
 - `tldr`、`tldr git`、`tldr bash` 清單裡的指令名變成連結（虛線底線、hover 高亮、可 Tab 到再按 Enter），點了在終端機印出 `tldr <指令>` 的說明；不執行、不填入、不算嘗試。
 - 做法：`commands.ts` 把 tldr 抽成 `tldrLines()`／`findTldrDoc()`；`Seg` 加 `link`；`terminal.ts` 渲染 `data-tldr` 並提供 `onLink`；`app.ts` 的 `showTldr()` 接上。新測試 `tests/tldr-link.test.ts`。

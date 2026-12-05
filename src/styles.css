@@ -4760,3 +4760,19 @@ kbd {
     white-space: normal;
   }
 }
+
+/* ───── 動畫回饋（彈簧物理，見 src/ui/motion.ts） ───── */
+
+/* 對話框離場：背景暗色與模糊淡掉，內容由彈簧縮小淡出；期間不能點 */
+.overlay.leaving {
+  pointer-events: none;
+  background: rgba(8, 6, 20, 0);
+  backdrop-filter: blur(0);
+  transition: background 0.22s ease, backdrop-filter 0.22s ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .overlay.leaving {
+    transition: none;
+  }
+}

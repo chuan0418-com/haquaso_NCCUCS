@@ -13,6 +13,7 @@ import { SANDBOX_PRESETS, SANDBOX_SCENARIO_IDS, SANDBOX_TRACK_IDS, type SandboxI
 import { APOTHECARY_SCENE, HERO_BANNER, ICONS, SCENE_ART, STARDUST_COIN, TRACK_ART, characterImg, cursorImg, noteSvg, pearlSvg, setActiveFlame } from './art';
 import { getLocale, t, tRank, toggleLocale, type I18nKey } from '../i18n/locale';
 import { button, el, esc, rich } from './dom';
+import { installPressFeedback, popIn, popOut, shake } from './motion';
 import { FsTreeView, gitBadges } from './fstree';
 import { GraphView } from './graph';
 import { Terminal } from './terminal';
@@ -109,6 +110,7 @@ export class App {
       if (this.tour.active) this.tour.close(true);
     });
     this.root.append(this.shell);
+    installPressFeedback(this.shell);
 
     this.buildTabs();
     this.term.onSubmit = (cmd) => this.submit(cmd);
@@ -647,6 +649,8 @@ export class App {
     if (res.effects.edit) this.openEditor(res.effects.edit);
     if (res.effects.vim) this.openVim(res.effects.vim);
     if (!res.ok) {
+      const line = this.term.input.parentElement;
+      if (line) void shake(line, 0.45);
       const stderr = res.lines
         .filter((l) => l.kind === 'err' || l.kind === 'warn')
         .map((l) => l.text)
@@ -848,7 +852,7 @@ export class App {
    * onClose 可換成自訂的關法（例如回到首頁、或編輯器先確認要不要放棄修改）。
    */
   private openOverlay(node: HTMLElement, className: string, label: string, closable = true, onClose?: () => void): void {
-    this.closeOverlay();
+    this.closeOverlay(false, false);
     this.tour.close(false);
     const ov = el('div', `overlay ${className}`);
     ov.setAttribute('role', 'dialog');
@@ -869,6 +873,11 @@ export class App {
         if (e.target === ov && downOnBackdrop) this.overlayClose?.();
         downOnBackdrop = false;
       });
+    } else {
+      // 不能關的對話框（首頁）：點背景時搖一下，表示「這裡不能關」
+      ov.addEventListener('click', (e) => {
+        if (e.target === ov) void shake(node);
+      });
     }
     ov.addEventListener('keydown', (e) => {
       if (e.key === 'Tab') trapFocus(ov, e);
@@ -877,13 +886,27 @@ export class App {
     this.overlay = ov;
     this.shell.classList.add('has-overlay');
     ov.scrollTop = 0;
+    void popIn(node, className === 'title-screen' ? { scale: 0.97, y: 10, opacity: 0 } : undefined);
     const first = node.querySelector<HTMLElement>('[data-autofocus]') ?? node.querySelector<HTMLElement>('button, textarea, input');
     first?.focus({ preventScroll: true });
     ov.scrollTop = 0;
   }
 
-  private closeOverlay(focusTerm = false): void {
-    this.overlay?.remove();
+  /** animate 為 false：馬上換成下一個對話框，不播離場動畫（避免兩層暗色背景疊在一起）。 */
+  private closeOverlay(focusTerm = false, animate = true): void {
+    const old = this.overlay;
+    if (old) {
+      const inner = old.firstElementChild as HTMLElement | null;
+      if (animate && inner) {
+        // 先從狀態裡拿掉（邏輯上已經關了），畫面上播完離場動畫再移除
+        old.classList.add('leaving');
+        old.setAttribute('aria-hidden', 'true');
+        old.inert = true;
+        const done = () => old.remove();
+        void popOut(inner).then(done);
+        window.setTimeout(done, 600); // 保險：分頁在背景時 rAF 不跑
+      } else old.remove();
+    }
     this.overlay = null;
     this.overlayKind = null;
     this.overlayClose = null;
@@ -1178,8 +1201,8 @@ export class App {
         let timer = 0;
         const dismiss = () => {
           window.clearTimeout(timer);
-          card.classList.add('out');
-          window.setTimeout(() => card.remove(), 260);
+          void popOut(card, { x: 36, scale: 0.96, opacity: 0 }).then(() => card.remove());
+          window.setTimeout(() => card.remove(), 800);
         };
         const acts = card.querySelector('.ach-actions')!;
         const hallBtn = button('btn sm primary ach-open', esc(t('rewards.achOpen')), () => {
@@ -1189,6 +1212,7 @@ export class App {
         const closeBtn = button('ach-close', '✕', dismiss, t('rewards.achClose'));
         acts.append(hallBtn, closeBtn);
         this.achStack.append(card);
+        void popIn(card, { x: 60, scale: 0.92, opacity: 0 });
         timer = window.setTimeout(dismiss, 5500);
       }, idx * 240);
     });
@@ -1437,8 +1461,11 @@ export class App {
     const mark = icon === 'spark' ? '<span class="toast-spark" aria-hidden="true">✦</span>' : ICONS.check;
     const t = el('div', `toast${icon === 'spark' ? ' clue-toast' : ''}`, `${mark}<span>${esc(text)}</span>`);
     this.toastHost.replaceChildren(t);
-    window.setTimeout(() => t.classList.add('out'), 2200);
-    window.setTimeout(() => t.remove(), 2700);
+    void popIn(t, { scale: 0.85, y: -18, opacity: 0 });
+    window.setTimeout(() => {
+      void popOut(t, { scale: 0.96, y: -10, opacity: 0 }).then(() => t.remove());
+      window.setTimeout(() => t.remove(), 800);
+    }, 2200);
   }
 }
 
