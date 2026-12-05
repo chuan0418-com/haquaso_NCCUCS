@@ -1,6 +1,21 @@
 # 測試和部署工程師｜即時進度紀錄
 > 寫法見 [README.md](README.md)。新的寫在最上面。
 
+### 12/05 19:13｜✅ 完成｜61 關完整版最終驗收 main @ 3635144＋新版繳交包
+- 驗收對象：本機 main @ 3635144（唯讀 git archive 匯出至 Shared\haquaso-qa\snap-3635144 獨立建置與驗證，未改動遊戲程式碼）。
+- 測試與合規結果：
+  - 	sc --noEmit 0 錯誤、itest run 22 檔 900 passed / 16 skipped、
+pm run build 過。
+  - check_submission.mjs 9/9 PASS（1 預期 WARN：eacon.shellandia）；src／dist／zip 全文金鑰掃描 0 命中；OpenCC 0 真簡體字；src／dist 0 Terminus 禁詞、0 less、0 音訊檔殘留。
+  - Playwright 桌機 1440 離線 ile://：全 61 關（含新 unix-6-5～6-7）61/61 三星通關，皆顯示終端機行內過關卡 .term-win-card，輸入 
+ext 正常進下一關，0 console 錯誤、0 外網請求、0 音訊請求。
+  - Playwright 手機 390／360／320 寬度掃描（fresh + late 共 6 組）：全 0/61 溢位（max +0px）。
+  - 新功能全數實測通過：互動式 Mini-Vim（i→打字→Esc→:q 擋 E37→:wq 存檔、:q! 放棄、手機 Esc 輔助鍵正常）；錯誤分析 .why-card 展開顯示「技術原理」；成就解鎖橫幅 .ach-toast（不搶焦點、手機不遮終端機）＋勳章殿堂 9 條進度條；3 個離線實戰場景沙盒（切換、離線 curl、重置場景、不動幣／勳章／進度）；純新手第 1 關 4 步非阻擋導覽（出現、打字／Esc 自動收起、略過、重開、手機不溢位）。
+  - **無 P0／P1 阻擋**。
+- 產出繳交包：C:\Users\user\OpenBot\Shared\haquaso-qa\builds\ShellQuest_3635144_20261205_1912.zip（7.86 MB、189 檔、全正斜線、含 dist/index.html、無禁檔；已解壓離線實測 unix-1-1 三星＋
+ext 跳 1-2 並清除暫存）。
+- 截圖與報告：Shared\haquaso-qa\QA_LOG.md（第七輪）、Shared\haquaso-qa\screenshots\3635144\、Shared\haquaso-qa\reports\qa_3635144.json、width_sweep_3635144.json。
+
 ### 12/05 18:47｜✅ 完成｜最終驗收 main @ ac50264（58 關＋新功能＋手機版面＋新版繳交 zip）
 - 驗收對象：本機 main @ ac50264（唯讀 git archive 匯出至 Shared\haquaso-qa\snap-ac50264 獨立建置與驗證，未改動遊戲程式碼）。
 - 測試與合規結果：
