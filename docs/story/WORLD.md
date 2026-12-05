@@ -8,7 +8,8 @@
 
 ## 工作紀錄（新的寫在上面）
 
-- **12/05 13:50｜遊戲敘事與音訊設計師**：補齊 `BASH.md` 第 2～4 章完整劇本（全路線共 4 章 15 關，含條件結界與迴圈、函式與 `.sh` 卷軸、`set -e` 安全腳本、YAML 法陣設定檔縮排除錯、以及 Git 備份 Dotfiles 換新石板一鍵還原綜合關）。下一步：補齊 Git 路線第 2～4 章與 `BADGES.md`。
+- **12/05 14:00｜遊戲敘事與音訊設計師**：補齊 `GIT.md` 第 2～4 章（全路線共 4 章 16 關，含分支合併衝突、`stash`、`restore`/`reset`/`revert`、密鑰誤封存救援、`rebase`/`cherry-pick`/`bisect`/`reflog`）與 `BADGES.md`（稱號階梯、24 枚勳章與「星露藥舖」星塵幣兌換系統），完成全 5 份劇本文件（共 15 章 58 關）並通過全檔繁中與 MIT Terminus 差異複核。
+- **12/05 13:50｜遊戲敘事與音訊設計師**：補齊 `BASH.md` 第 2～4 章完整劇本（全路線共 4 章 15 關，含條件結界與迴圈、函式與 `.sh` 卷軸、`set -e` 安全腳本、YAML 法陣設定檔縮排除錯、以及 Git 備份 Dotfiles 換新石板一鍵還原綜合關）（commit `c303c10`）。
 - **12/05 13:40｜遊戲敘事與音訊設計師**：補齊 `UNIX.md` 第 2～7 章完整劇本（全路線共 7 章 27 關，涵蓋文字偵探、Linux 目錄結構、使用者與權限、`.bashrc`/`PATH`/`alias`、程序管理、`apt`/`tar`/`ln -s`/系統檢視、`find`/`sed`/`awk`/`curl | jq`/`ssh`/`scp`/`rsync`/`ssh-keygen`，並於新手引導融入 `tldr` 隨身咒語小抄），同步更新 `WORLD.md` 咒語表（commit `25e2dc8`）。
 - **12/05 13:30｜遊戲敘事與音訊設計師**：完成 `WORLD.md`（世界觀、角色、Linux 地圖、完整咒語對照表、MIT Terminus 差異檢查）與 `UNIX.md`、`BASH.md`、`GIT.md` 三條路線的新手章（第 1 章共 12 關）初版（commit `e8235af`）。
 
@@ -188,7 +189,7 @@
 | **讀檔教學指令** | 用 `less` 閱讀 `WelcomeLetter` 與各類 NPC 物件 | 全程使用 **`cat`**（詠讀術）讀檔，並接續 `head`/`tail`/`grep`/`\|` 管線；不使用 `less`、也沒有 `WelcomeLetter` | 完全不同，零沿用 |
 | **角色與開場引導** | 無隨身火精，與 `OldMan`、`Professor`、`Pony` 等物件互動 | 原創角色群：**小火精游標（Cursor）**、阿爾文國王（`root`）、守望隊長布蘭、大魔導師艾琳、首席史官巴爾多、老石匠莫格 | 完全不同，零沿用 |
 | **謎題與經典橋段** | 搬開 `LargeBoulder`、打開 `Cage`、用 `mv` 移 `SmallChest`、走進 `Portal` 進森林 | 全原創任務：霧語村建置藥棚、守望塔日誌揪出假巡邏與紅霧座標、解除國王寶庫 `Permission denied`、用 `ps`/`kill` 鎮壓暴走魔像、星符學院寫自動化巡檢卷軸、白塔城堡搶救誤封存的王室密鑰 | 完全不同，零沿用 |
-| **課程範疇與路線架構** | 單線 UNIX 基礎指令冒險（無 Bash 腳本、無 Git、無 Linux 權限／程序／套件） | **三條路線自由選（UNIX／Linux ＋ Bash ＋ Git）**，各自從新手練到專家，涵蓋 56 關完整任務 | 架構全面擴展 |
+| **課程範疇與路線架構** | 單線 UNIX 基礎指令冒險（無 Bash 腳本、無 Git、無 Linux 權限／程序／套件） | **三條路線自由選（UNIX／Linux ＋ Bash ＋ Git）**，各自從新手練到專家，涵蓋 15 章 58 關完整任務（含 `jq`/`curl`/`YAML`/`SSH`/Dotfiles/`tldr`） | 架構全面擴展 |
 | **互動與教學輔助** | 純文字探索、無右側即時狀態面板與分層提示 | 右側即時**資料夾樹迷霧**、Bash **變數盒子**、Git **即時分支圖**、每關**任務目標清單＋3 層漸進提示**（方向 → 指令 → 完整解答）＋勳章稱號與星露藥舖兌換 | 體驗完全獨立 |
 
 > **關鍵字清查確認**：`docs/story/` 底下所有檔案絕不使用 `Spell Casting Academy`、`WesternForest`、`NorthernMeadow`、`WelcomeLetter`、`less` 作為遊戲場景、檔名或教學解法。
