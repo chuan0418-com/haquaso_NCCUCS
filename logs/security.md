@@ -1,7 +1,15 @@
 # 資安修補（Claude Code）｜即時進度紀錄
 > 寫法見 [README.md](README.md)。新的寫在最上面。
 
-### 12/05 20:30｜🟡 進行中｜修補資安檢查找到的 6 項問題＋4 項玩家作弊漏洞
+### 12/05 21:00｜✅ 完成｜修補資安檢查找到的 6 項問題＋4 項玩家作弊漏洞
+- 程式在哪：main @ 37e4763
+- 改了：src/engine/regex.ts（新）、src/engine/limits.ts（新）、bash.ts、commands.ts、extra-commands.ts、protect.ts、vfs.ts、src/game/game.ts、checks.ts、badges.ts、levels-bash.ts（bash-1-3／bash-2-1 三星門檻、bash-2-1 一條判定）、tests/security.test.ts（新，24 項）、README、WORKLOG。
+- 避開：沒動 src/ui/app.ts、styles.css、dock 相關（前端同時在改版面）；app.ts 的錯誤處理改放在 Game.run，self-XSS 改在讀存檔時修。
+- 驗證：tsc 0 錯誤、vitest 25 檔 943 passed／16 skipped、npm run build 通過。
+- 沒處理：CSP（沙箱 iframe／file:// 下 self 可能擋掉自己的腳本）；直接改 localStorage 刷幣（純前端擋不住，只做型別檢查）。
+- 下一步（給前端）：過關卡「星數規則」文字可補一句「; && 串起來的每段各算一個指令」。
+
+### 12/05 20:30｜✅ 完成（見上一筆）｜修補資安檢查找到的 6 項問題＋4 項玩家作弊漏洞
 - 要做：
   1. ReDoS：玩家給的正規表示式（grep／sed／awk／`[[ =~ ]]`）擋下「量詞套量詞」，例如 `(a+)+`。
   2. 超大字串：`printf` 寬度、變數長度設上限；`runLine` 接住 RangeError 等例外，改印錯誤訊息。
