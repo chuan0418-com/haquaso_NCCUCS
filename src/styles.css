@@ -6456,3 +6456,85 @@ kbd {
   color: var(--teal);
   letter-spacing: 0;
 }
+
+
+/* ═══════════════ 動態載入自訂 JSON 場景包（沙盒選擇器） ═══════════════ */
+
+.sb-pick-card.custom-pack {
+  border-color: rgba(62, 230, 196, 0.42);
+  background: rgba(62, 230, 196, 0.08);
+}
+
+.sb-custom-loader {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.sb-custom-loader .sb-picker-sub {
+  margin: 0;
+}
+
+.sb-custom-desc {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+
+.sb-custom-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.sb-import-status {
+  padding: 8px 10px;
+  border-radius: 9px;
+  font-size: 12.5px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.sb-import-status.ok {
+  border: 1px solid rgba(62, 230, 196, 0.45);
+  background: rgba(62, 230, 196, 0.12);
+  color: var(--teal);
+}
+
+.sb-import-status.err {
+  border: 1px solid rgba(255, 107, 74, 0.45);
+  background: rgba(255, 107, 74, 0.12);
+  color: #ff9c88;
+}
+
+.sb-json-template {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.025);
+  padding: 6px 10px;
+}
+
+.sb-json-template summary {
+  cursor: pointer;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--muted);
+}
+
+.sb-json-pre {
+  margin: 8px 0 2px;
+  padding: 10px;
+  border-radius: 8px;
+  background: var(--term-bg);
+  color: var(--text);
+  font-family: var(--mono);
+  font-size: 11.5px;
+  line-height: 1.45;
+  max-height: 220px;
+  overflow: auto;
+  white-space: pre;
+}
