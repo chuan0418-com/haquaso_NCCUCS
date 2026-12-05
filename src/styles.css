@@ -499,13 +499,20 @@ code {
   gap: 16px;
 }
 
-.mission-scene {
-  margin: -14px -14px 10px;
-  height: 76px;
-  overflow: hidden;
+.mission-head {
   position: relative;
+  isolation: isolate;
+  margin: -16px -16px 0;
+  padding: 14px 16px 12px;
   border-bottom: 1px solid var(--line);
-  border-radius: 13px 13px 0 0;
+}
+
+/* 場景圖當章節標題的背景，不再單獨佔一塊 */
+.mission-scene {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
 }
 
 .mission-scene img {
@@ -521,7 +528,7 @@ code {
   content: '';
   position: absolute;
   inset: 0;
-  background: linear-gradient(180deg, rgba(20, 17, 42, 0.08), rgba(20, 17, 42, 0.88));
+  background: linear-gradient(180deg, rgba(20, 17, 42, 0.5), rgba(20, 17, 42, 0.92));
 }
 
 .chapter-tag {
@@ -570,51 +577,6 @@ code {
   margin-right: 10px;
 }
 
-/* 左側閱讀順序導引：STEP 1 劇情 → STEP 2 冒險筆記 */
-.flow-guide {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex-wrap: wrap;
-  padding: 7px 10px;
-  border-radius: 10px;
-  border: 1px solid rgba(255, 193, 94, 0.28);
-  background: rgba(255, 193, 94, 0.08);
-  font-size: 12.5px;
-  color: var(--text);
-}
-
-.flow-step {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  color: var(--text);
-}
-
-.flow-step b {
-  color: var(--amber);
-}
-
-.flow-arrow {
-  color: var(--dim);
-  font-weight: 700;
-}
-
-.flow-jump {
-  border: 0;
-  background: transparent;
-  padding: 0;
-  font: inherit;
-  cursor: pointer;
-  text-decoration: underline;
-  text-decoration-style: dotted;
-  text-underline-offset: 3px;
-}
-
-.flow-jump:hover {
-  color: var(--amber);
-}
-
 .step-head {
   display: flex;
   align-items: center;
@@ -659,8 +621,32 @@ code {
 }
 
 .story {
-  border-top: 1px solid var(--line);
-  padding-top: 12px;
+  padding-top: 2px;
+}
+
+.story[open] .step-sub-folded,
+.story:not([open]) .step-sub-open {
+  display: none;
+}
+
+/* 收起時整行看起來像可以點開的按鈕 */
+.story:not([open]) > summary {
+  padding: 8px 10px;
+  border: 1px dashed var(--line);
+  border-radius: 10px;
+}
+.story:not([open]) > summary:hover {
+  border-color: var(--amber);
+}
+
+.story-done {
+  display: block;
+  width: fit-content;
+  margin: 12px 0 0 auto;
+}
+
+.story .step-title {
+  white-space: nowrap;
 }
 
 .story summary {
@@ -809,6 +795,19 @@ code {
   cursor: default;
   border-color: rgba(126, 224, 138, 0.35);
   background: rgba(126, 224, 138, 0.06);
+}
+
+/* 一次只突顯「目前這條」：還沒輪到的淡化，已達成的縮小 */
+.clue:not(.current):not(.verified):not(.noted) .clue-row {
+  opacity: 0.55;
+}
+.clue:not(.current):not(.verified):not(.noted) .clue-row:hover {
+  opacity: 1;
+}
+.clue.verified .clue-row {
+  padding-top: 4px;
+  padding-bottom: 4px;
+  font-size: 0.92em;
 }
 
 .clue-text {
@@ -7349,36 +7348,77 @@ summary,
   background: transparent;
 }
 
-/* 任務區：玩法導引內的說明按鈕 */
-.flow-help {
-  flex-basis: 100%;
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 4px 8px;
-  padding-top: 5px;
-  margin-top: 1px;
-  border-top: 1px dashed rgba(255, 193, 94, 0.22);
+/* 任務區：章節列右側的 ? 說明選單（導覽、Linux 簡介） */
+.help-menu {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 4;
+}
+.mission-head .chapter-tag {
+  padding-right: 32px;
+}
+.help-menu-btn {
+  list-style: none;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: 1px solid var(--line);
+  background: rgba(20, 17, 42, 0.7);
+  color: var(--text);
+  font-weight: 700;
+  font-size: 13px;
+  cursor: pointer;
+}
+.help-menu-btn::-webkit-details-marker {
+  display: none;
+}
+.help-menu-btn:hover,
+.help-menu[open] .help-menu-btn,
+.help-menu-btn:focus-visible {
+  border-color: var(--amber);
+  color: var(--amber);
+}
+.help-menu-pop {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 6px);
+  z-index: 5;
+  display: grid;
+  gap: 6px;
+  min-width: 150px;
+  padding: 8px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--panel-2);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+}
+.help-menu-label {
+  font-size: 11.5px;
   color: var(--dim);
 }
-.flow-help .flow-help-btn {
+.help-menu-pop .flow-help-btn {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  min-height: 28px;
-  padding: 2px 8px;
+  gap: 6px;
+  min-height: 32px;
+  padding: 4px 10px;
   border-radius: 8px;
   border: 1px solid var(--line);
   background: rgba(255, 255, 255, 0.04);
   color: var(--text);
   font: inherit;
+  font-size: 13px;
   cursor: pointer;
+  text-align: left;
 }
-.flow-help .flow-help-btn:hover,
-.flow-help .flow-help-btn:focus-visible {
+.help-menu-pop .flow-help-btn:hover,
+.help-menu-pop .flow-help-btn:focus-visible {
   border-color: var(--amber);
 }
-.flow-help .flow-help-btn svg {
+.help-menu-pop .flow-help-btn svg {
   width: 14px;
   height: 14px;
 }

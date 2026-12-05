@@ -1,10 +1,11 @@
 # 前端工程師｜即時進度紀錄
 > 寫法見 [README.md](README.md)。新的寫在最上面。
 
-### 12/06｜🟡 進行中｜關卡頁任務區減少訊息量
-- 要做：劇情讀完自動收起（讀過的關卡直接收起）；冒險筆記只突顯目前這條；拿掉重複的「①→②」導引列，「怎麼玩」收進 ? 選單；筆記說明只在前幾關顯示；標題區精簡。
-- 會動：`src/ui/app.ts`（renderMission 一帶）、`src/i18n/locale.ts`（mission 段）、`src/styles.css`（任務區段）。**不動** dock。
-- 程式在哪：獨立 worktree（origin/main @ 499fc24），完成後推 main。
+### 12/06｜✅ 完成｜關卡頁任務區減少訊息量
+- 已做：劇情讀完自動收起（讀過的關卡重進維持收起）；拿掉①→②導引，導覽／Linux 簡介收進 ? 選單；場景圖當標題背景；任務目標只突顯目前這條；說明文字只在前 3 關。細節見 WORKLOG。
+- 改了：`src/ui/app.ts`、`src/i18n/locale.ts`、`src/styles.css`（任務區段）、README、WORKLOG。
+- 測試：tsc／vitest 1196 passed／build；headless Chrome 桌機＋手機、中英文。
+- 程式在哪：main（見本筆 commit）
 
 ### 12/06｜✅ 完成｜登入與帳號管理對話框 UI 優化
 - 已做：帳號頁改窄版；登入頁加說明卡、Google 滿版、登入／註冊分段切換、密碼顯示切換；我的帳號改成帳號卡＋同步燈號＋分區，登出放最下面。細節見 WORKLOG。

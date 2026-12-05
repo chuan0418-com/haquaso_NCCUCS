@@ -81,10 +81,10 @@ const ZH_TW = {
 
   // 左側任務面板（STEP 1 / STEP 2）
   'mission.chapterTag': '{track}・第 {no} 章 {title}',
-  'mission.flow1': '閱讀劇情，尋找線索',
-  'mission.flow2': '依目標輸入指令',
   'mission.step1Title': '先讀劇情',
   'mission.step1Sub': '關卡背景與指令線索',
+  'mission.storyFolded': '{n} 段對話・點開重看',
+  'mission.storyDone': '讀完了，開始施法',
   'mission.storyLangNote': '',
   'mission.step2Title': '任務目標',
   'mission.notesTip': '在終端機輸入指令；完成項目會自動標記，也可手動標記為備註。',
@@ -99,6 +99,7 @@ const ZH_TW = {
   'mission.restart': '重新開始',
   'mission.tour': '導覽',
   'mission.helpLabel': '不熟操作？',
+  'mission.helpAria': '操作說明：導覽與 Linux 簡介',
   'mission.nowGoal': '目前目標',
   'mission.tourAria': '重看新手互動導覽',
   'mission.linuxIntro': 'Linux 簡介',
@@ -454,10 +455,10 @@ const EN: Record<I18nKey, string> = {
 
   // Mission panel
   'mission.chapterTag': '{track} · Ch.{no} {title}',
-  'mission.flow1': 'Read the story for clues',
-  'mission.flow2': 'Enter commands to meet goals',
   'mission.step1Title': 'Read Story',
   'mission.step1Sub': 'Level context and command clues',
+  'mission.storyFolded': '{n} lines · tap to reread',
+  'mission.storyDone': 'Done reading — start casting',
   'mission.storyLangNote': '',
   'mission.step2Title': 'Objectives',
   'mission.notesTip': 'Enter commands in the terminal. Completed items are marked automatically; you can also mark notes manually.',
@@ -472,6 +473,7 @@ const EN: Record<I18nKey, string> = {
   'mission.restart': 'Restart',
   'mission.tour': 'Tour',
   'mission.helpLabel': 'New here?',
+  'mission.helpAria': 'Help: tour and Linux basics',
   'mission.nowGoal': 'Current goal',
   'mission.tourAria': 'Replay Onboarding Tour',
   'mission.linuxIntro': 'Linux Basics',

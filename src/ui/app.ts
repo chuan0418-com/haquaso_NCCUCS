@@ -121,6 +121,8 @@ export class App {
   /** 任務清單是否在任務區可見範圍內（可見時「目前目標」列淡出，避免同一件事顯示兩次） */
   private notesInView = false;
   private notesObserver: IntersectionObserver | null = null;
+  /** 收起本關劇情（玩家開始輸入指令時呼叫）；沙盒或劇情已收起時不做事。 */
+  private foldStory: (() => void) | null = null;
   /** 進入自由沙盒前的正式關卡，離開沙盒時可直接返回 */
   private savedCampaignLevel: Level | null = null;
 
@@ -690,6 +692,47 @@ export class App {
     this.overlayKind = { kind: 'sandbox-picker' };
   }
 
+  /** 讀過劇情的關卡 id（重進時劇情預設收起）。 */
+  private storyRead(): string[] {
+    const ids = load<string[]>('storyRead', []);
+    return Array.isArray(ids) ? ids : [];
+  }
+
+  private markStoryRead(id: string): void {
+    const ids = this.storyRead();
+    if (!ids.includes(id)) save('storyRead', [...ids, id].slice(-500));
+  }
+
+  /** 任務區的 ? 選單：導覽、Linux 簡介。點選單外任何地方就關起來。 */
+  private buildHelpMenu(): HTMLElement {
+    const menu = el('details', 'help-menu');
+    menu.innerHTML = `<summary class="help-menu-btn" aria-label="${esc(t('mission.helpAria'))}" title="${esc(t('mission.helpLabel'))}">?</summary>`;
+    const pop = el('div', 'help-menu-pop', `<span class="help-menu-label">${esc(t('mission.helpLabel'))}</span>`);
+    const close = (): void => {
+      menu.open = false;
+    };
+    pop.append(
+      button('flow-help-btn tour-replay-btn', `${ICONS.compass}<span>${esc(t('mission.tour'))}</span>`, () => (close(), this.tour.start()), t('mission.tourAria')),
+      button('flow-help-btn intro-replay-btn', `${ICONS.terminal}<span>${esc(t('mission.linuxIntro'))}</span>`, () => (close(), this.showLinuxIntro('none', 0, false)), t('mission.linuxIntroAria')),
+    );
+    menu.append(pop);
+    const outside = (e: Event): void => {
+      if (!menu.contains(e.target as Node)) close();
+    };
+    menu.addEventListener('toggle', () => {
+      if (menu.open) document.addEventListener('pointerdown', outside, true);
+      else document.removeEventListener('pointerdown', outside, true);
+    });
+    menu.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && menu.open) {
+        e.stopPropagation();
+        close();
+        menu.querySelector('summary')?.focus();
+      }
+    });
+    return menu;
+  }
+
   private renderMission(): void {
     const { level } = this.game;
     const stage = stageOf(level);
@@ -701,38 +744,39 @@ export class App {
       'mission-head',
       `${sceneSrc ? `<div class="mission-scene"><img class="pixel-art" src="${sceneSrc}" alt="" aria-hidden="true" decoding="async" /></div>` : ''}<div class="chapter-tag">${esc(t('mission.chapterTag', { track: track.name, no: stage.no, title: tStageTitle(stage) }))}<span class="rank" data-rank="${esc(stage.rank)}">${esc(tRank(stage.rank))}</span></div><h1 class="level-title"><span class="level-no">${esc(levelLabel(level))}</span>${esc(tLevelTitle(level))}</h1>`,
     );
-    // 左側閱讀與遊玩順序導引：① 先讀劇情 → ② 照冒險筆記在終端機施法
-    const guide = el(
-      'div',
-      'flow-guide',
-      `<span class="flow-step active"><b>①</b> ${esc(t('mission.flow1'))}</span><span class="flow-arrow" aria-hidden="true">→</span><button type="button" class="flow-step flow-jump"><b>②</b> ${esc(t('mission.flow2'))}</button>`,
-    );
-    // 「怎麼玩」的說明（導覽、Linux 簡介）跟玩法導引放在一起；底部操作列只留遊戲中會用到的提示與重來
-    const help = el('div', 'flow-help', `<span class="flow-help-label">${esc(t('mission.helpLabel'))}</span>`);
-    help.append(
-      button('flow-help-btn tour-replay-btn', `${ICONS.compass}<span>${esc(t('mission.tour'))}</span>`, () => this.tour.start(), t('mission.tourAria')),
-      button('flow-help-btn intro-replay-btn', `${ICONS.terminal}<span>${esc(t('mission.linuxIntro'))}</span>`, () => this.showLinuxIntro('none', 0, false), t('mission.linuxIntroAria')),
-    );
-    guide.append(help);
+    // 「怎麼玩」（導覽、Linux 簡介）收進章節列右側的 ? 小選單，不再佔一整塊版面
+    head.append(this.buildHelpMenu());
     // 目前目標：讀劇情時固定在任務區頂端，隨時知道下一步要做什麼；捲到任務清單時自動隱藏
     const nowGoal = button('now-goal', '', () => notes.scrollIntoView({ behavior: 'smooth', block: 'start' }));
     nowGoal.hidden = true;
+    // STEP 1 劇情：第一次進關卡展開；讀完（按「讀完了」或開始輸入指令）就收成一行，之後重進這關也維持收起
     const story = el('details', 'story');
-    story.open = true;
+    const storyLines = tLevelStory(level);
+    story.open = !this.storyRead().includes(level.id);
     const langNote = t('mission.storyLangNote');
-    story.innerHTML = `<summary class="step-head"><span class="step-pill">STEP 1</span><span class="step-title">${esc(t('mission.step1Title'))}</span><span class="step-sub">${esc(t('mission.step1Sub'))}</span></summary>${langNote ? `<div class="story-lang-note">${esc(langNote)}</div>` : ''}`;
+    story.innerHTML = `<summary class="step-head"><span class="step-pill">STEP 1</span><span class="step-title">${esc(t('mission.step1Title'))}</span><span class="step-sub step-sub-open">${esc(t('mission.step1Sub'))}</span><span class="step-sub step-sub-folded">${esc(t('mission.storyFolded', { n: storyLines.length }))}</span></summary>${langNote ? `<div class="story-lang-note">${esc(langNote)}</div>` : ''}`;
     const list = el('div', 'story-list');
-    for (const d of tLevelStory(level)) {
+    for (const d of storyLines) {
       list.append(el('div', `say say-${d.who}`, `<div class="avatar">${AVATAR[d.who]()}</div><div class="bubble"><div class="who">${esc(tSpeaker(d.who, SPEAKER_NAME[d.who]))}</div><p>${rich(d.text)}</p></div>`));
     }
-    story.append(list);
+    const foldStory = (): void => {
+      this.markStoryRead(level.id);
+      if (story.isConnected) story.open = false;
+    };
+    const doneReading = button('btn sm story-done', `<span>${esc(t('mission.storyDone'))}</span>`, () => {
+      foldStory();
+      notes.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      this.focusActiveInput();
+    });
+    story.append(list, doneReading);
+    story.addEventListener('toggle', () => this.updateNowGoal());
+    this.foldStory = () => {
+      if (story.isConnected && story.open) foldStory();
+    };
     // 冒險筆記：只顯示劇情式線索（clue），絕不顯示含指令的 objective.text
     const notes = el('section', 'quest-notes');
     notes.setAttribute('aria-labelledby', 'notes-title');
     notes.innerHTML = `<div class="notes-head"><span class="step-pill step-2">STEP 2</span><h2 id="notes-title">${esc(t('mission.step2Title'))}</h2><span class="notes-count"></span></div>`;
-    guide.querySelector('.flow-jump')?.addEventListener('click', () => {
-      notes.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    });
     const ol = el('ol', 'clue-list');
     level.objectives.forEach((_o, i) => {
       const li = el('li', 'clue');
@@ -751,7 +795,9 @@ export class App {
       ol.append(li);
     });
     ol.addEventListener('change', (e) => this.onClueToggle(e));
-    notes.append(ol, el('p', 'notes-tip', esc(t('mission.notesTip'))));
+    notes.append(ol);
+    // 操作說明只給剛開始玩的人看；過了前幾關就不再重複
+    if (Object.keys(this.game.progress.completed).length < 3) notes.append(el('p', 'notes-tip', esc(t('mission.notesTip'))));
     const actions = el('div', 'mission-actions mission-sticky');
     this.hintBtn = button('btn hint-btn', '', () => this.showHint());
     actions.append(this.hintBtn, button('btn ghost', `${ICONS.restart}<span>${esc(t('mission.restart'))}</span>`, () => this.restartLevel()));
@@ -779,8 +825,8 @@ export class App {
       );
       nudgeNodes.push(nudge);
     }
-    // 自然閱讀順序：關卡標題 → 步驟導引 →（可選新手環境介紹條）→ STEP 1 劇情 → STEP 2 冒險筆記 → 提示框 → 固定底部操作列
-    this.mission.append(head, guide, ...nudgeNodes, nowGoal, story, notes, hintBox, actions);
+    // 自然閱讀順序：關卡標題 →（可選新手環境介紹條）→ STEP 1 劇情 → STEP 2 冒險筆記 → 提示框 → 固定底部操作列
+    this.mission.append(head, ...nudgeNodes, nowGoal, story, notes, hintBox, actions);
     this.mission.scrollTop = 0;
     this.notesObserver?.disconnect();
     this.notesInView = false;
@@ -845,7 +891,9 @@ export class App {
     if (!box || this.game.sandbox) return;
     const shown = this.game.shownDone();
     const cur = shown.findIndex((v, i) => !v && !this.clueNotes.has(i));
-    if (cur < 0 || this.game.completed) {
+    // 劇情收起時任務清單本來就在上方，不需要再固定一條「目前目標」
+    const storyOpen = !!this.mission.querySelector<HTMLDetailsElement>('.story')?.open;
+    if (cur < 0 || this.game.completed || !storyOpen) {
       box.hidden = true;
       return;
     }
@@ -928,6 +976,8 @@ export class App {
     this.term.setContinuation(!!res.incomplete);
     this.term.setConfirmMode(!!this.game.world.pendingRm?.queue.length);
     if (res.incomplete) return;
+    // 開始施法就代表劇情讀完了：收起劇情，讓任務目標往上靠
+    if (!this.game.sandbox) this.foldStory?.();
     if (res.effects.clear) this.term.clear();
     this.term.print(res.lines);
     if (res.effects.hint) {

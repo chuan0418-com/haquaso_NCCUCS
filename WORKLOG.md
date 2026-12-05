@@ -76,6 +76,15 @@
 直接推 `main`、不要 force push；推之前 `git pull --rebase`；每一版都要能 build；每加一個指令就加測試。
 
 ## 工作紀錄（新的在上面）
+### 12/06｜前端（Claude Code）｜關卡頁任務區減少訊息量
+- 問題：左欄一次攤開標題＋場景圖、①→② 導引、怎麼玩按鈕、新手條、目前目標、整段劇情、任務清單、說明文字；1-1 桌機內容高 1681px、可見 671px。
+- 劇情 `<details class="story">`：第一次進關卡展開；按結尾「讀完了，開始施法」或送出第一個指令（`submit` 呼叫 `foldStory`）就收起，並記進 localStorage `storyRead`（關卡 id 陣列，保留最近 500 個），重進維持收起。收起時摘要顯示「N 段對話・點開重看」。
+- 拿掉 `.flow-guide`（①→② 導引）與 `.flow-help`；導覽／Linux 簡介改成 `.mission-head` 右上角 `<details class="help-menu">`（點外面或 Esc 關閉）。`mission.flow1/flow2` 字串刪除，新增 `mission.storyFolded`、`mission.storyDone`、`mission.helpAria`。
+- 場景圖桌機也改當標題背景（原本只有手機）。劇情收起時不顯示「目前目標」固定列（避免留空白）。
+- 冒險筆記：還沒輪到的線索 opacity .55、已達成的縮小；`notes-tip` 只在完成關卡數 < 3 時顯示。
+- 沒動 dock、terminal、tour（tour 第 1 步仍指向 `.story`，收起時照到摘要列）。
+- tsc／vitest 1196 passed／build；headless Chrome 1440、390、中英文截圖：改後 1-1 劇情收起時任務清單在首屏內。
+- 下一步（未做）：前幾關的檔案樹／變數面板依需求收起（要等 dock 修完）；終端機上方重複的關卡標題卡可考慮拿掉。
 ### 12/06｜前端（Claude Code）｜登入與帳號管理對話框 UI 優化
 - 帳號頁（`data-tab='account'`）改成 460px 窄框、高度隨內容（排行榜／班級維持原本大框）。
 - 沒登入：上方說明卡（一句話＋雲端存檔／排行榜／加入班級三個標籤＋「不登入也能玩」）；Google 按鈕滿版；「登入｜註冊新帳號」改成分段切換（role=tablist）；欄位改直排滿版、加 placeholder，密碼欄右側眼睛按鈕可顯示／隱藏（重繪後保持）；「忘記密碼？」移到密碼下方靠右；送出鈕滿版，處理中顯示「處理中…」。
