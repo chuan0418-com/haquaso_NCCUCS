@@ -76,6 +76,15 @@
 直接推 `main`、不要 force push；推之前 `git pull --rebase`；每一版都要能 build；每加一個指令就加測試。
 
 ## 工作紀錄（新的在上面）
+### 12/06｜前端（Claude Code）｜關卡頁左欄再精簡（第二輪）
+- 使用者回饋第一輪後左欄還是太多。這輪：
+- 標題區：拿掉 `.chapter-tag`（路線・章節已在頂部列 level-pill），段位 `.rank` 併進 `h1.level-title`，字級 19px。沙盒標題沒動。
+- 劇情分頁：所有 `.say` 都先渲染，用 `hidden` 一次顯示一句；`.story-pager` 有「全部顯示」和「繼續 n/N」，最後一句才出現「讀完了，開始施法」。讀過（`storyRead`）或收起後再點開 → 全部顯示。新句子有 `say-in` 淡入（reduced-motion 關閉）。
+- 新手 Linux 介紹條（`.intro-nudge`）改成一行膠囊：問句＋連結＋×（×＝原本的略過，aria-label 沿用 `intro.nudgeSkip`）。`intro.nudgeText`／`nudgeOpen` 中英文縮短。
+- 任務清單：未輪到的線索去框、縮字；`notes-tip` 只在完全沒過關時顯示。
+- 「目前目標」：任務清單在畫面上時直接 `hidden`（移除 `.away` 淡出佔位）。
+- 刪掉 `mission.step1Sub`，新增 `mission.storyNext`、`mission.storyAll`。
+- tsc／vitest 1196 passed／build；headless Chrome 1440、390、中英文：1440 下 1-1 初始左欄 scrollHeight = clientHeight（不用捲動）。
 ### 12/06｜前端（Claude Code）｜關卡頁任務區減少訊息量
 - 問題：左欄一次攤開標題＋場景圖、①→② 導引、怎麼玩按鈕、新手條、目前目標、整段劇情、任務清單、說明文字；1-1 桌機內容高 1681px、可見 671px。
 - 劇情 `<details class="story">`：第一次進關卡展開；按結尾「讀完了，開始施法」或送出第一個指令（`submit` 呼叫 `foldStory`）就收起，並記進 localStorage `storyRead`（關卡 id 陣列，保留最近 500 個），重進維持收起。收起時摘要顯示「N 段對話・點開重看」。

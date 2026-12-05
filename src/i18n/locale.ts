@@ -82,7 +82,8 @@ const ZH_TW = {
   // 左側任務面板（STEP 1 / STEP 2）
   'mission.chapterTag': '{track}・第 {no} 章 {title}',
   'mission.step1Title': '先讀劇情',
-  'mission.step1Sub': '關卡背景與指令線索',
+  'mission.storyNext': '繼續',
+  'mission.storyAll': '全部顯示',
   'mission.storyFolded': '{n} 段對話・點開重看',
   'mission.storyDone': '讀完了，開始施法',
   'mission.storyLangNote': '',
@@ -350,8 +351,8 @@ const ZH_TW = {
   'intro.levelId': '0-0',
   'intro.levelTitle': 'Linux 環境介紹',
   'intro.levelMeta': '4 張圖文卡片・30 秒上手',
-  'intro.nudgeText': '第一次接觸 Linux 終端機嗎？花 30 秒看懂提示字元與樹狀地圖再出發！',
-  'intro.nudgeOpen': '看 Linux 環境介紹',
+  'intro.nudgeText': '第一次用終端機？',
+  'intro.nudgeOpen': '看 30 秒介紹',
   'intro.nudgeSkip': '略過，直接開玩',
 
   // 王國地圖（資料夾樹面板切換）
@@ -456,7 +457,8 @@ const EN: Record<I18nKey, string> = {
   // Mission panel
   'mission.chapterTag': '{track} · Ch.{no} {title}',
   'mission.step1Title': 'Read Story',
-  'mission.step1Sub': 'Level context and command clues',
+  'mission.storyNext': 'Next',
+  'mission.storyAll': 'Show all',
   'mission.storyFolded': '{n} lines · tap to reread',
   'mission.storyDone': 'Done reading — start casting',
   'mission.storyLangNote': '',
@@ -724,8 +726,8 @@ const EN: Record<I18nKey, string> = {
   'intro.levelId': '0-0',
   'intro.levelTitle': 'Linux Basics',
   'intro.levelMeta': '4 visual cards · 30-sec primer',
-  'intro.nudgeText': 'New to the Linux terminal? Take 30 seconds to learn the prompt and folder map first!',
-  'intro.nudgeOpen': 'Open Linux Basics',
+  'intro.nudgeText': 'New to the terminal?',
+  'intro.nudgeOpen': '30-sec intro',
   'intro.nudgeSkip': 'Skip, jump right in',
 
   // Kingdom Map (File Tree panel toggle)

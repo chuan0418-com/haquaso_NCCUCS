@@ -736,13 +736,13 @@ export class App {
   private renderMission(): void {
     const { level } = this.game;
     const stage = stageOf(level);
-    const track = trackOf(level);
     this.mission.innerHTML = '';
     const sceneSrc = level.scene ? SCENE_ART[level.scene] : undefined;
+    // 路線與章節名已經在頂部列的關卡按鈕上，這裡只留關卡標題與段位
     const head = el(
       'div',
       'mission-head',
-      `${sceneSrc ? `<div class="mission-scene"><img class="pixel-art" src="${sceneSrc}" alt="" aria-hidden="true" decoding="async" /></div>` : ''}<div class="chapter-tag">${esc(t('mission.chapterTag', { track: track.name, no: stage.no, title: tStageTitle(stage) }))}<span class="rank" data-rank="${esc(stage.rank)}">${esc(tRank(stage.rank))}</span></div><h1 class="level-title"><span class="level-no">${esc(levelLabel(level))}</span>${esc(tLevelTitle(level))}</h1>`,
+      `${sceneSrc ? `<div class="mission-scene"><img class="pixel-art" src="${sceneSrc}" alt="" aria-hidden="true" decoding="async" /></div>` : ''}<h1 class="level-title"><span class="level-no">${esc(levelLabel(level))}</span>${esc(tLevelTitle(level))}<span class="rank" data-rank="${esc(stage.rank)}">${esc(tRank(stage.rank))}</span></h1>`,
     );
     // 「怎麼玩」（導覽、Linux 簡介）收進章節列右側的 ? 小選單，不再佔一整塊版面
     head.append(this.buildHelpMenu());
@@ -754,11 +754,11 @@ export class App {
     const storyLines = tLevelStory(level);
     story.open = !this.storyRead().includes(level.id);
     const langNote = t('mission.storyLangNote');
-    story.innerHTML = `<summary class="step-head"><span class="step-pill">STEP 1</span><span class="step-title">${esc(t('mission.step1Title'))}</span><span class="step-sub step-sub-open">${esc(t('mission.step1Sub'))}</span><span class="step-sub step-sub-folded">${esc(t('mission.storyFolded', { n: storyLines.length }))}</span></summary>${langNote ? `<div class="story-lang-note">${esc(langNote)}</div>` : ''}`;
+    story.innerHTML = `<summary class="step-head"><span class="step-pill">STEP 1</span><span class="step-title">${esc(t('mission.step1Title'))}</span><span class="step-sub step-sub-folded">${esc(t('mission.storyFolded', { n: storyLines.length }))}</span></summary>${langNote ? `<div class="story-lang-note">${esc(langNote)}</div>` : ''}`;
+    // 對話一句一句出現（像 RPG 對話框）：按「繼續」看下一句，也可以「全部顯示」；讀過的關卡直接全部顯示
     const list = el('div', 'story-list');
-    for (const d of storyLines) {
-      list.append(el('div', `say say-${d.who}`, `<div class="avatar">${AVATAR[d.who]()}</div><div class="bubble"><div class="who">${esc(tSpeaker(d.who, SPEAKER_NAME[d.who]))}</div><p>${rich(d.text)}</p></div>`));
-    }
+    const says = storyLines.map((d) => el('div', `say say-${d.who}`, `<div class="avatar">${AVATAR[d.who]()}</div><div class="bubble"><div class="who">${esc(tSpeaker(d.who, SPEAKER_NAME[d.who]))}</div><p>${rich(d.text)}</p></div>`));
+    list.append(...says);
     const foldStory = (): void => {
       this.markStoryRead(level.id);
       if (story.isConnected) story.open = false;
@@ -768,7 +768,35 @@ export class App {
       notes.scrollIntoView({ behavior: 'smooth', block: 'start' });
       this.focusActiveInput();
     });
-    story.append(list, doneReading);
+    const pager = el('div', 'story-pager');
+    const nextBtn = button('btn sm primary story-next', '', () => reveal(shown + 1, true));
+    const allBtn = button('story-all', esc(t('mission.storyAll')), () => reveal(says.length, false));
+    pager.append(allBtn, nextBtn);
+    let shown = 0;
+    const reveal = (n: number, focusNext: boolean): void => {
+      shown = Math.max(1, Math.min(n, says.length));
+      says.forEach((s, i) => {
+        s.hidden = i >= shown;
+      });
+      const more = shown < says.length;
+      pager.hidden = !more;
+      doneReading.hidden = more;
+      nextBtn.innerHTML = `<span>${esc(t('mission.storyNext'))}</span><small class="story-progress">${shown}/${says.length}</small>`;
+      const last = says[shown - 1];
+      if (focusNext && last) {
+        last.classList.remove('say-in');
+        void last.offsetWidth;
+        last.classList.add('say-in');
+        (more ? nextBtn : doneReading).focus({ preventScroll: true });
+        (more ? pager : doneReading).scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      }
+    };
+    reveal(story.open ? 1 : says.length, false);
+    // 收起後再點開重看：直接全部顯示
+    story.addEventListener('toggle', () => {
+      if (story.open && this.storyRead().includes(level.id)) reveal(says.length, false);
+    });
+    story.append(list, pager, doneReading);
     story.addEventListener('toggle', () => this.updateNowGoal());
     this.foldStory = () => {
       if (story.isConnected && story.open) foldStory();
@@ -797,7 +825,7 @@ export class App {
     ol.addEventListener('change', (e) => this.onClueToggle(e));
     notes.append(ol);
     // 操作說明只給剛開始玩的人看；過了前幾關就不再重複
-    if (Object.keys(this.game.progress.completed).length < 3) notes.append(el('p', 'notes-tip', esc(t('mission.notesTip'))));
+    if (Object.keys(this.game.progress.completed).length === 0) notes.append(el('p', 'notes-tip', esc(t('mission.notesTip'))));
     const actions = el('div', 'mission-actions mission-sticky');
     this.hintBtn = button('btn hint-btn', '', () => this.showHint());
     actions.append(this.hintBtn, button('btn ghost', `${ICONS.restart}<span>${esc(t('mission.restart'))}</span>`, () => this.restartLevel()));
@@ -810,18 +838,23 @@ export class App {
       const nudge = el('div', 'intro-nudge');
       nudge.setAttribute('role', 'region');
       nudge.setAttribute('aria-label', t('intro.title'));
-      nudge.innerHTML = `<p class="intro-nudge-text">${esc(t('intro.nudgeText'))}</p><div class="intro-nudge-actions"></div>`;
-      const nudgeActs = nudge.querySelector('.intro-nudge-actions')!;
-      nudgeActs.append(
-        button('btn primary sm intro-nudge-open', esc(t('intro.nudgeOpen')), () => {
+      // 一行就好：問句＋連結＋關閉
+      nudge.innerHTML = `<span class="intro-nudge-text">${esc(t('intro.nudgeText'))}</span>`;
+      nudge.append(
+        button('intro-nudge-open', `${esc(t('intro.nudgeOpen'))} ›`, () => {
           nudge.remove();
           this.showLinuxIntro('none', 0, true);
         }),
-        button('btn ghost sm intro-nudge-skip', esc(t('intro.nudgeSkip')), () => {
-          markLinuxIntroSeen();
-          nudge.remove();
-          this.focusActiveInput();
-        }),
+        button(
+          'intro-nudge-skip',
+          '×',
+          () => {
+            markLinuxIntroSeen();
+            nudge.remove();
+            this.focusActiveInput();
+          },
+          t('intro.nudgeSkip'),
+        ),
       );
       nudgeNodes.push(nudge);
     }
@@ -891,17 +924,15 @@ export class App {
     if (!box || this.game.sandbox) return;
     const shown = this.game.shownDone();
     const cur = shown.findIndex((v, i) => !v && !this.clueNotes.has(i));
-    // 劇情收起時任務清單本來就在上方，不需要再固定一條「目前目標」
+    // 任務清單已經在畫面上、或劇情收起（清單就在上方）時，不需要再固定一條「目前目標」，也不留空位
     const storyOpen = !!this.mission.querySelector<HTMLDetailsElement>('.story')?.open;
-    if (cur < 0 || this.game.completed || !storyOpen) {
+    if (cur < 0 || this.game.completed || !storyOpen || this.notesInView) {
       box.hidden = true;
       return;
     }
     const clue = tLevelClue(this.game.level, cur);
     const done = shown.filter(Boolean).length;
     box.hidden = false;
-    box.classList.toggle('away', this.notesInView);
-    box.tabIndex = this.notesInView ? -1 : 0;
     box.innerHTML = `<span class="now-goal-label">${esc(t('mission.nowGoal'))}</span><span class="now-goal-no">${cur + 1}</span><span class="now-goal-text">${clue ? rich(clue) : esc(t('mission.clueUnknown'))}</span><span class="now-goal-count">${done}/${shown.length}</span>`;
     box.setAttribute('aria-label', `${t('mission.nowGoal')} ${cur + 1}: ${(clue ?? '').replace(/\*\*/g, '')} (${done}/${shown.length})`);
   }

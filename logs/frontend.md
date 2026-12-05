@@ -1,10 +1,11 @@
 # 前端工程師｜即時進度紀錄
 > 寫法見 [README.md](README.md)。新的寫在最上面。
 
-### 12/06｜🟡 進行中｜關卡頁左欄再精簡（第二輪）
-- 要做：拿掉與頂部列重複的章節列；劇情改成一句一句點「繼續」；新手 Linux 介紹條縮成一行；任務清單未輪到的改成精簡列；移除多餘副標與說明。
-- 會動：`src/ui/app.ts`（renderMission）、`src/i18n/locale.ts`（mission 段）、`src/styles.css`（任務區段）。**不動** dock、tour。
-- 程式在哪：獨立 worktree（origin/main @ 2e2f9d8），完成後推 main。
+### 12/06｜✅ 完成｜關卡頁左欄再精簡（第二輪）
+- 已做：劇情一句一句「繼續」；拿掉重複章節列；Linux 介紹條縮成一行；未輪到的目標精簡；目前目標列不留空白。細節見 WORKLOG。
+- 改了：`src/ui/app.ts`、`src/i18n/locale.ts`、`src/styles.css`（任務區段）、README、WORKLOG。
+- 測試：tsc／vitest 1196 passed／build；headless Chrome 桌機＋手機、中英文。
+- 程式在哪：main（見本筆 commit）
 
 ### 12/06｜✅ 完成｜關卡頁任務區減少訊息量
 - 已做：劇情讀完自動收起（讀過的關卡重進維持收起）；拿掉①→②導引，導覽／Linux 簡介收進 ? 選單；場景圖當標題背景；任務目標只突顯目前這條；說明文字只在前 3 關。細節見 WORKLOG。

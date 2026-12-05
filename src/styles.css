@@ -645,6 +645,53 @@ code {
   margin: 12px 0 0 auto;
 }
 
+/* 對話一句一句出現 */
+.say[hidden],
+.story-done[hidden],
+.story-pager[hidden] {
+  display: none;
+}
+.say.say-in {
+  animation: say-in 0.28s ease-out;
+}
+@keyframes say-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .say.say-in {
+    animation: none;
+  }
+}
+.story-pager {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+  margin-top: 10px;
+}
+.story-all {
+  border: 0;
+  background: none;
+  padding: 4px 2px;
+  font: inherit;
+  font-size: 12.5px;
+  color: var(--dim);
+  cursor: pointer;
+}
+.story-all:hover,
+.story-all:focus-visible {
+  color: var(--text);
+  text-decoration: underline;
+}
+.story-next .story-progress {
+  margin-left: 6px;
+  font-family: var(--mono);
+  opacity: 0.7;
+}
+
 .story .step-title {
   white-space: nowrap;
 }
@@ -797,9 +844,13 @@ code {
   background: rgba(126, 224, 138, 0.06);
 }
 
-/* 一次只突顯「目前這條」：還沒輪到的淡化，已達成的縮小 */
+/* 一次只突顯「目前這條」：還沒輪到的改成沒有框的精簡列，已達成的縮小 */
 .clue:not(.current):not(.verified):not(.noted) .clue-row {
   opacity: 0.55;
+  padding: 3px 12px;
+  border-color: transparent;
+  background: transparent;
+  font-size: 13.5px;
 }
 .clue:not(.current):not(.verified):not(.noted) .clue-row:hover {
   opacity: 1;
@@ -5602,27 +5653,50 @@ summary,
 /* ═══════════════ Linux 環境介紹（第 1 關前新手指南） ═══════════════ */
 
 .intro-nudge {
-  margin: 0 0 10px;
-  padding: 10px 12px;
-  border-radius: 12px;
-  border: 1px solid rgba(62, 230, 196, 0.36);
-  background: linear-gradient(135deg, rgba(62, 230, 196, 0.12), rgba(255, 200, 87, 0.08));
   display: flex;
-  flex-direction: column;
+  align-items: center;
   gap: 8px;
+  padding: 6px 6px 6px 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(62, 230, 196, 0.36);
+  background: rgba(62, 230, 196, 0.08);
+  font-size: 13px;
 }
 
 .intro-nudge-text {
-  margin: 0;
-  font-size: 13px;
-  line-height: 1.5;
-  color: var(--text);
+  color: var(--muted);
 }
 
-.intro-nudge-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
+.intro-nudge-open {
+  border: 0;
+  background: none;
+  padding: 2px 0;
+  font: inherit;
+  font-weight: 700;
+  color: var(--teal);
+  cursor: pointer;
+}
+.intro-nudge-open:hover,
+.intro-nudge-open:focus-visible {
+  text-decoration: underline;
+}
+
+.intro-nudge-skip {
+  margin-left: auto;
+  width: 26px;
+  height: 26px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--dim);
+  font-size: 17px;
+  line-height: 1;
+  cursor: pointer;
+}
+.intro-nudge-skip:hover,
+.intro-nudge-skip:focus-visible {
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--text);
 }
 
 .linux-intro-modal {
@@ -7355,8 +7429,15 @@ summary,
   right: 12px;
   z-index: 4;
 }
-.mission-head .chapter-tag {
+.mission-head .level-title {
+  margin: 0;
   padding-right: 32px;
+  font-size: 19px;
+}
+.mission-head .level-title .rank {
+  margin-left: 8px;
+  position: relative;
+  top: -2px;
 }
 .help-menu-btn {
   list-style: none;
@@ -7446,10 +7527,6 @@ summary,
 }
 .now-goal[hidden] {
   display: none;
-}
-.now-goal.away {
-  opacity: 0;
-  pointer-events: none;
 }
 .now-goal-label {
   flex: none;
