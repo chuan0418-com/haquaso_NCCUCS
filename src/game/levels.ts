@@ -15,6 +15,8 @@ export interface CheckState {
   world: World;
   events: GameEvent[];
   history: string[];
+  /** 只收錄真正執行成功（exit code === 0）的指令，供 typed() 家族判斷，避免錯誤指令誤判過關。 */
+  okHistory?: string[];
 }
 
 export interface Objective {

@@ -623,8 +623,8 @@ export const COMMANDS: Record<string, Cmd> = {
       });
       if (flags.has('c')) ctx.out.push(line(src.name ? `${src.name}:${count}` : String(count)));
     }
-    ctx.events.push({ type: 'grep', pattern, piped, hits });
     if (code) return code;
+    ctx.events.push({ type: 'grep', pattern, piped, hits });
     return hits ? 0 : 1;
   },
 

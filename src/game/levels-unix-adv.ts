@@ -122,6 +122,7 @@ export const UNIX_ADV_LEVELS: Level[] = [
         text: '用 `tail -n 5 gate.log` 查看南門最近發生的 5 筆事件',
         clue: '查看城門日誌最新的動靜',
         check: (s) =>
+          ev(s, 'cmd', (e) => e.name === 'tail' && e.code === 0) &&
           (typed(s, /\btail\b.*gate\.log/) || typed(s, /\bcat\b.*gate\.log.*\|\s*tail\b/)) &&
           ev(s, 'read', (e) => e.path === '/var/log/gate.log'),
       },

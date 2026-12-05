@@ -25,6 +25,8 @@ interface Snapshot {
   world: WorldJSON;
   events: GameEvent[];
   history: string[];
+  /** 只記錄執行成功（exit code 0）的指令，避免失敗指令觸發 typed() 目標 */
+  okHistory?: string[];
   done: boolean[];
   hintIndex: number;
   /** 看過完整提示（第 2 層）沒有；舊存檔沒有這個欄位時用 hintIndex 推算 */
@@ -89,6 +91,8 @@ export class Game {
   world!: World;
   events: GameEvent[] = [];
   history: string[] = [];
+  /** 只記錄執行成功（exit code 0）的指令，供 typed() 家族檢查用 */
+  okHistory: string[] = [];
   done: boolean[] = [];
   hintIndex = 0;
   commandCount = 0;
@@ -133,6 +137,7 @@ export class Game {
     this.world.confirmDirRm = true;
     this.events = [];
     this.history = [];
+    this.okHistory = [];
     this.done = level.objectives.map(() => false);
     this.hintIndex = 0;
     this.commandCount = 0;
@@ -162,6 +167,7 @@ export class Game {
     this.world = lv.setup();
     this.events = [];
     this.history = [];
+    this.okHistory = [];
     this.done = [];
     this.hintIndex = 0;
     this.commandCount = 0;
@@ -197,6 +203,7 @@ export class Game {
     this.pending = [];
     this.events = s.events;
     this.history = s.history;
+    this.okHistory = Array.isArray(s.okHistory) ? s.okHistory.filter((x): x is string => typeof x === 'string') : [...s.history];
     this.done = this.level.objectives.map((_, i) => s.done[i] ?? false);
     this.hintIndex = s.hintIndex;
     this.commandCount = s.commandCount;
@@ -230,6 +237,7 @@ export class Game {
       },
       events: this.events.slice(-400),
       history: this.history.slice(-100),
+      okHistory: this.okHistory.slice(-100),
       done: this.done,
       hintIndex: this.hintIndex,
       usedHint: this.usedHint,
@@ -265,6 +273,7 @@ export class Game {
     const full = text.trim();
     if (full) {
       this.history.push(full);
+      if (res.ok) this.okHistory.push(full);
       this.commandCount += countCommands(full);
     }
     return { ...res, ...this.afterEvents(res.events), expanded };
@@ -330,7 +339,7 @@ export class Game {
   }
 
   evaluate(): void {
-    const state = { world: this.world, events: this.events, history: this.history };
+    const state = { world: this.world, events: this.events, history: this.history, okHistory: this.okHistory };
     this.level.objectives.forEach((o, i) => {
       const ok = o.check(state);
       if (o.live) this.done[i] = ok;
@@ -359,7 +368,7 @@ export class Game {
 
   /** 下一次按「提示」會拿到第幾層：1＝方向（不扣星）、2＝完整提示。 */
   nextHintLayer(): 1 | 2 {
-    const state = { world: this.world, events: this.events, history: this.history };
+    const state = { world: this.world, events: this.events, history: this.history, okHistory: this.okHistory };
     if (this.level.stuckHint?.(state) || defaultStuckHint(this.level, this.world)) return 1;
     const cur = this.currentObjective();
     if (cur < 0) return 1;
@@ -373,7 +382,7 @@ export class Game {
    */
   nextHint(): string {
     const stuck =
-      this.level.stuckHint?.({ world: this.world, events: this.events, history: this.history }) ??
+      this.level.stuckHint?.({ world: this.world, events: this.events, history: this.history, okHistory: this.okHistory }) ??
       defaultStuckHint(this.level, this.world);
     if (stuck) {
       this.lastHintLayer = 1;

@@ -290,24 +290,27 @@ export const UNIX_LEVELS: Level[] = [
         text: '用 `head -n 3 visitors.log` 查看今天最早進城的 3 筆紀錄',
         clue: '查出最早進城的三位訪客',
         check: (s) =>
-          typed(s, /\bhead\b[^\n]*(-n\s*3|-3)\b[^\n]*visitors\.log/) ||
-          typed(s, /\bhead\b[^\n]*visitors\.log[^\n]*(-n\s*3|-3)\b/) ||
-          typed(s, /\bcat\b[^\n]*visitors\.log[^\n]*\|\s*head\b[^\n]*(-n\s*3|-3)\b/),
+          ev(s, 'cmd', (e) => e.name === 'head' && e.code === 0) &&
+          (typed(s, /\bhead\b[^\n]*(-n\s*3|-3)\b[^\n]*visitors\.log/) ||
+            typed(s, /\bhead\b[^\n]*visitors\.log[^\n]*(-n\s*3|-3)\b/) ||
+            typed(s, /\bcat\b[^\n]*visitors\.log[^\n]*\|\s*head\b[^\n]*(-n\s*3|-3)\b/)),
       },
       {
         text: '用 `tail -n 3 visitors.log` 查看最近進城的 3 筆紀錄',
         clue: '查出最晚進城的三位訪客',
         check: (s) =>
-          typed(s, /\btail\b[^\n]*(-n\s*3|-3)\b[^\n]*visitors\.log/) ||
-          typed(s, /\btail\b[^\n]*visitors\.log[^\n]*(-n\s*3|-3)\b/) ||
-          typed(s, /\bcat\b[^\n]*visitors\.log[^\n]*\|\s*tail\b[^\n]*(-n\s*3|-3)\b/),
+          ev(s, 'cmd', (e) => e.name === 'tail' && e.code === 0) &&
+          (typed(s, /\btail\b[^\n]*(-n\s*3|-3)\b[^\n]*visitors\.log/) ||
+            typed(s, /\btail\b[^\n]*visitors\.log[^\n]*(-n\s*3|-3)\b/) ||
+            typed(s, /\bcat\b[^\n]*visitors\.log[^\n]*\|\s*tail\b[^\n]*(-n\s*3|-3)\b/)),
       },
       {
         text: '用 `wc -l visitors.log` 數出名冊總共有幾行',
         clue: '數出名冊上總共幾位訪客',
         check: (s) =>
-          typed(s, /\bwc\b[^\n]*-[a-zA-Z]*l[^\n]*visitors\.log/) ||
-          typed(s, /\bcat\b[^\n]*visitors\.log[^\n]*\|\s*wc\b[^\n]*-[a-zA-Z]*l/),
+          ev(s, 'cmd', (e) => e.name === 'wc' && e.code === 0) &&
+          (typed(s, /\bwc\b[^\n]*-[a-zA-Z]*l[^\n]*visitors\.log/) ||
+            typed(s, /\bcat\b[^\n]*visitors\.log[^\n]*\|\s*wc\b[^\n]*-[a-zA-Z]*l/)),
       },
     ],
     hints: [
@@ -340,8 +343,9 @@ export const UNIX_LEVELS: Level[] = [
         text: '用 `sort gate_scans.txt` 先看看把名單排整齊的樣子',
         clue: '把刷卡名單排列整齊',
         check: (s) =>
-          typed(s, /\bsort\b[^\n]*gate_scans\.txt/) ||
-          typed(s, /\bcat\b[^\n]*gate_scans\.txt[^\n]*\|\s*sort\b/),
+          ev(s, 'cmd', (e) => e.name === 'sort' && e.code === 0) &&
+          (typed(s, /\bsort\b[^\n]*gate_scans\.txt/) ||
+            typed(s, /\bcat\b[^\n]*gate_scans\.txt[^\n]*\|\s*sort\b/)),
       },
       {
         text: '用管線 `sort gate_scans.txt | uniq` 列出所有不重複的刷卡者名單',
@@ -355,8 +359,9 @@ export const UNIX_LEVELS: Level[] = [
         text: '用管線 `sort gate_scans.txt | uniq -c` 統計每個人各自刷了幾次城門',
         clue: '算出每個人刷了幾次門',
         check: (s) =>
-          typed(s, /\bsort\b[^\n]*gate_scans\.txt[^\n]*\|\s*uniq\s+-[a-zA-Z]*c/) ||
-          typed(s, /\bcat\b[^\n]*gate_scans\.txt[^\n]*\|\s*sort\b[^\n]*\|\s*uniq\s+-[a-zA-Z]*c/),
+          ev(s, 'cmd', (e) => e.name === 'uniq' && e.code === 0) &&
+          (typed(s, /\bsort\b[^\n]*gate_scans\.txt[^\n]*\|\s*uniq\s+-[a-zA-Z]*c/) ||
+            typed(s, /\bcat\b[^\n]*gate_scans\.txt[^\n]*\|\s*sort\b[^\n]*\|\s*uniq\s+-[a-zA-Z]*c/)),
       },
     ],
     hints: [

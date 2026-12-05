@@ -294,3 +294,4 @@ npm run build    # 型別檢查並輸出到 dist/
 - 12/5：補齊英文版變數盒子（`vars.ts`）、資料夾樹註解與狀態（`fstree.ts`）、Git 分支圖（`graph.ts`）與頂欄按鈕雙語化，並放寬 17 關過關判定以同時支援中英文內容、讓英文版全 61 關零殘留中文。（AI：Antigravity / Gemini）
 - 12/5：修復點擊 `中文 / EN` 切換鈕時首頁、快速鍵表、終端機開場橫幅、過關卡片、Dock 分頁與終端機按鈕未即時同步更新的問題。（AI：Antigravity / Gemini）
 - 12/5：README 新增「61 關在教什麼？」初學者對照表：用白話說明終端機、UNIX、Bash、Git，並把 15 章 61 關的奇幻關名對照到實際學的技能與指令。（AI：簡報設計師／Claude Code）
+- 12/6：修復指令報錯卻誤判任務達成的系統性漏洞（如 UNIX 3-2 的 `tail -n gate.log`）：`Game` 新增只收錄成功指令的 `okHistory` 供 `typed()` 家族判定（保留完整 `history` 供 `sudo !!` 展開）、修正 `pipe`／`grep` 錯誤不發事件、強化 UNIX 目標的 `cmd` 退出碼檢查並補 6 項回歸測試（`tests/no-false-pass.test.ts`）。（AI：Antigravity / Gemini）

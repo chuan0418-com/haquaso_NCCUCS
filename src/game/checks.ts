@@ -194,26 +194,29 @@ function computeCodeView(src: string, keepInert: boolean): string {
   return out.join(' ');
 }
 
-/** 使用者真的下過符合 re 的指令（不算註解、不算 echo／printf 印出來的文字）。 */
+/** 使用者真的成功執行過符合 re 的指令（不算失敗指令、不算註解、不算 echo／printf 印出來的文字）。 */
 export function typed(s: CheckState, re: RegExp): boolean {
-  return s.history.some((h) => re.test(codeView(h)));
+  const list = s.okHistory ?? s.history;
+  return list.some((h) => re.test(codeView(h)));
 }
 
-/** 同一個指令（同一筆歷史紀錄）同時符合所有條件（判斷方式同 typed）。 */
+/** 同一個成功執行的指令（同一筆歷史紀錄）同時符合所有條件（判斷方式同 typed）。 */
 export function typedAll(s: CheckState, ...res: RegExp[]): boolean {
-  return s.history.some((h) => {
+  const list = s.okHistory ?? s.history;
+  return list.some((h) => {
     const code = codeView(h);
     return res.every((re) => re.test(code));
   });
 }
 
 /**
- * 同一筆歷史紀錄：code 條件要出現在真正執行的指令裡（同 typed），
+ * 同一筆成功執行的歷史紀錄：code 條件要出現在真正執行的指令裡（同 typed），
  * text 條件可以出現在 echo 印出的文字裡（但仍不算註解）。
  * 用在「寫一道 if，裡面 echo 某句話」這類目標。
  */
 export function typedWithText(s: CheckState, code: RegExp[], text: RegExp[]): boolean {
-  return s.history.some((h) => {
+  const list = s.okHistory ?? s.history;
+  return list.some((h) => {
     const c = codeView(h);
     const t = codeView(h, true);
     return code.every((re) => re.test(c)) && text.every((re) => re.test(t));

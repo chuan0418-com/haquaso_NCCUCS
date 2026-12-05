@@ -76,6 +76,10 @@
 直接推 `main`、不要 force push；推之前 `git pull --rebase`；每一版都要能 build；每加一個指令就加測試。
 
 ## 工作紀錄（新的在上面）
+### 12/06 07:50｜Antigravity AI 助手（agy）｜修復指令錯誤卻誤判任務達成的系統性 bug（UNIX 3-2 `tail -n gate.log` 等）
+- 根因：`typed()`／`typedAll()`／`typedWithText()` 原本讀取完整 `history`（含退出碼非 0 的錯誤指令），導致如 UNIX 3-2 打錯 `tail -n gate.log`（缺行數報錯）仍觸發目標達成；且 `runPipe` 與 `grep` 錯誤時也會發出成功事件。
+- 修法：`Game` 與 `CheckState` 新增 `okHistory`（只收錄 `res.ok === true` 的指令，完整 `history` 仍留給 `history`／`sudo !!`），`typed()` 家族全面改查 `okHistory`；`runPipe` 與 `grep` 僅在無錯誤時發事件；`unix-3-2`、`unix-2-2`、`unix-2-3` 補上 `ev(s, 'cmd', code === 0)` 雙重檢核。新增 `tests/no-false-pass.test.ts`（6 項回歸測試）。
+- 驗證：`tsc --noEmit`、vitest 1202 passed / 16 skipped、`npm run build`、金鑰掃描 0 命中。
 ### 12/06｜前端（Claude Code）｜劇情與操作按鈕固定位置（不再跑動）
 - 使用者回饋：元素／對話展開後按鈕位置會跑掉。
 - 劇情：`.story-list.paged` 用 grid 把所有 `.say` 疊在同一格（高度＝最長那句），非目前句 `.off` 用 visibility 隱藏；`.story-pager`（全部顯示｜‹｜n/N｜繼續／讀完了）放在對話**上方**；「繼續」與「讀完了」疊在同一個 `.story-act` grid 格（寬度取較寬者），用 `.off` 切換。全部顯示／重新點開 → `story-all-mode`，只剩「讀完了」，內容往下長。

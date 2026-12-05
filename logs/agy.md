@@ -1,6 +1,15 @@
 # Sean 另一台電腦（agy／Antigravity）｜即時進度紀錄
 > 寫法見 [README.md](README.md)。新的寫在最上面。開工前先 `git pull --rebase origin main`，看其他 log 最上面一筆，避開別人 `🟡 進行中` 的檔案。
 
+### 12/06 07:50｜✅ 完成｜修復指令執行錯誤仍誤判任務達成的系統性漏洞（如 UNIX 3-2 `tail -n gate.log`）
+- 改了：`src/game/levels.ts`、`src/game/game.ts`、`src/game/checks.ts`、`src/game/levels-unix.ts`、`src/game/levels-unix-adv.ts`、`src/engine/bash.ts`、`src/engine/commands.ts`、`tests/no-false-pass.test.ts`（新，6 項）、`WORKLOG.md`、`README.md`。
+- 根因：原本 `typed()`／`typedAll()`／`typedWithText()` 檢查的是包含失敗指令的 `history`，導致只要先前曾讀過同檔案（或同關其他條件已成立），接著下一個報錯指令（例如 UNIX 3-2 少打數字的 `tail -n gate.log`，或錯誤目錄／錯誤選項的 `head`/`tail`/`wc`/`sort`/`grep`）也會讓目標被誤判達成；此外管線 `pipe` 與 `grep` 發生錯誤時也會提早發出事件。
+- 修法：
+  1. `Game` 新增 `okHistory`（僅收錄 `res.ok === true`、退出碼為 0 的指令，並保留完整 `history` 供 `history` 與 `sudo !!` 展開）；`typed()`／`typedAll()`／`typedWithText()` 全面改查 `okHistory`。
+  2. `bash.ts` 的 `runPipe` 改為管線成功（`code === 0`）才發出 `pipe` 事件；`commands.ts` 的 `grep` 改為未出錯（`code === 0`）才發出 `grep` 事件。
+  3. 強化 `unix-3-2`、`unix-2-2`、`unix-2-3` 關卡判定，同時驗證對應指令本身 `ev(s, 'cmd', e => e.name === ... && e.code === 0)`（連 `tail -n gate.log || true` 也無法繞過）。
+- 驗證：`tsc --noEmit`、vitest 專案 44 檔 **1202 passed / 16 skipped**（含 `tests/no-false-pass.test.ts` 6/6）、`npm run build`、金鑰掃描 0 命中。
+
 ### 12/05 21:50｜✅ 完成｜修復點擊 `中文 / EN` 按鈕時部分區域未即時切換語系的問題
 - 改了：`src/ui/app.ts`、`src/ui/dock.ts`、`src/ui/terminal.ts`、`WORKLOG.md`、`README.md`。
 - 內容：

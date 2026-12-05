@@ -1950,7 +1950,6 @@ class Interp {
     let code = 0;
     if (p.cmds.length === 1) code = this.runNode(p.cmds[0], io);
     else {
-      this.emit({ type: 'pipe', commands: p.cmds.map((c) => (c.t === 'simple' && c.words[0] ? (plainText(c.words[0]) ?? c.words[0].raw) : c.t)) });
       let stdin = io.stdin;
       p.cmds.forEach((c, i) => {
         const last = i === p.cmds.length - 1;
@@ -1968,6 +1967,9 @@ class Interp {
         }
         if (!last) stdin = { buf: toText(out), pos: 0 };
       });
+      if (code === 0) {
+        this.emit({ type: 'pipe', commands: p.cmds.map((c) => (c.t === 'simple' && c.words[0] ? (plainText(c.words[0]) ?? c.words[0].raw) : c.t)) });
+      }
     }
     if (p.neg) code = code === 0 ? 1 : 0;
     this.sh.status = code;
