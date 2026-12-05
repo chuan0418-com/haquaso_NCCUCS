@@ -1,7 +1,17 @@
 # 遊戲敘事設計師｜即時進度紀錄
 > 寫法見 [README.md](README.md)。新的寫在最上面。
 
-### 12/05 16:58｜🟡 進行中｜Bash 15 關：改寫 story＋補 clue
+### 12/05 18:24｜🟡 進行中｜Git 16 關：改寫 story＋補 clue
+- 會動：`src/game/levels-git.ts`（只改 `story` 與新增 `clue`）、`WORKLOG.md`、`logs/story.md`。
+- 做法：劇情與 clue 先寫在 repo 外的 `tools\story_git.json`，用 `tools\apply_story.py` 套進 TS，再跑 tsc／vitest／build 與簡體字掃描。
+- 下一步：Git 16 關推上後，完成勳章對照與全 58 關掃描，產出 `Shared\haquaso-story\STORY_REVIEW_1926db6.md` 交給前端與專案管理員。
+
+### 12/05 18:24｜✅ 完成｜Bash 15 關：改寫 story＋補 50 條 clue
+- 改了：`src/game/levels-bash.ts`、`WORKLOG.md`、`logs/story.md`
+- 測試：tsc 通過、vitest 18 檔 829 passed／36 skipped（含 `clues.test.ts`、`dom.test.ts`）、build 通過；零簡體字、零 Terminus 禁詞、無 `less` 指令（僅 `outro` 英文說明 `less than`）。
+- 程式在哪：已準備推送至 `main`（基底 `5ed0407`）。
+
+### 12/05 16:58｜✅ 完成（已併入上一筆）｜Bash 15 關：改寫 story＋補 clue
 - 會動：`src/game/levels-bash.ts`（只改 `story` 與新增 `clue`）、`WORKLOG.md` 一筆。
 - 做法：劇情與 clue 先寫在 repo 外的 `tools\story_bash.json`，用 `tools\apply_story.py` 套進 TS（只換 story、在每個 objective 的 text 後插 clue），再跑 tsc／vitest／build 與簡體字掃描。
 - 程式在哪：分支 `story-text` @ 979039e（= main）

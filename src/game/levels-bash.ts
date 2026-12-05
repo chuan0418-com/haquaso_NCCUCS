@@ -43,12 +43,14 @@ export const BASH_LEVELS: Level[] = [
       { who: 'elin', text: '歡迎來到星符學院！我是院長艾琳。每次開門都要把一樣的咒語材料重打一遍，不覺得手很酸嗎？' },
       { who: 'cursor', text: '這就是**變數（符文匣）**派上用場的時候！打 `POTION=星露水`，石板就會變出一個貼著 `POTION` 標籤的魔法盒子，把「星露水」裝進去。' },
       { who: 'elin', text: '想拿出來用時，在標籤前面加上魔力記號 `$`，寫成 `$POTION` 就行。切記：**等號兩邊絕對不能加空白**，否則石板會以為你在唸別的咒語！' },
+      { who: 'elin', text: '第一份作業：做兩個符文匣——`HERO` 裝你的學徒稱號、`SPELL` 裝今天要練的「火球術」，再用回聲術把兩個盒子一起喚出來，唸成一句話！' },
     ],
     objectives: [
-      { text: '建立變數 `HERO`，填入你的學徒稱號（例如 `HERO=見習法師`，等號兩邊不能有空格）', check: (s) => varSet(s, 'HERO') },
-      { text: '建立變數 `SPELL=火球術`', check: (s) => shVar(s, 'SPELL') === '火球術' },
+      { text: '建立變數 `HERO`，填入你的學徒稱號（例如 `HERO=見習法師`，等號兩邊不能有空格）', clue: '把學徒稱號裝進符文匣', check: (s) => varSet(s, 'HERO') },
+      { text: '建立變數 `SPELL=火球術`', clue: '把火球術裝進另一個符文匣', check: (s) => shVar(s, 'SPELL') === '火球術' },
       {
         text: '用 `echo "$HERO 施放了 $SPELL"` 喚出兩個符文匣裡的內容',
+        clue: '喚出兩個符文匣唸成一句話',
         check: (s) => varSet(s, 'HERO') && shVar(s, 'SPELL') === '火球術' && typedAll(s, /\$\{?HERO\b/, /\$\{?SPELL\b/) && ev(s, 'cmd', (e) => e.name === 'echo' && e.code === 0),
       },
     ],
@@ -75,20 +77,24 @@ export const BASH_LEVELS: Level[] = [
     story: [
       { who: 'elin', text: '剛剛有位新生想把 `星露草 3 束` 裝進盒子，結果忘了加引號，石板把後面的「3」當成了未知咒語直接卡住。' },
       { who: 'cursor', text: '只要文字裡面有空白，就要用引號把它包成一體！但**單引號 `\'...\'`** 和**雙引號 `"..."`** 個性完全不同喔。' },
-      { who: 'elin', text: '單引號是**凍結引號**，裡面的 `$` 會被凍住、照字面印出來；雙引號是**活字引號**，裡面的 `$符文` 照樣能展開！試著做兩張不同效果的標籤吧。' },
+      { who: 'elin', text: '單引號是**凍結引號**，裡面的 `$` 會被凍住、照字面印出來；雙引號是**活字引號**，裡面的 `$符文` 照樣能展開！' },
+      { who: 'elin', text: '藥舖要上架「月光藥水」，一瓶 50 枚星塵幣：先把品名裝進 `ITEM`、價格裝進 `PRICE`。再做兩張標籤——給客人看的招牌 `shop_sign.txt` 要印出真正的品名和價格；給新生的教學筆記 `note.txt` 要原封不動寫出 `$PRICE` 這幾個字。寫好後兩張都讀一遍比比看！' },
     ],
     objectives: [
-      { text: '設定 `ITEM="月光藥水"` 與 `PRICE=50`', check: (s) => shVar(s, 'ITEM') === '月光藥水' && shVar(s, 'PRICE') === '50' },
+      { text: '設定 `ITEM="月光藥水"` 與 `PRICE=50`', clue: '把藥水品名和價格裝進符文匣', check: (s) => shVar(s, 'ITEM') === '月光藥水' && shVar(s, 'PRICE') === '50' },
       {
         text: '用雙引號寫進招牌：`echo "$ITEM 每瓶 $PRICE 枚星塵幣" > shop_sign.txt`',
+        clue: '做好印出真實價格的招牌',
         check: (s) => !!fileNamed(s, 'shop_sign.txt', (c) => c.includes('月光藥水') && c.includes('50') && !c.includes('$PRICE')),
       },
       {
         text: "用單引號保留字面寫進筆記：`echo '價格變數寫法是 $PRICE' > note.txt`",
+        clue: '寫好保留符文原樣的筆記',
         check: (s) => !!fileNamed(s, 'note.txt', (c) => c.includes('$PRICE')),
       },
       {
         text: '用 `cat shop_sign.txt` 與 `cat note.txt` 比較兩者差異',
+        clue: '讀一讀兩張標籤比較差異',
         check: (s) => evSeq(s, wroteNamed('shop_sign.txt'), readNamed('shop_sign.txt')) && evSeq(s, wroteNamed('note.txt'), readNamed('note.txt')),
       },
     ],
@@ -132,24 +138,29 @@ export const BASH_LEVELS: Level[] = [
     scene: 'staracademy',
     story: [
       { who: 'elin', text: '學院的自動配藥機昨天炸了——因為上一步找藥材明明失敗了，它還傻傻接著點火！' },
-      { who: 'cursor', text: '每唸完一道咒語，石板都會記下結束狀態暗號 **`$?`**：`0` 代表成功，**不是 `0`** 就代表失敗！' },
-      { who: 'elin', text: '把暗號串起來就有兩條魔鍊：**順承鍊 `&&`**（前面成功才做後面）與**備援鍊 `||`**（前面失敗才補救）。來修復配藥流程吧！' },
+      { who: 'cursor', text: '每唸完一道咒語，石板都會記下結束狀態暗號 **`$?`**：`0` 代表成功，**不是 `0`** 就代表失敗！用回聲術把它唸出來就看得到。' },
+      { who: 'elin', text: '先做實驗：讀一份材料倉庫裡真的有的魔力水晶紀錄，立刻查暗號；再故意讀一份根本不存在的鳳凰灰紀錄，也立刻查暗號。' },
+      { who: 'elin', text: '把暗號串起來就有兩條魔鍊：**順承鍊 `&&`**（前面成功才做後面）與**備援鍊 `||`**（前面失敗才補救）。用順承鍊確認走得進材料倉庫才回報開門成功；再用備援鍊，讀不到鳳凰灰時自動把「鳳凰灰」補記進缺料單 `missing.txt`！' },
     ],
     objectives: [
       {
         text: '先 `cat pantry/crystal.txt` 再立刻 `echo $?` 看看成功的暗號（0）',
+        clue: '查看施法成功時的暗號',
         check: (s) => ev(s, 'expand', (e) => e.name === '?' && e.value === '0'),
       },
       {
         text: '試著 `cat pantry/phoenix_ash.txt` 再立刻 `echo $?` 看看失敗的暗號（非 0）',
+        clue: '查看施法失敗時的暗號',
         check: (s) => ev(s, 'expand', (e) => e.name === '?' && e.value !== '0' && e.value !== ''),
       },
       {
         text: '用順承鍊 `cd pantry && echo "材料庫開門成功"`：確定進得了倉庫才回報',
+        clue: '確定進得了倉庫才回報',
         check: (s) => typed(s, /&&/) && ev(s, 'cd', (e) => e.path === PANTRY),
       },
       {
         text: '用備援鍊 `cat phoenix_ash.txt || echo "鳳凰灰" >> missing.txt`：找不到就自動補記缺料',
+        clue: '找不到鳳凰灰就自動補記',
         check: (s) => typed(s, /\|\|/) && !!fileNamed(s, 'missing.txt', (c) => c.includes('鳳凰灰')),
       },
     ],
@@ -191,22 +202,26 @@ export const BASH_LEVELS: Level[] = [
     title: '星算術：自動清點藥劑庫存',
     scene: 'staracademy',
     story: [
-      { who: 'elin', text: '今晚學院要舉辦星光祭，倉庫的訂單卷軸 `orders.txt` 一行記著一瓶預訂藥水。用眼睛一筆一筆數，數到天亮都算不完！' },
-      { who: 'cursor', text: '快祭出**擷果術 `$(指令)`**！它會先把括號裡的咒語跑完，再把結果直接塞進變數裡，例如 `COUNT=$(grep 月光藥水 orders.txt | wc -l)`。' },
-      { who: 'cursor', text: '再搭配**星算術 `$((算式))`** 就能直接算整數，像是 `$((COUNT * 50))`——在兩層括號裡，變數前的 `$` 還能省掉呢！' },
+      { who: 'elin', text: '今晚學院要舉辦星光祭，倉庫的訂單卷軸一行記著一瓶預訂藥水。用眼睛一筆一筆數，數到天亮都算不完！' },
+      { who: 'cursor', text: '快祭出**擷果術 `$(指令)`**！它會先把括號裡的咒語跑完，再把結果直接裝進變數，例如 `FILES=$(ls)`。想數「有幾行含某個字」，可以用尋跡術接點數術：`grep 關鍵字 檔名 | wc -l`。' },
+      { who: 'cursor', text: '再搭配**星算術 `$((算式))`** 就能直接算整數，像 `$((3 + 4))`；在兩層括號裡，變數前的 `$` 還能省掉呢！' },
+      { who: 'elin', text: '先看看訂單，把「月光藥水」的瓶數存進符文匣 `COUNT`，算出總共要多少星塵幣（每瓶 50 枚），最後把瓶數和總金額都寫進日報 `daily_report.txt`！' },
     ],
     objectives: [
-      { text: '用 `cat orders.txt` 看看星光祭的預訂單', check: (s) => ev(s, 'read', (e) => e.path.endsWith('/orders.txt')) },
+      { text: '用 `cat orders.txt` 看看星光祭的預訂單', clue: '看看星光祭的預訂單', check: (s) => ev(s, 'read', (e) => e.path.endsWith('/orders.txt')) },
       {
         text: '用 `COUNT=$(grep 月光藥水 orders.txt | wc -l)` 把月光藥水的瓶數存進 `COUNT`',
+        clue: '把月光藥水瓶數存進符文匣',
         check: (s) => (shVar(s, 'COUNT') ?? '').trim() === '6' && ev(s, 'syntax', (e) => e.kind === 'subst'),
       },
       {
         text: '用 `echo $((COUNT * 50))` 算出總共需要多少枚星塵幣（每瓶 50 枚）',
+        clue: '算出總共要多少星塵幣',
         check: (s) => (shVar(s, 'COUNT') ?? '').trim() === '6' && ev(s, 'syntax', (e) => e.kind === 'arith'),
       },
       {
         text: '把結果寫進日報：`echo "今日預訂 $COUNT 瓶月光藥水，共 $((COUNT * 50)) 枚星塵幣" > daily_report.txt`',
+        clue: '把瓶數和總金額寫進日報',
         check: (s) => !!fileNamed(s, 'daily_report.txt', (c) => c.includes('6') && c.includes('300')),
       },
     ],
@@ -245,14 +260,15 @@ export const BASH_LEVELS: Level[] = [
     title: '第一道條件結界',
     scene: 'staracademy',
     story: [
-      { who: 'elin', text: '學徒，光用 `&&` 和 `||` 只能串簡短動作；碰到比較長的判斷邏輯，就要築起真正的**條件結界 `if ... then ... else ... fi`**！' },
-      { who: 'cursor', text: '中括號 `[ -f 檔名 ]`（其實就是 `test` 指令的簡寫）可以檢查某份卷軸存不存在！記得中括號的**裡面左右兩側都要留一個空白**喔。' },
-      { who: 'elin', text: '收尾記號也很可愛——把 `if` 倒過來寫成 **`fi`**！先來判斷門票 `pass.txt` 在不在，決定要放行還是補發吧。' },
+      { who: 'elin', text: '學徒，光用 `&&` 和 `||` 只能串簡短動作；碰到比較長的判斷邏輯，就要築起真正的**條件結界**：`if 條件; then 咒語; else 咒語; fi`！' },
+      { who: 'cursor', text: '中括號 `[ -f 檔名 ]`（其實就是 `test` 指令的簡寫）可以檢查某份卷軸存不存在！中括號**裡面左右兩側都要留一個空白**，收尾記號則是把 `if` 倒過來寫的 **`fi`**。' },
+      { who: 'elin', text: '操場門口要驗通行證：先用中括號單獨測一次通行證在不在（在的話接著報一聲），再築一道完整結界——通行證在就印「歡迎入場」，不在就印「請先補辦」。' },
+      { who: 'elin', text: '還有貴賓區！貴賓證叫 `vip_pass.txt`，也用結界判斷一次：有證就把「貴賓入場」寫進 `check_result.txt`，沒有就寫「無貴賓證」。' },
     ],
     objectives: [
-      { text: '用 `[ -f pass.txt ] && echo "找到通行證"` 單獨測試檔案存在檢查', check: (s) => typed(s, /\[[^\]]*-f\s+pass\.txt\s*\]/) },
-      { text: '寫一道完整的 `if ... else ... fi` 判斷 `pass.txt`，存在印「歡迎入場」、否則印「請先補辦」', check: (s) => typedAll(s, /\bif\b/, /歡迎入場/, /請先補辦/) },
-      { text: '再用 `if` 判斷不存在的 `vip_pass.txt`，讓 `else` 分支把「無貴賓證」寫進 `check_result.txt`', check: (s) => typed(s, /vip_pass\.txt/) && !!fileNamed(s, 'check_result.txt', (c) => c.includes('無貴賓證')) },
+      { text: '用 `[ -f pass.txt ] && echo "找到通行證"` 單獨測試檔案存在檢查', clue: '單獨測試通行證在不在', check: (s) => typed(s, /\[[^\]]*-f\s+pass\.txt\s*\]/) },
+      { text: '寫一道完整的 `if ... else ... fi` 判斷 `pass.txt`，存在印「歡迎入場」、否則印「請先補辦」', clue: '築起判斷通行證的完整結界', check: (s) => typedAll(s, /\bif\b/, /歡迎入場/, /請先補辦/) },
+      { text: '再用 `if` 判斷不存在的 `vip_pass.txt`，讓 `else` 分支把「無貴賓證」寫進 `check_result.txt`', clue: '查驗貴賓證並寫下結果', check: (s) => typed(s, /vip_pass\.txt/) && !!fileNamed(s, 'check_result.txt', (c) => c.includes('無貴賓證')) },
     ],
     hints: [
       '輸入 [ -f pass.txt ] && echo "找到通行證"。中括號裡面左右都要留空白。',
@@ -285,13 +301,14 @@ export const BASH_LEVELS: Level[] = [
     story: [
       { who: 'elin', text: '操場上的魔力水晶有三種狀態：魔力大於等於 80 是「充沛」、50 到 79 是「普通」、低於 50 就要喊「警報」！' },
       { who: 'cursor', text: '超過兩種情況時，在 `if` 和 `else` 中間加上 **`elif`**（else if 的縮寫）就能一路分流下去！' },
-      { who: 'cursor', text: '小心小陷阱：在 `[ ]` 裡比較數字大小**不能用 `>` 或 `<`**（那會變成導向寫檔！），要用 **`-ge`、`-gt`、`-lt`、`-eq`** 這些英文縮寫。' },
+      { who: 'cursor', text: '小心小陷阱：在 `[ ]` 裡比較數字大小**不能用 `>` 或 `<`**（那會變成導向寫檔！），要用英文縮寫：`-ge` 大於等於、`-gt` 大於、`-lt` 小於、`-eq` 等於。' },
+      { who: 'elin', text: '水晶現在只剩 35 點魔力：先把它裝進符文匣 `MANA`，用多重結界判斷後把等級寫進 `mana_status.txt`。接著把水晶充到 90 點再判斷一次，狀態卷軸最後應該顯示「充沛」！' },
     ],
     objectives: [
-      { text: '設定變數 `MANA=35`', check: (s) => typed(s, /MANA=35\b/) },
-      { text: '寫一道 `if`／`elif`／`else` 多重結界，用 `-ge 80` 與 `-ge 50` 分級，把結果寫進 `mana_status.txt`', check: (s) => typedAll(s, /\bif\b/, /\belif\b/, /-ge\s+80/, /-ge\s+50/) },
-      { text: '把 `MANA` 改設為 `90`，再跑一次同樣的多重結界', check: (s) => typed(s, /MANA=90\b/) },
-      { text: '最終 `mana_status.txt` 的內容是「充沛」', check: (s) => !!fileNamed(s, 'mana_status.txt', (c) => c.includes('充沛')), live: true },
+      { text: '設定變數 `MANA=35`', clue: '記下水晶目前的魔力值', check: (s) => typed(s, /MANA=35\b/) },
+      { text: '寫一道 `if`／`elif`／`else` 多重結界，用 `-ge 80` 與 `-ge 50` 分級，把結果寫進 `mana_status.txt`', clue: '築起分級的多重結界', check: (s) => typedAll(s, /\bif\b/, /\belif\b/, /-ge\s+80/, /-ge\s+50/) },
+      { text: '把 `MANA` 改設為 `90`，再跑一次同樣的多重結界', clue: '把水晶魔力充到九十點', check: (s) => typed(s, /MANA=90\b/) },
+      { text: '最終 `mana_status.txt` 的內容是「充沛」', clue: '讓狀態卷軸顯示充沛', check: (s) => !!fileNamed(s, 'mana_status.txt', (c) => c.includes('充沛')), live: true },
     ],
     hints: [
       '輸入 MANA=35。',
@@ -325,14 +342,14 @@ export const BASH_LEVELS: Level[] = [
     title: '批次蓋印的迴圈詠唱',
     scene: 'staracademy',
     story: [
-      { who: 'elin', text: '操場桌上堆了五份待審核的魔導論文 `.scroll`，每一份尾巴都要補蓋一行「已通過星符檢核」——別告訴我你想手動 `echo >>` 五次！' },
-      { who: 'cursor', text: '這時候就唸**迴圈詠唱 `for`**！`for f in *.scroll; do ... done` 會自動把每份 `.scroll` 檔名輪流裝進變數 `f` 裡，對全部檔案各施法一次！' },
-      { who: 'elin', text: '就算桌上明天變成五百份卷軸，這一行 `for` 迴圈也能一秒蓋完所有印章！' },
+      { who: 'elin', text: '操場桌上堆了五份待審核的魔導論文（副檔名都是 `.scroll`），每一份尾巴都要補蓋一行「已通過星符檢核」——別告訴我你想手動續寫五次！' },
+      { who: 'cursor', text: '這時候就唸**迴圈詠唱 `for`**！格式是 `for 變數 in 清單; do 咒語; done`，清單裡的每一項會輪流裝進變數，對每一份各施法一次；清單可以用萬用符文 `*` 一次抓出同類檔名。' },
+      { who: 'elin', text: '先清點桌上的論文確認五份都在，再用迴圈一口氣蓋完章（記得是接在尾巴的續寫，別把論文蓋掉！），最後抽查看看每份都蓋到了沒。' },
     ],
     objectives: [
-      { text: '用 `ls` 確認五份 `.scroll` 論文都在桌上', check: (s) => ev(s, 'cmd', (e) => e.name === 'ls' && e.code === 0) },
-      { text: '用 `for f in *.scroll; do echo "【已通過星符檢核】" >> "$f"; done` 一口氣替全部五份論文蓋章', check: (s) => typed(s, /for\s+\w+\s+in\s+\*\.scroll/) && ['fire', 'wind', 'water', 'earth', 'star'].every((n) => !!fileNamed(s, `${n}.scroll`, (c) => c.includes('已通過星符檢核'))) },
-      { text: '用 `grep 已通過 *.scroll`（或 `cat star.scroll`）驗證每一份尾巴都蓋上印章', check: (s) => typed(s, /grep[^\n]*已通過/) || typed(s, /cat\s+star\.scroll/) },
+      { text: '用 `ls` 確認五份 `.scroll` 論文都在桌上', clue: '清點桌上的五份論文', check: (s) => ev(s, 'cmd', (e) => e.name === 'ls' && e.code === 0) },
+      { text: '用 `for f in *.scroll; do echo "【已通過星符檢核】" >> "$f"; done` 一口氣替全部五份論文蓋章', clue: '用迴圈替五份論文蓋章', check: (s) => typed(s, /for\s+\w+\s+in\s+\*\.scroll/) && ['fire', 'wind', 'water', 'earth', 'star'].every((n) => !!fileNamed(s, `${n}.scroll`, (c) => c.includes('已通過星符檢核'))) },
+      { text: '用 `grep 已通過 *.scroll`（或 `cat star.scroll`）驗證每一份尾巴都蓋上印章', clue: '抽查論文尾巴的印章', check: (s) => typed(s, /grep[^\n]*已通過/) || typed(s, /cat\s+star\.scroll/) },
     ],
     hints: [
       '輸入 ls，確認 fire、wind、water、earth、star 五份 .scroll 都在。',
@@ -365,14 +382,14 @@ export const BASH_LEVELS: Level[] = [
     title: '倒數點火與逐行檢視',
     scene: 'staracademy',
     story: [
-      { who: 'elin', text: '`for` 適合「已知清單有幾個」；但如果只知道「某個條件還成立時就繼續跑」，就要用**守望詠唱 `while`**！' },
-      { who: 'cursor', text: '比如點亮星光塔需要從 3 倒數到 1：`while [ $N -gt 0 ]; do ... N=$((N - 1)); done`——千萬記得在迴圈裡把 `N` 減一，不然就會變成永遠停不下來的無窮迴圈喔！' },
-      { who: 'elin', text: '倒數完點火後，也順便試試 `while read` 逐行讀完點名清單吧！' },
+      { who: 'elin', text: '`for` 適合「已知清單有幾個」；但如果只知道「某個條件還成立時就繼續跑」，就要用**守望詠唱 `while`**：`while [ 條件 ]; do 咒語; done`！' },
+      { who: 'cursor', text: '點亮星光塔要從 3 倒數到 1：先把計數器 `N` 設成 3，條件寫「`$N` 大於 0」（`-gt`），每圈把數字續寫進倒數卷軸 `countdown.txt`，再用 `N=$((N - 1))` 減一——忘了減一就會變成停不下來的無窮迴圈喔！' },
+      { who: 'elin', text: '倒數完在卷軸最後補一行「點火成功！」。接著用 `while read 變數; do 咒語; done < 檔名` 逐行讀完操場上的法師點名冊，替每位法師喊一聲報到吧！' },
     ],
     objectives: [
-      { text: '設定 `N=3`，用 `while [ $N -gt 0 ]` 把 `3`、`2`、`1` 依序寫入 `countdown.txt`，每次減 1', check: (s) => typedAll(s, /\bwhile\b/, /-gt\s+0/) && !!fileNamed(s, 'countdown.txt', (c) => /3\n2\n1/.test(c)) },
-      { text: '用 `echo "點火成功！" >> countdown.txt` 標記完成倒數', check: (s) => !!fileNamed(s, 'countdown.txt', (c) => c.includes('點火成功')) },
-      { text: '用 `while read name; do echo "報到：$name"; done < mancers.txt` 逐行點名所有法師', check: (s) => typed(s, /while\s+read\s+\w+[\s\S]*mancers\.txt/) },
+      { text: '設定 `N=3`，用 `while [ $N -gt 0 ]` 把 `3`、`2`、`1` 依序寫入 `countdown.txt`，每次減 1', clue: '從三倒數到一寫進卷軸', check: (s) => typedAll(s, /\bwhile\b/, /-gt\s+0/) && !!fileNamed(s, 'countdown.txt', (c) => /3\n2\n1/.test(c)) },
+      { text: '用 `echo "點火成功！" >> countdown.txt` 標記完成倒數', clue: '在倒數卷軸補上點火成功', check: (s) => !!fileNamed(s, 'countdown.txt', (c) => c.includes('點火成功')) },
+      { text: '用 `while read name; do echo "報到：$name"; done < mancers.txt` 逐行點名所有法師', clue: '逐行點名所有法師', check: (s) => typed(s, /while\s+read\s+\w+[\s\S]*mancers\.txt/) },
     ],
     hints: [
       '輸入 N=3，再用 while [ $N -gt 0 ]; do echo $N >> countdown.txt; N=$((N - 1)); done。',
@@ -412,14 +429,14 @@ export const BASH_LEVELS: Level[] = [
     title: '發明你的第一道自創咒語',
     scene: 'staracademy',
     story: [
-      { who: 'elin', text: '如果同一段檢查咒語要在不同地方反覆呼叫，只是每次換不同藥草名稱，那我們就把它打包成一道**自創咒語（函式 Function）**！' },
-      { who: 'cursor', text: '寫法超直覺：`brew() { echo "正在調配 $2 瓶 $1"; }`！裡面那個 **`$1`** 是你傳進來的第一個材料、**`$2`** 是第二個材料，而 **`$#`** 會告訴你一共傳了幾個！' },
-      { who: 'elin', text: '來替學院設計一道 `brew` 配藥函式，傳進「藥水名稱」跟「數量」就能自動產出配方標語！' },
+      { who: 'elin', text: '如果同一段咒語要在不同地方反覆呼叫，只是每次換不同藥草名稱，那就把它打包成一道**自創咒語（函式 Function）**！' },
+      { who: 'cursor', text: '寫法是 `名字() { 咒語; }`，花括號內側要留空白、最後一道咒語後面要加分號。裡面的 **`$1`** 是傳進來的第一個材料、**`$2`** 是第二個，**`$#`** 則告訴你一共傳了幾個！房間裡也有一份函式範例可以參考。' },
+      { who: 'elin', text: '替學院設計一道叫 `brew` 的配藥咒語：第一個材料是藥水名稱、第二個是數量，唸出「正在調配 數量 瓶 藥水名稱」。先隨便配一次試試，再配 5 瓶「星露草茶」，把結果存進配藥紀錄 `brew_log.txt`！' },
     ],
     objectives: [
-      { text: '定義函式 `brew`，印出 `正在調配 $2 瓶 $1`', check: (s) => !!s.world.sh?.funcs.brew },
-      { text: '以兩個參數呼叫 `brew`（例如 `brew 月光藥水 3`）', check: (s) => ev(s, 'call', (e) => e.name === 'brew' && e.args.length >= 2) },
-      { text: '呼叫 `brew 星露草茶 5 > brew_log.txt`，把結果存進紀錄檔', check: (s) => !!fileNamed(s, 'brew_log.txt', (c) => c.includes('5') && c.includes('星露草茶')) },
+      { text: '定義函式 `brew`，印出 `正在調配 $2 瓶 $1`', clue: '創造配藥用的自創咒語', check: (s) => !!s.world.sh?.funcs.brew },
+      { text: '以兩個參數呼叫 `brew`（例如 `brew 月光藥水 3`）', clue: '帶著兩樣材料試唸一次', check: (s) => ev(s, 'call', (e) => e.name === 'brew' && e.args.length >= 2) },
+      { text: '呼叫 `brew 星露草茶 5 > brew_log.txt`，把結果存進紀錄檔', clue: '把星露草茶的配方存進紀錄', check: (s) => !!fileNamed(s, 'brew_log.txt', (c) => c.includes('5') && c.includes('星露草茶')) },
     ],
     hints: [
       '注意花括號內側要留空白、結尾指令要加分號：brew() { echo "正在調配 $2 瓶 $1"; }',
@@ -449,17 +466,19 @@ export const BASH_LEVELS: Level[] = [
     scene: 'staracademy',
     story: [
       { who: 'elin', text: '在終端機直接打的函式，一關掉視窗就散了。想讓咒語永久保存、還能隨時一鍵施放，就要寫進 **`.sh` 魔法卷軸**！' },
-      { who: 'cursor', text: '每份正規卷軸的第一行都要刻上啟動印 **`#!/bin/bash`**（叫 Shebang），告訴王國「請用 Bash 來詠讀我」！可以用 `cat << \'EOF\' > summon.sh` 一次寫多行，或用 `edit summon.sh` 編輯！' },
-      { who: 'cursor', text: '寫好卷軸後別忘了兩步：先用解封術 **`chmod +x summon.sh`** 賦予執行權限，再用 **`./summon.sh <名字>`** 正式啟動它！' },
+      { who: 'cursor', text: '每份正規卷軸的第一行都要刻上啟動印 **`#!/bin/bash`**（叫 Shebang），告訴王國「請用 Bash 來詠讀我」！多行內容可以用 `edit 檔名` 打開內建編輯器，或用 `cat << \'EOF\' > 檔名` 一次寫好多行（最後一行打 `EOF` 結束）。' },
+      { who: 'cursor', text: '卷軸寫好還不能直接用：先用解封術 `chmod` 替它加上執行權限 `x`，再用「`./卷軸名`」啟動；後面空一格就能傳材料進去，卷軸裡用 `$1` 接住。' },
+      { who: 'elin', text: '作業：寫一份召喚卷軸 `summon.sh`，唸出「歡迎 名字 踏入星符學院！」（名字用 `$1` 接）。解封後先試召喚一次，再召喚「冒險者」，把歡迎詞存成歡迎卷 `welcome.txt`！' },
     ],
     objectives: [
       {
         text: '建立 `summon.sh`，首行為 `#!/bin/bash` 並使用 `$1` 印出 `歡迎 $1 踏入星符學院！`',
+        clue: '寫好刻有啟動印的召喚卷軸',
         check: (s) => !!fileNamed(s, 'summon.sh', (c) => c.trimStart().startsWith('#!/bin/bash') && c.includes('$1')),
         live: true,
       },
-      { text: '用 `chmod +x summon.sh` 解開執行封印', check: (s) => s.world.fs.can(join(STAR_ACADEMY, 'scrollroom/summon.sh'), 'x') },
-      { text: '用 `./summon.sh` 執行卷軸，並把 `./summon.sh 冒險者 > welcome.txt` 存成歡迎卷', check: (s) => ev(s, 'script', (e) => e.via === 'exec' && e.code === 0 && e.path.endsWith('/summon.sh')) && !!fileNamed(s, 'welcome.txt', (c) => c.includes('歡迎 冒險者 踏入星符學院')) },
+      { text: '用 `chmod +x summon.sh` 解開執行封印', clue: '解開召喚卷軸的執行封印', check: (s) => s.world.fs.can(join(STAR_ACADEMY, 'scrollroom/summon.sh'), 'x') },
+      { text: '用 `./summon.sh` 執行卷軸，並把 `./summon.sh 冒險者 > welcome.txt` 存成歡迎卷', clue: '召喚冒險者並存下歡迎卷', check: (s) => ev(s, 'script', (e) => e.via === 'exec' && e.code === 0 && e.path.endsWith('/summon.sh')) && !!fileNamed(s, 'welcome.txt', (c) => c.includes('歡迎 冒險者 踏入星符學院')) },
     ],
     hints: [
       "用單引號 'EOF' 才不會讓 $1 在寫檔時提前被展開：cat << 'EOF' > summon.sh，接著輸入 #!/bin/bash 與 echo \"歡迎 $1 踏入星符學院！\"，最後一行打 EOF。",
@@ -487,13 +506,15 @@ export const BASH_LEVELS: Level[] = [
     title: '有禮貌的錯誤回報：防呆與 exit',
     scene: 'staracademy',
     story: [
-      { who: 'elin', text: '剛剛有位新生呼叫 `./summon.sh` 卻忘記填名字，結果卷軸傻傻印出「歡迎  踏入星符學院！」，看起來超尷尬！' },
-      { who: 'cursor', text: '成熟的卷軸都會在開頭做防呆檢查：`if [ -z "$1" ]`（`-z` 代表字串是空的），發現漏填參數就印出用法提示並用 **`exit 1`** 提前帶著失敗暗號退場！' },
+      { who: 'elin', text: '剛剛有位新生呼叫召喚卷軸卻忘記填名字，結果卷軸傻傻印出「歡迎  踏入星符學院！」，看起來超尷尬！' },
+      { who: 'cursor', text: '成熟的卷軸都會在開頭做防呆：用 `[ -z "$1" ]`（`-z` 代表字串是空的）檢查有沒有漏填，漏填就印出用法提示，並用 **`exit 1`** 帶著失敗暗號提前退場！' },
       { who: 'elin', text: '正常跑完則是 **`exit 0`**。這樣別的卷軸用 `&&` 或 `||` 呼叫你時，才能準確知道它有沒有成功！' },
+      { who: 'elin', text: '寫一份有防呆的召喚卷軸 `safe_summon.sh`：漏填名字就提醒用法並以失敗退場，有填就唸「召喚成功：名字」並以成功退場。記得解封，然後分別試試「不填名字」和「填上艾琳」，每次跑完都立刻查一下暗號 `$?`！' },
     ],
     objectives: [
       {
         text: '撰寫 `safe_summon.sh`（檢查 `[ -z "$1" ]`，漏填回傳 `exit 1`，有填印出 `召喚成功：$1` 並 `exit 0`）並 `chmod +x`',
+        clue: '寫好會防呆的召喚卷軸',
         check: (s) => {
           const p = join(STAR_ACADEMY, 'scrollroom/safe_summon.sh');
           const c = s.world.fs.read(p) ?? '';
@@ -501,8 +522,8 @@ export const BASH_LEVELS: Level[] = [
         },
         live: true,
       },
-      { text: '不帶參數執行 `./safe_summon.sh`（取得非 0 狀態碼）並用 `echo $?` 檢查', check: (s) => evSeq(s, (e) => e.type === 'script' && e.path.endsWith('/safe_summon.sh') && e.code !== 0, (e) => e.type === 'expand' && e.name === '?') },
-      { text: '帶參數執行 `./safe_summon.sh 艾琳`（回傳 0）並用 `echo $?` 檢查', check: (s) => evSeq(s, (e) => e.type === 'script' && e.path.endsWith('/safe_summon.sh') && e.code === 0, (e) => e.type === 'expand' && e.name === '?') },
+      { text: '不帶參數執行 `./safe_summon.sh`（取得非 0 狀態碼）並用 `echo $?` 檢查', clue: '不填名字試召喚並查暗號', check: (s) => evSeq(s, (e) => e.type === 'script' && e.path.endsWith('/safe_summon.sh') && e.code !== 0, (e) => e.type === 'expand' && e.name === '?') },
+      { text: '帶參數執行 `./safe_summon.sh 艾琳`（回傳 0）並用 `echo $?` 檢查', clue: '填上名字召喚並查暗號', check: (s) => evSeq(s, (e) => e.type === 'script' && e.path.endsWith('/safe_summon.sh') && e.code === 0, (e) => e.type === 'expand' && e.name === '?') },
     ],
     hints: [
       "用 cat << 'EOF' > safe_summon.sh 寫入：開頭 #!/bin/bash，接 if [ -z \"$1\" ]; then echo \"用法：./safe_summon.sh <名字>\"; exit 1; fi，再 echo \"召喚成功：$1\" 與 exit 0，最後別忘了 chmod +x safe_summon.sh。",
@@ -534,12 +555,14 @@ export const BASH_LEVELS: Level[] = [
     scene: 'staracademy',
     story: [
       { who: 'elin', text: '真實的自動化卷軸最怕「中間某一步壞掉，後面還硬著頭皮繼續跑，最後把資料夾搞砸」！' },
-      { who: 'cursor', text: '所以在正式腳本開頭常加上護盾 **`set -e`**（只要有任何一行失敗，整張卷軸立刻停住！），再搭配預設值寫法 **`${1:-backup}`**（沒傳備份目錄名，就自動用 `backup`）！' },
-      { who: 'elin', text: '替自動化高塔寫一支 `backup_scrolls.sh`：建立目標資料夾 `mkdir -p "$DEST"`，再用 `for` 把所有 `*.conf` 設定檔通通拓印進去！' },
+      { who: 'cursor', text: '所以正式卷軸開頭常加上護盾 **`set -e`**（只要有任何一行失敗，整張卷軸立刻停住！），再搭配預設值寫法 **`${1:-backup}`**（沒傳材料進來，就自動用 `backup`）！' },
+      { who: 'elin', text: '替自動化高塔寫一支備份卷軸 `backup_scrolls.sh`：備份資料夾的名字由第一個材料決定（沒給就用 `backup`），用連築術 `mkdir -p` 建好它，再用 `for` 把高塔裡所有 `.conf` 設定檔通通拓印進去。' },
+      { who: 'elin', text: '解封後先不帶材料跑一次，確認備份進了 `backup`；再帶上 `safe_copy` 跑一次，確認另一份備份也到位！' },
     ],
     objectives: [
       {
         text: '建立可執行的 `backup_scrolls.sh`，包含 `set -e` 與預設值 `${1:-backup}`',
+        clue: '寫好裝上護盾的備份卷軸',
         check: (s) => {
           const p = join(STAR_ACADEMY, 'spire/backup_scrolls.sh');
           const c = s.world.fs.read(p) ?? '';
@@ -549,11 +572,13 @@ export const BASH_LEVELS: Level[] = [
       },
       {
         text: '不傳參數執行 `./backup_scrolls.sh`，將三份 `.conf` 備份至預設的 `backup/`',
+        clue: '不帶材料完成預設備份',
         check: (s) => ['tower.conf', 'gate.conf', 'bell.conf'].every((f) => s.world.fs.isFile(join(STAR_ACADEMY, 'spire/backup', f))),
         live: true,
       },
       {
         text: '傳入參數執行 `./backup_scrolls.sh safe_copy`，將三份 `.conf` 備份至 `safe_copy/`',
+        clue: '指定新資料夾再備份一次',
         check: (s) => ['tower.conf', 'gate.conf', 'bell.conf'].every((f) => s.world.fs.isFile(join(STAR_ACADEMY, 'spire/safe_copy', f))),
         live: true,
       },
@@ -592,21 +617,22 @@ export const BASH_LEVELS: Level[] = [
     title: '修復歪掉的法陣配置：YAML 縮排除錯',
     scene: 'staracademy',
     story: [
-      { who: 'elin', text: '自動化高塔的定時儀式啟動失敗了！原因是負責描述整個法陣流程的 **YAML 設定卷軸 `ritual.yml`** 寫歪了——這跟 GitHub Actions、Docker Compose 設定檔格式一模一樣！' },
+      { who: 'elin', text: '自動化高塔的定時儀式啟動失敗了！原因是描述整個法陣流程的 **YAML 設定卷軸**寫歪了——這種 `.yml` 檔跟 GitHub Actions、Docker Compose 的設定檔格式一模一樣！' },
       { who: 'cursor', text: 'YAML 最講究三條鐵律：**① 只能用空白縮排（每層 2 格），絕對不能用 Tab！② 冒號後面一定要空一格（`key: value`）！③ 清單項目 `- ` 要對齊同一層！**' },
-      { who: 'elin', text: '快用 `cat ritual.yml` 與 `check_yaml ritual.yml` 揪出裡面的縮排與格式錯誤，修好再驗收吧！' },
+      { who: 'elin', text: '先把法陣卷軸讀一遍，再請**法陣校驗器 `check_yaml`** 幫忙指出哪幾行有錯。修好後（可以用 `edit` 打開內建編輯器）再校驗一次，通過才能啟動儀式！' },
     ],
     objectives: [
-      { text: '用 `cat ritual.yml` 檢視歪掉的法陣設定檔', check: (s) => ev(s, 'read', (e) => e.path.endsWith('/ritual.yml')) },
+      { text: '用 `cat ritual.yml` 檢視歪掉的法陣設定檔', clue: '讀一遍歪掉的法陣卷軸', check: (s) => ev(s, 'read', (e) => e.path.endsWith('/ritual.yml')) },
       {
         text: '修正 `ritual.yml`：統一 2 格空白縮排、`enabled: true` 補空白、對齊 `steps` 兩個清單項目',
+        clue: '把法陣卷軸的格式修正',
         check: (s) => {
           const c = s.world.fs.read(join(STAR_ACADEMY, 'spire/ritual.yml')) ?? '';
           return validateYaml(c).ok && c.includes('dawn_patrol') && c.includes('enabled: true') && c.includes('check_gates') && c.includes('send_report');
         },
         live: true,
       },
-      { text: '執行 `check_yaml ritual.yml` 通過驗證並啟動儀式', check: (s) => ev(s, 'extra', (e) => e.name === 'check_yaml' && e.ok) },
+      { text: '執行 `check_yaml ritual.yml` 通過驗證並啟動儀式', clue: '讓法陣校驗器驗收通過', check: (s) => ev(s, 'extra', (e) => e.name === 'check_yaml' && e.ok) },
     ],
     hints: [
       '先輸入 cat ritual.yml 與 check_yaml ritual.yml，看校驗器標出哪幾行有錯。',
@@ -641,13 +667,15 @@ export const BASH_LEVELS: Level[] = [
     title: '全自動哨站巡檢卷軸',
     scene: 'staracademy',
     story: [
-      { who: 'bran', text: '每天早上要檢查北門、霧林、礦坑三份日誌 `north.log`、`mist.log`、`mine.log`，看看哪邊出現 `FAIL`，一個一個看太花時間啦！' },
-      { who: 'elin', text: '這正是檢驗你星符學院全部功力的畢業考！把**變數、`for` 迴圈、`if` 判斷、`grep -c`** 通通融進一支 `patrol_check.sh`！' },
-      { who: 'cursor', text: '把每份 `.log` 裡出現 `FAIL` 的次數算出來：大於 0 就寫「`[警報] 檔名：N 筆異常`」進 `alert_summary.txt`，等於 0 就寫「`[正常] 檔名`」！（小撇步：`grep -c` 找 0 筆時會回傳狀態碼 1，搭 `set -e` 記得加 `|| true`！）' },
+      { who: 'bran', text: '每天早上要檢查北門、霧林、礦坑三份哨站日誌，看看哪邊出現 `FAIL`，一個一個看太花時間啦！' },
+      { who: 'elin', text: '這正是檢驗你星符學院全部功力的畢業考！把**變數、`for` 迴圈、`if` 判斷、`grep -c`（數出符合的行數）**通通融進一支巡檢卷軸 `patrol_check.sh`！' },
+      { who: 'cursor', text: '規格是：逐一算出每份 `.log` 裡 `FAIL` 出現幾次，大於 0 就寫「`[警報] 檔名：N 筆異常`」進 `alert_summary.txt`，等於 0 就寫「`[正常] 檔名`」。小撇步：`grep -c` 找到 0 筆時會回傳失敗暗號，搭配 `set -e` 記得在後面加 `|| true`！' },
+      { who: 'bran', text: '卷軸跑完，把巡檢戰報唸給我聽，我要親眼確認是哪幾座哨站出事了！' },
     ],
     objectives: [
       {
         text: '建立具執行權限的 `patrol_check.sh`（使用 `for` 迴圈與 `if` 判斷巡檢 `*.log`）',
+        clue: '寫好會自動巡檢的卷軸',
         check: (s) => {
           const p = join(STAR_ACADEMY, 'spire/logs/patrol_check.sh');
           const c = s.world.fs.read(p) ?? '';
@@ -657,6 +685,7 @@ export const BASH_LEVELS: Level[] = [
       },
       {
         text: '執行 `./patrol_check.sh`，在 `alert_summary.txt` 正確標記 `north.log` 正常、`mist.log` 2 筆異常、`mine.log` 1 筆異常',
+        clue: '跑完巡檢並產出正確戰報',
         check: (s) => {
           const c = s.world.fs.read(join(STAR_ACADEMY, 'spire/logs/alert_summary.txt')) ?? '';
           const lines = c.split('\n');
@@ -669,7 +698,7 @@ export const BASH_LEVELS: Level[] = [
         },
         live: true,
       },
-      { text: '用 `cat alert_summary.txt` 驗收巡檢戰報', check: (s) => evSeq(s, (e) => e.type === 'script' && e.path.endsWith('/patrol_check.sh'), readNamed('alert_summary.txt')) },
+      { text: '用 `cat alert_summary.txt` 驗收巡檢戰報', clue: '唸出巡檢戰報給布蘭聽', check: (s) => evSeq(s, (e) => e.type === 'script' && e.path.endsWith('/patrol_check.sh'), readNamed('alert_summary.txt')) },
     ],
     hints: [
       '在腳本中先用 > alert_summary.txt 清空舊報表，再用 for f in *.log; do ... done 逐檔統計 ERR=$(grep -c FAIL "$f" || true)。',
@@ -705,18 +734,21 @@ export const BASH_LEVELS: Level[] = [
     title: '法袍隨身帶：Git 備份 Dotfiles 一鍵還原',
     scene: 'home_mistwood',
     story: [
-      { who: 'elin', text: '畢業前最後一課，也是所有資深工程師最愛的壓箱絕活：**Dotfiles（個人設定檔）管理**！辛苦調校好的 `.bashrc`、`.gitconfig`，換一台全新符文石板難道要重寫嗎？' },
-      { who: 'cursor', text: '才不用！把設定檔收進 `~/dotfiles` 用 **Git 時之書**封存，再寫一支 **`install.sh`** 用傳送門咒 **`ln -sf`** 把設定檔一鍵連結回新家目錄！' },
-      { who: 'elin', text: '今天模擬你拿到全新空白石板 `/home/new_tablet`——先用 Git 備份 `~/dotfiles`，再用你寫的 `install.sh` 一鍵還原全部個人環境！' },
+      { who: 'elin', text: '畢業前最後一課，也是資深工程師最愛的壓箱絕活：**Dotfiles（個人設定檔）管理**！辛苦調校好的 `.bashrc`、`.gitconfig`，換一台全新符文石板難道要重寫嗎？' },
+      { who: 'cursor', text: '才不用！在家目錄建一個 `dotfiles` 資料夾，把兩份設定檔拓印進去，再用 **Git 時之書**封存：`git init` 開書、`git add` 擺上封存台、`git commit -m "說明"` 封存。' },
+      { who: 'cursor', text: '再寫一支還原卷軸 `install.sh` 也一起封存：用 `ln -sf 本尊 傳送門` 把 `dotfiles` 裡的設定檔一一連結到目標家目錄，目標由第一個材料決定（沒給就用 `$HOME`）。' },
+      { who: 'elin', text: '今天模擬你拿到全新空白石板 `/home/new_tablet`：用還原卷軸一鍵把環境搬過去，最後用真視加詳查看一眼新石板，確認兩道傳送門都指回 `dotfiles`！' },
     ],
     objectives: [
       {
         text: '建立 `~/dotfiles` 並初始化 Git，將 `.bashrc` 與 `.gitconfig` 複製進去並封存（commit）',
+        clue: '把設定檔收進時之書封存',
         check: (s) => !!repo(s) && repo(s)!.root === join(HOME, 'dotfiles') && (headFile(s, '.bashrc') !== undefined || headFile(s, 'bashrc') !== undefined) && (headFile(s, '.gitconfig') !== undefined || headFile(s, 'gitconfig') !== undefined),
         live: true,
       },
       {
         text: '撰寫具執行權限的 `~/dotfiles/install.sh`（用 `ln -sf` 連結至 `TARGET=${1:-$HOME}`）並一起封存進 Git',
+        clue: '寫好還原卷軸並一起封存',
         check: (s) => {
           const p = join(HOME, 'dotfiles/install.sh');
           return s.world.fs.can(p, 'x') && headFile(s, 'install.sh') !== undefined && (s.world.fs.read(p) ?? '').includes('ln -sf');
@@ -725,6 +757,7 @@ export const BASH_LEVELS: Level[] = [
       },
       {
         text: '執行 `./install.sh /home/new_tablet`，成功在新石板建立指向 `~/dotfiles` 的符號連結',
+        clue: '在新石板一鍵還原設定',
         check: (s) => {
           const b = '/home/new_tablet/.bashrc';
           const g = '/home/new_tablet/.gitconfig';
@@ -737,7 +770,7 @@ export const BASH_LEVELS: Level[] = [
         },
         live: true,
       },
-      { text: '用 `ls -la /home/new_tablet` 確認兩個傳送門皆正確指向 `~/dotfiles`', check: (s) => ev(s, 'ls', (e) => e.path === '/home/new_tablet' && e.all && e.long) },
+      { text: '用 `ls -la /home/new_tablet` 確認兩個傳送門皆正確指向 `~/dotfiles`', clue: '詳查新石板上的兩道傳送門', check: (s) => ev(s, 'ls', (e) => e.path === '/home/new_tablet' && e.all && e.long) },
     ],
     hints: [
       '先執行 mkdir -p ~/dotfiles、cp ~/.bashrc ~/.gitconfig ~/dotfiles/、cd ~/dotfiles，接著 git init、git add .bashrc .gitconfig、git commit -m "備份個人 dotfiles"。',
