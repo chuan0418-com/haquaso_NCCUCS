@@ -77,6 +77,11 @@
 
 ## 工作紀錄（新的在上面）
 
+### 12/05 22:20｜前端工程師（Claude Code）｜tldr 指令名可點擊，點了顯示該指令說明
+- `tldr`、`tldr git`、`tldr bash` 清單裡的指令名變成連結（虛線底線、hover 高亮、可 Tab 到再按 Enter），點了在終端機印出 `tldr <指令>` 的說明；不執行、不填入、不算嘗試。
+- 做法：`commands.ts` 把 tldr 抽成 `tldrLines()`／`findTldrDoc()`；`Seg` 加 `link`；`terminal.ts` 渲染 `data-tldr` 並提供 `onLink`；`app.ts` 的 `showTldr()` 接上。新測試 `tests/tldr-link.test.ts`。
+- 驗證：tsc／vitest 979 passed／build 全過（乾淨 worktree，已 rebase 到含快速鍵的 main）；headless Chrome 實測點擊與 Enter 都會顯示說明、0 錯誤。
+
 ### 12/05 20:57｜前端工程師（Claude Code）｜鍵盤快速鍵＋`sudo !!`
 - 做了：① Esc／點外面關所有對話框、F1 快速鍵表（中英文）、Alt+H／M／B、打字自動回終端機；② 終端機 `!!`、`sudo !!`、`!$` 歷史展開（`src/engine/histexpand.ts`），`tldr sudo`、`tldr history`、權限不足小卡都會教 `sudo !!`。
 - 驗證：`tsc`、vitest 974 passed／16 skipped、`build` 全過；Playwright 1440 實測 20/20。

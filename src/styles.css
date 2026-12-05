@@ -1137,6 +1137,18 @@ code {
 .s-cmd-name {
   color: var(--teal);
 }
+.s-link {
+  cursor: pointer;
+  text-decoration: underline dotted;
+  text-underline-offset: 3px;
+  border-radius: 3px;
+}
+.s-link:hover,
+.s-link:focus-visible {
+  background: color-mix(in srgb, var(--teal) 18%, transparent);
+  text-decoration-style: solid;
+  outline: none;
+}
 .s-ok {
   color: var(--green);
 }

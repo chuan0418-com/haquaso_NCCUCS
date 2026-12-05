@@ -80,6 +80,69 @@ export function applyMode(mode: number, spec: string, dir: boolean): number | nu
   return m;
 }
 
+
+/** 用指令名、別名或省略 git 前綴（`tldr commit`）找 tldr 小抄。 */
+export function findTldrDoc(raw: string): (typeof COMMAND_DOCS)[number] | undefined {
+  const lower = raw.trim().toLowerCase();
+  if (!lower) return undefined;
+  return COMMAND_DOCS.find(
+    (d) =>
+      d.name.toLowerCase() === lower ||
+      d.aliases?.some((a) => a.toLowerCase() === lower) ||
+      d.name.toLowerCase() === `git ${lower}`,
+  );
+}
+
+/** 一串以兩個空白隔開的指令名，每個找得到小抄的都變成可點的連結。 */
+function tldrLinkList(names: string[]): Seg[] {
+  const out: Seg[] = [];
+  names.forEach((n, i) => {
+    if (i) out.push({ text: '  ', cls: 'cmd-name' });
+    out.push(findTldrDoc(n) ? { text: n, cls: 'cmd-name', link: n } : { text: n, cls: 'cmd-name' });
+  });
+  return out;
+}
+
+/** tldr 的輸出（終端機指令和點擊連結共用）。找不到時 err 有內容。 */
+export function tldrLines(input: string): { out: OutLine[]; err: OutLine[] } {
+  const out: OutLine[] = [];
+  const err: OutLine[] = [];
+  const raw = input.trim();
+  if (!raw) {
+    out.push(line('【隨身咒語小抄 tldr】輸入 tldr <指令名> 看精簡範例，例如：tldr ls、tldr grep、tldr git commit（也可以直接點下面的指令名）', 'info'));
+    out.push(segs({ text: '  UNIX：', cls: 'dim' }, ...tldrLinkList(['pwd', 'ls', 'cd', 'cat', 'mkdir', 'touch', 'echo', 'cp', 'mv', 'rm', 'grep', 'head', 'tail', 'wc', 'chmod', 'vim'])));
+    out.push(segs({ text: '  Bash：', cls: 'dim' }, ...tldrLinkList(['變數', '引號', '$?', '&&', '$()', '$(())', 'if', 'for', 'while', 'case', '函式', '腳本', 'export'])));
+    out.push(segs({ text: '  Git ：', cls: 'dim' }, ...tldrLinkList(['git init', 'git status', 'git add', 'git commit', 'git diff', 'git log', 'git branch', 'git switch', 'git merge'])));
+    return { out, err };
+  }
+  const lower = raw.toLowerCase();
+  if (lower === 'git' || lower === 'bash') {
+    out.push(line(lower === 'git' ? '【tldr git｜白塔時之書常用咒語】' : '【tldr bash｜星符學院卷軸常用語法】', 'info'));
+    for (const d of COMMAND_DOCS.filter((x) => x.group === lower)) {
+      const title = d.spell ? `${d.name}｜${d.spell}` : d.name;
+      const pad = ' '.repeat(Math.max(0, 24 - title.length));
+      out.push(segs({ text: '  ', cls: 'cmd-name' }, { text: title, cls: 'cmd-name', link: d.name }, { text: pad, cls: 'cmd-name' }, { text: d.desc, cls: 'dim' }));
+    }
+    out.push(line(lower === 'git' ? '想看單一指令範例請打：tldr git commit（或直接點上面的指令名）' : '想看單一語法範例請打：tldr for（或直接點上面的語法名）', 'dim'));
+    return { out, err };
+  }
+  const doc = findTldrDoc(raw);
+  if (!doc) {
+    const names = COMMAND_DOCS.map((d) => d.name);
+    const guess = suggest(raw, names);
+    err.push(line(`tldr: 找不到「${raw}」的小抄。${guess ? `你是不是要查 tldr ${guess}？` : '輸入 tldr 可列出所有常用指令。'}`, 'err'));
+    return { out, err };
+  }
+  const heading = doc.spell ? `${doc.name}｜${doc.spell}` : doc.name;
+  out.push(segs({ text: `【${heading}】 `, cls: 'cmd-name' }, { text: doc.desc }));
+  const examples = doc.tldr?.length ? doc.tldr : doc.example ? [{ desc: doc.usage, cmd: doc.example }] : [];
+  for (const ex of examples) {
+    out.push(segs({ text: `  - ${ex.desc}`, cls: 'dim' }));
+    out.push(segs({ text: `    $ ${ex.cmd}`, cls: 'ok' }));
+  }
+  return { out, err };
+}
+
 export const COMMANDS: Record<string, Cmd> = {
   pwd(ctx) {
     ctx.out.push(line(ctx.world.cwd));
@@ -724,44 +787,10 @@ export const COMMANDS: Record<string, Cmd> = {
 
   tldr(ctx, args) {
     ctx.effects.tldr = true;
-    const raw = args.join(' ').trim();
-    if (!raw) {
-      ctx.out.push(line('【隨身咒語小抄 tldr】輸入 tldr <指令名> 看精簡範例，例如：tldr ls、tldr grep、tldr git commit', 'info'));
-      ctx.out.push(segs({ text: '  UNIX：', cls: 'dim' }, { text: 'pwd  ls  cd  cat  mkdir  touch  echo  cp  mv  rm  grep  head  tail  wc  chmod  vim', cls: 'cmd-name' }));
-      ctx.out.push(segs({ text: '  Bash：', cls: 'dim' }, { text: '變數  引號  $?  &&  $()  $(())  if  for  while  case  函式  腳本  export', cls: 'cmd-name' }));
-      ctx.out.push(segs({ text: '  Git ：', cls: 'dim' }, { text: 'git init  git status  git add  git commit  git diff  git log  git branch  git switch  git merge', cls: 'cmd-name' }));
-      return 0;
-    }
-    const lower = raw.toLowerCase();
-    if (lower === 'git' || lower === 'bash') {
-      ctx.out.push(line(lower === 'git' ? '【tldr git｜白塔時之書常用咒語】' : '【tldr bash｜星符學院卷軸常用語法】', 'info'));
-      for (const d of COMMAND_DOCS.filter((x) => x.group === lower)) {
-        const title = d.spell ? `${d.name}｜${d.spell}` : d.name;
-        ctx.out.push(segs({ text: '  ' + title.padEnd(24), cls: 'cmd-name' }, { text: d.desc, cls: 'dim' }));
-      }
-      ctx.out.push(line(lower === 'git' ? '想看單一指令範例請打：tldr git commit' : '想看單一語法範例請打：tldr for', 'dim'));
-      return 0;
-    }
-    const doc = COMMAND_DOCS.find(
-      (d) =>
-        d.name.toLowerCase() === lower ||
-        d.aliases?.some((a) => a.toLowerCase() === lower) ||
-        d.name.toLowerCase() === `git ${lower}`,
-    );
-    if (!doc) {
-      const names = COMMAND_DOCS.map((d) => d.name);
-      const guess = suggest(raw, names);
-      ctx.err.push(line(`tldr: 找不到「${raw}」的小抄。${guess ? `你是不是要查 tldr ${guess}？` : '輸入 tldr 可列出所有常用指令。'}`, 'err'));
-      return 1;
-    }
-    const heading = doc.spell ? `${doc.name}｜${doc.spell}` : doc.name;
-    ctx.out.push(segs({ text: `【${heading}】 `, cls: 'cmd-name' }, { text: doc.desc }));
-    const examples = doc.tldr?.length ? doc.tldr : doc.example ? [{ desc: doc.usage, cmd: doc.example }] : [];
-    for (const ex of examples) {
-      ctx.out.push(segs({ text: `  - ${ex.desc}`, cls: 'dim' }));
-      ctx.out.push(segs({ text: `    $ ${ex.cmd}`, cls: 'ok' }));
-    }
-    return 0;
+    const r = tldrLines(args.join(' '));
+    ctx.out.push(...r.out);
+    ctx.err.push(...r.err);
+    return r.err.length ? 1 : 0;
   },
 
   hint(ctx) {

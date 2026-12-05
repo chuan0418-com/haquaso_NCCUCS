@@ -32,6 +32,8 @@ export class Terminal {
   onTab: (value: string) => { value: string; options: string[] } = (v) => ({ value: v, options: [] });
   /** 點終端機標題列的「F1 快速鍵」時呼叫 */
   onShortcuts: () => void = () => {};
+  /** 點了輸出裡的指令連結（例如 tldr 索引裡的指令名）時呼叫。 */
+  onLink: (name: string) => void = () => {};
 
   constructor() {
     this.root = el('section', 'term panel');
@@ -92,6 +94,16 @@ export class Terminal {
     this.root.append(bar, this.output, mobileKeys);
 
     this.input.addEventListener('keydown', (e) => this.onKey(e));
+    this.output.addEventListener('click', (e) => {
+      const link = (e.target as HTMLElement | null)?.closest<HTMLElement>('[data-tldr]');
+      if (link?.dataset.tldr) this.onLink(link.dataset.tldr);
+    });
+    this.output.addEventListener('keydown', (e) => {
+      const link = (e.target as HTMLElement | null)?.closest<HTMLElement>('[data-tldr]');
+      if (!link?.dataset.tldr || (e.key !== 'Enter' && e.key !== ' ')) return;
+      e.preventDefault();
+      this.onLink(link.dataset.tldr);
+    });
     this.output.addEventListener('mouseup', (e) => {
       const target = e.target as HTMLElement | null;
       if (target?.closest('details, summary, button, a, input')) return;
@@ -242,7 +254,7 @@ export class Terminal {
   print(lines: OutLine[]): void {
     for (const l of lines) {
       const row = el('div', `line k-${l.kind ?? 'out'}`);
-      if (l.segs) row.innerHTML = l.segs.map((s: Seg) => (s.cls ? `<span class="s-${s.cls}">${esc(s.text)}</span>` : esc(s.text))).join('');
+      if (l.segs) row.innerHTML = l.segs.map(segHtml).join('');
       else row.textContent = l.text === '' ? '\u00a0' : l.text;
       this.append(row);
     }
@@ -284,4 +296,14 @@ export class Terminal {
     this.log.innerHTML = html;
     this.scrollBottom();
   }
+}
+
+/** 一段輸出的 HTML；有 link 的段落變成可點、可用鍵盤 Enter 觸發的指令連結。 */
+function segHtml(s: Seg): string {
+  const cls = s.cls ? `s-${s.cls}` : '';
+  if (s.link) {
+    const name = esc(s.link);
+    return `<span class="${cls} s-link" data-tldr="${name}" role="button" tabindex="0" title="看 ${name} 的說明">${esc(s.text)}</span>`;
+  }
+  return s.cls ? `<span class="${cls}">${esc(s.text)}</span>` : esc(s.text);
 }

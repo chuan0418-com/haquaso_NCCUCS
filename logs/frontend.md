@@ -1,9 +1,10 @@
 # 前端工程師｜即時進度紀錄
 > 寫法見 [README.md](README.md)。新的寫在最上面。
 
-### 12/05 22:10｜🟡 進行中｜tldr 輸出的指令名可點擊，點了直接顯示該指令的小抄說明
+### 12/05 22:20｜✅ 完成｜tldr 輸出的指令名可點擊，點了直接顯示該指令的小抄說明
 - 會動：`src/engine/commands.ts`（tldr 抽成 `tldrLines()`）、`src/engine/types.ts`（Seg 加 `link`）、`src/ui/terminal.ts`（可點擊連結）、`src/ui/app.ts`（接點擊）、`src/styles.css`、`tests/`、README、WORKLOG。
 - 點擊只「顯示說明」，不會填入或執行指令、不算嘗試次數。
+- 驗證：tsc／vitest 979 passed／build 全過；headless Chrome 實測點擊與鍵盤 Enter 都正確顯示、0 錯誤。commit 見本筆下一個提交（feat(ui): tldr 指令可點擊）。
 
 ### 12/05 20:57｜✅ 完成｜鍵盤快速鍵（Esc／點外面關視窗、F1 快速鍵表、Alt+H/M/B）＋ `!!`／`sudo !!`／`!$` 歷史展開
 - 程式在哪：main（`git log --grep 鍵盤快速鍵`）
