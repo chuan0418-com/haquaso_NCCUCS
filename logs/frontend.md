@@ -1,6 +1,11 @@
 # 前端工程師｜即時進度紀錄
 > 寫法見 [README.md](README.md)。新的寫在最上面。
 
+### 12/06 02:50｜🟡 進行中｜帳號、排行榜、班級拆成三個獨立入口；帳號移到右上角
+- 要做：雲端對話框拆開：右上角帳號按鈕（登入／登出、雲端存檔）、首頁「排行榜」與「班級」各自獨立。
+- 會動：`src/ui/cloud-view.ts`、`src/ui/app.ts`、`src/styles.css`、`src/i18n/locale.ts`。請先避開。
+- 程式在哪：獨立 worktree（origin/main @ d7a12a8），完成後推 main。
+
 ### 12/06｜🟡 進行中｜PWA：可安裝、離線也能玩
 - 要做：加 `manifest.webmanifest`、service worker（建置時自動列出要預先快取的檔案）、在 `src/main.ts` 註冊（只在 http/https 下，file:// 不受影響）。
 - 會動：`vite.config.ts`、`index.html`、`src/main.ts`、新檔 `src/pwa.ts`、`public/manifest.webmanifest`、`firebase.json`（sw.js 不快取）。
