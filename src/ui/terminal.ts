@@ -1,5 +1,6 @@
 /** 終端機元件：真實行內輸入（直接接在 $ 提示字元旁）、歷史紀錄與 Tab 補完。 */
 import type { OutLine, Seg } from '../engine/types';
+import { getLocale, t } from '../i18n/locale';
 import { el, esc } from './dom';
 
 const MAX_LINES = 600;
@@ -23,6 +24,10 @@ export class Terminal {
   private draft = '';
   private promptInfo: PromptInfo = { path: '~', branch: null };
   private readonly cancelBtn: HTMLButtonElement;
+  private readonly tabKeyBtn: HTMLButtonElement;
+  private readonly upKeyBtn: HTMLButtonElement;
+  private readonly downKeyBtn: HTMLButtonElement;
+  private readonly ctrlCKeyBtn: HTMLButtonElement;
   /** 多行指令還沒打完：提示字元變成 > */
   private continuing = false;
   private confirmMode = false;
@@ -85,13 +90,13 @@ export class Terminal {
       });
       return b;
     };
-    mobileKeys.append(
-      mkBtn('Tab 補完', '自動補完指令或檔名', () => this.triggerTab()),
-      mkBtn('↑', '上一筆歷史指令', () => this.historyPrev()),
-      mkBtn('↓', '下一筆歷史指令', () => this.historyNext()),
-      mkBtn('^C', '取消目前輸入', () => this.cancel()),
-    );
+    this.tabKeyBtn = mkBtn('Tab 補完', '自動補完指令或檔名', () => this.triggerTab());
+    this.upKeyBtn = mkBtn('↑', '上一筆歷史指令', () => this.historyPrev());
+    this.downKeyBtn = mkBtn('↓', '下一筆歷史指令', () => this.historyNext());
+    this.ctrlCKeyBtn = mkBtn('^C', '取消目前輸入', () => this.cancel());
+    mobileKeys.append(this.tabKeyBtn, this.upKeyBtn, this.downKeyBtn, this.ctrlCKeyBtn);
     this.root.append(bar, this.output, mobileKeys);
+    this.refreshLocale();
 
     this.input.addEventListener('keydown', (e) => this.onKey(e));
     this.output.addEventListener('click', (e) => {
@@ -190,11 +195,31 @@ export class Terminal {
     this.setConfirmMode(false);
   }
 
+  /** 切換語系時更新終端機控制項標籤與提示文字 */
+  refreshLocale(): void {
+    const en = getLocale() === 'en';
+    this.root.setAttribute('aria-label', t('panel.terminal'));
+    this.input.setAttribute('aria-label', en ? 'Enter command' : '輸入指令');
+    this.cancelBtn.textContent = en ? 'Cancel (^C)' : '取消 (^C)';
+    this.cancelBtn.setAttribute('aria-label', en ? 'Cancel current multi-line command' : '取消還沒打完的多行指令');
+    this.tabKeyBtn.textContent = en ? 'Tab' : 'Tab 補完';
+    this.tabKeyBtn.title = en ? 'Auto-complete command or filename' : '自動補完指令或檔名';
+    this.upKeyBtn.title = en ? 'Previous command' : '上一筆歷史指令';
+    this.downKeyBtn.title = en ? 'Next command' : '下一筆歷史指令';
+    this.ctrlCKeyBtn.title = en ? 'Cancel current input' : '取消目前輸入';
+    this.updatePlaceholder();
+  }
+
   private updatePlaceholder(): void {
+    const en = getLocale() === 'en';
     this.input.placeholder = this.confirmMode
-      ? '輸入 y 確認刪除，或 n／Enter 取消'
+      ? en
+        ? 'Type y to confirm, or n / Enter to cancel'
+        : '輸入 y 確認刪除，或 n／Enter 取消'
       : this.continuing
-        ? '繼續輸入下一行（done / fi / EOF）'
+        ? en
+          ? 'Continue typing next line (done / fi / EOF)'
+          : '繼續輸入下一行（done / fi / EOF）'
         : '';
   }
 

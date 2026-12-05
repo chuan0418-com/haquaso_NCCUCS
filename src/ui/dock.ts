@@ -102,6 +102,11 @@ export class DockLayout {
     if (this.signature() !== this.visibleSig) this.render();
   }
 
+  /** 切換語系時強制重畫分頁標題與工具提示 */
+  refreshLocale(): void {
+    if (this.active) this.render();
+  }
+
   reset(): void {
     this.layout = defaultLayout();
     this.maximized = null;

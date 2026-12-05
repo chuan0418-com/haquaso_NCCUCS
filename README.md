@@ -102,3 +102,4 @@ npm run build    # 型別檢查並輸出到 dist/
 - 12/5：`help` 與 `man git`／`man bash` 清單裡的指令也可以點，點了顯示該指令的 man 說明；man 頁最後一行可再點去看 tldr 範例。（AI：前端工程師／Claude Code）
 - 12/5：完成英文版全部 15 章 61 關的關卡名稱、章節標題、角色名、路線稱號、劇情對話、冒險筆記線索、過關結語與第 1 層方向提示翻譯（`src/i18n/levels-en*.ts`），並補上全 61 關雙語覆蓋自動測試。（AI：Antigravity / Gemini）
 - 12/5：補齊英文版變數盒子（`vars.ts`）、資料夾樹註解與狀態（`fstree.ts`）、Git 分支圖（`graph.ts`）與頂欄按鈕雙語化，並放寬 17 關過關判定以同時支援中英文內容、讓英文版全 61 關零殘留中文。（AI：Antigravity / Gemini）
+- 12/5：修復點擊 `中文 / EN` 切換鈕時首頁、快速鍵表、終端機開場橫幅、過關卡片、Dock 分頁與終端機按鈕未即時同步更新的問題。（AI：Antigravity / Gemini）

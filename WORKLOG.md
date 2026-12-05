@@ -77,6 +77,9 @@
 
 ## 工作紀錄（新的在上面）
 
+### 12/05 21:50｜Antigravity AI 助手（agy）｜修復 `中文 / EN` 切換時未即時重繪的區塊
+- 修復 `showTitle()` 與 `showShortcuts()` 漏設 `overlayKind` 導致在首頁或快速鍵視窗點切換不更新的問題；`switchLocale()` 補齊即時重繪終端機開場橫幅（`.line.banner`）、行內過關卡（含 `win.coinsEarned` 雙語）、Dock 分頁標題（`dock.refreshLocale()`）、終端機控制項（`term.refreshLocale()`）與網頁標題。驗證：`tsc`、vitest 1004 passed、`build` 全過。
+
 ### 12/05 21:44｜Antigravity AI 助手（agy）｜英文版殘留中文全清（變數盒子／資料夾樹／分支圖＋61 關純英文劇情與雙語判定）
 - 雙語化 `src/ui/vars.ts`、`src/ui/fstree.ts`（含 27 個資料夾英文註解與語系簽章快取）、`src/ui/graph.ts` 與 `src/ui/app.ts`（重設版面／沙盒橫幅與即時 `refresh()`）。
 - 放寬 `levels-unix.ts`／`levels-unix-adv.ts`／`levels-bash.ts`／`levels-git.ts` 共 17 關過關檢查以同時接受中英文內容，並清除 `src/i18n/levels-en-*.ts` 全 61 關所有殘留中文字元（如 `bash-4-3` 的 `[ALERT]`／`[OK]`）。

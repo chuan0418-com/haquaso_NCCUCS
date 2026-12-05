@@ -62,7 +62,14 @@ export class App {
   private readonly tour: OnboardingTour;
   private readonly dock: DockLayout;
   private overlay: HTMLElement | null = null;
-  private overlayKind: null | { kind: 'title' } | { kind: 'levels'; track: TrackId } | { kind: 'sandbox-picker' } | { kind: 'rewards'; tab: 'badges' | 'shop'; fromTitle: boolean } = null;
+  private overlayKind:
+    | null
+    | { kind: 'title' }
+    | { kind: 'levels'; track: TrackId }
+    | { kind: 'sandbox-picker' }
+    | { kind: 'rewards'; tab: 'badges' | 'shop'; fromTitle: boolean }
+    | { kind: 'shortcuts'; fromTitle: boolean } = null;
+  private lastWinOldTitle: string | null = null;
   /** 目前對話框的關閉方式（null 代表這個對話框不能用 Esc／點外面關，例如首頁） */
   private overlayClose: (() => void) | null = null;
   private vimView: VimView | null = null;
@@ -123,9 +130,14 @@ export class App {
     window.addEventListener('keydown', (e) => this.onGlobalKey(e));
     this.term.onLink = (name, via) => this.showDocLink(name, via);
 
-    if (typeof document !== 'undefined') document.documentElement.lang = getLocale();
+    if (typeof document !== 'undefined') {
+      document.documentElement.lang = getLocale();
+      document.title = `Shell Quest · ${t('app.subtitle')}`;
+    }
     this.applyAppearance();
     this.updatePanelTitles();
+    this.term.refreshLocale();
+    this.dock.refreshLocale();
     this.enterLevel(this.game.level, false, false);
     this.showTitle();
   }
@@ -163,13 +175,20 @@ export class App {
 
   private switchLocale(): void {
     toggleLocale();
+    if (typeof document !== 'undefined') {
+      document.title = `Shell Quest · ${t('app.subtitle')}`;
+    }
     const curOv = this.overlayKind;
     this.buildHeader();
     this.buildTabs();
     this.syncTabLabels();
     this.updatePanelTitles();
+    this.term.refreshLocale();
+    this.dock.refreshLocale();
     if (this.game.sandbox) this.renderSandboxPanel(this.game.sandbox);
     else this.renderMission();
+    this.refreshTerminalBanner();
+    this.refreshInlineWinCard();
     this.refresh();
     this.vimView?.refreshLocale();
     this.tour.refreshLocale();
@@ -178,7 +197,36 @@ export class App {
       else if (curOv.kind === 'levels') this.showLevelSelect(curOv.track);
       else if (curOv.kind === 'sandbox-picker') this.showSandboxPicker();
       else if (curOv.kind === 'rewards') this.showRewardsModal(curOv.tab, curOv.fromTitle);
+      else if (curOv.kind === 'shortcuts') this.showShortcuts(curOv.fromTitle);
     }
+  }
+
+  private levelBannerHtml(level: Level): string {
+    const stage = stageOf(level);
+    const track = trackOf(level);
+    return `<div class="banner-chapter">${esc(t('mission.chapterTag', { track: track.name, no: stage.no, title: tStageTitle(stage) }))}<span class="rank" data-rank="${esc(stage.rank)}">${esc(tRank(stage.rank))}</span></div><div class="banner-title">${esc(levelLabel(level))} ${esc(tLevelTitle(level))}</div><div class="banner-tip">${t('mission.bannerTip')}</div>`;
+  }
+
+  private sandboxBannerHtml(id: SandboxId): string {
+    const preset = SANDBOX_PRESETS[id];
+    const kindLabel = preset.category === 'scenario' ? t('sandbox.panelTagScenario') : t('sandbox.panelTagFree');
+    const sbTitle = t(`sandbox.${id}.title` as I18nKey);
+    return `<div class="banner-chapter">${esc(kindLabel)}<span class="rank" data-rank="沙盒">${esc(tRank('自由探索'))}</span></div><div class="banner-title">${esc(sbTitle)}</div><div class="banner-tip">${esc(t('sandbox.bannerTip'))}</div>`;
+  }
+
+  private refreshTerminalBanner(): void {
+    const banners = this.term.root.querySelectorAll<HTMLElement>('.line.banner');
+    const last = banners[banners.length - 1];
+    if (!last) return;
+    last.innerHTML = this.game.sandbox ? this.sandboxBannerHtml(this.game.sandbox) : this.levelBannerHtml(this.game.level);
+  }
+
+  private refreshInlineWinCard(): void {
+    if (this.game.sandbox || !this.game.completed || this.lastWinOldTitle === null) return;
+    const cards = this.term.root.querySelectorAll<HTMLElement>('.line.win-card-line');
+    const last = cards[cards.length - 1];
+    if (!last) return;
+    last.replaceChildren(this.buildCompleteCard(this.lastWinOldTitle));
   }
 
   private syncTabLabels(): void {
@@ -292,12 +340,9 @@ export class App {
     this.term.clear();
     this.term.setContinuation(false);
     this.term.setConfirmMode(false);
-    const stage = stageOf(level);
-    const track = trackOf(level);
-    this.term.printHtml(
-      'banner',
-      `<div class="banner-chapter">${esc(t('mission.chapterTag', { track: track.name, no: stage.no, title: tStageTitle(stage) }))}<span class="rank" data-rank="${esc(stage.rank)}">${esc(tRank(stage.rank))}</span></div><div class="banner-title">${esc(levelLabel(level))} ${esc(tLevelTitle(level))}</div><div class="banner-tip">${t('mission.bannerTip')}</div>`,
-    );
+    this.lastWinOldTitle = null;
+    this.lastReward = null;
+    this.term.printHtml('banner', this.levelBannerHtml(level));
     if (this.game.history.length) {
       this.term.print([{ text: `（已載入這一關的進度：你下過 ${this.game.history.length} 個指令）`, kind: 'dim' }]);
     }
@@ -333,12 +378,9 @@ export class App {
     this.term.setContinuation(false);
     this.term.setConfirmMode(false);
     this.term.clear();
-    const kindLabel = preset.category === 'scenario' ? t('sandbox.panelTagScenario') : t('sandbox.panelTagFree');
-    const sbTitle = t(`sandbox.${id}.title` as I18nKey);
-    this.term.printHtml(
-      'banner',
-      `<div class="banner-chapter">${esc(kindLabel)}<span class="rank" data-rank="沙盒">${esc(tRank('自由探索'))}</span></div><div class="banner-title">${esc(sbTitle)}</div><div class="banner-tip">${esc(t('sandbox.bannerTip'))}</div>`,
-    );
+    this.lastWinOldTitle = null;
+    this.lastReward = null;
+    this.term.printHtml('banner', this.sandboxBannerHtml(id));
     this.refresh();
     this.setTab('mission');
     this.term.focus();
@@ -851,6 +893,7 @@ export class App {
     );
     box.append(head, body);
     this.openOverlay(box, 'center', t('shortcuts.title'), true, close);
+    this.overlayKind = { kind: 'shortcuts', fromTitle };
   }
 
   // ───────────── 對話框 ─────────────
@@ -982,7 +1025,8 @@ export class App {
     card.append(actions);
     const wrap = el('div', 'title-wrap');
     wrap.append(card);
-    this.openOverlay(wrap, 'title-screen', 'Shell Quest：指令冒險', false);
+    this.openOverlay(wrap, 'title-screen', `Shell Quest · ${t('app.subtitle')}`, false);
+    this.overlayKind = { kind: 'title' };
   }
 
   private showLevelSelect(trackId: TrackId): void {
@@ -1044,7 +1088,7 @@ export class App {
     this.overlayKind = { kind: 'levels', track: trackId };
   }
 
-  private showCompleteInline(oldTitle: string): void {
+  private buildCompleteCard(oldTitle: string): HTMLElement {
     const { level } = this.game;
     const track = trackOf(level);
     const stars = this.game.stars();
@@ -1053,11 +1097,12 @@ export class App {
     const newTitle = tPlayerTitle(this.game.titleFor(track.id));
     const card = el('div', 'term-win-card');
     card.setAttribute('role', 'status');
-    card.setAttribute('aria-label', '過關');
+    card.setAttribute('aria-label', t('win.title'));
     const starsHtml = [0, 1, 2].map((i) => `<span class="${i < stars ? 'on' : ''}">${ICONS.star}</span>`).join('');
+    const showSpellZh = getLocale() !== 'en';
     const learnedHtml = level.learned
       .map((c) => {
-        const sp = spellName(c);
+        const sp = showSpellZh ? spellName(c) : '';
         return `<code>${esc(c)}${sp ? `｜${esc(sp)}` : ''}</code>`;
       })
       .join('');
@@ -1072,6 +1117,12 @@ export class App {
       button('btn ghost', esc(t('win.replayBtn')), () => this.restartLevel()),
     );
     card.append(actions);
+    return card;
+  }
+
+  private showCompleteInline(oldTitle: string): void {
+    this.lastWinOldTitle = oldTitle;
+    const card = this.buildCompleteCard(oldTitle);
     this.term.printNode('win-card-line', card);
     this.term.focus();
     this.celebrate();
@@ -1228,11 +1279,10 @@ export class App {
 
   private renderCompleteRewards(): string {
     const r = this.lastReward;
-    this.lastReward = null;
     if (!r || (r.coinsEarned <= 0 && r.newBadges.length === 0)) return '';
     const coinHtml =
       r.coinsEarned > 0
-        ? `<div class="complete-coins"><img class="pixel-art coin-icon" src="${STARDUST_COIN}" width="20" height="20" alt="" aria-hidden="true" />獲得 <b>+${r.coinsEarned}</b> 星塵幣（目前共 ${this.rewards.state.coins} 枚）</div>`
+        ? `<div class="complete-coins"><img class="pixel-art coin-icon" src="${STARDUST_COIN}" width="20" height="20" alt="" aria-hidden="true" />${t('win.coinsEarned', { coins: r.coinsEarned, total: this.rewards.state.coins })}</div>`
         : '';
     const badgesHtml = r.newBadges.length
       ? `<div class="complete-badges">${r.newBadges

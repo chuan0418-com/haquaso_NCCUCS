@@ -1,6 +1,13 @@
 # Sean 另一台電腦（agy／Antigravity）｜即時進度紀錄
 > 寫法見 [README.md](README.md)。新的寫在最上面。開工前先 `git pull --rebase origin main`，看其他 log 最上面一筆，避開別人 `🟡 進行中` 的檔案。
 
+### 12/05 21:50｜✅ 完成｜修復點擊 `中文 / EN` 按鈕時部分區域未即時切換語系的問題
+- 改了：`src/ui/app.ts`、`src/ui/dock.ts`、`src/ui/terminal.ts`、`WORKLOG.md`、`README.md`。
+- 內容：
+  - 補齊 `showTitle()` 與 `showShortcuts()` 的 `overlayKind` 標記（原本首頁與快速鍵視窗點切換語系時不會即時重繪）。
+  - `switchLocale()` 同步重繪終端機內既有的關卡／沙盒開場橫幅（`.line.banner`）與過關行內卡片（`.line.win-card-line`，並修正獲得星塵幣字串改走 `t('win.coinsEarned')`、英文版隱藏中文咒語副名）、強制呼叫 `dock.refreshLocale()` 與 `term.refreshLocale()`（行動端 `Tab 補完`／`取消 (^C)` 與輸入提示）、並同步更新 `document.title`。
+- 驗證：`tsc --noEmit`、vitest 1004 passed / 16 skipped、`npm run build` 全過。
+
 ### 12/05 21:44｜✅ 完成｜清掉英文版殘留中文（變數盒子、資料夾樹、Git 分支圖、重設版面與 61 關純英文劇情＋雙語過關判定）
 - 改了：`src/i18n/locale.ts`、`src/ui/vars.ts`、`src/ui/fstree.ts`、`src/ui/graph.ts`、`src/ui/app.ts`、`src/game/levels-unix.ts`、`src/game/levels-unix-adv.ts`、`src/game/levels-bash.ts`、`src/game/levels-git.ts`、`src/i18n/levels-en-unix.ts`、`src/i18n/levels-en-bash.ts`、`src/i18n/levels-en-git.ts`、`tests/i18n.test.ts`、`WORKLOG.md`、`README.md`。
 - 內容：
