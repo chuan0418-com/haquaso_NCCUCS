@@ -622,6 +622,20 @@ export const COMMAND_DOCS: CommandDoc[] = [
       { desc: '一般模式常用：dd 刪整行、yy 複製、p 貼上、u 復原、/字 搜尋', cmd: 'dd / yy / p / u / /關鍵字' },
     ],
   },
+  {
+    group: 'unix', name: 'docker', spell: '容器方舟', aliases: ['docker-compose'], usage: 'docker <images|build|run|ps|logs|exec|stop|rm|compose> …',
+    desc: '純離線容器化模擬工具：從 Dockerfile 建置映像檔、啟動並映射本機埠號（可用 curl localhost:<port> 驗證）、檢視日誌、進入容器執行指令，以及用 docker compose 一次啟動多服務',
+    example: 'docker run -d -p 8080:80 --name web nginx:alpine',
+    tldr: [
+      { desc: '列出目前可用的映像檔', cmd: 'docker images' },
+      { desc: '依目前目錄的 Dockerfile 建置映像檔', cmd: 'docker build -t myapp:1.0 .' },
+      { desc: '在背景啟動容器並將主機 8080 埠映射到容器 80 埠', cmd: 'docker run -d -p 8080:80 --name web nginx:alpine' },
+      { desc: '查看執行中容器與輸出日誌', cmd: 'docker ps && docker logs web' },
+      { desc: '在執行中容器內執行指令（如查環境變數）', cmd: 'docker exec web env' },
+      { desc: '停止並移除容器', cmd: 'docker stop web && docker rm web' },
+      { desc: '依 docker-compose.yml 啟動或關閉多服務容器', cmd: 'docker compose up -d && docker compose down' },
+    ],
+  },
   { group: 'game', name: 'edit', spell: '展開卷軸', usage: 'edit 檔案', desc: '開啟簡易編輯視窗修改檔案（手機也方便）', example: 'edit edict.txt' },
   { group: 'game', name: 'hint', spell: '詢問游標', usage: 'hint', desc: '向小火精「游標」取得下一步提示', example: 'hint' },
   { group: 'game', name: 'man', spell: '咒語大百科', usage: 'man 指令', desc: '查看指令完整用法說明', example: 'man ls' },
@@ -640,7 +654,7 @@ export const UNIX_COMMANDS = [
   'id', 'sudo', 'su', 'chown', 'alias', 'unalias', 'source',
   'ps', 'top', 'kill', 'jobs', 'apt', 'tar', 'gzip', 'ln', 'df', 'du', 'uname', 'history',
   'find', 'xargs', 'sed', 'awk', 'curl', 'jq', 'check_yaml',
-  'ssh-keygen', 'ssh', 'scp', 'rsync',
+  'ssh-keygen', 'ssh', 'scp', 'rsync', 'docker', 'docker-compose',
   'git', 'tldr', 'edit', 'help', 'man', 'hint', 'clear',
 ];
 
