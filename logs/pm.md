@@ -1,6 +1,11 @@
 # 專案管理員｜即時進度紀錄
 > 寫法見 [README.md](README.md)。新的寫在最上面。
 
+### 12/05 20:45｜⏸ 額度收尾完成｜三方版本整合完畢（遠端 `9e960a0`＋前端 i18n `3b0914c`＋後端資安與延遲 `d5a8d75`）
+- 已將隊友推上的 VS Code 自由版面（`40244b3`）與資安修補（`37e4763`）、本機前端多語系 i18n（`3b0914c`）、本機後端敏感資訊遮罩與 `curl` 延遲／逾時模擬（`d5a8d75`）全數乾淨合併至本機 `main`。
+- 驗證：`tsc --noEmit` 0 錯誤、vitest **27 檔 955 passed / 16 skipped**、`npm run build` 通過；全隊已待命無背景執行中任務（僅留 port 5180 預覽）。
+- 接手下一步：① 請 Sean 執行 `git push origin main` 同步給隊友；② 補跑前端多語系 i18n 的 Playwright 1440／390／320 實測；③ 額度重置後由測試工程師重跑 61 關最終驗收並重打最新繳交 zip。
+
 ### 12/05 19:41｜✅ 完成｜階段交接總覽更新（`main @ 5b35c1a`，全隊待命）
 - 已合併至本機 `main`：前端 61 關（含 Mini-Vim＋3 關 Vim 教學）、行內過關卡（已移除 `next`）、深度錯誤分析（`explain.ts`＋`why.ts`）、成就橫幅與進度條、4 步新手導覽、資料夾樹快取折疊分批、離線 Docker 引擎＋5 個實戰沙盒、Vim 提示焦點與 Windows 注音 IME 修復（`tsc`、910 passed / 16 skipped、`build` 全過）。
 - 最近已驗收保底 zip：`Shared\haquaso-qa\builds\ShellQuest_3635144_20261205_1912.zip`（`3635144`）。
