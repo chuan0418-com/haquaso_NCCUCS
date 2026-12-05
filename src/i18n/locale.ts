@@ -98,6 +98,7 @@ const ZH_TW = {
   'mission.clueCheckNoteTitle': '自己勾選或取消，當作冒險筆記（不影響過關判定）',
 
   // 終端機與視覺化面板標題
+  'panel.mission': '劇情與冒險筆記',
   'panel.terminal': '終端機',
   'panel.termTip': 'Tab 補完・↑↓ 歷史指令・Ctrl+L 清除',
   'panel.tree': '資料夾樹',
@@ -186,6 +187,8 @@ const ZH_TW = {
   'sandbox.backCampaign': '回到冒險',
   'sandbox.docsTitle': '咒語速查手冊',
   'sandbox.docsSub': '純閱讀・請親手輸入',
+  'sandbox.example': '範例 {n}',
+  'sandbox.hint': '（自由沙盒沒有關卡目標，想查指令範例可輸入 tldr <指令> 或看左側手冊）',
   'sandbox.short.webapp': 'Web 部署',
   'sandbox.short.docker-deploy': 'Docker 部署',
   'sandbox.short.shell-auto': 'Shell 自動化',
@@ -382,6 +385,7 @@ const EN: Record<I18nKey, string> = {
   'mission.clueCheckNoteTitle': 'Check or uncheck as your personal note (does not affect level completion)',
 
   // Panel headers
+  'panel.mission': 'Story & Notes',
   'panel.terminal': 'Terminal',
   'panel.termTip': 'Tab Complete · ↑↓ History · Ctrl+L Clear',
   'panel.tree': 'File Tree',
@@ -470,6 +474,8 @@ const EN: Record<I18nKey, string> = {
   'sandbox.backCampaign': 'Back to Quest',
   'sandbox.docsTitle': 'Spell Reference',
   'sandbox.docsSub': 'Read-only · Type it yourself',
+  'sandbox.example': 'Example {n}',
+  'sandbox.hint': '(Free play has no required objectives. Type tldr <command> or read the reference panel for examples.)',
   'sandbox.short.webapp': 'Web Deploy',
   'sandbox.short.docker-deploy': 'Docker Lab',
   'sandbox.short.shell-auto': 'Shell Auto',

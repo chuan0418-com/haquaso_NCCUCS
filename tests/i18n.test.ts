@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Game } from '../src/game/game';
+import { COMMAND_DOCS } from '../src/engine/docs';
+import { SANDBOX_PRESETS, type SandboxId } from '../src/game/sandbox';
 import { LEVELS, STAGES, TRACKS, type Speaker } from '../src/game/levels';
 import {
   LEVELS_EN,
@@ -26,6 +28,21 @@ import {
   type I18nKey,
 } from '../src/i18n/locale';
 import { rich } from '../src/ui/dom';
+import { SANDBOX_EN, sandboxEnglishReference } from '../src/i18n/sandbox-en';
+
+it('covers English sandbox intros, goals, and reference entries', () => {
+  for (const id of Object.keys(SANDBOX_PRESETS) as SandboxId[]) {
+    const english = SANDBOX_EN[id];
+    expect(english.intro).toBeTruthy();
+    expect(english.goals?.length ?? 0).toBe(SANDBOX_PRESETS[id].goals?.length ?? 0);
+    expect([english.intro, ...(english.goals ?? [])].join(' ')).not.toMatch(/\p{Script=Han}/u);
+  }
+  for (const doc of COMMAND_DOCS) {
+    const english = sandboxEnglishReference(doc);
+    expect(english.desc, doc.name).toBeTruthy();
+    expect(`${english.name} ${english.desc}`).not.toMatch(/\p{Script=Han}/u);
+  }
+});
 
 describe('多語系架構（src/i18n/locale.ts）', () => {
   beforeEach(() => {

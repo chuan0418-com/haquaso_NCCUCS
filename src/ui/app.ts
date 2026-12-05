@@ -12,6 +12,7 @@ import { BADGES, RewardStore, SHOP_ITEMS, badgeProgress, badgeSummary, type Badg
 import { SANDBOX_PRESETS, SANDBOX_SCENARIO_IDS, SANDBOX_TRACK_IDS, type SandboxId } from '../game/sandbox';
 import { APOTHECARY_SCENE, HERO_BANNER, ICONS, SCENE_ART, STARDUST_COIN, TRACK_ART, characterImg, cursorImg, noteSvg, pearlSvg, setActiveFlame } from './art';
 import { getLocale, t, tRank, toggleLocale, type I18nKey } from '../i18n/locale';
+import { SANDBOX_EN, sandboxEnglishReference } from '../i18n/sandbox-en';
 import { tLevelClue, tLevelOutro, tLevelStory, tLevelTitle, tPlayerTitle, tSpeaker, tStageSubtitle, tStageTitle } from '../i18n/levels-en';
 import { button, el, esc, rich } from './dom';
 import { installPressFeedback, popIn, popOut, shake } from './motion';
@@ -95,7 +96,7 @@ export class App {
     this.header = el('header', 'topbar');
     this.stage = el('main', 'stage');
     this.mission = el('aside', 'panel mission');
-    this.mission.setAttribute('aria-label', '劇情與冒險筆記');
+    this.mission.setAttribute('aria-label', t('panel.mission'));
     this.tabs = el('nav', 'tabs');
     this.tabs.setAttribute('aria-label', '切換畫面');
     this.toastHost = el('div', 'toasts');
@@ -180,6 +181,7 @@ export class App {
 
   private switchLocale(): void {
     toggleLocale();
+    this.mission.setAttribute('aria-label', t('panel.mission'));
     if (typeof document !== 'undefined') {
       document.title = `Shell Quest · ${t('app.subtitle')}`;
     }
@@ -407,13 +409,15 @@ export class App {
       'mission-head',
       `${sceneSrc ? `<div class="mission-scene"><img class="pixel-art" src="${sceneSrc}" alt="" aria-hidden="true" decoding="async" /></div>` : ''}<div class="chapter-tag">${esc(preset.category === 'scenario' ? t('sandbox.panelTagScenario') : t('sandbox.panelTagFree'))}<span class="rank" data-rank="沙盒">${esc(badgeTag)}</span></div><h1 class="level-title">${esc(sbTitle)}</h1>`,
     );
-    const note = el('p', 'sb-intro', `${rich(preset.intro)}<br><small>${esc(t('sandbox.disclaimer'))}</small>`);
+    const english = getLocale() === 'en';
+    const content = english ? SANDBOX_EN[id] : preset;
+    const note = el('p', 'sb-intro', `${rich(content.intro)}<br><small>${esc(t('sandbox.disclaimer'))}</small>`);
 
     // 實戰場景建議練習方向（只描述目標，絕不洩漏完整指令）
     let goalsSec: HTMLElement | null = null;
-    if (preset.goals?.length) {
+    if (content.goals?.length) {
       goalsSec = el('section', 'sb-goals');
-      goalsSec.innerHTML = `<div class="notes-head"><h2>${esc(t('sandbox.goalsTitle'))}</h2><span class="notes-count">${esc(t('sandbox.goalsCount'))}</span></div><ul class="sb-goal-list">${preset.goals.map((g) => `<li>${esc(g)}</li>`).join('')}</ul>`;
+      goalsSec.innerHTML = `<div class="notes-head"><h2>${esc(t('sandbox.goalsTitle'))}</h2><span class="notes-count">${esc(t('sandbox.goalsCount'))}</span></div><ul class="sb-goal-list">${content.goals.map((g) => `<li>${esc(g)}</li>`).join('')}</ul>`;
     }
 
     const switcher = el('div', 'sb-switcher');
@@ -460,19 +464,21 @@ export class App {
       for (const ed of preset.extraDocs) {
         if (seenDocNames.has(ed.name)) continue;
         const det = el('details', 'sb-doc');
-        const label = ed.spell ? `<code>${esc(ed.name)}</code> <span class="sb-spell">｜${esc(ed.spell)}</span>` : `<code>${esc(ed.name)}</code>`;
-        const exHtml = ed.examples.map((e) => `<div class="sb-ex"><small>${esc(e.desc)}</small><code>${esc(e.cmd)}</code></div>`).join('');
-        det.innerHTML = `<summary>${label}</summary><div class="sb-doc-body"><p>${esc(ed.desc)}</p>${exHtml}</div>`;
+        const reference = english ? sandboxEnglishReference(ed) : ed;
+        const label = !english && ed.spell ? `<code>${esc(ed.name)}</code> <span class="sb-spell">｜${esc(ed.spell)}</span>` : `<code>${esc(reference.name)}</code>`;
+        const exHtml = ed.examples.map((e, i) => `<div class="sb-ex"><small>${esc(english ? t('sandbox.example', { n: i + 1 }) : e.desc)}</small><code>${esc(e.cmd)}</code></div>`).join('');
+        det.innerHTML = `<summary>${label}</summary><div class="sb-doc-body"><p>${esc(reference.desc ?? '')}</p>${exHtml}</div>`;
         list.append(det);
       }
     }
     for (const d of docs) {
       const det = el('details', 'sb-doc');
-      const label = d.spell ? `<code>${esc(d.name)}</code> <span class="sb-spell">｜${esc(d.spell)}</span>` : `<code>${esc(d.name)}</code>`;
+      const reference = english ? sandboxEnglishReference(d) : d;
+      const label = !english && d.spell ? `<code>${esc(d.name)}</code> <span class="sb-spell">｜${esc(d.spell)}</span>` : `<code>${esc(reference.name)}</code>`;
       const exHtml = (d.tldr?.length ? d.tldr : d.example ? [{ desc: d.usage, cmd: d.example }] : [])
-        .map((e) => `<div class="sb-ex"><small>${esc(e.desc)}</small><code>${esc(e.cmd)}</code></div>`)
+        .map((e, i) => `<div class="sb-ex"><small>${esc(english ? t('sandbox.example', { n: i + 1 }) : e.desc)}</small><code>${esc(e.cmd)}</code></div>`)
         .join('');
-      det.innerHTML = `<summary>${label}</summary><div class="sb-doc-body"><p>${esc(d.desc)}</p>${exHtml}</div>`;
+      det.innerHTML = `<summary>${label}</summary><div class="sb-doc-body"><p>${esc(reference.desc ?? '')}</p>${exHtml}</div>`;
       list.append(det);
     }
     docsSec.append(list);
@@ -691,7 +697,7 @@ export class App {
     if (res.effects.clear) this.term.clear();
     this.term.print(res.lines);
     if (res.effects.hint) {
-      if (this.game.sandbox) this.term.print([{ text: '（自由沙盒沒有關卡目標，想查指令範例可輸入 tldr <指令> 或看左側手冊）', kind: 'dim' }]);
+      if (this.game.sandbox) this.term.print([{ text: t('sandbox.hint'), kind: 'dim' }]);
       else this.showHint();
     }
     if (res.effects.tldr) {
@@ -848,7 +854,7 @@ export class App {
       // 用 e.code：Mac 按 Option+H 時 e.key 會變成特殊符號
       if (e.code === 'KeyH' && !ov) {
         e.preventDefault();
-        if (this.game.sandbox) this.term.print([{ text: '（自由沙盒沒有關卡目標，想查指令範例可輸入 tldr <指令> 或看左側手冊）', kind: 'dim' }]);
+        if (this.game.sandbox) this.term.print([{ text: t('sandbox.hint'), kind: 'dim' }]);
         else this.showHint();
         return;
       }
