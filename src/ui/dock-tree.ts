@@ -208,3 +208,30 @@ export function rootEdgeAt(x: number, y: number, w: number, h: number, band = 28
   const best = d.reduce((a, b) => (b[1] < a[1] ? b : a));
   return best[1] < band ? best[0] : null;
 }
+
+/** 拖分隔線 i（在第 i-1 和第 i 塊之間）delta 像素：
+ *  被壓的那一側從最靠近分隔線的開始縮，縮到最小再換下一塊（VS Code 的 sash 行為）；
+ *  另一側只有緊鄰的那一塊變大。 */
+export function pushSizes(start: number[], i: number, minPx: number, delta: number): number[] {
+  const out = [...start];
+  const total = start.reduce((a, b) => a + b, 0);
+  const min = Math.min(minPx, total / start.length);
+  const shrink = delta > 0 ? range(i, start.length) : range(i - 1, -1);
+  const grow = delta > 0 ? i - 1 : i;
+  let want = Math.abs(delta);
+  for (const k of shrink) {
+    if (want <= 0) break;
+    const take = Math.min(want, Math.max(0, out[k] - min));
+    out[k] -= take;
+    want -= take;
+  }
+  out[grow] += Math.abs(delta) - want;
+  return out;
+}
+
+function range(from: number, to: number): number[] {
+  const r: number[] = [];
+  if (from < to) for (let k = from; k < to; k++) r.push(k);
+  else for (let k = from; k > to; k--) r.push(k);
+  return r;
+}

@@ -8,6 +8,7 @@ import {
   movePanel,
   normalize,
   panelsOf,
+  pushSizes,
   removePanel,
   rootEdgeAt,
   setActive,
@@ -149,5 +150,22 @@ describe('放置判定', () => {
     expect(rootEdgeAt(500, 810, 1000, 800)).toBe('bottom');
     expect(rootEdgeAt(-5, 400, 1000, 800)).toBe('left');
     expect(rootEdgeAt(500, 400, 1000, 800)).toBeNull();
+  });
+});
+
+describe('pushSizes：拖分隔線（VS Code 式推擠）', () => {
+  it('緊鄰兩塊一縮一長，總和不變', () => {
+    expect(pushSizes([300, 300, 300], 1, 100, 50)).toEqual([350, 250, 300]);
+    expect(pushSizes([300, 300, 300], 1, 100, -50)).toEqual([250, 350, 300]);
+  });
+  it('緊鄰那塊縮到最小後，繼續推下一塊', () => {
+    expect(pushSizes([300, 150, 300], 1, 100, 200)).toEqual([500, 100, 150]);
+    expect(pushSizes([300, 150, 300], 2, 100, -200)).toEqual([150, 100, 500]);
+  });
+  it('整側都到最小就停住，不會超出', () => {
+    expect(pushSizes([300, 150, 150], 1, 100, 999)).toEqual([400, 100, 100]);
+  });
+  it('容器太小時最小值降為平均寬度', () => {
+    expect(pushSizes([80, 40], 1, 100, -50)).toEqual([60, 60]);
   });
 });

@@ -76,6 +76,11 @@
 直接推 `main`、不要 force push；推之前 `git pull --rebase`；每一版都要能 build；每加一個指令就加測試。
 
 ## 工作紀錄（新的在上面）
+### 12/06｜前端（Claude Code）｜自由版面：分隔線推擠、隱藏面板後的空白
+- 空白的原因：`dock.ts` 直接把 `sizes` 當 `flex-grow`；有面板隱藏時看得到的比例加起來 < 1，瀏覽器只分出那部分空間（實測 1440 寬右側空 ~480px）。改成 `setFlex` 依看得到的子節點重新換算。
+- 分隔線：原本只調緊鄰兩塊，一塊到 120px 就卡住、游標和分隔線脫節。新增純函式 `pushSizes`（`dock-tree.ts`）：被壓的一側由近到遠依序縮到最小（VS Code sash 行為），一律以按下時的大小計算；另外 `lostpointercapture` 也會結束拖拉。
+- 改了：`src/ui/dock.ts`、`src/ui/dock-tree.ts`、`tests/dock.test.ts`（+4）、README、WORKLOG。
+- tsc／vitest 1179 passed／build；headless Chrome 1440×900 拖拉橫、直分隔線逐步量測，切路線隱藏面板後版面填滿。
 ### 12/06｜前端（Claude Code）｜PWA 新版本提示＋自動更新
 - `src/pwa.ts`：註冊後在開啟時、每 30 分鐘、切回分頁、恢復連線時呼叫 `reg.update()`。sw.js 仍是安裝完就 skipWaiting 接手；頁面收到 `controllerchange`（且原本就有 controller，排除第一次安裝）時，等新版進入 activated，再用「快取名稱是否等於這頁 app.js 的 `?v=`」判斷這頁是不是已經是新版，不是才顯示提示。
 - 提示是畫面下方的按鈕「有新版本，點此更新／沒在操作時會自動更新，進度會保留」，跟著中文／EN 切換（監看 `<html lang>`，沒動 locale.ts）；樣式在獨立的 `src/pwa.css`（沒動 styles.css）。

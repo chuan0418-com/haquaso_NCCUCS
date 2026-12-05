@@ -12,6 +12,7 @@ import {
   findGroup,
   isValidLayout,
   movePanel,
+  pushSizes,
   rootEdgeAt,
   setActive,
   zoneAt,
@@ -65,6 +66,25 @@ type DropTarget =
   | { kind: 'root'; edge: Edge }
   | { kind: 'group'; panel: PanelId; zone: DropZone }
   | { kind: 'tab'; panel: PanelId; index: number };
+
+type Part = { elem: HTMLElement; index: number };
+
+/** 依「看得到的」子節點重新換算 flex-grow。
+ *  直接拿 sizes 當 flex-grow 的話，有面板隱藏時看得到的比例加起來 < 1，
+ *  瀏覽器只會分出那一部分空間，其餘就變成空白。 */
+function setFlex(node: SplitNode, parts: Part[]): void {
+  const total = parts.reduce((sum, p) => sum + node.sizes[p.index], 0) || 1;
+  for (const p of parts) p.elem.style.flex = `${(node.sizes[p.index] / total) * 1000} 1 0`;
+}
+
+/** 把量到的像素大小寫回比例（隱藏的子節點比例不動） */
+function applyPx(node: SplitNode, parts: Part[], px: number[]): void {
+  const totalPx = px.reduce((a, b) => a + b, 0);
+  if (totalPx <= 0) return;
+  const totalSize = parts.reduce((sum, p) => sum + node.sizes[p.index], 0);
+  parts.forEach((p, k) => (node.sizes[p.index] = Math.max((totalSize * px[k]) / totalPx, 1e-4)));
+  setFlex(node, parts);
+}
 
 export class DockLayout {
   private layout: DockNode;
@@ -164,7 +184,7 @@ export class DockLayout {
 
   private renderNode(node: DockNode): HTMLElement | null {
     if (node.type === 'group') return this.renderGroup(node);
-    const parts: Array<{ elem: HTMLElement; index: number }> = [];
+    const parts: Part[] = [];
     node.children.forEach((c, index) => {
       const elem = this.renderNode(c);
       if (elem) parts.push({ elem, index });
@@ -172,9 +192,9 @@ export class DockLayout {
     if (!parts.length) return null;
     if (parts.length === 1) return parts[0].elem;
     const box = el('div', `dock-split dock-${node.dir}`);
+    setFlex(node, parts);
     parts.forEach((p, i) => {
-      p.elem.style.flex = `${node.sizes[p.index]} 1 0`;
-      if (i > 0) box.append(this.gutter(node, parts[i - 1], p));
+      if (i > 0) box.append(this.gutter(node, parts, i));
       box.append(p.elem);
     });
     return box;
@@ -238,51 +258,38 @@ export class DockLayout {
 
   // ───────────── 分隔線：調整長寬 ─────────────
 
-  private gutter(node: SplitNode, a: { elem: HTMLElement; index: number }, b: { elem: HTMLElement; index: number }): HTMLElement {
+  /** 分隔線 i 夾在 parts[i-1] 和 parts[i] 之間。像 VS Code：一邊縮到最小時，繼續推下一塊。 */
+  private gutter(node: SplitNode, parts: Part[], i: number): HTMLElement {
     const horizontal = node.dir === 'row';
     const g = el('div', 'dock-gutter');
     g.tabIndex = 0;
     g.setAttribute('role', 'separator');
     g.setAttribute('aria-orientation', horizontal ? 'vertical' : 'horizontal');
     g.setAttribute('aria-label', tx('sash'));
-    const apply = (): void => {
-      a.elem.style.flex = `${node.sizes[a.index]} 1 0`;
-      b.elem.style.flex = `${node.sizes[b.index]} 1 0`;
-    };
-    const resize = (deltaPx: number): void => {
-      const ra = a.elem.getBoundingClientRect();
-      const rb = b.elem.getBoundingClientRect();
-      const pa = horizontal ? ra.width : ra.height;
-      const pb = horizontal ? rb.width : rb.height;
-      const totalPx = pa + pb;
-      if (totalPx <= 0) return;
-      const min = Math.min(MIN_PX, totalPx / 2);
-      const nextA = Math.max(min, Math.min(totalPx - min, pa + deltaPx));
-      const totalSize = node.sizes[a.index] + node.sizes[b.index];
-      node.sizes[a.index] = (totalSize * nextA) / totalPx;
-      node.sizes[b.index] = totalSize - node.sizes[a.index];
-      apply();
-    };
+    const measure = (): number[] =>
+      parts.map((p) => {
+        const r = p.elem.getBoundingClientRect();
+        return horizontal ? r.width : r.height;
+      });
     g.addEventListener('pointerdown', (ev) => {
       if (ev.button !== 0) return;
       ev.preventDefault();
       ev.stopPropagation();
       g.setPointerCapture(ev.pointerId);
-      // 用「按下時的位置」算位移，夾到最小值後滑鼠回頭也不會漂移
+      // 一律從「按下時」的位置與各塊大小算，夾到最小值後滑鼠回頭也不會漂移
       const origin = horizontal ? ev.clientX : ev.clientY;
-      const ra = a.elem.getBoundingClientRect();
-      const startA = horizontal ? ra.width : ra.height;
+      const start = measure();
       document.body.classList.add(horizontal ? 'dock-resizing-x' : 'dock-resizing-y');
       g.classList.add('on');
       const move = (e: PointerEvent): void => {
-        const r = a.elem.getBoundingClientRect();
-        const cur = horizontal ? r.width : r.height;
-        resize(startA + ((horizontal ? e.clientX : e.clientY) - origin) - cur);
+        if (e.pointerId !== ev.pointerId) return;
+        applyPx(node, parts, pushSizes(start, i, MIN_PX, (horizontal ? e.clientX : e.clientY) - origin));
       };
       const up = (): void => {
         g.removeEventListener('pointermove', move);
         g.removeEventListener('pointerup', up);
         g.removeEventListener('pointercancel', up);
+        g.removeEventListener('lostpointercapture', up);
         document.body.classList.remove('dock-resizing-x', 'dock-resizing-y');
         g.classList.remove('on');
         save(STORE_KEY, this.layout);
@@ -290,21 +297,24 @@ export class DockLayout {
       g.addEventListener('pointermove', move);
       g.addEventListener('pointerup', up);
       g.addEventListener('pointercancel', up);
+      g.addEventListener('lostpointercapture', up);
     });
     g.addEventListener('keydown', (ev) => {
       const back = horizontal ? 'ArrowLeft' : 'ArrowUp';
       const fwd = horizontal ? 'ArrowRight' : 'ArrowDown';
       if (ev.key !== back && ev.key !== fwd) return;
       ev.preventDefault();
-      resize(ev.key === fwd ? 24 : -24);
+      applyPx(node, parts, pushSizes(measure(), i, MIN_PX, ev.key === fwd ? 24 : -24));
       save(STORE_KEY, this.layout);
     });
     g.addEventListener('dblclick', (ev) => {
       ev.stopPropagation();
-      const avg = (node.sizes[a.index] + node.sizes[b.index]) / 2;
-      node.sizes[a.index] = avg;
-      node.sizes[b.index] = avg;
-      apply();
+      const a = parts[i - 1].index;
+      const b = parts[i].index;
+      const avg = (node.sizes[a] + node.sizes[b]) / 2;
+      node.sizes[a] = avg;
+      node.sizes[b] = avg;
+      setFlex(node, parts);
       save(STORE_KEY, this.layout);
     });
     return g;
