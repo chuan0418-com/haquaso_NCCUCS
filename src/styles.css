@@ -1891,10 +1891,12 @@ code {
 
 .toasts {
   position: fixed;
-  right: 16px;
-  bottom: 16px;
+  top: 66px;
+  left: 50%;
+  transform: translateX(-50%);
   z-index: 40;
   display: grid;
+  justify-items: center;
   gap: 8px;
   pointer-events: none;
 }
@@ -2127,6 +2129,20 @@ code {
     border-top-left-radius: 0;
   }
 
+  .viz > .vars-panel {
+    flex: 0 0 auto;
+    max-height: 56%;
+  }
+
+  .vars-panel .panel-bar {
+    padding: 6px 10px;
+  }
+
+  .vars-body {
+    padding: 8px 10px 10px;
+    gap: 6px;
+  }
+
   .term {
     grid-row: 2;
   }
@@ -2175,8 +2191,9 @@ code {
   .toasts {
     left: 12px;
     right: 12px;
-    top: 64px;
-    bottom: auto;
+    top: auto;
+    bottom: 96px;
+    transform: none;
     justify-items: center;
   }
 

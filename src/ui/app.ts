@@ -121,7 +121,10 @@ export class App {
     if (fresh || this.game.level.id !== level.id) this.game.start(level);
     save('lastLevel', level.id);
     this.shell.dataset.track = trackOf(level).id;
-    this.shell.dataset.vars = trackOf(level).id === 'bash' || level.vars ? 'on' : 'off';
+    const hasVars = trackOf(level).id === 'bash' || !!level.vars;
+    this.shell.dataset.vars = hasVars ? 'on' : 'off';
+    const treeTab = this.tabs.querySelector<HTMLButtonElement>('.tab[data-tab="tree"]');
+    if (treeTab) treeTab.textContent = hasVars ? '資料夾／變數' : '資料夾';
     this.vars.reset();
     this.buildHeader();
     this.renderMission();
@@ -217,8 +220,13 @@ export class App {
     for (const i of res.newlyDone) {
       const text = this.game.level.objectives[i].text;
       this.term.printHtml('goal-done', `${ICONS.check}<span>目標完成：${rich(text)}</span>`);
-      this.toast(`完成：${text.replace(/`/g, '')}`);
       this.pingTab('mission');
+    }
+    if (res.newlyDone.length === 1) {
+      const text = this.game.level.objectives[res.newlyDone[0]].text;
+      this.toast(`完成：${text.replace(/`/g, '')}`);
+    } else if (res.newlyDone.length > 1) {
+      this.toast(`一次完成 ${res.newlyDone.length} 個目標！`);
     }
     this.refresh();
     if (res.completed) {
@@ -274,8 +282,10 @@ export class App {
     this.shell.append(ov);
     this.overlay = ov;
     this.shell.classList.add('has-overlay');
+    ov.scrollTop = 0;
     const first = node.querySelector<HTMLElement>('[data-autofocus]') ?? node.querySelector<HTMLElement>('button, textarea, input');
-    first?.focus();
+    first?.focus({ preventScroll: true });
+    ov.scrollTop = 0;
   }
 
   private closeOverlay(focusTerm = false): void {
@@ -461,7 +471,7 @@ export class App {
 
   private toast(text: string): void {
     const t = el('div', 'toast', `${ICONS.check}<span>${esc(text)}</span>`);
-    this.toastHost.append(t);
+    this.toastHost.replaceChildren(t);
     window.setTimeout(() => t.classList.add('out'), 2200);
     window.setTimeout(() => t.remove(), 2700);
   }

@@ -47,6 +47,7 @@
 直接推 `main`、不要 force push；推之前 `git pull --rebase`；每一版都要能 build；每加一個指令就加測試。
 
 ## 工作紀錄（新的在上面）
+- **12/05 13:46｜前端工程師**：修完第三輪 QA 回報的 4 項 UI／UX 問題（手機首頁改 `focus({ preventScroll: true })`＋`scrollTop = 0` 不再切掉標題、目標完成 toast 合併單張並改位置避免遮住變數盒子與手機頂部頁籤、Bash 路線手機頁籤改標「資料夾／變數」、320 窄機變數盒子底部 `$?` 完整顯示不裁切）。Playwright 1440／390／320 實測 5/5 通過並目視截圖，vitest 164/164、tsc、build 全過。
 - **12/05 13:42｜前端工程師**：修完後端工程師第二批 Bash QA 清單全部 10 項 bug（`QA-B01` 算術短路求值、`QA-B02` `export -n`／`local x` 未定義、`QA-B03` `set -e` 搭配 `&&`／子 shell、`QA-B04` 管線子 shell 隔離、`QA-B05` 指令前 `+=` 與反序還原、`QA-B06` 模式未引號變數保留萬用字元、`QA-B07` `[[ ]]` 短路延遲展開、`QA-B08` `exit`／`return` 非數字參數回傳 2、`QA-B09` `< /dev/null`、`QA-B10` `chmod -R` 遞迴）並補 10 項回歸測試，vitest 164/164、tsc、build 全過。
 - **12/05 13:38｜前端工程師**：修完後端工程師第一批 QA 清單全部 13 項模擬器 bug：Git（`QA-G01` 拒絕未知選項、`QA-G02` `git reset <ref> <單檔>`、`QA-G03` `merge --abort` 清掉衝突檔、`QA-G04` `git rm` 解決 modify/delete 衝突、`QA-G05` 衝突中禁止 `switch -c`／`checkout -b`）與 UNIX（`QA-U01` 路徑穿過檔案報錯、`QA-U03` `mv` 結尾 `/` 檢查、`QA-U04` `mkdir -p` 不破壞既有檔案、`QA-U06` `wc -c` UTF-8 位元組數、`QA-U07` 引號內 `~` 不展開；`QA-U05/U09/U10` 亦由新版 `bash.ts` 覆蓋並補回歸測試）。vitest 154/154、tsc、build 全過。
 - **12/05 13:26｜前端工程師**：完成 Bash 直譯器（`src/engine/bash.ts`、`commands.ts`）、變數盒子面板（`src/ui/vars.ts`）、多行續行終端機與 Bash 第 1 章 4 關（`src/game/levels-bash.ts`），並修補 QA 回報（`--help`、`git-1-4` 誤提交 `.env` 提示、過關視窗重複按鈕、任務長指令自動換行）。vitest 143/143、tsc、build、Playwright 冒煙（bash-1-1／bash-1-4 各 9/9）全過。下一步：套用 `docs/story/` 的奇幻王國劇情並將關卡資料抽成 JSON，再接續 UNIX Linux 章節。
