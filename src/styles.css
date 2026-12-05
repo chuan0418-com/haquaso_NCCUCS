@@ -64,6 +64,17 @@ button {
   outline-offset: 2px;
 }
 
+.pixel-art {
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
+.cursor-sprite {
+  display: inline-block;
+  object-fit: contain;
+  vertical-align: middle;
+}
+
 code {
   font-family: var(--mono);
   font-size: 0.92em;
@@ -183,6 +194,27 @@ code {
   display: flex;
   align-items: center;
   gap: 8px;
+}
+
+.audio-btn {
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--panel);
+  color: var(--text);
+  cursor: pointer;
+  flex: none;
+}
+
+.audio-btn:hover,
+.audio-btn:focus-visible {
+  border-color: var(--accent);
+  color: var(--amber);
 }
 
 .player-title {
@@ -402,6 +434,43 @@ code {
 .vars-status.bad b,
 .vars-status.bad small {
   color: #ff8f85;
+}
+
+@media (max-width: 400px) {
+  .topbar {
+    gap: 6px;
+    padding: 6px 8px;
+    padding-top: max(6px, env(safe-area-inset-top));
+  }
+
+  .player-title {
+    display: none;
+  }
+
+  .level-pill {
+    flex: 1;
+    padding: 5px 8px;
+    gap: 6px;
+  }
+
+  .audio-btn {
+    width: 30px;
+    height: 30px;
+  }
+
+  .title-hero {
+    padding: 20px 14px 18px;
+  }
+
+  .logo-en {
+    font-size: 38px;
+  }
+
+  .logo-zh {
+    font-size: 16px;
+    letter-spacing: 0.35em;
+    padding-left: 0.35em;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1474,7 +1543,9 @@ code {
 
 .title-wrap {
   width: min(1000px, 100%);
+  min-width: 0;
   margin: auto;
+  padding-bottom: 16px;
   text-align: center;
 }
 
@@ -1499,8 +1570,48 @@ code {
   background: radial-gradient(circle at 50% 38%, #fff1b8, #ffb547 62%, #c27b16);
 }
 
+.title-hero {
+  position: relative;
+  overflow: hidden;
+  border-radius: 20px;
+  border: 1px solid rgba(255, 217, 138, 0.25);
+  padding: 28px 20px 24px;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
+}
+
+.hero-bg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 40%;
+  opacity: 0.48;
+  pointer-events: none;
+}
+
+.hero-scrim {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(16, 13, 35, 0.48) 0%, rgba(18, 15, 38, 0.86) 72%, rgba(18, 15, 38, 0.96) 100%);
+  pointer-events: none;
+}
+
+.hero-content {
+  position: relative;
+  z-index: 1;
+}
+
+.title-hero .audio-btn {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 2;
+  background: rgba(18, 15, 38, 0.78);
+}
+
 .title-pearl .pearl {
-  filter: drop-shadow(0 10px 24px rgba(0, 0, 0, 0.45));
+  filter: drop-shadow(0 10px 24px rgba(0, 0, 0, 0.55));
 }
 
 .logo {
@@ -1552,15 +1663,52 @@ code {
 .track-card {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  padding: 18px;
+  padding: 0;
+  overflow: hidden;
   border-radius: 16px;
   border: 1px solid var(--line);
-  background: linear-gradient(160deg, color-mix(in srgb, var(--accent) 20%, var(--panel)), var(--panel) 70%);
+  background: linear-gradient(160deg, color-mix(in srgb, var(--accent) 18%, var(--panel)), var(--panel) 70%);
   color: inherit;
   text-align: left;
   cursor: pointer;
   transition: transform 0.15s, box-shadow 0.15s;
+}
+
+.track-art {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border-bottom: 1px solid var(--line);
+  background: #100d23;
+}
+
+.track-art img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.track-place {
+  position: absolute;
+  left: 10px;
+  bottom: 8px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(15, 12, 32, 0.82);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  font-size: 11.5px;
+  color: #f3ecff;
+}
+
+.track-body {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 14px 16px 16px;
+  flex: 1;
 }
 
 .track-card:hover:not(:disabled),
@@ -1631,6 +1779,12 @@ code {
   flex-wrap: wrap;
   gap: 10px;
   justify-content: center;
+}
+
+.title-actions .btn {
+  max-width: 100%;
+  white-space: normal;
+  text-align: center;
 }
 
 /* 關卡選單 */
@@ -1804,10 +1958,38 @@ code {
 
 .complete {
   text-align: center;
+  position: relative;
+  overflow: hidden;
+}
+
+.complete-banner {
+  margin: -22px -22px 0;
+  height: 96px;
+  overflow: hidden;
+  position: relative;
+  border-bottom: 1px solid var(--line);
+}
+
+.complete-banner img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 45%;
+  opacity: 0.72;
+  display: block;
+}
+
+.complete-banner::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(24, 20, 50, 0.18), rgba(24, 20, 50, 0.94));
 }
 
 .complete-pearl {
-  margin-top: -6px;
+  position: relative;
+  z-index: 1;
+  margin-top: -46px;
 }
 
 .big-stars {

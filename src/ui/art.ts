@@ -1,8 +1,48 @@
-/** 原創的 SVG 角色與圖示（全部用程式畫，沒有外部素材）。 */
-let uid = 0;
+/** 16-bit 像素奇幻 RPG 美術（本機相對路徑 WebP）與介面 SVG 圖示。 */
+import type { TrackId } from '../game/levels';
 
-/** 吉祥物「珍珠」：一顆珍奶裡的珍珠。 */
+export type CursorMood = 'normal' | 'thinking' | 'happy' | 'surprised';
+
+export const HERO_BANNER = './assets/images/banners/hero_banner.webp';
+export const VICTORY_BANNER = './assets/images/banners/victory_banner.webp';
+
+export const TRACK_ART: Record<TrackId, { src: string; place: string }> = {
+  unix: { src: './assets/images/tracks/track_unix.webp', place: '霧語森林・指令王國' },
+  bash: { src: './assets/images/tracks/track_bash.webp', place: '星符學院・卷軸工坊' },
+  git: { src: './assets/images/tracks/track_git.webp', place: '白塔城堡・時之書殿堂' },
+};
+
+const NPC_ART: Record<string, string> = {
+  king: './assets/images/characters/npc_king.webp',
+  bran: './assets/images/characters/npc_bran.webp',
+  elin: './assets/images/characters/npc_elin.webp',
+  baldo: './assets/images/characters/npc_baldo.webp',
+  mog: './assets/images/characters/npc_mog.webp',
+  golem: './assets/images/characters/golem_rogue.webp',
+};
+
+/** 小火精「游標」16-bit 像素立繪（4 種表情）。 */
+export function cursorImg(size = 40, mood: CursorMood = 'normal', extraClass = ''): string {
+  return `<img class="pixel-art cursor-sprite pearl ${extraClass}" src="./assets/images/characters/cursor_${mood}.webp" width="${size}" height="${size}" alt="" aria-hidden="true" decoding="async" />`;
+}
+
+/** 角色頭像：支援奇幻王國 NPC 與小火精「游標」。 */
+export function characterImg(who: string, size = 40): string | null {
+  if (who === 'cursor' || who === 'pearl') return cursorImg(size, 'normal');
+  const src = NPC_ART[who];
+  if (!src) return null;
+  return `<img class="pixel-art npc-sprite" src="${src}" width="${size}" height="${size}" alt="" aria-hidden="true" decoding="async" />`;
+}
+
+/** 吉祥物頭像（升級為 16-bit 像素小火精「游標」）。 */
 export function pearlSvg(size = 40, extraClass = ''): string {
+  const mood: CursorMood = extraClass.includes('jump') ? 'happy' : extraClass.includes('think') ? 'thinking' : extraClass.includes('oops') ? 'surprised' : 'normal';
+  return cursorImg(size, mood, extraClass);
+}
+
+/** 舊版 SVG 保留備用（未使用）。 */
+let uid = 0;
+export function _legacyPearlSvg(size = 40, extraClass = ''): string {
   const id = `pg${++uid}`;
   return `<svg class="pearl ${extraClass}" viewBox="0 0 64 64" width="${size}" height="${size}" aria-hidden="true" focusable="false">
 <defs><radialGradient id="${id}" cx="36%" cy="30%" r="72%"><stop offset="0" stop-color="#9a6a48"/><stop offset=".5" stop-color="#4d2c1b"/><stop offset="1" stop-color="#26130a"/></radialGradient></defs>

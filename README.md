@@ -55,6 +55,8 @@ npm run build    # 型別檢查並輸出到 dist/
 | --- | --- |
 | Claude Code／Gemini，以 OpenBot Agent「前端工程師」的身分執行 | 撰寫遊戲程式（指令模擬器、Bash 直譯器、Git 模擬、介面、樣式）、關卡內容與劇情文字、單元測試、自動化瀏覽器測試與截圖、這份 README |
 | OpenBot Agent「專案管理員」 | 整理隊伍的決定、拆分工作、安排時程與驗收 |
+| Higgsfield Plus（`gpt_image_2_6`），由 OpenBot Agent「遊戲美術總監」操作 | 生成 16-bit 像素復古 RPG 風格原創美術（主視覺、三路線卡片、過關橫幅、小火精「游標」4 表情與王國 NPC 立繪） |
+| Higgsfield Plus（`ElevenLabs Music v2.5` 與 `Mirelo Text to Audio`），由 OpenBot Agent「遊戲敘事與音訊設計師」操作並以本機 FFmpeg 處理 | 撰寫奇幻王國劇本，生成 3 首無縫循環 16-bit 配樂與 10 項互動音效（純本機離線 MP3） |
 
 ### 開發紀錄
 

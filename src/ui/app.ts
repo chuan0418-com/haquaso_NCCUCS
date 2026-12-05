@@ -5,7 +5,8 @@ import { displayPath } from '../engine/path';
 import { Game, type TurnResult } from '../game/game';
 import { LEVELS, STAGES, TRACKS, levelLabel, levelsOfStage, levelsOfTrack, nextLevel, stageOf, trackOf, type Level, type Speaker, type TrackId } from '../game/levels';
 import { save } from '../game/storage';
-import { ICONS, grandmaSvg, noteSvg, pearlSvg } from './art';
+import { HERO_BANNER, ICONS, TRACK_ART, VICTORY_BANNER, characterImg, cursorImg, grandmaSvg, noteSvg, pearlSvg } from './art';
+import { AudioManager } from './audio';
 import { button, el, esc, rich } from './dom';
 import { FsTreeView, gitBadges } from './fstree';
 import { GraphView } from './graph';
@@ -15,12 +16,12 @@ import { VarsView } from './vars';
 type Tab = 'mission' | 'tree' | 'graph';
 
 const AVATAR: Record<Speaker, () => string> = {
-  pearl: () => pearlSvg(40),
+  pearl: () => characterImg('cursor', 42) ?? pearlSvg(40),
   grandma: () => grandmaSvg(40),
   note: () => noteSvg(40),
 };
 
-const SPEAKER_NAME: Record<Speaker, string> = { pearl: '珍珠', grandma: '阿嬤', note: '阿嬤的紙條' };
+const SPEAKER_NAME: Record<Speaker, string> = { pearl: '游標', grandma: '阿嬤', note: '卷軸' };
 
 export class App {
   private game: Game;
@@ -36,6 +37,7 @@ export class App {
   private readonly toastHost: HTMLElement;
   private overlay: HTMLElement | null = null;
   private tab: Tab = 'mission';
+  private audio = new AudioManager();
 
   constructor(private readonly root: HTMLElement) {
     this.game = new Game();
@@ -80,8 +82,26 @@ export class App {
     );
     pill.dataset.track = track.id;
     const right = el('div', 'top-right');
-    right.append(el('span', 'player-title', `<small>${esc(track.name)} 稱號</small><b>${esc(this.game.titleFor(track.id))}</b>`));
+    right.append(el('span', 'player-title', `<small>${esc(track.name)} 稱號</small><b>${esc(this.game.titleFor(track.id))}</b>`), this.makeAudioBtn());
     this.header.append(brand, pill, right);
+  }
+
+  private makeAudioBtn(): HTMLButtonElement {
+    const muted = this.audio.isMuted();
+    const b = button('icon-btn audio-btn', muted ? ICONS.mute : ICONS.sound, () => {
+      const m = this.audio.toggleMute();
+      this.syncAudioButtons(m);
+    }, muted ? '開啟配樂與音效' : '靜音');
+    b.setAttribute('aria-pressed', String(muted));
+    return b;
+  }
+
+  private syncAudioButtons(muted: boolean): void {
+    for (const b of this.shell.querySelectorAll<HTMLButtonElement>('.audio-btn')) {
+      b.innerHTML = muted ? ICONS.mute : ICONS.sound;
+      b.setAttribute('aria-label', muted ? '開啟配樂與音效' : '靜音');
+      b.setAttribute('aria-pressed', String(muted));
+    }
   }
 
   private buildTabs(): void {
@@ -92,7 +112,10 @@ export class App {
     ];
     this.tabs.innerHTML = '';
     for (const [id, label] of items) {
-      const b = button('tab', esc(label), () => this.setTab(id));
+      const b = button('tab', esc(label), () => {
+        this.audio.play('button_click');
+        this.setTab(id);
+      });
       b.dataset.tab = id;
       this.tabs.append(b);
     }
@@ -143,6 +166,7 @@ export class App {
       this.term.setValue(cmd);
       this.term.focus();
     });
+    this.audio.setBgm(track.id);
     this.refresh();
     this.setTab('mission');
   }
@@ -213,6 +237,9 @@ export class App {
     this.term.print(res.lines);
     if (res.effects.hint) this.showHint();
     if (res.effects.edit) this.openEditor(res.effects.edit);
+    if (!res.ok) this.audio.play('syntax_error');
+    else if (res.events.some((e) => e.type === 'git' && e.ok && (e.sub === 'commit' || e.sub === 'merge'))) this.audio.play('git_commit');
+    else if (!res.newlyDone.length && res.events.some((e) => (e.type === 'ls' && e.all) || e.type === 'cd')) this.audio.play('fog_clear');
     this.afterTurn(res);
   }
 
@@ -228,16 +255,19 @@ export class App {
     } else if (res.newlyDone.length > 1) {
       this.toast(`一次完成 ${res.newlyDone.length} 個目標！`);
     }
+    if (res.newlyDone.length > 0 && !res.completed) this.audio.play('spell_cast');
     this.refresh();
     if (res.completed) {
-      this.term.printHtml('level-clear', `${pearlSvg(28)}<span>過關！輸入 <code>next</code> 或按畫面上的按鈕前往下一關。</span>`);
+      this.audio.play('level_clear');
+      this.term.printHtml('level-clear', `${cursorImg(28, 'happy')}<span>過關！輸入 <code>next</code> 或按畫面上的按鈕前往下一關。</span>`);
       window.setTimeout(() => this.showComplete(), 650);
     }
   }
 
   private showHint(): void {
+    this.audio.play('cursor_chirp');
     const text = this.game.nextHint();
-    this.term.printHtml('hint-line', `${ICONS.bulb}<span>${rich(text)}</span>`);
+    this.term.printHtml('hint-line', `${cursorImg(24, 'thinking')}<span>${rich(text)}</span>`);
     const box = this.mission.querySelector<HTMLElement>('.hint-box');
     if (box) {
       box.hidden = false;
@@ -296,20 +326,30 @@ export class App {
   }
 
   private showTitle(): void {
+    this.audio.setBgm('home');
     const card = el('div', 'title-card');
-    card.innerHTML = `
-      <div class="title-pearl">${pearlSvg(112, 'bob')}</div>
-      <h1 class="logo"><span class="logo-en">Shell Quest</span><span class="logo-zh">指令冒險</span></h1>
-      <p class="tagline">從 0 開始學終端機：選一條路線，從新手練到專家</p>
-      <p class="title-story">阿嬤年輕時是工程師，退休後在夜市開了珍奶攤。<br>她把攤位和一台<b>只能打字</b>的電腦留給了你……</p>`;
+    const hero = el('div', 'title-hero');
+    hero.innerHTML = `
+      <img class="pixel-art hero-bg" src="${HERO_BANNER}" alt="" aria-hidden="true" decoding="async" />
+      <div class="hero-scrim"></div>
+      <div class="hero-content">
+        <div class="title-pearl">${cursorImg(104, 'normal', 'bob')}</div>
+        <h1 class="logo"><span class="logo-en">Shell Quest</span><span class="logo-zh">指令冒險</span></h1>
+        <p class="tagline">在指令王國 Shellandia，用真實終端機咒語從新手練到專家</p>
+        <p class="title-story">這裡沒有滑鼠，王國的一磚一瓦全由<b>資料夾與檔案</b>編織而成。<br>帶著小火精「游標」，任選一條路線展開冒險！</p>
+      </div>`;
+    hero.append(this.makeAudioBtn());
+    card.append(hero);
     const cards = el('div', 'track-cards');
     for (const t of TRACKS) {
       const p = this.game.trackProgress(t.id);
       const ready = p.total > 0;
+      const art = TRACK_ART[t.id];
       const b = button(
         'track-card',
-        `<span class="track-name">${esc(t.name)}</span><span class="track-tag">${esc(t.tagline)}</span><span class="track-desc">${esc(t.desc)}</span><span class="track-meta">${ready ? `稱號：<b>${esc(this.game.titleFor(t.id))}</b>・${p.done}/${p.total} 關・${ICONS.star}${p.stars}` : '關卡製作中'}</span><span class="track-go">${ready ? (p.done ? '繼續' : '開始') : '敬請期待'}${ICONS.chevron}</span>`,
+        `<span class="track-art"><img class="pixel-art" src="${art.src}" alt="" aria-hidden="true" decoding="async" /><span class="track-place">${esc(art.place)}</span></span><span class="track-body"><span class="track-name">${esc(t.name)}</span><span class="track-tag">${esc(t.tagline)}</span><span class="track-desc">${esc(t.desc)}</span><span class="track-meta">${ready ? `稱號：<b>${esc(this.game.titleFor(t.id))}</b>・${p.done}/${p.total} 關・${ICONS.star}${p.stars}` : '關卡製作中'}</span><span class="track-go">${ready ? (p.done ? '繼續' : '開始') : '敬請期待'}${ICONS.chevron}</span></span>`,
         () => {
+          this.audio.play('page_turn');
           const lv = this.game.nextInTrack(t.id);
           if (lv) this.startLevel(lv);
         },
@@ -322,14 +362,22 @@ export class App {
     const actions = el('div', 'title-actions');
     const resume = this.game.level;
     const cont = button('btn primary', `繼續上次：${esc(trackOf(resume).name)} ${esc(levelLabel(resume))} ${esc(resume.title)}`, () => {
+      this.audio.play('page_turn');
+      this.audio.setBgm(trackOf(resume).id);
       this.closeOverlay();
       this.term.focus();
     });
     cont.dataset.autofocus = '';
-    actions.append(cont, button('btn', `${ICONS.map}<span>關卡選單</span>`, () => this.showLevelSelect(trackOf(resume).id)));
+    actions.append(
+      cont,
+      button('btn', `${ICONS.map}<span>關卡選單</span>`, () => {
+        this.audio.play('page_turn');
+        this.showLevelSelect(trackOf(resume).id);
+      }),
+    );
     card.append(actions);
     const wrap = el('div', 'title-wrap');
-    wrap.append(el('div', 'lantern-row', '<i></i><i></i><i></i><i></i><i></i><i></i><i></i>'), card);
+    wrap.append(card);
     this.openOverlay(wrap, 'title-screen', 'Shell Quest：指令冒險', false);
   }
 
@@ -399,8 +447,10 @@ export class App {
     const box = el('div', 'modal complete');
     const oldTitle = this.header.querySelector('.player-title b')?.textContent ?? '';
     const newTitle = this.game.titleFor(track.id);
+    if (newTitle !== oldTitle) window.setTimeout(() => this.audio.play('badge_unlock'), 450);
     box.innerHTML = `
-      <div class="complete-pearl">${pearlSvg(84, 'jump')}</div>
+      <div class="complete-banner"><img class="pixel-art" src="${VICTORY_BANNER}" alt="" aria-hidden="true" decoding="async" /></div>
+      <div class="complete-pearl">${cursorImg(88, 'happy', 'jump')}</div>
       <div class="big-stars" aria-label="${stars} 顆星">${[0, 1, 2].map((i) => `<span class="${i < stars ? 'on' : ''}">${ICONS.star}</span>`).join('')}</div>
       <h2>過關！</h2>
       <p class="complete-stat">你用了 <b>${this.game.commandCount}</b> 個指令（三星目標：${level.par} 個以內）</p>
