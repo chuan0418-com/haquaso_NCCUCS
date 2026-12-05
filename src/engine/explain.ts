@@ -204,6 +204,16 @@ export function explainError(ctx: ExplainInput): ErrorExplanation | null {
     };
   }
 
+  // 0.5 資安防呆攔截（疑似真實憑證或外部連線）
+  if (/資安提醒：偵測到/.test(stderr)) {
+    return {
+      title: '已攔截疑似真實敏感資訊或外部連線',
+      why: '指令裡夾帶了疑似真實的 API 金鑰、明文密碼或非教學外部主機，為保護你的資安已阻止執行並將紀錄遮罩為 `[REDACTED]`。',
+      concept: '實務開發中不應把密碼或金鑰直接寫在指令列（會留在 `history` 與系統程序清單中），應改用環境變數、`.env` 檔或金鑰管理工具。',
+      tryNext: '改用教學用假資料或本遊戲內建端點（如 `beacon.shellandia`、`localhost`）再練習一次。',
+    };
+  }
+
   // 1. sudo 搭配 Shell 內建指令（例如 sudo cd /root）
   if (lower === 'sudo') {
     const sub = extractSudoSubcmd(input);
@@ -554,14 +564,40 @@ export function explainError(ctx: ExplainInput): ErrorExplanation | null {
     };
   }
 
-  // 20. 離線 curl 網址錯誤
-  if (lower === 'curl' && /無法連線/.test(stderr)) {
-    return {
-      title: '連不到這個網址（純離線模式）',
-      why: '找不到對應的虛擬法塔端點，可能是主機名稱、協定或路徑拼錯。',
-      concept: '這個遊戲運行在純離線沙盒環境，不會發送真實外部網路請求，只回應王國內部預先註冊的端點。',
-      tryNext: '檢查網址拼字、協定與路徑是否和劇情提示一致。',
-    };
+  // 20. 離線 curl 錯誤（逾時 28、連線被拒 7、503 暫時故障、無法解析 6）
+  if (lower === 'curl') {
+    if (/Operation timed out|curl: \(28\)/i.test(stderr)) {
+      return {
+        title: 'curl 請求超過逾時上限（退出碼 28）',
+        why: '目標端點的回應時間超過了你用 `-m`／`--max-time` 設定的秒數上限，所以 `curl` 主動中斷連線。',
+        concept: '網路呼叫加上逾時（timeout）可避免程式無限卡住；`curl` 逾時固定回傳退出碼 `28`，可加 `-v` 觀察延遲或適度調高 `-m` 秒數。',
+        tryNext: '改用較大的 `-m` 秒數重試，或加 `-v` 觀察模擬延遲拆解。',
+      };
+    }
+    if (/Connection refused|curl: \(7\)/i.test(stderr)) {
+      return {
+        title: '本機埠號沒有服務在監聽（Connection refused）',
+        why: '目標主機與埠號拒絕連線，代表目前沒有容器或服務正在監聽這個埠號。',
+        concept: '退出碼 `7` 表示 TCP 連線被目標端直接拒絕，常見原因是服務還沒啟動、已停止，或 `-p 主機埠:容器埠` 映射錯埠號。',
+        tryNext: '先用 `docker ps` 檢查容器是否在執行以及 `PORTS` 映射是否正確。',
+      };
+    }
+    if (/503 Service Unavailable|curl: \(22\)/i.test(stderr)) {
+      return {
+        title: '伺服器暫時無法提供服務（HTTP 503）',
+        why: '遠端端點回傳了暫時性的 `503` 錯誤，單次請求失敗。',
+        concept: 'HTTP `5xx`（特別是 `503`）多半是暫時性過載或重啟中；搭配 `curl --retry <次數>` 可在短暫故障時自動重試恢復。',
+        tryNext: '試著加上 `--retry 2`（或更多次）讓 `curl` 自動重試。',
+      };
+    }
+    if (/無法連線/.test(stderr)) {
+      return {
+        title: '連不到這個網址（純離線模式）',
+        why: '找不到對應的虛擬法塔端點，可能是主機名稱、協定或路徑拼錯。',
+        concept: '這個遊戲運行在純離線沙盒環境，不會發送真實外部網路請求，只回應王國內部預先註冊的端點與本機模擬 Docker 容器。',
+        tryNext: '檢查網址拼字、協定與路徑是否和劇情提示一致。',
+      };
+    }
   }
 
   // 21. 缺少必要參數

@@ -2,6 +2,7 @@
 import { handleDockerLocalCurl, runDocker, runDockerCompose } from './docker';
 import { HOME, basename, dirname, isInside, join, normalize, relativeTo, resolvePath } from './path';
 import { isProtectedFor, protectMessage } from './protect';
+import { detectSensitiveCommand, formatSecurityWarning, redactWorldHistory } from './security';
 import type { Ctx, RemoteHost, SimProc, World } from './types';
 import { line, segs } from './types';
 import type { Cmd } from './commands';
@@ -1347,21 +1348,54 @@ export const EXTRA_COMMANDS: Record<string, Cmd> = {
   },
 
   curl(ctx, args) {
+    const sec = detectSensitiveCommand('curl', args, ctx.world);
+    if (sec.blocked) {
+      redactWorldHistory(ctx.world);
+      ctx.err.push(line(formatSecurityWarning(sec.reason!), 'err'));
+      return 1;
+    }
+
     let silent = false;
+    let verbose = false;
+    let method = 'GET';
     let outFile: string | null = null;
     let remoteName = false;
+    let maxTimeSec: number | null = null;
+    let retryMax = 0;
     const urls: string[] = [];
-    const valueFlags = new Set(['-X', '-H', '-d', '-u', '-A', '-e', '--request', '--header', '--data', '--data-raw', '--data-binary', '--user', '--user-agent']);
+    const valueFlags = new Set(['-H', '-d', '-u', '-A', '-e', '--header', '--data', '--data-raw', '--data-binary', '--user', '--user-agent']);
     for (let i = 0; i < args.length; i++) {
       const a = args[i];
       if (a === '-o' || a === '--output') {
         if (i + 1 < args.length) outFile = args[++i];
       } else if (a.startsWith('--output=')) {
         outFile = a.slice('--output='.length);
+      } else if (a === '-X' || a === '--request') {
+        if (i + 1 < args.length) method = args[++i].toUpperCase();
+      } else if (a.startsWith('--request=')) {
+        method = a.slice('--request='.length).toUpperCase();
+      } else if (a === '-m' || a === '--max-time') {
+        if (i + 1 < args.length) {
+          const parsed = Number(args[++i]);
+          if (Number.isFinite(parsed) && parsed > 0) maxTimeSec = parsed;
+        }
+      } else if (a.startsWith('--max-time=')) {
+        const parsed = Number(a.slice('--max-time='.length));
+        if (Number.isFinite(parsed) && parsed > 0) maxTimeSec = parsed;
+      } else if (a === '--retry') {
+        if (i + 1 < args.length) {
+          const parsed = Number(args[++i]);
+          if (Number.isInteger(parsed) && parsed >= 0) retryMax = parsed;
+        }
+      } else if (a.startsWith('--retry=')) {
+        const parsed = Number(a.slice('--retry='.length));
+        if (Number.isInteger(parsed) && parsed >= 0) retryMax = parsed;
       } else if (a === '-O' || a === '--remote-name') {
         remoteName = true;
       } else if (a === '--silent') {
         silent = true;
+      } else if (a === '--verbose') {
+        verbose = true;
       } else if (valueFlags.has(a)) {
         if (i + 1 < args.length) i++;
       } else if (a.startsWith('--')) {
@@ -1369,6 +1403,7 @@ export const EXTRA_COMMANDS: Record<string, Cmd> = {
       } else if (a.startsWith('-') && a.length > 1) {
         const chars = a.slice(1);
         if (chars.includes('s')) silent = true;
+        if (chars.includes('v')) verbose = true;
         if (chars.includes('O')) remoteName = true;
         const oIdx = chars.indexOf('o');
         if (oIdx >= 0) {
@@ -1385,22 +1420,167 @@ export const EXTRA_COMMANDS: Record<string, Cmd> = {
       ctx.err.push(line('curl: 請提供網址，例如：curl -s http://beacon.shellandia/api/status', 'err'));
       return 2;
     }
-    let body = ctx.world.http?.[url] ?? VIRTUAL_HTTP[url];
-    if (!body) {
-      const localRes = handleDockerLocalCurl(ctx.world, url);
-      if (localRes.matched) {
-        if (!localRes.ok) {
-          ctx.err.push(line(localRes.err, 'err'));
-          return localRes.code;
-        }
-        body = localRes.body;
+
+    interface SimHttpRes {
+      status: number;
+      statusText: string;
+      latencyMs: number;
+      contentType: string;
+      body: string;
+      host: string;
+      port: number;
+      reqPath: string;
+      recordLog?: (statusTextOverride?: string) => void;
+    }
+
+    const resolveEndpoint = (attempt: number): SimHttpRes | { err: string; code: number } | null => {
+      const localRes = handleDockerLocalCurl(ctx.world, url, attempt);
+      if (localRes.matched && localRes.ok) {
+        return localRes;
       }
+      const customBody = ctx.world.http?.[url] ?? VIRTUAL_HTTP[url];
+      if (customBody !== undefined) {
+        const um = /^https?:\/\/([^/:]+)(?::(\d+))?(\/.*)?$/i.exec(url);
+        return {
+          status: 200,
+          statusText: 'OK',
+          latencyMs: 38,
+          contentType: 'application/json',
+          body: customBody,
+          host: um?.[1] ?? 'beacon.shellandia',
+          port: um?.[2] ? Number(um[2]) : url.startsWith('https://') ? 443 : 80,
+          reqPath: um?.[3] ?? '/',
+        };
+      }
+      if (localRes.matched && !localRes.ok) {
+        return { err: localRes.err, code: localRes.code };
+      }
+      const bm = /^https?:\/\/([a-z0-9.-]*\.shellandia)(?::(\d+))?(\/.*)?$/i.exec(url);
+      if (bm) {
+        const host = bm[1];
+        const port = bm[2] ? Number(bm[2]) : url.startsWith('https://') ? 443 : 80;
+        const reqPath = bm[3] || '/';
+        if (reqPath === '/health' || reqPath === '/api/health') {
+          return {
+            status: 200,
+            statusText: 'OK',
+            latencyMs: 35,
+            contentType: 'application/json',
+            body: JSON.stringify({ status: 'ok', host, path: reqPath, uptime_sec: 3600, latency_ms: 35 }, null, 2),
+            host,
+            port,
+            reqPath,
+          };
+        }
+        if (reqPath === '/slow' || reqPath === '/api/slow') {
+          return {
+            status: 200,
+            statusText: 'OK',
+            latencyMs: 2400,
+            contentType: 'application/json',
+            body: JSON.stringify({ status: 'ok', host, endpoint: reqPath, note: 'simulated high-latency response', latency_ms: 2400 }, null, 2),
+            host,
+            port,
+            reqPath,
+          };
+        }
+        if (reqPath === '/unstable' || reqPath === '/api/unstable') {
+          if (attempt < 2) {
+            return {
+              status: 503,
+              statusText: 'Service Unavailable',
+              latencyMs: 420,
+              contentType: 'application/json',
+              body: JSON.stringify({ status: 'error', code: 503, host, message: 'Service temporarily unavailable', attempt: attempt + 1 }, null, 2),
+              host,
+              port,
+              reqPath,
+            };
+          }
+          return {
+            status: 200,
+            statusText: 'OK',
+            latencyMs: 420,
+            contentType: 'application/json',
+            body: JSON.stringify({ status: 'ok', host, endpoint: reqPath, recovered_on_retry: attempt, latency_ms: 420 }, null, 2),
+            host,
+            port,
+            reqPath,
+          };
+        }
+        if (reqPath === '/metrics' || reqPath === '/api/metrics') {
+          return {
+            status: 200,
+            statusText: 'OK',
+            latencyMs: 45,
+            contentType: 'application/json',
+            body: JSON.stringify({ service: host, rps: 142.5, p95_latency_ms: 48, error_rate: 0.012, uptime_pct: 99.95 }, null, 2),
+            host,
+            port,
+            reqPath,
+          };
+        }
+      }
+      return null;
+    };
+
+    let finalRes: SimHttpRes | null = null;
+    for (let attempt = 0; attempt <= retryMax; attempt++) {
+      const r = resolveEndpoint(attempt);
+      if (r === null) {
+        ctx.err.push(line(`curl: (6) 無法連線至 '${url}'（本遊戲為純離線環境，目前開放王國內網端點：http://beacon.shellandia/api/status、/health、/slow、/unstable、/metrics 或本機已啟動的 Docker 容器 http://localhost:<port>）`, 'err'));
+        return 6;
+      }
+      if ('err' in r) {
+        ctx.err.push(line(r.err, 'err'));
+        return r.code;
+      }
+      if (maxTimeSec !== null && r.latencyMs > maxTimeSec * 1000) {
+        const limitMs = Math.round(maxTimeSec * 1000);
+        r.recordLog?.(`408 Timed out (>${limitMs}ms)`);
+        if (verbose) {
+          ctx.err.push(line(`*   Trying ${r.host}:${r.port}...`, 'dim'));
+          ctx.err.push(line(`* Operation timed out after ${limitMs}ms (simulated latency ${r.latencyMs}ms)`, 'dim'));
+        }
+        ctx.err.push(line(`curl: (28) Operation timed out after ${limitMs} milliseconds with 0 bytes received`, 'err'));
+        return 28;
+      }
+      r.recordLog?.();
+      finalRes = r;
+      if (r.status >= 500 && attempt < retryMax) {
+        const left = retryMax - attempt;
+        ctx.err.push(line(`Warning: Transient problem: HTTP ${r.status} ${r.statusText}. Will retry in 1s. ${left} retries left.`, 'warn'));
+        continue;
+      }
+      break;
     }
-    if (!body) {
-      ctx.err.push(line(`curl: (6) 無法連線至 '${url}'（本遊戲為純離線環境，目前開放王國內網端點：http://beacon.shellandia/api/status 或本機已啟動的 Docker 容器 http://localhost:<port>）`, 'err'));
-      return 6;
+
+    if (!finalRes) return 6;
+
+    if (verbose) {
+      const dns = Math.max(2, Math.round(finalRes.latencyMs * 0.15));
+      const tcp = Math.max(3, Math.round(finalRes.latencyMs * 0.25));
+      const ttfb = Math.max(5, finalRes.latencyMs - dns - tcp);
+      ctx.err.push(line(`*   Trying ${finalRes.host}:${finalRes.port}...`, 'dim'));
+      ctx.err.push(line(`* Connected to ${finalRes.host} port ${finalRes.port} (simulated offline)`, 'dim'));
+      ctx.err.push(line(`> ${method} ${finalRes.reqPath} HTTP/1.1`, 'dim'));
+      ctx.err.push(line(`> Host: ${finalRes.host}:${finalRes.port}`, 'dim'));
+      ctx.err.push(line(`> User-Agent: curl/8.7.1 (ShellQuest-Offline)`, 'dim'));
+      ctx.err.push(line(`< HTTP/1.1 ${finalRes.status} ${finalRes.statusText}`, 'dim'));
+      ctx.err.push(line(`< Content-Type: ${finalRes.contentType}`, 'dim'));
+      ctx.err.push(line(`< X-Simulated-Latency-Ms: ${finalRes.latencyMs}`, 'dim'));
+      ctx.err.push(line(`* Timing: DNS ${dns}ms | TCP ${tcp}ms | TTFB ${ttfb}ms | Total ${finalRes.latencyMs}ms`, 'dim'));
+    } else if (!silent) {
+      ctx.err.push(line('  % Total    Received  Time  --:--:--  100%（模擬離線法塔回應）', 'dim'));
     }
-    if (!silent) ctx.err.push(line('  % Total    Received  Time  --:--:--  100%（模擬離線法塔回應）', 'dim'));
+
+    if (finalRes.status >= 500) {
+      ctx.err.push(line(`curl: (22) The requested URL returned error: ${finalRes.status} ${finalRes.statusText}`, 'err'));
+      ctx.out.push(line(finalRes.body));
+      ctx.events.push({ type: 'extra', name: 'curl', args: [url], ok: false });
+      return 22;
+    }
+
     const saveName = outFile ?? (remoteName ? url.replace(/\/+$/, '').split('/').pop() || 'index.html' : null);
     if (saveName) {
       const dest = resolvePath(ctx.world.cwd, saveName);
@@ -1408,10 +1588,10 @@ export const EXTRA_COMMANDS: Record<string, Cmd> = {
         ctx.err.push(line(protectMessage('curl', saveName, false, 'overwrite'), 'err'));
         return 23;
       }
-      ctx.world.fs.write(dest, body);
+      ctx.world.fs.write(dest, finalRes.body);
       ctx.events.push({ type: 'write', path: dest, append: false });
     } else {
-      ctx.out.push(line(body));
+      ctx.out.push(line(finalRes.body));
     }
     ctx.events.push({ type: 'extra', name: 'curl', args: [url], ok: true });
     return 0;
@@ -1486,6 +1666,12 @@ export const EXTRA_COMMANDS: Record<string, Cmd> = {
   },
 
   'ssh-keygen'(ctx, args) {
+    const sec = detectSensitiveCommand('ssh-keygen', args, ctx.world);
+    if (sec.blocked) {
+      redactWorldHistory(ctx.world);
+      ctx.err.push(line(formatSecurityWarning(sec.reason!), 'err'));
+      return 1;
+    }
     let type = 'ed25519';
     let keyPath = join(HOME, '.ssh/id_ed25519');
     for (let i = 0; i < args.length; i++) {
@@ -1507,6 +1693,7 @@ export const EXTRA_COMMANDS: Record<string, Cmd> = {
     ctx.out.push(line(`Generating public/private ${type} key pair.`, 'info'));
     ctx.out.push(line(`Your identification has been saved in ${keyPath}`));
     ctx.out.push(line(`Your public key has been saved in ${keyPath}.pub`, 'ok'));
+    ctx.out.push(line('（離線教學資安提醒：實務上私鑰切勿提交進 Git 或貼給他人，並維持權限 600）', 'dim'));
     ctx.events.push({ type: 'extra', name: 'ssh-keygen', args: [type, keyPath], ok: true });
     return 0;
   },
@@ -1520,6 +1707,12 @@ export const EXTRA_COMMANDS: Record<string, Cmd> = {
   },
 
   ssh(ctx, args) {
+    const sec = detectSensitiveCommand('ssh', args, ctx.world);
+    if (sec.blocked) {
+      redactWorldHistory(ctx.world);
+      ctx.err.push(line(formatSecurityWarning(sec.reason!), 'err'));
+      return 1;
+    }
     const rest = args.filter((a) => !a.startsWith('-'));
     const target = rest[0];
     if (!target) {
@@ -1584,6 +1777,12 @@ export const EXTRA_COMMANDS: Record<string, Cmd> = {
 };
 
 function transferRemote(ctx: Ctx, args: string[], name: 'scp' | 'rsync'): number {
+  const sec = detectSensitiveCommand(name, args, ctx.world);
+  if (sec.blocked) {
+    redactWorldHistory(ctx.world);
+    ctx.err.push(line(formatSecurityWarning(sec.reason!), 'err'));
+    return 1;
+  }
   const rest = args.filter((a) => !a.startsWith('-'));
   if (rest.length < 2) {
     ctx.err.push(line(`${name}: 用法：${name} 本地檔案 遠端別名:遠端路徑，例如：${name} repair_patch.txt star:/srv/beacon/`, 'err'));

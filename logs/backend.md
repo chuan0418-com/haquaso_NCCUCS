@@ -1,6 +1,15 @@
 # 後端工程師｜即時進度紀錄
 > 寫法見 [README.md](README.md)。新的寫在最上面。
 
+### 12/05 20:39｜✅ 完成｜資安防呆遮罩＋`curl` 擬真網路延遲／逾時／重試模擬
+- 已做（同步自本機 `main @ 86b8db1`，嚴守檔案邊界，僅動 `src/engine/security.ts`、`src/engine/shell.ts`、`src/engine/docker.ts`、`src/engine/extra-commands.ts`、`src/engine/docs.ts`、`src/engine/explain.ts`、`tests/security-network.test.ts`、`logs/backend.md`）：
+  1. **資安防呆與 history 遮罩**（`src/engine/security.ts`、`src/engine/shell.ts`、`src/engine/extra-commands.ts`）：偵測 `sk-`、`ghp_`／`gho_`、`AKIA[0-9A-Z]{16}`、真實 `Bearer <長度>=16>`、`curl -u user:pass` 明文密碼與 `ssh`/`scp`/`rsync` 連往非教學外部網域／公網 IP；偵測時將 `world.history` 敏感片段自動遮罩成 `[REDACTED]`、不回顯明文並輸出友善資安提醒；完整放行 `beacon.shellandia`、`localhost`、`127.0.0.1`、私有 IP、SSH config 別名與教學假 token。
+  2. **`curl` 擬真延遲／逾時／重試與內建實戰端點**（`src/engine/extra-commands.ts`、`src/engine/docker.ts`）：支援 `-v`/`--verbose` 標頭與 `X-Simulated-Latency-Ms`／`Timing: DNS | TCP | TTFB | Total` 拆解、`-m`/`--max-time` 逾時退出碼 `28`、`--retry <N>` 503 自動重試；同時於 `*.shellandia` 與 Docker `localhost:<port>` 內建 `/health`（35ms）、`/slow`（2400ms）、`/unstable`（420ms，503→第 2 次重試 200 OK）、`/metrics`（吞吐量／P95／錯誤率），同步維持沙盒預設 `world.http` 相容性。
+  3. **說明與錯誤分析**（`src/engine/docs.ts`、`src/engine/explain.ts`）：補上 `curl`／`ssh`／`scp`／`ssh-keygen` 離線資安提醒與 `-v`/`-m`/`--retry` 範例，於 `explainError` 補上資安攔截、逾時 28、連線被拒 7、503 重試解析。
+  4. **單元測試**（`tests/security-network.test.ts`）：8 組完整測試覆蓋金鑰攔截與 history 遮罩、白名單放行、`-v` 延遲拆解、`/slow` 逾時 28、`/unstable` 重試復原、`/metrics` 與 Docker 聯動及 `explainError`。
+- 驗證：`npx tsc --noEmit` 通過、`npx vitest run` **24 檔 918 passed / 16 skipped**（1.36s）、`npm run build` 通過、OpenCC `s2tw` 0 簡體字。
+- 程式在哪：本機 worktree `wt-qa` 分支 `qa/tests`（待專案管理員自本機合併或推送至 `main`）。
+
 ### 12/05 19:27｜✅ 完成｜離線 Docker 與 Docker Compose 模擬引擎（`src/engine/docker.ts`）
 - 已做（同步自本機 `main @ a0296b4`，嚴守檔案邊界，僅動 `src/engine/docker.ts`、`src/engine/types.ts`、`src/engine/extra-commands.ts`、`src/engine/docs.ts`、`src/engine/complete.ts`、`tests/docker.test.ts`、`logs/backend.md`）：
   1. `src/engine/types.ts`：於 `World`／`WorldJSON` 加入可選 `docker?: DockerState`（`images`／`containers`／`nextSeq`），懶初始化不影響任何舊關卡或存檔。
