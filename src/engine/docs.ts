@@ -322,10 +322,13 @@ export const COMMAND_DOCS: CommandDoc[] = [
     ],
   },
   {
-    group: 'unix', name: 'curl', spell: '信鴿傳訊術', usage: 'curl [-s] 網址',
-    desc: '向伺服器端點發送請求並取得回應內容（本遊戲採純離線虛擬法塔模擬）', example: 'curl -s http://beacon.shellandia/api/status',
+    group: 'unix', name: 'curl', spell: '信鴿傳訊術', usage: 'curl [-s] [-v] [-m 秒] [--retry 次] 網址',
+    desc: '向伺服器端點發送請求並取得回應（純離線教學模擬，支援 -v 延遲拆解、-m 逾時、--retry 重試；請勿輸入真實 API 金鑰或明文密碼）', example: 'curl -s http://beacon.shellandia/api/status',
     tldr: [
       { desc: '靜音模式取得 JSON 回報', cmd: 'curl -s http://beacon.shellandia/api/status' },
+      { desc: '檢視請求／回應標頭與模擬延遲拆解', cmd: 'curl -v http://beacon.shellandia/health' },
+      { desc: '設定逾時上限（秒），超過即回傳退出碼 28', cmd: 'curl -m 1 http://beacon.shellandia/slow' },
+      { desc: '遇到 503 暫時故障時自動重試', cmd: 'curl --retry 2 http://beacon.shellandia/unstable' },
       { desc: '搭配 jq 管線美化 JSON', cmd: "curl -s http://beacon.shellandia/api/status | jq '.'" },
     ],
   },
@@ -339,12 +342,12 @@ export const COMMAND_DOCS: CommandDoc[] = [
   },
   {
     group: 'unix', name: 'ssh-keygen', spell: '雙鑰鍛造', usage: 'ssh-keygen -t ed25519',
-    desc: '產生 SSH 公私鑰對（.pub 公鑰交給遠端，私鑰妥善自留）', example: 'ssh-keygen -t ed25519',
+    desc: '產生 SSH 公私鑰對（純離線模擬，請勿貼入真實私鑰；實務上 .pub 公鑰交給遠端、私鑰妥善自留）', example: 'ssh-keygen -t ed25519',
     tldr: [{ desc: '生成現代 ed25519 公私鑰對', cmd: 'ssh-keygen -t ed25519' }],
   },
   {
     group: 'unix', name: 'ssh', spell: '星橋遠聯', usage: 'ssh 別名或主機 [指令]',
-    desc: '透過加密通道免密碼登入遠端主機或執行遠端指令', example: 'ssh star',
+    desc: '透過加密通道免密碼登入遠端主機或執行指令（純離線模擬，僅限教學主機，請勿輸入真實伺服器 IP 或密碼）', example: 'ssh star',
     tldr: [
       { desc: '使用 ~/.ssh/config 別名連入遠端終端機', cmd: 'ssh star' },
       { desc: '直接在遠端執行單一指令', cmd: 'ssh star "cat /srv/beacon/repair_patch.txt"' },
@@ -352,7 +355,7 @@ export const COMMAND_DOCS: CommandDoc[] = [
   },
   {
     group: 'unix', name: 'scp', spell: '星橋傳卷', usage: 'scp 本地檔案 別名:遠端路徑',
-    desc: '透過 SSH 加密通道在本地與遠端主機之間複製檔案', example: 'scp repair_patch.txt star:/srv/beacon/',
+    desc: '透過 SSH 加密通道在本地與遠端主機之間複製檔案（純離線教學模擬，請勿輸入真實憑證或公網主機）', example: 'scp repair_patch.txt star:/srv/beacon/',
     tldr: [{ desc: '把本地卷軸傳送到遠端城堡', cmd: 'scp repair_patch.txt star:/srv/beacon/' }],
   },
   {

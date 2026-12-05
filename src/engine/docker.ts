@@ -771,11 +771,26 @@ export function runDocker(ctx: Ctx, args: string[]): number {
   return 1;
 }
 
-/** 離線 curl 存取 localhost / 127.0.0.1 時，對應到執行中的模擬 Docker 容器並寫入容器日誌。 */
+export interface DockerLocalHttpResponse {
+  matched: true;
+  ok: true;
+  status: number;
+  statusText: string;
+  latencyMs: number;
+  contentType: string;
+  body: string;
+  host: string;
+  port: number;
+  reqPath: string;
+  recordLog: (statusTextOverride?: string) => void;
+}
+
+/** 離線 curl 存取 localhost / 127.0.0.1 時，對應到執行中的模擬 Docker 容器並支援 /health、/slow、/unstable、/metrics。 */
 export function handleDockerLocalCurl(
   world: World,
   url: string,
-): { matched: true; ok: true; body: string } | { matched: true; ok: false; code: number; err: string } | { matched: false } {
+  attempt = 0,
+): DockerLocalHttpResponse | { matched: true; ok: false; code: number; err: string } | { matched: false } {
   const m = /^https?:\/\/(localhost|127\.0\.0\.1)(?::(\d+))?(\/.*)?$/i.exec(url);
   if (!m) return { matched: false };
   const host = m[1];
@@ -790,21 +805,118 @@ export function handleDockerLocalCurl(
       err: `curl: (7) Failed to connect to ${host} port ${port}: Connection refused`,
     };
   }
-  running.logs.push(`[HTTP] GET ${reqPath} 200 OK (${host}:${port} -> :${running.containerPort ?? port})`);
-  const isNginx = running.image.startsWith('nginx:') && reqPath === '/';
-  const body = isNginx
-    ? `<!DOCTYPE html><html><body><h1>Welcome to nginx!</h1><p>Container: ${running.name} (${running.image})</p></body></html>`
-    : JSON.stringify(
+
+  const service = running.composeService ?? running.name;
+  let status = 200;
+  let statusText = 'OK';
+  let latencyMs = 38;
+  let contentType = 'application/json';
+  let body: string;
+
+  if (reqPath === '/health' || reqPath === '/api/health') {
+    latencyMs = 35;
+    body = JSON.stringify(
+      {
+        status: 'ok',
+        service,
+        container: running.name,
+        image: running.image,
+        path: reqPath,
+        latency_ms: latencyMs,
+      },
+      null,
+      2,
+    );
+  } else if (reqPath === '/slow' || reqPath === '/api/slow') {
+    latencyMs = 2400;
+    body = JSON.stringify(
+      {
+        status: 'ok',
+        service,
+        endpoint: reqPath,
+        note: 'simulated high-latency response',
+        latency_ms: latencyMs,
+      },
+      null,
+      2,
+    );
+  } else if (reqPath === '/unstable' || reqPath === '/api/unstable') {
+    latencyMs = 420;
+    if (attempt < 2) {
+      status = 503;
+      statusText = 'Service Unavailable';
+      body = JSON.stringify(
         {
-          status: 'ok',
-          service: running.composeService ?? running.name,
-          container: running.name,
-          image: running.image,
-          path: reqPath,
-          port,
+          status: 'error',
+          code: 503,
+          service,
+          message: 'Service temporarily unavailable',
+          attempt: attempt + 1,
         },
         null,
         2,
       );
-  return { matched: true, ok: true, body };
+    } else {
+      body = JSON.stringify(
+        {
+          status: 'ok',
+          service,
+          endpoint: reqPath,
+          recovered_on_retry: attempt,
+          latency_ms: latencyMs,
+        },
+        null,
+        2,
+      );
+    }
+  } else if (reqPath === '/metrics' || reqPath === '/api/metrics') {
+    latencyMs = 45;
+    body = JSON.stringify(
+      {
+        service,
+        container: running.name,
+        rps: 142.5,
+        p95_latency_ms: 48,
+        error_rate: 0.012,
+        uptime_pct: 99.95,
+      },
+      null,
+      2,
+    );
+  } else if (running.image.startsWith('nginx:') && reqPath === '/') {
+    contentType = 'text/html; charset=utf-8';
+    body = `<!DOCTYPE html><html><body><h1>Welcome to nginx!</h1><p>Container: ${running.name} (${running.image})</p></body></html>`;
+  } else {
+    body = JSON.stringify(
+      {
+        status: 'ok',
+        service,
+        container: running.name,
+        image: running.image,
+        path: reqPath,
+        port,
+      },
+      null,
+      2,
+    );
+  }
+
+  const recordLog = (statusTextOverride?: string) => {
+    const label = statusTextOverride ?? `${status} ${statusText}`;
+    running.logs.push(`[HTTP] GET ${reqPath} ${label} (${host}:${port} -> :${running.containerPort ?? port}, ${latencyMs}ms)`);
+  };
+
+  return {
+    matched: true,
+    ok: true,
+    status,
+    statusText,
+    latencyMs,
+    contentType,
+    body,
+    host,
+    port,
+    reqPath,
+    recordLog,
+  };
 }
