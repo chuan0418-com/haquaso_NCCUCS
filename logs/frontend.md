@@ -1,6 +1,10 @@
 # 前端工程師｜即時進度紀錄
 > 寫法見 [README.md](README.md)。新的寫在最上面。
 
+### 12/06｜🟡 進行中｜關卡導覽也加聚光燈（抽出共用 spotlight）
+- 會動：新檔 `src/ui/spotlight.ts`、`src/ui/spotlight.css`、`tests/spotlight.test.ts`；`src/ui/tour.ts`、`src/ui/prologue.ts`、`src/ui/prologue.css`、`tests/prologue.test.ts`、`src/styles.css`（只刪 `.tour-focus` 一段）。
+- 程式在哪：獨立 worktree，完成後推 main。
+
 ### 12/06｜✅ 完成｜序章加聚光燈（暗幕挖洞聚焦路線卡與開始按鈕）
 - 已做：整片壓暗、只照亮目標並會滑動換位；手機路線卡太長時改照第一張。細節見 WORKLOG。
 - 改了：`src/ui/prologue.ts`、`src/ui/prologue.css`、`tests/prologue.test.ts`、README、WORKLOG。
