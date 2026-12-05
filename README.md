@@ -190,6 +190,8 @@ npm run build    # 型別檢查並輸出到 dist/
 
 不設定時整個隱藏，遊戲照常離線遊玩（比賽繳交包不含雲端設定）。
 
+線上版（含雲端功能）：<https://shell-quest-web.web.app>（Firebase 專案 `shell-quest-web`，`.firebaserc` 已設定）。
+
 **Firebase 專案設定（一次）**：**Authentication** 開啟「電子郵件／密碼」登入；建立 **Firestore Database**。
 
 **部署到 Firebase Hosting（建議）**：專案已附 [firebase.json](firebase.json)（網站放 `dist/`、同時部署 [firestore.rules](firestore.rules)，部署前自動 `npm run build`）。`*.web.app` 網域會自動列入已授權網域。
@@ -221,6 +223,7 @@ npm run build    # 型別檢查並輸出到 dist/
 | OpenBot Agent「遊戲敘事與音訊設計師」 | 撰寫奇幻王國劇本與關卡劇情（最終版已依需求移除全部背景音樂與音效） |
 
 ### 開發紀錄
+- 12/6：用 Firebase CLI 部署到 Firebase Hosting（<https://shell-quest-web.web.app>），建立網頁應用程式與 Firestore 資料庫並發布安全規則；合併本機文案精簡與遠端更新的衝突。（AI：Claude Code）
 - 12/6：精簡首頁、關卡與沙盒介面文案，改用直接的操作名稱並移除重複說明；保留新手導覽、快捷操作提示和關卡教學。（AI：Claude Code）
 - 12/6：新增 `firebase.json`，可用 `firebase deploy` 一次部署網站（Firebase Hosting）與 Firestore 安全規則，README 補上部署步驟與繳交包注意事項。（AI：Claude Code）
 - 12/6：新增選用的雲端功能（Firebase，部署到 Cloudflare 時以環境變數開啟）：電子郵件登入、雲端存檔（跨裝置合併進度）、星數排行榜，以及導生功能（導師開班發代碼、學生加入、導師看全班各路線進度、目前關卡與久未進度提醒）。用 REST API 實作不加套件，附 Firestore 安全規則與 11 項測試（含假伺服器跑完整流程）。（AI：Claude Code）

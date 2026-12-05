@@ -1,6 +1,12 @@
 # 後端工程師｜即時進度紀錄
 > 寫法見 [README.md](README.md)。新的寫在最上面。
 
+### 12/06｜🟡 進行中｜部署到 Firebase Hosting：https://shell-quest-web.web.app
+- 已做：Firebase 專案 `shell-quest-web` 建網頁應用程式、Firestore 資料庫（`firebase deploy --only firestore:rules` 自動開 API 並建庫）、發布 `firestore.rules`、`firebase deploy --only hosting` 上線；新增 `.firebaserc`。本機 `.env`（不提交）放網頁金鑰。
+- 部署後已用空環境變數重建主工作目錄的 `dist/`，金鑰掃描 0 命中，打包 zip 不會帶到金鑰。
+- ⛔ 待人工：Firebase Console → Authentication → 「開始使用」→ 啟用「電子郵件／密碼」。目前註冊回 `CONFIGURATION_NOT_FOUND`，登入功能還不能用。
+- 之後重新部署：`firebase deploy`（會用 `.env` 自動 build），部署完再跑一次 `VITE_FIREBASE_API_KEY= VITE_FIREBASE_PROJECT_ID= npm run build` 把 `dist/` 還原成無金鑰版本。
+
 ### 12/06｜✅ 完成｜Firebase Hosting 部署設定（`firebase.json`）
 - 改了：`firebase.json`（新）、`.gitignore`（`.firebase/`）、README「雲端功能（選用）」、WORKLOG。
 - 下一步：建 Firebase 專案 → `.env` 填兩個值 → `firebase use --add` → `firebase deploy`，再實測註冊、開班、加入班級。打包比賽 zip 前先移走 `.env` 再 build。
