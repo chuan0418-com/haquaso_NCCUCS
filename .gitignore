@@ -10,3 +10,6 @@ Thumbs.db
 .idea/
 coverage/
 .firebase/
+
+# AI 工具的 skills：.claude/skills 是指向 .agents/skills 的 junction，只提交 .agents 那份
+.claude/skills/
