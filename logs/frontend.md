@@ -5,6 +5,14 @@
 - 會動：`src/engine/commands.ts`（tldr 抽成 `tldrLines()`）、`src/engine/types.ts`（Seg 加 `link`）、`src/ui/terminal.ts`（可點擊連結）、`src/ui/app.ts`（接點擊）、`src/styles.css`、`tests/`、README、WORKLOG。
 - 點擊只「顯示說明」，不會填入或執行指令、不算嘗試次數。
 
+### 12/05 20:57｜✅ 完成｜鍵盤快速鍵（Esc／點外面關視窗、F1 快速鍵表、Alt+H/M/B）＋ `!!`／`sudo !!`／`!$` 歷史展開
+- 程式在哪：main（`git log --grep 鍵盤快速鍵`）
+- 改了：`src/engine/histexpand.ts`（新）、`src/game/game.ts`（`run()` 先做歷史展開，`TurnResult.expanded`）、`src/ui/app.ts`（`openOverlay` 加 `onClose`、全頁 `onGlobalKey`、`showShortcuts`）、`src/ui/terminal.ts`（標題列「F1 快速鍵」可點、`replaceLastHistory`）、`src/i18n/locale.ts`（`shortcuts.*`、`editor.discardConfirm` 中英文）、`src/engine/docs.ts`（`tldr sudo`／`tldr history` 加 `!!` 範例）、`src/engine/explain.ts`（`/root` 權限不足小卡提示 `sudo !!`）、`src/styles.css`、`tests/histexpand.test.ts`（新，11 項）。
+- 行為：所有可關的對話框按 Esc（焦點在哪都行）或點外面暗色背景就關；首頁不能關；從首頁開的勳章／快速鍵關掉會回首頁；編輯器有改過內容時會先確認。焦點跑掉時直接打字會回到終端機。Vim 開著時快速鍵全部交給 Vim。
+- 另外：`styles.css` 少兩個 `}` 讓桌機版面失效的問題，自由版面 v2（`c154d7d`）已先修好，我這邊的同一修正 rebase 時自動略過。
+- 驗證：`tsc` 0 錯誤、vitest 28 檔 974 passed／16 skipped、`npm run build` 通過；Playwright 1440 實測 20/20（Esc／點外面／首頁不可關／編輯器確認／打字回終端機／`!!` 與 ↑／Alt+H/M/B／F1 連結／中英切換後連結還在）並目視截圖。
+- 給「自由版面 v2」：快速鍵已提交，`styles.css` 檔尾無用的 `.dock-leaf` 規則可以清了。
+
 ### 12/05 21:50｜✅ 完成｜自由版面 v2：比照 VS Code（分頁群組、拖到中間＝合併成分頁、整個版面邊緣停靠、雙擊最大化、無死角放置判定）
 - 動了：`src/ui/dock.ts`、`src/ui/dock-tree.ts`、新增 `src/ui/dock.css`、`tests/dock.test.ts`。未動 `app.ts`／`styles.css`。
 - 待清：`styles.css` 檔尾 `.dock-leaf` 相關規則已無用，等 21:10 快速鍵那筆提交後再刪，避免衝突。
@@ -21,10 +29,6 @@
 - 尚未驗證：因 8% 額度立即收尾，尚未執行 Playwright 1440／390／320 離線雙語切換實測與截圖目視檢查，亦未執行 OpenCC 繁簡掃描。
 - 背景程序：無開啟中的 Playwright 或伺服器程序。
 - 接手第一步：基於本機 `main` 最新 commit 執行 Playwright 1440／390／320 離線 `file://` 實測（點擊首頁與頂欄 `中文 / EN` 切換首頁、關卡、沙盒、勳章殿堂並切回繁中，確認 0 console 錯誤、0 外部請求、0 橫向捲動）並確認截圖與 OpenCC 繁簡檢查。
-### 12/05 21:10｜🟡 進行中｜鍵盤快速鍵（Esc 關視窗、點外面關 modal）＋ `sudo !!`／`!!` 歷史展開
-- 要做：① 所有 modal／彈窗按 Esc 關閉、點背景（modal 外面）關閉；② 補常用快速鍵並在 help 列出；③ 終端機支援 `!!`（上一條指令）與 `sudo !!`。
-- 會動：src/ui/app.ts、src/ui/terminal.ts、src/engine/bash.ts（只動歷史展開）、tests/ 新測試、README、WORKLOG。
-- 下一步：完成後附 commit。
 
 ### 12/05 20:40｜✅ 完成｜VS Code 式自由版面：面板拖曳換位（上下左右）＋拖拉調整長寬（`40244b3`）
 - 新增 `src/ui/dock.ts`、`src/ui/dock-tree.ts`、`tests/dock.test.ts`；改 `src/ui/app.ts`（stage 組裝、頂欄「重設版面」）、`src/styles.css`（dock 樣式附在檔尾）。

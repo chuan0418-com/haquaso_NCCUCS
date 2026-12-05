@@ -73,6 +73,7 @@ npm run build    # 型別檢查並輸出到 dist/
 | OpenBot Agent「遊戲敘事與音訊設計師」 | 撰寫奇幻王國劇本與關卡劇情（最終版已依需求移除全部背景音樂與音效） |
 
 ### 開發紀錄
+- 12/5：加入鍵盤快速鍵與 Bash 歷史展開：所有對話框按 Esc 或點外面就能關（編輯器有改過會先確認）、F1／終端機標題列「F1 快速鍵」打開快速鍵表（中英文）、Alt+H 提示、Alt+M 關卡選單、Alt+B 勳章；焦點跑掉時打字自動回終端機；終端機支援 `!!`、`sudo !!`、`!$`（`histexpand.ts`＋11 項測試）。（AI：Claude Code）
 
 - 12/5：建立專案骨架（Vite + TypeScript），完成虛擬檔案系統、指令列解析與 UNIX 基本指令、終端機介面、資料夾樹（含探索迷霧）、標題畫面與三條路線的選單、UNIX 第 1 關。（AI：前端工程師）
 - 12/5：完成 Git 模擬引擎（add、commit、status、log、diff、branch、switch、checkout、merge 與衝突、stash、reset、revert、cherry-pick、rebase、reflog、bisect、.gitignore）、分支圖（珍珠節點、分支標籤、HEAD、合併線、等待中的提交）、資料夾樹的 Git 狀態標記，以及 Git 第 1 章四關。（AI：前端工程師）
