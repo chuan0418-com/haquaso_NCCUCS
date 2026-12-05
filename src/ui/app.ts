@@ -43,6 +43,9 @@ import { DevToolsView, devToolsLabel, learnedToastText, type DevTab } from './de
 import { recordLearned, seedLearnedFromLevels } from '../game/devtools';
 import { PlacementView, placementLabel } from './placement-view';
 import { loadPlacement } from '../game/placement';
+import { CloudView, cloudLabel, type CloudTab } from './cloud-view';
+import { cloud } from '../cloud/service';
+import { cloudEnabled } from '../cloud/config';
 
 type Tab = 'mission' | 'tree' | 'graph';
 
@@ -91,7 +94,10 @@ export class App {
     | { kind: 'shortcuts'; fromTitle: boolean }
     | { kind: 'devtools'; tab: DevTab; fromTitle: boolean }
     | { kind: 'linux-intro'; step: number; returnTo: 'none' | 'title' | 'unix-levels'; isFirstStart: boolean }
-    | { kind: 'placement' } = null;
+    | { kind: 'placement' }
+    | { kind: 'cloud' } = null;
+  /** 雲端對話框（切語系時保留表單內容，關掉才清空） */
+  private cloudView: CloudView | null = null;
   /** 程度測驗進行中的狀態（切語系時保留，關掉才清空） */
   private placement: PlacementView | null = null;
   private lastWinOldTitle: string | null = null;
@@ -111,6 +117,11 @@ export class App {
 
   constructor(private readonly root: HTMLElement) {
     this.game = new Game();
+    // 雲端（有設定 Firebase 才啟用）：登入後別台裝置的進度合併回來，每關取較好的成績
+    cloud.start((merged) => {
+      Object.assign(this.game.progress.completed, merged.completed);
+      if (this.overlayKind?.kind === 'title') this.showTitle();
+    });
     // 指令總表：這個功能上線前就過關的關卡，把關卡教的指令補記成已學會
     seedLearnedFromLevels(Object.keys(this.game.progress.completed).map((id) => LEVELS.find((l) => l.id === id)?.learned ?? []));
     this.shell = el('div', 'app');
@@ -233,6 +244,7 @@ export class App {
       else if (curOv.kind === 'devtools') this.showDevTools(curOv.tab, curOv.fromTitle);
       else if (curOv.kind === 'linux-intro') this.showLinuxIntro(curOv.returnTo, curOv.step, curOv.isFirstStart);
       else if (curOv.kind === 'placement') this.placement?.render();
+      else if (curOv.kind === 'cloud') this.cloudView?.render();
     }
   }
 
@@ -1288,6 +1300,13 @@ export class App {
       button('btn dev-entry', `<span aria-hidden="true">🛠</span><span>${esc(devToolsLabel())}</span>`, () => {
         this.showDevTools('dry', true);
       }),
+      ...(cloudEnabled
+        ? [
+            button('btn cloud-entry', `<span aria-hidden="true">🏆</span><span>${esc(cloudLabel())}</span>${cloud.signedIn ? `<span class="cloud-who">${esc(cloud.name)}</span>` : ''}`, () => {
+              this.showCloud();
+            }),
+          ]
+        : []),
       button(
         'btn',
         `<img class="pixel-art coin-icon" src="${STARDUST_COIN}" width="18" height="18" alt="" aria-hidden="true" /><span>${esc(t('app.rewardsEntry', { got: this.rewards.state.unlocked.length, total: BADGES.length }))}</span>`,
@@ -1301,6 +1320,19 @@ export class App {
     wrap.append(card);
     this.openOverlay(wrap, 'title-screen', `Shell Quest · ${t('app.subtitle')}`, false);
     this.overlayKind = { kind: 'title' };
+  }
+
+  /** 雲端：登入與雲端存檔、排行榜、班級（學生加入／導師看全班進度）。關掉回首頁。 */
+  private showCloud(tab?: CloudTab): void {
+    const close = () => {
+      this.cloudView?.dispose();
+      this.cloudView = null;
+      this.showTitle();
+    };
+    this.cloudView?.dispose();
+    this.cloudView = new CloudView(close, tab);
+    this.openOverlay(this.cloudView.root, 'center', cloudLabel(), true, close);
+    this.overlayKind = { kind: 'cloud' };
   }
 
   /** 程度測驗：新玩家先答幾題，看各路線建議從哪一章開始。關掉回首頁。 */

@@ -77,6 +77,11 @@
 
 ## 工作紀錄（新的在上面）
 
+### 12/06｜後端（Claude Code）｜選用雲端功能：雲端存檔、排行榜、導生監控
+- 只在建置時有 `VITE_FIREBASE_API_KEY`、`VITE_FIREBASE_PROJECT_ID` 才出現首頁「🏆 排行榜與班級」；沒設定（含比賽繳交包）完全不連網、不顯示。部署步驟見 README「雲端功能（選用）」。
+- 新增：`src/cloud/`（`config`、`value` Firestore 欄位轉換、`model` 進度合併與班級代碼、`api` REST 呼叫、`service` 同步／排行榜／班級）、`src/ui/cloud-view.ts`、`firestore.rules`、`.env.example`、`tests/cloud.test.ts`（11 項）。小改：`src/game/storage.ts` 加 `onSave` 存檔通知、`src/ui/app.ts` 首頁按鈕與對話框、`src/styles.css` 檔尾樣式。
+- 驗證：tsc／vitest 40 檔 1174 passed／build 通過；headless Edge 截圖確認對話框。尚未接真的 Firebase 專案實測（需要隊友建立專案、貼規則、設 Cloudflare 環境變數）。
+
 ### 12/06｜前端（Claude Code）｜按鈕回饋時介面元素不位移
 - 原因：對話框垂直置中，各分頁／答題後內容高度不同，整個視窗跟著上下跳；關卡選單與勳章藥舖切分頁是整個重開，會重播彈出動畫、捲動歸零。
 - 修正：`.sheet .modal`、勳章藥舖、Linux 環境介紹、程度測驗改固定高度（框內捲動）；`openOverlay` 遇到同一個對話框重畫時改呼叫 `swapOverlay` 就地替換（不播動畫、保留捲動與焦點，換分頁時分頁列不動）；開發者工具換分頁同樣處理。

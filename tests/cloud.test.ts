@@ -1,0 +1,202 @@
+/** 雲端（Firebase REST）：欄位轉換、進度合併、班級代碼，以及用假伺服器跑登入、同步、排行榜、導生流程。 */
+import { afterEach, describe, expect, it } from 'vitest';
+import { setFetch } from '../src/cloud/api';
+import { cleanName, makeClassCode, mergeProgress, normalizeClassCode, progressFromCloud, progressToCloud, summarize } from '../src/cloud/model';
+import { CloudService } from '../src/cloud/service';
+import { decodeFields, decodeValue, encodeFields, type Plain } from '../src/cloud/value';
+import { loadProgress } from '../src/game/game';
+import { LEVELS, levelsOfTrack } from '../src/game/levels';
+import { save } from '../src/game/storage';
+
+const [L1, L2, L3] = LEVELS.map((l) => l.id);
+
+describe('Firestore 欄位轉換', () => {
+  it('來回轉換保留型別', () => {
+    const data: { [k: string]: Plain } = { s: '名字', i: 3, d: 1.5, b: true, n: null, a: [1, 'x'], m: { [L1]: [3, 4] } };
+    const enc = encodeFields(data);
+    expect(enc.i).toEqual({ integerValue: '3' });
+    expect(enc.d).toEqual({ doubleValue: 1.5 });
+    expect(decodeFields(JSON.parse(JSON.stringify(enc)))).toEqual(data);
+  });
+  it('不認得的值當成 null', () => {
+    expect(decodeValue({ geoPointValue: {} })).toBeNull();
+    expect(decodeValue(undefined)).toBeNull();
+  });
+});
+
+describe('進度與班級的純函式', () => {
+  it('合併時每關取較好的成績', () => {
+    const a = { completed: { [L1]: { stars: 2, commands: 5 }, [L2]: { stars: 3, commands: 9 } } };
+    const b = { completed: { [L1]: { stars: 3, commands: 8 }, [L2]: { stars: 3, commands: 4 }, [L3]: { stars: 1, commands: 20 } } };
+    const m = mergeProgress(a, b);
+    expect(m.completed[L1]).toEqual({ stars: 3, commands: 8 });
+    expect(m.completed[L2]).toEqual({ stars: 3, commands: 4 });
+    expect(m.completed[L3]).toEqual({ stars: 1, commands: 20 });
+  });
+  it('摘要依路線計數', () => {
+    const u = levelsOfTrack('unix')[0].id;
+    const g = levelsOfTrack('git')[0].id;
+    const s = summarize({ completed: { [u]: { stars: 3, commands: 1 }, [g]: { stars: 2, commands: 1 } } });
+    expect(s).toEqual({ stars: 5, cleared: 2, tracks: { unix: 1, bash: 0, git: 1 } });
+  });
+  it('雲端進度格式來回轉換，並丟掉不存在的關卡與壞資料', () => {
+    const p = { completed: { [L1]: { stars: 3, commands: 2 } } };
+    expect(progressFromCloud(progressToCloud(p))).toEqual(p);
+    expect(progressFromCloud({ nope: [3, 1], [L2]: ['x', 1], [L3]: [9, -4] }).completed).toEqual({ [L3]: { stars: 3, commands: 0 } });
+    expect(progressFromCloud('壞掉').completed).toEqual({});
+  });
+  it('班級代碼 6 碼、不含易混淆字元，輸入可容忍小寫與空白', () => {
+    for (let i = 0; i < 50; i++) expect(makeClassCode()).toMatch(/^[A-HJKMNP-Z2-9]{6}$/);
+    expect(normalizeClassCode(' ab2-cd3 ')).toBe('AB2CD3');
+    expect(normalizeClassCode('ABC0DE')).toBeNull();
+    expect(normalizeClassCode('ABC')).toBeNull();
+    expect(normalizeClassCode('../x/y')).toBeNull();
+  });
+  it('名稱 1～20 字，去掉控制字元', () => {
+    expect(cleanName('  小明\n同學 ')).toBe('小明同學');
+    expect(cleanName('   ')).toBeNull();
+    expect(cleanName('字'.repeat(21))).toBeNull();
+  });
+});
+
+/** 假的 Firebase：Identity Toolkit 登入＋Firestore 文件讀寫、列出、查詢（不檢查安全規則） */
+function fakeFirebase() {
+  const docs = new Map<string, Record<string, unknown>>();
+  const users = new Map<string, string>();
+  const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
+  const fetcher = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+    const url = new URL(String(input));
+    const method = init?.method ?? 'GET';
+    const body = init?.body ? JSON.parse(String(init.body)) : null;
+    if (url.hostname === 'identitytoolkit.googleapis.com') {
+      const op = url.pathname.split(':').pop();
+      const email = String(body.email);
+      if (op === 'signUp') {
+        if (users.has(email)) return json({ error: { message: 'EMAIL_EXISTS' } }, 400);
+        users.set(email, String(body.password));
+      } else if (op === 'signInWithPassword' && users.get(email) !== body.password) {
+        return json({ error: { message: 'INVALID_LOGIN_CREDENTIALS' } }, 400);
+      }
+      return json({ localId: `uid-${email.split('@')[0]}`, email, idToken: `tok-${email}`, refreshToken: 'r', expiresIn: '3600' });
+    }
+    const marker = '/documents';
+    const rest = decodeURIComponent(url.pathname.slice(url.pathname.indexOf(marker) + marker.length));
+    const name = (p: string) => `projects/p/databases/(default)/documents/${p}`;
+    if (rest === ':runQuery') {
+      const q = body.structuredQuery;
+      const col = q.from[0].collectionId;
+      let rows = [...docs.entries()].filter(([p]) => p.split('/').length === 2 && p.startsWith(col + '/')).map(([p, f]) => ({ p, d: decodeFields(f) }));
+      if (q.where) {
+        const { field, value } = q.where.fieldFilter;
+        rows = rows.filter((r) => r.d[field.fieldPath] === decodeValue(value));
+      }
+      if (q.orderBy) {
+        const f = q.orderBy[0].field.fieldPath;
+        rows.sort((a, b) => Number(b.d[f]) - Number(a.d[f]));
+      }
+      if (q.limit) rows = rows.slice(0, q.limit);
+      return json(rows.map((r) => ({ document: { name: name(r.p), fields: docs.get(r.p) } })));
+    }
+    const path = rest.replace(/^\//, '');
+    const segs = path.split('/');
+    if (method === 'GET' && segs.length % 2 === 1) {
+      const list = [...docs.entries()].filter(([p]) => p.startsWith(path + '/') && p.split('/').length === segs.length + 1);
+      return json({ documents: list.map(([p, f]) => ({ name: name(p), fields: f })) });
+    }
+    if (method === 'GET') return docs.has(path) ? json({ name: name(path), fields: docs.get(path) }) : json({ error: { status: 'NOT_FOUND' } }, 404);
+    if (method === 'PATCH') {
+      if (url.searchParams.get('currentDocument.exists') === 'false' && docs.has(path)) return json({ error: { status: 'ALREADY_EXISTS' } }, 409);
+      docs.set(path, body.fields);
+      return json({ name: name(path), fields: body.fields });
+    }
+    if (method === 'DELETE') {
+      docs.delete(path);
+      return json({});
+    }
+    return json({ error: { status: 'UNIMPLEMENTED' } }, 501);
+  };
+  return { docs, fetcher };
+}
+
+afterEach(() => setFetch(null));
+
+describe('雲端服務流程（假伺服器）', () => {
+  it('註冊、上傳進度到排行榜；另一台裝置登入時合併雲端與本機進度', async () => {
+    const fb = fakeFirebase();
+    setFetch(fb.fetcher as typeof fetch);
+    save('progress', { completed: { [L1]: { stars: 2, commands: 6 } } });
+    const a = new CloudService();
+    await a.register('小明', 'ming@example.test', 'secret1');
+    expect(a.syncState).toBe('ok');
+    const board = await a.leaderboard();
+    expect(board).toMatchObject([{ uid: 'uid-ming', name: '小明', stars: 2, cleared: 1 }]);
+
+    // 換一台裝置：本機有另一關、同一關成績較好
+    save('progress', { completed: { [L1]: { stars: 3, commands: 4 }, [L2]: { stars: 1, commands: 30 } } });
+    const b = new CloudService();
+    let applied = 0;
+    (b as unknown as { applyProgress: () => void }).applyProgress = () => applied++;
+    await b.login('ming@example.test', 'secret1');
+    expect(b.name).toBe('小明');
+    expect(loadProgress().completed).toEqual({ [L1]: { stars: 3, commands: 4 }, [L2]: { stars: 1, commands: 30 } });
+    expect(progressFromCloud(decodeFields(fb.docs.get('users/uid-ming')).progress).completed[L1]).toEqual({ stars: 3, commands: 4 });
+    expect((await b.leaderboard())[0]).toMatchObject({ stars: 4, cleared: 2 });
+    expect(applied).toBe(0);
+  });
+
+  it('密碼錯誤時拋出可辨識的錯誤代碼', async () => {
+    const fb = fakeFirebase();
+    setFetch(fb.fetcher as typeof fetch);
+    const s = new CloudService();
+    await s.register('甲', 'a@example.test', 'secret1');
+    await expect(new CloudService().login('a@example.test', 'wrong')).rejects.toMatchObject({ code: 'INVALID_LOGIN_CREDENTIALS' });
+  });
+
+  it('導師開班 → 學生用代碼加入 → 導師看到學生進度 → 移除後學生清單同步', async () => {
+    const fb = fakeFirebase();
+    setFetch(fb.fetcher as typeof fetch);
+    save('progress', { completed: {} });
+    const mentor = new CloudService();
+    await mentor.register('王老師', 'teacher@example.test', 'secret1');
+    const cls = await mentor.createClass('資工一甲');
+    expect(cls.code).toMatch(/^[A-Z2-9]{6}$/);
+    expect((await mentor.myClasses()).map((c) => c.code)).toEqual([cls.code]);
+
+    save('progress', { completed: { [L1]: { stars: 3, commands: 3 } } });
+    const student = new CloudService();
+    await student.register('小華', 'hua@example.test', 'secret1');
+    await expect(student.joinClass('ZZZZZZ')).rejects.toMatchObject({ code: 'CLASS_NOT_FOUND' });
+    const info = await student.joinClass(cls.code.toLowerCase());
+    expect(info).toMatchObject({ name: '資工一甲', mentorName: '王老師' });
+    expect(student.classes).toEqual([cls.code]);
+
+    const roster = await mentor.classStudents(cls.code);
+    expect(roster).toHaveLength(1);
+    expect(roster[0]).toMatchObject({ name: '小華', cleared: 1, stars: 3 });
+    expect(roster[0].progress.completed[L1]).toEqual({ stars: 3, commands: 3 });
+
+    // 學生過了新的一關，再同步，導師看到更新
+    save('progress', { completed: { [L1]: { stars: 3, commands: 3 }, [L2]: { stars: 2, commands: 9 } } });
+    await student.push();
+    expect((await mentor.classStudents(cls.code))[0].cleared).toBe(2);
+
+    await mentor.removeStudent(cls.code, roster[0].uid);
+    expect(await mentor.classStudents(cls.code)).toEqual([]);
+  });
+
+  it('學生退出班級後，導師清單與學生的班級清單都移除', async () => {
+    const fb = fakeFirebase();
+    setFetch(fb.fetcher as typeof fetch);
+    save('progress', { completed: {} });
+    const mentor = new CloudService();
+    await mentor.register('李老師', 'lee@example.test', 'secret1');
+    const cls = await mentor.createClass('週末班');
+    const student = new CloudService();
+    await student.register('阿德', 'de@example.test', 'secret1');
+    await student.joinClass(cls.code);
+    await student.leaveClass(cls.code);
+    expect(student.classes).toEqual([]);
+    expect(await mentor.classStudents(cls.code)).toEqual([]);
+    expect(decodeFields(fb.docs.get('users/uid-de')).classes).toEqual([]);
+  });
+});
