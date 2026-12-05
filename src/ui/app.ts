@@ -23,6 +23,8 @@ import { OnboardingTour, hasSeenTour } from './tour';
 import { VimView } from './vim-view';
 import { buildWhyCardHtml } from './why';
 import { DockLayout } from './dock';
+import { DevToolsView, devToolsLabel, learnedToastText, type DevTab } from './devtools-view';
+import { recordLearned, seedLearnedFromLevels } from '../game/devtools';
 
 type Tab = 'mission' | 'tree' | 'graph';
 
@@ -68,7 +70,8 @@ export class App {
     | { kind: 'levels'; track: TrackId }
     | { kind: 'sandbox-picker' }
     | { kind: 'rewards'; tab: 'badges' | 'shop'; fromTitle: boolean }
-    | { kind: 'shortcuts'; fromTitle: boolean } = null;
+    | { kind: 'shortcuts'; fromTitle: boolean }
+    | { kind: 'devtools'; tab: DevTab; fromTitle: boolean } = null;
   private lastWinOldTitle: string | null = null;
   /** 目前對話框的關閉方式（null 代表這個對話框不能用 Esc／點外面關，例如首頁） */
   private overlayClose: (() => void) | null = null;
@@ -86,6 +89,8 @@ export class App {
 
   constructor(private readonly root: HTMLElement) {
     this.game = new Game();
+    // 指令總表：這個功能上線前就過關的關卡，把關卡教的指令補記成已學會
+    seedLearnedFromLevels(Object.keys(this.game.progress.completed).map((id) => LEVELS.find((l) => l.id === id)?.learned ?? []));
     this.shell = el('div', 'app');
     this.header = el('header', 'topbar');
     this.stage = el('main', 'stage');
@@ -198,6 +203,7 @@ export class App {
       else if (curOv.kind === 'sandbox-picker') this.showSandboxPicker();
       else if (curOv.kind === 'rewards') this.showRewardsModal(curOv.tab, curOv.fromTitle);
       else if (curOv.kind === 'shortcuts') this.showShortcuts(curOv.fromTitle);
+      else if (curOv.kind === 'devtools') this.showDevTools(curOv.tab, curOv.fromTitle);
     }
   }
 
@@ -277,7 +283,9 @@ export class App {
       this.toast(t('header.layoutResetToast'));
     }, t('header.layoutResetTitle'));
     layoutBtn.title = t('header.layoutResetTitle');
+    const devBtn = button('dev-btn', `<span aria-hidden="true">🛠</span><span class="dev-btn-text">${esc(devToolsLabel())}</span>`, () => this.showDevTools('dry', false), devToolsLabel());
     right.append(
+      devBtn,
       layoutBtn,
       this.makeLangBtn('top-lang'),
       coinBtn,
@@ -667,6 +675,9 @@ export class App {
 
   private submit(cmd: string): void {
     this.term.echo(cmd);
+    const answeringRm = !!this.game.world.pendingRm?.queue.length;
+    const continuing = this.game.pending.length > 0;
+    const fullText = continuing ? [...this.game.pending, cmd].join('\n') : cmd;
     const res = this.game.run(cmd);
     if (res.expanded !== undefined) {
       // 跟真實 Bash 一樣，先印出 `!!` 展開後真正執行的指令；↑ 叫回的也是展開後的版本
@@ -715,6 +726,11 @@ export class App {
         this.game.sandbox ? undefined : this.game.level,
       );
       if (card) this.term.printHtml('why-line', card);
+    }
+    // 指令總表：成功執行的指令亮起（代表學會了）
+    if (res.ok && !answeringRm) {
+      const fresh = recordLearned(res.expanded ?? fullText);
+      if (fresh.length) this.toast(learnedToastText(fresh), 'spark');
     }
     this.afterTurn(res);
   }
@@ -965,6 +981,25 @@ export class App {
     if (focusTerm) this.focusActiveInput();
   }
 
+  /** 開發者工具（預演室、指令總表、拆解器、匯出小抄）。從首頁開的，關掉回首頁。 */
+  private showDevTools(tab: DevTab = 'dry', fromTitle = false): void {
+    const close = () => {
+      if (fromTitle) this.showTitle();
+      else this.closeOverlay(true);
+    };
+    const view = new DevToolsView(
+      {
+        currentWorld: () => this.game.world,
+        currentLabel: () => (this.game.sandbox ? t(`sandbox.${this.game.sandbox}.title` as I18nKey) : `${trackOf(this.game.level).name} ${levelLabel(this.game.level)} ${tLevelTitle(this.game.level)}`),
+        onLearned: (fresh) => this.toast(learnedToastText(fresh), 'spark'),
+        close,
+      },
+      tab,
+    );
+    this.openOverlay(view.root, 'sheet devtools-sheet', devToolsLabel(), true, close);
+    this.overlayKind = { kind: 'devtools', tab, fromTitle };
+  }
+
   private showTitle(): void {
     const card = el('div', 'title-card');
     const hero = el('div', 'title-hero');
@@ -1013,6 +1048,9 @@ export class App {
       }),
       button('btn', `<span>${esc(t('app.sandboxEntry'))}</span>`, () => {
         this.showSandboxPicker();
+      }),
+      button('btn dev-entry', `<span aria-hidden="true">🛠</span><span>${esc(devToolsLabel())}</span>`, () => {
+        this.showDevTools('dry', true);
       }),
       button(
         'btn',

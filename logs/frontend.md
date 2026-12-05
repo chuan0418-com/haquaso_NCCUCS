@@ -1,10 +1,11 @@
 # 前端工程師｜即時進度紀錄
 > 寫法見 [README.md](README.md)。新的寫在最上面。
 
-### 12/05 23:10｜🟡 進行中｜開發者工具：B 危險指令預演室 → 指令總表（執行過亮起）→ C 指令拆解器 → D 匯出小抄
-- 規劃：B 預演室（貼指令在世界複本執行、前後資料夾樹與 commit 差異）、指令總表（所有支援指令分類列出，玩家執行過的亮起＝已學會，存 localStorage）、C 指令拆解器（逐段說明＋man/tldr 連結）、D 把已學會的指令匯出成 Markdown 小抄。
-- 會動：`src/ui/` 新增工具檔、`src/ui/app.ts`（入口）、`src/game/storage.ts`（已學指令）、`src/engine/` 新增拆解純函式、`src/styles.css` 檔尾、`tests/`。
-- 程式在哪：worktree，完成一項推一項 main。
+### 12/05 23:59｜✅ 完成｜開發者工具：B 危險指令預演室、指令總表（執行過亮起）、C 指令拆解器、D 匯出小抄
+- 入口：首頁「🛠 開發者工具」＋頂欄 🛠。細節見 WORKLOG 同時間一筆。
+- 改了：`src/engine/cmdexplain.ts`（新）、`src/engine/dryrun.ts`（新）、`src/game/devtools.ts`（新）、`src/ui/devtools-view.ts`（新）、`src/ui/app.ts`、`src/styles.css` 檔尾、`tests/devtools.test.ts`（新）、README、WORKLOG。
+- 驗證：tsc／vitest 1021 passed／build 全過；headless Chrome 1440／390 實測 0 錯誤 0 外部請求 0 溢位；金鑰掃描 src 0 命中。
+- 程式在哪：main（`git log --grep 開發者工具`）
 
 ### 12/05 22:55｜✅ 完成｜help 與 man 清單裡的指令也可以點，點了顯示 man 說明
 - 完成：commit `8849279`；tsc／vitest 1002 passed／build 全過，headless Chrome 實測 0 錯誤。

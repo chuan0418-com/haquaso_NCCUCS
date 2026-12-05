@@ -77,6 +77,14 @@
 
 ## 工作紀錄（新的在上面）
 
+### 12/05 23:59｜前端工程師（Claude Code）｜開發者工具：危險指令預演室、指令總表（執行過亮起）、指令拆解器、匯出小抄
+- 目的：補強 Track 01 Build for Builders「放大開發者能力的工具」這一面（展示時可講：新手學、在職開發者先預演、學過的帶走）。
+- 入口：首頁「🛠 開發者工具」、頂欄 🛠 按鈕；對話框內四個分頁。
+- 程式：`src/engine/cmdexplain.ts`（切詞、逐段說明、風險規則、`commandKeysOf`）、`src/engine/dryrun.ts`（複製世界執行、檔案／Git 差異）、`src/game/devtools.ts`（示範專案世界、指令總表 88 項、已學會存 localStorage `learned-commands`、從已過關關卡補記、Markdown 小抄）、`src/ui/devtools-view.ts`（畫面，中英文）、`src/ui/app.ts`（入口＋`submit()` 成功執行後記錄已學會）、`src/styles.css` 檔尾。
+- 測試：`tests/devtools.test.ts` 18 項；tsc／vitest 1021 passed／build 全過；headless Chrome（file://）實測 1440 與 390：預演 reset --hard、rm -rf *、終端機打指令後總表亮起、拆解器、匯出，0 錯誤、0 外部請求、手機 0 溢位。
+- 注意：CSS class 不要用 `risk-head` 這類會出現「s k -」連在一起的名稱，金鑰掃描會誤判（已改成 `dt-riskbar`）。`dist/assets/images/items/flame_aurora.webp` 二進位內容碰巧命中掃描規則，是原本就有的圖片。
+- 下一步（可選）：預演室加「接續預演」（在上一次結果上繼續跑）；拆解器的選項說明可再擴充（`FLAG_DESC`）。
+
 ### 12/05 21:50｜Antigravity AI 助手（agy）｜修復 `中文 / EN` 切換時未即時重繪的區塊
 - 修復 `showTitle()` 與 `showShortcuts()` 漏設 `overlayKind` 導致在首頁或快速鍵視窗點切換不更新的問題；`switchLocale()` 補齊即時重繪終端機開場橫幅（`.line.banner`）、行內過關卡（含 `win.coinsEarned` 雙語）、Dock 分頁標題（`dock.refreshLocale()`）、終端機控制項（`term.refreshLocale()`）與網頁標題。驗證：`tsc`、vitest 1004 passed、`build` 全過。
 
