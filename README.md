@@ -223,6 +223,7 @@ npm run build    # 型別檢查並輸出到 dist/
 | OpenBot Agent「遊戲敘事與音訊設計師」 | 撰寫奇幻王國劇本與關卡劇情（最終版已依需求移除全部背景音樂與音效） |
 
 ### 開發紀錄
+- 12/6：UI 動畫回饋全部改用 CSS 動畫：拿掉 JS 彈簧引擎（`requestAnimationFrame` 迴圈），按鈕按壓、對話框彈入／離場、提示與成就卡片、錯誤時搖一下都改成 `@keyframes`，彈簧手感用原參數取樣成 `linear()` 緩動曲線；`motion.ts` 只負責加減 class。分頁按鈕不再縮放回彈。（AI：Claude Code）
 - 12/6：用 Firebase CLI 部署到 Firebase Hosting（<https://shell-quest-web.web.app>），建立網頁應用程式與 Firestore 資料庫並發布安全規則；合併本機文案精簡與遠端更新的衝突。（AI：Claude Code）
 - 12/6：精簡首頁、關卡與沙盒介面文案，改用直接的操作名稱並移除重複說明；保留新手導覽、快捷操作提示和關卡教學。（AI：Claude Code）
 - 12/6：新增 `firebase.json`，可用 `firebase deploy` 一次部署網站（Firebase Hosting）與 Firestore 安全規則，README 補上部署步驟與繳交包注意事項。（AI：Claude Code）

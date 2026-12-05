@@ -76,6 +76,11 @@
 直接推 `main`、不要 force push；推之前 `git pull --rebase`；每一版都要能 build；每加一個指令就加測試。
 
 ## 工作紀錄（新的在上面）
+### 12/06｜前端（Claude Code）｜JS 彈簧動畫改成 CSS 動畫
+- `src/ui/motion.ts` 從彈簧物理引擎改成只加減 class（`mo-in`／`mo-out`／`mo-shake`／`mo-press`／`mo-release`）與設定起訖姿勢 CSS 變數；動作由 `styles.css`「動畫回饋」段的 `@keyframes` 畫出，彈簧手感用原本參數模擬後取樣成 `linear()` 曲線（`--mo-spring-*`）。
+- 按壓縮放改由 CSS 變數 `--press-scale` 分級（一般 0.95、小按鈕 0.91、關卡按鈕等大元件 0.98）；分頁（`[role=tab]`、`.track-tab`、`.dt-tab`、`.li-tab`、`.tab`）不再縮放。彈入結束加 `mo-idle`，避免 `.modal` 的 `rise` 進場動畫重播。
+- 實測（headless Chrome）：彈入／離場／按下／放開回彈／搖晃都由 CSS 動畫播放，`requestAnimationFrame` 呼叫 0 次；各對話框分頁列 1280／390 皆 0 位移、0 錯誤。tsc／vitest 1172 passed／build 通過。
+
 ### 12/06｜Claude Code｜精簡介面文案
 - 首頁移除背景敘述；關卡與沙盒橫幅移除重複說明，任務區、路線與沙盒標籤改用直接、專業的繁中／英文。保留導覽、操作提示與關卡教材。
 - 驗證：npm run build（含 tsc --noEmit）通過；規定的原始碼與 dist 金鑰掃描零命中；未執行測試。

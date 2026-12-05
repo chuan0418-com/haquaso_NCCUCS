@@ -1,9 +1,11 @@
 # 前端工程師｜即時進度紀錄
 > 寫法見 [README.md](README.md)。新的寫在最上面。
 
-### 12/06｜🟡 進行中｜JS 彈簧動畫改成 CSS 動畫
-- 範圍：`src/ui/motion.ts`（改寫成只加減 class）、`src/styles.css` 動畫回饋段、`src/ui/app.ts` 呼叫處、`tests/motion.test.ts`。
-- 做法：獨立 worktree，未動主工作目錄。
+### 12/06｜✅ 完成｜JS 彈簧動畫改成 CSS 動畫
+- 已做：拿掉 JS 彈簧引擎；按壓、彈入／離場、toast、成就卡片、搖晃全改 `@keyframes`＋`linear()` 彈簧曲線，`motion.ts` 只加減 class；分頁不縮放。
+- 改了：`src/ui/motion.ts`、`src/styles.css`（動畫回饋段）、`tests/motion.test.ts`（改測 CSS 規則）、README、WORKLOG。
+- 測試：tsc／vitest 1172 passed／build；headless Chrome 實測各動畫由 CSS 播放、rAF 0 次、分頁列 0 位移、0 錯誤；金鑰掃描 src 等 0 命中。
+- 程式在哪：main（見本筆 commit）
 
 ### 12/06｜✅ 完成｜精簡非教學介面文字
 - 已做：移除首頁背景敘述、關卡與沙盒橫幅的重複說明；精簡任務區與路線、沙盒中英文標籤。保留關卡教學、操作導覽和快捷操作提示。
