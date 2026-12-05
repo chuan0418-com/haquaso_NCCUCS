@@ -1,6 +1,14 @@
 ﻿# 前端工程師｜即時進度紀錄
 > 寫法見 [README.md](README.md)。新的寫在最上面。
 
+### 12/05 23:59｜✅ 完成｜第 1 關前「Linux 環境介紹」＋可點擊導航「王國地圖」
+- 分支：`frontend/intro-map`（自 `main @ 7622a9c` 獨立 worktree 開），未推遠端、未部署。
+- 改了：`src/ui/linux-intro.ts`（新）、`src/ui/kingdom-map.ts`（新）、`src/ui/fstree.ts`、`src/ui/app.ts`、`src/i18n/locale.ts`、`src/styles.css`、`tests/intro-map.test.ts`（新）、`logs/frontend.md`。未修改 61 關既有過關條件或核心指令模擬引擎。
+- 內容：
+  1. **Linux 環境介紹（`src/ui/linux-intro.ts`）**：4 張圖文卡片（拆解 `apprentice@shellandia:~$` 提示字元、Linux 樹狀地圖 `/`／`~`／`.`／`..`、`ls -la /var/log` 指令結構、四大新手生存技巧），完整繁中／EN 雙語且支援彈窗內即時切換語系。首頁新增「Linux 環境介紹」入口、關卡操作列可隨時重開；全新進度首次進 UNIX 1-1 顯示非阻擋引導條（不鎖終端機、不干擾老手與自動化測試）。
+  2. **可點擊定位「王國地圖」（`src/ui/kingdom-map.ts`、`src/ui/fstree.ts`）**：在資料夾樹面板上方新增「資料夾樹 / 王國地圖」一鍵切換分頁（預設維持資料夾樹與原簽章快取 0 回歸）；純離線 SVG 連線＋節點圖標示上層路徑、目前位置、子地點、同層鄰近地點與檔案，未探索維持 `?` 不暴雷；點擊目錄節點透過終端機執行真實 `cd <路徑>`（印出輸入與結果、走完整過關檢核），點擊檔案顯示路徑提示。
+- 驗證：`npx tsc --noEmit` 0 錯誤、`npx vitest run` 35 檔 **1,135 passed / 16 skipped**、`npm run build` 通過；OpenCC `s2tw` 掃描新增／修改處 0 簡體字；離線 `file://` Playwright 1440／390／360／320 × 繁中／EN 共 8 組 **148/148 通過**（0 console 錯誤、0 外部請求、0 橫向捲動、EN 0 漢字），截圖於 `preview/sq/intro-map/` 並已目視確認。
+
 ### 12/05 23:44｜✅ 完成｜開發者工具四分頁補齊英文（預演範例 chips、指令總表、拆解與預演結果、Markdown 匯出）
 - 分支：`frontend/devtools-en`（自 `main @ 40e2ab4` 開），commit `22bb86a`。未推 `main`、未部署、未發外部請求。
 - 改了：`src/i18n/devtools.ts`（新）、`src/engine/cmdexplain.ts`、`src/engine/dryrun.ts`、`src/game/devtools.ts`、`src/ui/devtools-view.ts`、`tests/devtools.test.ts`、`logs/frontend.md`。未動 `src/ui/app.ts`、引擎其他檔、關卡與沙盒。

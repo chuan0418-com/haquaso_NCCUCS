@@ -24,6 +24,7 @@ import { GraphView } from './graph';
 import { Terminal } from './terminal';
 import { VarsView } from './vars';
 import { OnboardingTour, hasSeenTour } from './tour';
+import { buildLinuxIntroModal, hasSeenLinuxIntro, markLinuxIntroSeen } from './linux-intro';
 import { VimView } from './vim-view';
 import { buildWhyCardHtml } from './why';
 import { DockLayout } from './dock';
@@ -75,7 +76,8 @@ export class App {
     | { kind: 'sandbox-picker' }
     | { kind: 'rewards'; tab: 'badges' | 'shop'; fromTitle: boolean }
     | { kind: 'shortcuts'; fromTitle: boolean }
-    | { kind: 'devtools'; tab: DevTab; fromTitle: boolean } = null;
+    | { kind: 'devtools'; tab: DevTab; fromTitle: boolean }
+    | { kind: 'linux-intro'; step: number; fromTitle: boolean; isFirstStart: boolean } = null;
   private lastWinOldTitle: string | null = null;
   /** 目前對話框的關閉方式（null 代表這個對話框不能用 Esc／點外面關，例如首頁） */
   private overlayClose: (() => void) | null = null;
@@ -136,6 +138,7 @@ export class App {
     this.term.onShortcuts = () => {
       if (!this.overlay) this.showShortcuts();
     };
+    this.tree.onNavigateDir = (cmd) => this.navigateFromMap(cmd);
     window.addEventListener('keydown', (e) => this.onGlobalKey(e));
     this.term.onLink = (name, via) => this.showDocLink(name, via);
 
@@ -146,6 +149,7 @@ export class App {
     this.applyAppearance();
     this.updatePanelTitles();
     this.term.refreshLocale();
+    this.tree.refreshLocale();
     this.dock.refreshLocale();
     this.enterLevel(this.game.level, false, false);
     this.showTitle();
@@ -195,6 +199,7 @@ export class App {
     this.syncTabLabels();
     this.updatePanelTitles();
     this.term.refreshLocale();
+    this.tree.refreshLocale();
     this.dock.refreshLocale();
     if (this.game.sandbox) this.renderSandboxPanel(this.game.sandbox);
     else this.renderMission();
@@ -210,6 +215,7 @@ export class App {
       else if (curOv.kind === 'rewards') this.showRewardsModal(curOv.tab, curOv.fromTitle);
       else if (curOv.kind === 'shortcuts') this.showShortcuts(curOv.fromTitle);
       else if (curOv.kind === 'devtools') this.showDevTools(curOv.tab, curOv.fromTitle);
+      else if (curOv.kind === 'linux-intro') this.showLinuxIntro(curOv.fromTitle, curOv.step, curOv.isFirstStart);
     }
   }
 
@@ -579,11 +585,34 @@ export class App {
       this.hintBtn,
       button('btn ghost', `${ICONS.restart}<span>${esc(t('mission.restart'))}</span>`, () => this.restartLevel()),
       button('btn ghost tour-replay-btn', esc(t('mission.tour')), () => this.tour.start(), t('mission.tourAria')),
+      button('btn ghost intro-replay-btn', esc(t('mission.linuxIntro')), () => this.showLinuxIntro(false, 0, false), t('mission.linuxIntroAria')),
     );
     const hintBox = el('div', 'hint-box');
     hintBox.hidden = true;
-    // 自然閱讀順序：關卡標題 → 步驟導引 → STEP 1 劇情 → STEP 2 冒險筆記 → 提示框 → 固定底部操作列
-    this.mission.append(head, guide, story, notes, hintBox, actions);
+    // 純新手首次進 UNIX 1-1：不阻擋、不強迫的輕量 Linux 環境介紹引導條
+    const isFreshUnix1 = level.id === 'unix-1-1' && !hasSeenLinuxIntro() && Object.keys(this.game.progress.completed).length === 0;
+    const nudgeNodes: HTMLElement[] = [];
+    if (isFreshUnix1) {
+      const nudge = el('div', 'intro-nudge');
+      nudge.setAttribute('role', 'region');
+      nudge.setAttribute('aria-label', t('intro.title'));
+      nudge.innerHTML = `<p class="intro-nudge-text">${esc(t('intro.nudgeText'))}</p><div class="intro-nudge-actions"></div>`;
+      const nudgeActs = nudge.querySelector('.intro-nudge-actions')!;
+      nudgeActs.append(
+        button('btn primary sm intro-nudge-open', esc(t('intro.nudgeOpen')), () => {
+          nudge.remove();
+          this.showLinuxIntro(false, 0, true);
+        }),
+        button('btn ghost sm intro-nudge-skip', esc(t('intro.nudgeSkip')), () => {
+          markLinuxIntroSeen();
+          nudge.remove();
+          this.focusActiveInput();
+        }),
+      );
+      nudgeNodes.push(nudge);
+    }
+    // 自然閱讀順序：關卡標題 → 步驟導引 →（可選新手環境介紹條）→ STEP 1 劇情 → STEP 2 冒險筆記 → 提示框 → 固定底部操作列
+    this.mission.append(head, guide, ...nudgeNodes, story, notes, hintBox, actions);
     this.mission.scrollTop = 0;
     this.lastShown = this.game.shownDone();
     this.updateClues();
@@ -787,6 +816,41 @@ export class App {
   private focusActiveInput(): void {
     if (this.vimView) this.vimView.focus();
     else this.term.focus();
+  }
+
+  /** 王國地圖點擊目錄節點：透過終端機執行真實 cd 指令（印出輸入與結果、走完整過關檢核）。 */
+  private navigateFromMap(cmd: string): void {
+    if (this.overlay) return;
+    if (this.vimView) {
+      this.toast(t('map.vimBusy'));
+      this.vimView.focus();
+      return;
+    }
+    this.submit(cmd);
+    this.term.focus();
+  }
+
+  /** 第 1 關前的「Linux 環境介紹」（4 卡片圖文指南，支援即時雙語切換）。 */
+  private showLinuxIntro(fromTitle = false, initialStep = 0, isFirstStart = false): void {
+    const close = () => {
+      markLinuxIntroSeen();
+      if (fromTitle) this.showTitle();
+      else {
+        this.closeOverlay(true);
+        this.mission.querySelector('.intro-nudge')?.remove();
+      }
+    };
+    const modal = buildLinuxIntroModal({
+      initialStep,
+      isFirstStart,
+      onStepChange: (step) => {
+        if (this.overlayKind?.kind === 'linux-intro') this.overlayKind.step = step;
+      },
+      onClose: close,
+      onLangToggle: () => this.switchLocale(),
+    });
+    this.openOverlay(modal, 'center linux-intro-overlay', t('intro.title'), true, close);
+    this.overlayKind = { kind: 'linux-intro', step: initialStep, fromTitle, isFirstStart };
   }
 
   /** 點了 help／man／tldr 清單裡的指令名：直接在終端機顯示那個指令的說明。只顯示，不執行、不填入、不算嘗試。 */
@@ -1057,6 +1121,9 @@ export class App {
       cont,
       button('btn', `${ICONS.map}<span>${esc(t('app.levelSelect'))}</span>`, () => {
         this.showLevelSelect(trackOf(resume).id);
+      }),
+      button('btn intro-entry', `<span aria-hidden="true">📖</span><span>${esc(t('app.linuxIntro'))}</span>`, () => {
+        this.showLinuxIntro(true, 0, false);
       }),
       button('btn', `<span>${esc(t('app.sandboxEntry'))}</span>`, () => {
         this.showSandboxPicker();

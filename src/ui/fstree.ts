@@ -7,7 +7,8 @@ import type { Entry } from '../engine/vfs';
 import type { Game } from '../game/game';
 import { getLocale, t } from '../i18n/locale';
 import { ICONS, pearlSvg } from './art';
-import { el, esc } from './dom';
+import { button, el, esc } from './dom';
+import { KingdomMapView } from './kingdom-map';
 
 /** 單一目錄預設最多一次顯示幾筆項目，超過改以「顯示其餘 N 項」按鈕分批展開。 */
 export const DIR_BATCH_LIMIT = 24;
@@ -76,7 +77,7 @@ const NOTES_EN: Record<string, string> = {
   '.git': 'Book of Time Core',
 };
 
-function noteFor(name: string): string | undefined {
+export function noteFor(name: string): string | undefined {
   const dict = getLocale() === 'en' ? NOTES_EN : NOTES;
   return Object.prototype.hasOwnProperty.call(dict, name) ? dict[name] : undefined;
 }
@@ -269,10 +270,17 @@ export function buildTreeModel(game: Game, rawBadges: TreeBadges = {}, opts: Tre
   };
 }
 
+export type FsViewMode = 'tree' | 'map';
+
 export class FsTreeView {
   readonly root: HTMLElement;
   private readonly body: HTMLElement;
+  private readonly modeBar: HTMLElement;
+  private readonly treeTabBtn: HTMLButtonElement;
+  private readonly mapTabBtn: HTMLButtonElement;
+  private readonly mapView: KingdomMapView;
   private readonly pathLabel: HTMLElement;
+  private mode: FsViewMode = 'tree';
   private prev = new Set<string>();
   private lastSig = '';
   private lastLevelId = '';
@@ -283,14 +291,33 @@ export class FsTreeView {
   private lastRawBadges: TreeBadges = {};
   private _renderCount = 0;
 
+  /** 點擊王國地圖目錄節點時的導航回呼（由 App 接上終端機 cd 執行）。 */
+  onNavigateDir: ((cmd: string) => void) | null = null;
+
   constructor() {
     this.root = el('section', 'panel fs-panel');
-    this.root.setAttribute('aria-label', '資料夾樹');
-    const bar = el('div', 'panel-bar', `<span class="panel-icon">${ICONS.folderOpen}</span><span class="panel-title">資料夾樹</span>`);
+    this.root.setAttribute('aria-label', t('panel.tree'));
+    const bar = el('div', 'panel-bar', `<span class="panel-icon">${ICONS.folderOpen}</span><span class="panel-title">${esc(t('panel.tree'))}</span>`);
     this.pathLabel = el('span', 'fs-path');
     bar.append(this.pathLabel);
+
+    this.modeBar = el('div', 'fs-mode-bar');
+    this.modeBar.setAttribute('role', 'tablist');
+    this.modeBar.setAttribute('aria-label', t('map.switchAria'));
+    this.treeTabBtn = button('fs-mode-btn on', esc(t('map.tabTree')), () => this.setViewMode('tree'));
+    this.treeTabBtn.dataset.fsView = 'tree';
+    this.treeTabBtn.setAttribute('role', 'tab');
+    this.treeTabBtn.setAttribute('aria-selected', 'true');
+    this.mapTabBtn = button('fs-mode-btn', esc(t('map.tabMap')), () => this.setViewMode('map'));
+    this.mapTabBtn.dataset.fsView = 'map';
+    this.mapTabBtn.setAttribute('role', 'tab');
+    this.mapTabBtn.setAttribute('aria-selected', 'false');
+    this.modeBar.append(this.treeTabBtn, this.mapTabBtn);
+
     this.body = el('div', 'fs-body');
-    this.root.append(bar, this.body);
+    this.mapView = new KingdomMapView((cmd) => this.onNavigateDir?.(cmd));
+    this.mapView.root.hidden = true;
+    this.root.append(bar, this.modeBar, this.body, this.mapView.root);
 
     // 單一事件委派處理資料夾展開／折疊與「顯示其餘 N 項」
     this.body.addEventListener('click', (e) => {
@@ -327,11 +354,44 @@ export class FsTreeView {
     return this._renderCount;
   }
 
+  get viewMode(): FsViewMode {
+    return this.mode;
+  }
+
+  setViewMode(next: FsViewMode): void {
+    if (this.mode === next) return;
+    this.mode = next;
+    const isMap = next === 'map';
+    this.treeTabBtn.classList.toggle('on', !isMap);
+    this.treeTabBtn.setAttribute('aria-selected', String(!isMap));
+    this.mapTabBtn.classList.toggle('on', isMap);
+    this.mapTabBtn.setAttribute('aria-selected', String(isMap));
+    this.body.hidden = isMap;
+    this.mapView.root.hidden = !isMap;
+    if (isMap && this.lastGame) {
+      this.mapView.render(this.lastGame);
+    }
+  }
+
+  refreshLocale(): void {
+    this.root.setAttribute('aria-label', t('panel.tree'));
+    this.modeBar.setAttribute('aria-label', t('map.switchAria'));
+    this.treeTabBtn.textContent = t('map.tabTree');
+    this.mapTabBtn.textContent = t('map.tabMap');
+    if (this.mode === 'map' && this.lastGame) {
+      this.mapView.render(this.lastGame);
+    }
+  }
+
   render(game: Game, badges: TreeBadges = {}): void {
     this.lastGame = game;
     this.root.setAttribute('aria-label', t('panel.tree'));
     this.lastRawBadges = badges;
     const { cwd } = game.world;
+
+    if (this.mode === 'map') {
+      this.mapView.render(game);
+    }
 
     // 切換關卡或沙盒時清空手動折疊與分批展開快取
     if (game.level.id !== this.lastLevelId) {
