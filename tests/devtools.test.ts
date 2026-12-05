@@ -1,10 +1,12 @@
 /** 開發者工具：指令拆解器、危險指令預演室、指令總表（已學會）、匯出小抄。 */
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { commandKeysOf, explainCommand } from '../src/engine/cmdexplain';
 import { cloneWorld, dryRun } from '../src/engine/dryrun';
 import { runLine } from '../src/engine/shell';
-import { CATALOG, DRY_EXAMPLES, buildCheatsheet, seedLearnedFromLevels, devProjectWorld, dryBaseWorld, learnedSummary, loadLearned, recordLearned } from '../src/game/devtools';
+import { CATALOG, CATALOG_GROUPS, DRY_EXAMPLES, buildCheatsheet, catalogCopy, seedLearnedFromLevels, devProjectWorld, dryBaseWorld, learnedSummary, loadLearned, recordLearned } from '../src/game/devtools';
 import { remove, save } from '../src/game/storage';
+import { devCategory, devCommitMessage, devText } from '../src/i18n/devtools';
+import { setLocale } from '../src/i18n/locale';
 
 describe('指令拆解器 explainCommand', () => {
   it('逐段標出指令、選項、參數與管線', () => {
@@ -72,6 +74,78 @@ describe('指令拆解器 explainCommand', () => {
     expect(commandKeysOf('NAME=x; echo "$NAME" $(date)')).toEqual(expect.arrayContaining(['變數', 'echo', '引號', '$( )']));
     expect(commandKeysOf('sudo cat /root/a')).toEqual(expect.arrayContaining(['sudo', 'cat']));
     expect(commandKeysOf('./run.sh')).toContain('腳本');
+  });
+});
+
+describe('開發者工具語系', () => {
+  afterEach(() => setLocale('zh-TW'));
+
+  it('預演標籤、指令總表分類及說明用目前語系，保留學習鍵和範例指令', () => {
+    const sourceText = (entry: (typeof DRY_EXAMPLES)[number]) => typeof entry.label === 'string' ? entry.label : devText(entry.label);
+    expect(sourceText(DRY_EXAMPLES[0])).toBe('清掉舊 log');
+    setLocale('en');
+    expect(sourceText(DRY_EXAMPLES[0])).toBe('Delete old logs');
+    expect(DRY_EXAMPLES[0].cmd).toBe('find . -name "*.log" -delete');
+    const containsHan = /\p{Script=Han}/u;
+    for (const group of CATALOG_GROUPS) {
+      for (const category of group.categories) expect(devCategory(category)).not.toMatch(containsHan);
+    }
+    for (const entry of CATALOG) {
+      const { key, name, usage, desc, examples } = catalogCopy(entry);
+      expect(key).toBe(entry.key);
+      expect([name, usage, desc, ...examples.map((example) => example.desc)].join(' '), entry.key).not.toMatch(containsHan);
+      expect(examples.map(({ cmd }) => cmd)).toEqual(entry.examples.map(({ cmd }) => cmd));
+    }
+    expect(catalogCopy(CATALOG.find(({ key }) => key === '變數')!)).toMatchObject({ key: '變數', name: 'variable' });
+    expect(commandKeysOf('NAME=x; echo "$NAME"')).toContain('變數');
+    expect(catalogCopy(CATALOG.find(({ key }) => key === 'ls')!).examples[1].desc).toContain('hidden entries');
+  });
+
+  it('拆解的選項、值和風險有英文，玩家輸入的文字原樣保留', () => {
+    const raw = 'git commit -m "修正燈塔" && find . -name "*.log" -mtime +7 -exec rm {} \\;';
+    const zh = explainCommand(raw);
+    setLocale('en');
+    const en = explainCommand(raw);
+    expect(en.parts.map(({ text, kind, link }) => ({ text, kind, link })))
+      .toEqual(zh.parts.map(({ text, kind, link }) => ({ text, kind, link })));
+    expect(en.parts.find(({ text }) => text === '"修正燈塔"')?.desc).toBe('Commit message: 修正燈塔');
+    expect(en.parts.find(({ text }) => text === '-mtime')?.desc).toContain('modification age');
+    expect(en.parts.find(({ text }) => text === '+7')?.desc).toContain('more than 7 days');
+    expect(en.warnings[0].text).toContain('deletes matching entries');
+    expect(explainCommand('grep -in error app.log').parts[1].desc).toContain('Ignore case');
+    expect(explainCommand('echo "abc').note).toContain('not closed');
+    expect(explainCommand('rm "$DIR"/*').warnings.some(({ text }) => text.includes('${DIR:?}'))).toBe(true);
+  });
+
+  it('預演翻譯變化與確認說明，用原樣顯示提交訊息和輸出', () => {
+    setLocale('en');
+    const base = devProjectWorld();
+    const withCommit = dryRun(base, 'echo "你好"; git add src/server.js; git commit -m "修正燈塔"');
+    expect(withCommit.lines[0].text).toBe('你好');
+    expect(withCommit.git.find(({ kind }) => kind === 'commit-added')?.text).toMatch(/New commit .*修正燈塔/);
+    expect(withCommit.commitsAfter[0].message).toBe('修正燈塔');
+    expect(dryRun(base, 'rm -i README.md').notes[0]).toContain('answers n');
+    expect(base.fs.exists(`${base.cwd}/README.md`)).toBe(true);
+    // 範例倉庫的提交訊息只在英文畫面翻譯，資料本身不動
+    expect(devCommitMessage('docs: 更新 README')).toBe('docs: update README');
+    expect(Object.values(base.git!.commits).some(({ message }) => message === 'docs: 更新 README')).toBe(true);
+  });
+
+  it('英文 Markdown 使用同一份指令文案，切回繁中後保留學習紀錄', () => {
+    const date = new Date(2026, 11, 6);
+    const learned = { '變數': { count: 1, first: 1 }, grep: { count: 3, first: 1 } };
+    setLocale('en');
+    const en = buildCheatsheet(learned, { learnedOnly: true, date });
+    expect(en).toContain('# Shell Quest Command Cheatsheet');
+    expect(en).toContain('2026-12-06');
+    expect(en).toContain('### Variables and quoting');
+    expect(en).toContain('| Command | Usage | Description | Examples |');
+    expect(en).toContain('`variable`');
+    expect(en).toContain('grep 月光藥水 orders.txt');
+    expect(buildCheatsheet(learned, { learnedOnly: false })).toContain('✅ `variable`');
+    expect(buildCheatsheet({}, { learnedOnly: true })).toContain('No commands learned yet');
+    setLocale('zh-TW');
+    expect(buildCheatsheet(learned, { learnedOnly: true, date })).toContain('`變數`');
   });
 });
 

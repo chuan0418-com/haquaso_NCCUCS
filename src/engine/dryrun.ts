@@ -7,6 +7,7 @@ import { countChanges } from './diff';
 import { ancestors, currentBranch, headId, type GitData } from './git';
 import { runLine } from './shell';
 import type { OutLine, World } from './types';
+import { devCommitMessage, devText, type DevCopy } from '../i18n/devtools';
 
 export type FsChangeKind = 'added' | 'removed' | 'modified' | 'mode';
 
@@ -153,21 +154,33 @@ function commitRows(g: GitData | null, other: GitData | null, side: 'before' | '
   return rows;
 }
 
-const short = (id: string | null | undefined) => (id ? id.slice(0, 7) : '（無）');
+const short = (id: string | null | undefined) => id ? id.slice(0, 7) : devText(['（無）', '(none)']);
+
+function branchLabel(branch: string | null, head: string | null): string {
+  return branch ?? devText([`（分離 HEAD ${short(head)}）`, `(detached HEAD ${short(head)})`]);
+}
 
 /** 比較兩個世界的 Git 狀態。 */
 export function diffGit(before: World, after: World): GitChange[] {
   const a = before.git;
   const b = after.git;
   const out: GitChange[] = [];
+  const add = (kind: GitChangeKind, level: Risk, copy: DevCopy) => out.push({ kind, level, text: devText(copy) });
+  const addCommit = (id: string, message: string) => {
+    const subject = devCommitMessage(message.split('\n')[0]);
+    add('commit-added', 'safe', [`新增提交 ${short(id)}「${subject}」`, `New commit ${short(id)} “${subject}”`]);
+  };
   if (!a && !b) return out;
   if (!a && b) {
-    out.push({ kind: 'repo-created', text: `建立了新的 Git 倉庫（${b.root}）`, level: 'safe' });
-    for (const c of Object.values(b.commits)) out.push({ kind: 'commit-added', text: `新增提交 ${short(c.id)}「${c.message.split('\n')[0]}」`, level: 'safe' });
+    add('repo-created', 'safe', [`建立了新的 Git 倉庫（${b.root}）`, `Created a Git repository (${b.root})`]);
+    for (const c of Object.values(b.commits)) addCommit(c.id, c.message);
     return out;
   }
   if (a && !b) {
-    out.push({ kind: 'state', text: '整個 Git 倉庫（.git）被刪除了：所有提交紀錄、分支、reflog 全部消失', level: 'danger' });
+    add('state', 'danger', [
+      '整個 Git 倉庫（.git）被刪除了：所有提交紀錄、分支、reflog 全部消失',
+      'The Git repository (.git) was removed, including all commit history, branches, and reflog entries.',
+    ]);
     return out;
   }
   const ga = a as GitData;
@@ -176,37 +189,56 @@ export function diffGit(before: World, after: World): GitChange[] {
   const hb = headId(gb);
   const ba = currentBranch(ga);
   const bb = currentBranch(gb);
-  if (ba !== bb) out.push({ kind: 'head-moved', text: `目前分支：${ba ?? `（分離 HEAD ${short(ha)}）`} → ${bb ?? `（分離 HEAD ${short(hb)}）`}`, level: bb === null ? 'caution' : 'safe' });
+  if (ba !== bb) {
+    const move = `${branchLabel(ba, ha)} → ${branchLabel(bb, hb)}`;
+    add('head-moved', bb === null ? 'caution' : 'safe', [`目前分支：${move}`, `Current branch: ${move}`]);
+  }
   for (const [name, id] of Object.entries(gb.branches)) {
-    if (!(name in ga.branches)) out.push({ kind: 'branch-created', text: `新分支 ${name}（指向 ${short(id)}）`, level: 'safe' });
-    else if (ga.branches[name] !== id) {
+    if (!(name in ga.branches)) {
+      add('branch-created', 'safe', [`新分支 ${name}（指向 ${short(id)}）`, `New branch ${name} (points to ${short(id)})`]);
+    } else if (ga.branches[name] !== id) {
       const old = ga.branches[name];
       const forward = ancestors(gb, id).has(old);
-      out.push({
-        kind: 'branch-moved',
-        text: `分支 ${name}：${short(old)} → ${short(id)}${forward ? '（往前）' : '（往回或改寫歷史）'}`,
-        level: forward ? 'safe' : 'caution',
-      });
+      const move = `${short(old)} → ${short(id)}`;
+      add('branch-moved', forward ? 'safe' : 'caution', [
+        `分支 ${name}：${move}${forward ? '（往前）' : '（往回或改寫歷史）'}`,
+        `Branch ${name}: ${move} ${forward ? '(forward)' : '(moved back or rewrote history)'}`,
+      ]);
     }
   }
   for (const name of Object.keys(ga.branches)) {
-    if (!(name in gb.branches)) out.push({ kind: 'branch-deleted', text: `刪除分支 ${name}（原本指向 ${short(ga.branches[name])}）`, level: 'caution' });
+    if (!(name in gb.branches)) {
+      const id = short(ga.branches[name]);
+      add('branch-deleted', 'caution', [`刪除分支 ${name}（原本指向 ${id}）`, `Deleted branch ${name} (previously at ${id})`]);
+    }
   }
   const ra = reachable(ga);
   const rb = reachable(gb);
   const added = Object.values(gb.commits).filter((c) => !(c.id in ga.commits)).sort((x, y) => x.seq - y.seq);
-  for (const c of added) out.push({ kind: 'commit-added', text: `新增提交 ${short(c.id)}「${c.message.split('\n')[0]}」`, level: 'safe' });
+  for (const c of added) addCommit(c.id, c.message);
   const lost = [...ra].filter((id) => !rb.has(id)).map((id) => ga.commits[id]).filter(Boolean).sort((x, y) => x.seq - y.seq);
   for (const c of lost) {
-    out.push({ kind: 'commit-lost', text: `提交 ${short(c.id)}「${c.message.split('\n')[0]}」不在任何分支上了，只能用 git reflog 找回`, level: 'danger' });
+    const id = short(c.id);
+    const subject = devCommitMessage(c.message.split('\n')[0]);
+    add('commit-lost', 'danger', [
+      `提交 ${id}「${subject}」不在任何分支上了，只能用 git reflog 找回`,
+      `Commit ${id} “${subject}” is no longer reachable from the branches or HEAD. Look for it with git reflog.`,
+    ]);
   }
-  if (gb.stash.length > ga.stash.length) out.push({ kind: 'stash', text: `收起了 ${gb.stash.length - ga.stash.length} 筆修改到 stash`, level: 'safe' });
-  if (gb.stash.length < ga.stash.length) out.push({ kind: 'stash', text: `從 stash 拿出或丟掉了 ${ga.stash.length - gb.stash.length} 筆修改`, level: 'safe' });
-  if (!ga.merge && gb.merge) out.push({ kind: 'state', text: '合併中斷在衝突狀態：要解完衝突再 commit，或 git merge --abort', level: 'caution' });
-  if (!ga.rebase && gb.rebase) out.push({ kind: 'state', text: 'rebase 中斷在衝突狀態：要解完衝突再 git rebase --continue，或 --abort', level: 'caution' });
+  const stashChange = gb.stash.length - ga.stash.length;
+  if (stashChange > 0) add('stash', 'safe', [`收起了 ${stashChange} 筆修改到 stash`, `Stash entries added: ${stashChange}`]);
+  if (stashChange < 0) add('stash', 'safe', [`從 stash 拿出或丟掉了 ${-stashChange} 筆修改`, `Stash entries applied or dropped: ${-stashChange}`]);
+  if (!ga.merge && gb.merge) add('state', 'caution', [
+    '合併中斷在衝突狀態：要解完衝突再 commit，或 git merge --abort',
+    'Merge paused on a conflict. Resolve it and commit, or run git merge --abort.',
+  ]);
+  if (!ga.rebase && gb.rebase) add('state', 'caution', [
+    'rebase 中斷在衝突狀態：要解完衝突再 git rebase --continue，或 --abort',
+    'Rebase paused on a conflict. Resolve it and run git rebase --continue, or run git rebase --abort.',
+  ]);
   const ia = JSON.stringify(ga.index);
   const ib = JSON.stringify(gb.index);
-  if (ia !== ib && !added.length) out.push({ kind: 'state', text: '暫存區（git add 過的內容）有變動', level: 'safe' });
+  if (ia !== ib && !added.length) add('state', 'safe', ['暫存區（git add 過的內容）有變動', 'The staging area changed.']);
   return out;
 }
 
@@ -225,7 +257,8 @@ export function dryRun(base: World, script: string): DryRunResult {
     try {
       res = runLine(after, text);
     } catch (e) {
-      res = { lines: [{ text: `（執行時出錯：${e instanceof Error ? e.message : String(e)}）`, kind: 'err' as const }], ok: false, events: [], effects: {} };
+      const message = e instanceof Error ? e.message : String(e);
+      res = { lines: [{ text: devText([`（執行時出錯：${message}）`, `(Execution error: ${message})`]), kind: 'err' as const }], ok: false, events: [], effects: {} };
     }
     lines.push(...res.lines);
     ok = res.ok;
@@ -237,7 +270,10 @@ export function dryRun(base: World, script: string): DryRunResult {
     while (after.pendingRm?.queue.length && guard++ < 200) {
       const r = runLine(after, 'n');
       lines.push(...r.lines);
-      if (!notes.length) notes.push('rm 詢問「要刪除嗎？」時，預演室一律當作回答 n（不刪）');
+      if (!notes.length) notes.push(devText([
+        'rm 詢問「要刪除嗎？」時，預演室一律當作回答 n（不刪）',
+        'The dry run answers n to every rm confirmation prompt and keeps those files.',
+      ]));
     }
   }
   const ex = explainCommand(text);
