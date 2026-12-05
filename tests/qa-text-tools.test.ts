@@ -314,7 +314,7 @@ describe('jq：JSON 查詢', () => {
     expect(r.ok).toBe(false);
   });
 
-  it.skip('.[0] 取最上層陣列元素、.[-1] 取最後一個', () => {
+  it('.[0] 取最上層陣列元素、.[-1] 取最後一個', () => {
     // QA-U24（未修）：路徑只接受 .欄位 開頭，.[0]、.[1].name、.[-1] 都回「不支援的篩選語法」
     const w = world();
     expect(out(w, "jq '.[0].name' list.json")).toBe('"a"');
@@ -322,7 +322,7 @@ describe('jq：JSON 查詢', () => {
     expect(out(w, "jq -r '.beacons[-1].name' status.json")).toBe('echo_tower');
   });
 
-  it.skip('對陣列取 .欄位 要報錯，不能安靜地回 null', () => {
+  it('對陣列取 .欄位 要報錯，不能安靜地回 null', () => {
     // QA-U25（未修）：jq 1.7：jq '.name' list.json → jq: error: Cannot index array with "name"（結束碼 5）
     // 模擬器回 null，玩家會以為欄位不存在，學不到「先用 .[] 展開陣列」
     const w = world();
@@ -378,7 +378,7 @@ describe('curl：離線模擬', () => {
     expect(status(w)).toBe(2);
   });
 
-  it.skip('-o 檔名把內容存檔、-O 用網址最後一段當檔名，畫面不印內容', () => {
+  it('-o 檔名把內容存檔、-O 用網址最後一段當檔名，畫面不印內容', () => {
     // QA-U27（未修）：-o 後面的檔名被當成網址（curl: (6) 無法連線至 'out.json'）；
     // 網址在前時 -o 被忽略、內容照印在畫面上且沒有存檔；-O 也只是印出來
     const w = world();
@@ -391,7 +391,7 @@ describe('curl：離線模擬', () => {
     expect(w.fs.isFile(`${HOME}/status`)).toBe(true);
   });
 
-  it.skip('長選項 --request、--header、--data 會吃掉後面的值；-fsSL 也要安靜', () => {
+  it('長選項 --request、--header、--data 會吃掉後面的值；-fsSL 也要安靜', () => {
     // QA-U28（未修）：長選項的值被當成網址，例如 curl --request GET <網址> → 無法連線至 'GET'；
     // -fsSL 沒有被當成靜音，仍印出進度列
     const w = world();

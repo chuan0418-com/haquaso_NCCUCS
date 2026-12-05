@@ -438,7 +438,7 @@ describe('管線與重新導向', () => {
     expect(out(w, 'wc -l < a.txt')).toBe('3');
   });
 
-  it.skip('grep 不加 -E 也支援基本正規表示式（^、$、.、[ ]）', () => {
+  it('grep 不加 -E 也支援基本正規表示式（^、$、.、[ ]）', () => {
     // QA-U08（未修）：grep 不加 -E 時只比對固定字串；真實 grep 預設就是 BRE 正規表示式，
     // unix-7-2 教了 Regex 之後，玩家照真實系統打 grep '^SPELL' 會什麼都找不到
     const w = world();

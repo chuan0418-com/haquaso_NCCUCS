@@ -370,7 +370,7 @@ function evalJqStep(values: unknown[], step: string): unknown[] {
       }
     });
   }
-  // 鏈式存取：.beacons[] 或 .a.b[0] 或 .[]
+  // 鏈式存取：.beacons[]、.a.b[0]、.[0]、.[-1]、.[]
   const tokens: Array<{ kind: 'prop'; name: string } | { kind: 'iter' } | { kind: 'idx'; n: number }> = [];
   let rest = t;
   while (rest.length) {
@@ -380,8 +380,8 @@ function evalJqStep(values: unknown[], step: string): unknown[] {
     } else if (rest.startsWith('[]')) {
       tokens.push({ kind: 'iter' });
       rest = rest.slice(2);
-    } else if (/^\[\d+\]/.test(rest)) {
-      const m = /^\[(\d+)\]/.exec(rest)!;
+    } else if (/^\.?\[-?\d+\]/.test(rest)) {
+      const m = /^\.?\[(-?\d+)\]/.exec(rest)!;
       tokens.push({ kind: 'idx', n: Number(m[1]) });
       rest = rest.slice(m[0].length);
     } else if (/^\.[A-Za-z0-9_-]+/.test(rest)) {
@@ -399,12 +399,20 @@ function evalJqStep(values: unknown[], step: string): unknown[] {
     const next: unknown[] = [];
     for (const v of cur) {
       if (tok.kind === 'prop') {
+        if (Array.isArray(v)) {
+          throw new Error(`jq: error: Cannot index array with "${tok.name}"`);
+        }
         next.push(v && typeof v === 'object' ? (v as Record<string, unknown>)[tok.name] ?? null : null);
       } else if (tok.kind === 'iter') {
         if (Array.isArray(v)) next.push(...v);
         else if (v && typeof v === 'object') next.push(...Object.values(v as Record<string, unknown>));
       } else if (tok.kind === 'idx') {
-        next.push(Array.isArray(v) ? v[tok.n] ?? null : null);
+        if (Array.isArray(v)) {
+          const i = tok.n < 0 ? v.length + tok.n : tok.n;
+          next.push(i >= 0 && i < v.length ? v[i] : null);
+        } else {
+          next.push(null);
+        }
       }
     }
     cur = next;
@@ -719,12 +727,21 @@ export const EXTRA_COMMANDS: Record<string, Cmd> = {
       return 1;
     }
     let flags = '';
+    let changeDir: string | null = null;
     const rest: string[] = [];
     for (let i = 0; i < args.length; i++) {
       const a = args[i];
-      if (i === 0 && !a.startsWith('-') && /^[cxztvfz]+$/.test(a)) flags += a;
-      else if (a.startsWith('-')) flags += a.slice(1);
-      else rest.push(a);
+      if ((a === '-C' || a === '--directory') && i + 1 < args.length) {
+        changeDir = args[++i];
+      } else if (a.startsWith('--directory=')) {
+        changeDir = a.slice('--directory='.length);
+      } else if (i === 0 && !a.startsWith('-') && /^[cxztvfz]+$/.test(a)) {
+        flags += a;
+      } else if (a.startsWith('-')) {
+        flags += a.slice(1);
+      } else {
+        rest.push(a);
+      }
     }
     const create = flags.includes('c');
     const extract = flags.includes('x');
@@ -792,9 +809,14 @@ export const EXTRA_COMMANDS: Record<string, Cmd> = {
         ctx.events.push({ type: 'extra', name: 'tar', args, ok: true });
         return 0;
       }
-      for (const d of data.dirs) fs.mkdirp(resolvePath(cwd, d));
+      const extractBase = changeDir ? resolvePath(cwd, changeDir) : cwd;
+      if (changeDir && !fs.isDir(extractBase)) {
+        ctx.err.push(line(`tar: ${changeDir}：沒有這個資料夾`, 'err'));
+        return 2;
+      }
+      for (const d of data.dirs) fs.mkdirp(resolvePath(extractBase, d));
       for (const [rel, content] of Object.entries(data.files)) {
-        const dest = resolvePath(cwd, rel);
+        const dest = resolvePath(extractBase, rel);
         if (fs.exists(dest) && isProtectedFor(ctx.world, dest, 'overwrite')) {
           ctx.err.push(line(protectMessage('tar', rel, false, 'overwrite'), 'err'));
           return 1;
@@ -1043,13 +1065,37 @@ export const EXTRA_COMMANDS: Record<string, Cmd> = {
 
   curl(ctx, args) {
     let silent = false;
+    let outFile: string | null = null;
+    let remoteName = false;
     const urls: string[] = [];
+    const valueFlags = new Set(['-X', '-H', '-d', '-u', '-A', '-e', '--request', '--header', '--data', '--data-raw', '--data-binary', '--user', '--user-agent']);
     for (let i = 0; i < args.length; i++) {
       const a = args[i];
-      if (a === '-s' || a === '-S' || a === '-sS' || a === '-L') {
-        if (a.includes('s')) silent = true;
-      } else if ((a === '-X' || a === '-H' || a === '-d') && i + 1 < args.length) i++;
-      else if (!a.startsWith('-')) urls.push(a);
+      if (a === '-o' || a === '--output') {
+        if (i + 1 < args.length) outFile = args[++i];
+      } else if (a.startsWith('--output=')) {
+        outFile = a.slice('--output='.length);
+      } else if (a === '-O' || a === '--remote-name') {
+        remoteName = true;
+      } else if (a === '--silent') {
+        silent = true;
+      } else if (valueFlags.has(a)) {
+        if (i + 1 < args.length) i++;
+      } else if (a.startsWith('--')) {
+        // 忽略其他長選項（含 --foo=bar）
+      } else if (a.startsWith('-') && a.length > 1) {
+        const chars = a.slice(1);
+        if (chars.includes('s')) silent = true;
+        if (chars.includes('O')) remoteName = true;
+        const oIdx = chars.indexOf('o');
+        if (oIdx >= 0) {
+          const tail = chars.slice(oIdx + 1);
+          if (tail) outFile = tail;
+          else if (i + 1 < args.length) outFile = args[++i];
+        }
+      } else {
+        urls.push(a);
+      }
     }
     const url = urls[0];
     if (!url) {
@@ -1062,7 +1108,18 @@ export const EXTRA_COMMANDS: Record<string, Cmd> = {
       return 6;
     }
     if (!silent) ctx.err.push(line('  % Total    Received  Time  --:--:--  100%（模擬離線法塔回應）', 'dim'));
-    ctx.out.push(line(body));
+    const saveName = outFile ?? (remoteName ? url.replace(/\/+$/, '').split('/').pop() || 'index.html' : null);
+    if (saveName) {
+      const dest = resolvePath(ctx.world.cwd, saveName);
+      if (ctx.world.fs.exists(dest) && isProtectedFor(ctx.world, dest, 'overwrite')) {
+        ctx.err.push(line(protectMessage('curl', saveName, false, 'overwrite'), 'err'));
+        return 23;
+      }
+      ctx.world.fs.write(dest, body);
+      ctx.events.push({ type: 'write', path: dest, append: false });
+    } else {
+      ctx.out.push(line(body));
+    }
     ctx.events.push({ type: 'extra', name: 'curl', args: [url], ok: true });
     return 0;
   },

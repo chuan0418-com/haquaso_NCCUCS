@@ -422,16 +422,14 @@ export const COMMANDS: Record<string, Cmd> = {
     const { fs, cwd } = ctx.world;
     const ignore = flags.has('i');
     let regex: RegExp | null = null;
-    if (flags.has('E')) {
-      try {
-        regex = new RegExp(pattern, ignore ? 'i' : '');
-      } catch {
-        ctx.err.push(line(`grep: 無效的正規表示式 '${pattern}'`, 'err'));
-        return 2;
-      }
+    try {
+      const src = flags.has('E') ? pattern : breToJsRegex(pattern);
+      regex = new RegExp(src, ignore ? 'i' : '');
+    } catch {
+      ctx.err.push(line(`grep: 無效的正規表示式 '${pattern}'`, 'err'));
+      return 2;
     }
-    const matches = (s: string) =>
-      regex ? regex.test(s) : ignore ? s.toLowerCase().includes(pattern.toLowerCase()) : s.includes(pattern);
+    const matches = (s: string) => regex!.test(s);
     let files = rest.slice(1);
     const sources: Array<{ name: string | null; text: string }> = [];
     let code = 0;
@@ -937,6 +935,40 @@ function moveOrCopy(ctx: Ctx, rest: string[], name: 'mv' | 'cp', recursive: bool
     }
   }
   return code;
+}
+
+/** 將 POSIX 基本正規表示式（BRE）轉成 JS RegExp 字串：未跳脫的 (){}+?| 視為字面，\+ \? \| \( \) \{ \} 視為運算子。 */
+function breToJsRegex(pat: string): string {
+  let out = '';
+  let inClass = false;
+  for (let i = 0; i < pat.length; i++) {
+    const ch = pat[i];
+    if (inClass) {
+      out += ch;
+      if (ch === '\\' && i + 1 < pat.length) {
+        out += pat[++i];
+      } else if (ch === ']') {
+        inClass = false;
+      }
+      continue;
+    }
+    if (ch === '[') {
+      inClass = true;
+      out += ch;
+      if (pat[i + 1] === '^') out += pat[++i];
+      if (pat[i + 1] === ']') out += pat[++i];
+      continue;
+    }
+    if (ch === '\\' && i + 1 < pat.length) {
+      const next = pat[++i];
+      if ('(){}+?|'.includes(next)) out += next;
+      else out += '\\' + next;
+      continue;
+    }
+    if ('(){}+?|'.includes(ch)) out += '\\' + ch;
+    else out += ch;
+  }
+  return out;
 }
 
 function highlight(text: string, pattern: string, ignore: boolean): Seg[] {

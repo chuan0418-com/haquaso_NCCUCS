@@ -80,7 +80,7 @@ describe('tar：打包與解包', () => {
     expect(r.lines.map((l) => l.text).join('\n')).toContain(NOENT);
   });
 
-  it.skip('-C 資料夾：解到指定資料夾，不能動到目前資料夾', () => {
+  it('-C 資料夾：解到指定資料夾，不能動到目前資料夾', () => {
     // QA-U29（未修）：-C 被當成旗標字母忽略，檔案直接解到目前資料夾，還會安靜地蓋掉同名檔案
     // GNU tar：tar -xzf pack.tar.gz -C dest → dest/supply/...
     const w = world();
