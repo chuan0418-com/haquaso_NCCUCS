@@ -1,6 +1,20 @@
 # 後端工程師｜即時進度紀錄
 > 寫法見 [README.md](README.md)。新的寫在最上面。
 
+### 12/05 18:56｜✅ 完成｜優化錯誤分析深度（`src/engine/explain.ts`＋`tests/explain.test.ts`）
+- 已做（同步自本機 `main @ ad91c63`，嚴守檔案邊界，只改 `src/engine/explain.ts`、`tests/explain.test.ts`、`logs/backend.md`）：
+  1. **向後相容介面升級**：保留 `ExplainInput`／`ErrorExplanation`（新增別名 `ExplainResult`），新增可選欄位 `ExplainInput.env?: Record<string, string>` 與 `ErrorExplanation.concept?: string`（1～2 句作業系統／Shell／Git 核心技術原理），既有呼叫端 `src/ui/why.ts` 不必修改即可運作。
+  2. **深度技術解析補強**：
+     - 變數未定義／空值展開（含 `env` 偵測、`set -u`、`echo "$VAR"`／`env` 排查、單雙引號展開差異與未加引號分詞錯誤）。
+     - 權限不足（`owner/group/others` 與 `r`/`w`/`x` 權限位元、`ls -l`／`chmod` vs `sudo`、`/root` `700`、唯讀目錄上層 `w` 權限、`.sh` `+x`、`sudo cd` 子行程內建指令限制、`sudo ... >` 外層 Shell 重導向陷阱）。
+     - Shell 語法陷阱（`VAR = value` 空白切詞、`[ -f x ]` 為獨立 `test` 指令、引號未閉合與單雙引號差異、`fi`/`done` 漏寫）。
+     - 路徑與檔案類型（相對／絕對路徑、大小寫、隱藏檔 `.`、符號連結斷裂、`cat` 資料夾、`cd` 檔案）。
+     - 選項／參數／管線（短選項 `-a` vs 長選項 `--all`、`$PATH` 與退出碼 `127`、`|` 接不吃 `stdin` 指令與 `xargs`、`>` 覆蓋 vs `>>` 附加）。
+     - Git 核心概念（`.git` 隱藏目錄、工作區→暫存區→歷史紀錄三層模型／忘記 `git add`、`<<<<<<<` 衝突標記、游離 HEAD `detached HEAD`、子指令大小寫與拼字建議）＋保留關卡保護、YAML 與離線 `curl` 提示。
+  3. **單元測試**：擴充 `tests/explain.test.ts`（10 大類情境、覆蓋全部新增深度解析與不暴雷檢查）。
+- 驗證：`npx tsc --noEmit` 通過、`npx vitest run` **20 檔 865 passed / 16 skipped**、`npm run build` 通過、OpenCC `s2tw` 0 簡體字。
+- 程式在哪：本機 worktree `wt-qa` 分支 `qa/tests`（待專案管理員自本機合併或推送至 `main`）。
+
 ### 12/05 18:34｜✅ 完成｜WORKLOG 0.6＋STORY_REVIEW 修正＋全部 12 項高優先 QA 差異（共 20 項轉正）
 - 已完成（基底同步至 `origin/main @ a3b29af`，未重做 `explain.ts`）：
   1. **WORKLOG 0.6（`/root` 權限與過關自由度）**（`bd13001`→rebase 後）：
