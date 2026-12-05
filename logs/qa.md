@@ -1,6 +1,27 @@
 # 測試和部署工程師｜即時進度紀錄
 > 寫法見 [README.md](README.md)。新的寫在最上面。
 
+### 12/05 16:58｜⛔ 暫停（額度收尾，PM 指示停手）｜第五輪驗收做到一半，新保底包還沒打
+- 停在哪：桌機 58 關全跑完；手機 390／320 全關重跑跑到一半，被我停掉了（PM 收尾指示），沒有結果。
+- 已完成（驗收對象 main @ c181f54 = 1926db6 ＋ 假金鑰修正；程式沒改，沒有 wip 分支）：
+  - tsc 0 錯、vitest 334/334、build 過（1926db6、c181f54 兩版都跑過）。
+  - 繳交規範：c181f54 9/9 PASS，1 個 WARN：`beacon.shellandia` 是 curl 模擬用的虛構網址字串，不是資源載入。1926db6 被私鑰標頭擋下，c181f54 已修好。`BEGIN .*PRIVATE KEY` 在 src／dist 0 命中。
+  - OpenCC 0 個真簡體字；Terminus 禁詞在會出貨的檔案裡 0 命中；沒有 `less` 指令。
+  - 桌機 1440 `file://`：58/58 照參考解法過關、全三星、0 console 錯誤、0 外部請求、0 載入失敗、0 次載入 `bgm_*.mp3`；三路線進度 27/27、15/15、16/16，稱號升滿；勳章 23/24（沒用 tldr）；藥舖 12 項可買；Web Audio 合成配樂有在跑。
+- 發現的問題：
+  - **P1 手機版面被撐寬**：標題長的關卡（例：UNIX 4-3），頂欄 `.level-pill` 的不換行標題把 `.app` 的 auto 欄撐到 446～453px。390／320 手機上整個畫面右側被切掉，過關視窗左右被裁，關卡選單的關閉鈕跑到畫面外；自動化在 320 按不到「下一關」。重現：390 寬開 UNIX 4-3 → `document.documentElement.scrollWidth` = 446。已驗證修法：`.app { grid-template-columns: minmax(0, 1fr); }` 加上後變回 390。截圖：`Shared\haquaso-qa\screenshots\c181f54\modalfit-unix-4-3-320x700-t300.png`。
+  - P1（未實機驗證）：手機上終端機輸入框字級 14px，iOS Safari 對小於 16px 的輸入框聚焦時會自動放大。建議 ≤720px 時改成 16px。
+  - P2：手機沒有 Tab 和 ↑↓ 鍵，預填按鈕拿掉後，手機玩家用不到補完和歷史指令。
+  - P2：3 首用不到的 `bgm_*.mp3`（1.35 MB）還在 `public/`，會被打進 dist 和 zip。
+  - P2：dist 裡仍有連續字樣 `OPENSSH PRIVATE KEY`（壓縮器把 join 摺回去了），只是前面沒有 BEGIN。若平台重掃還是命中，改成不含 PRIVATE KEY 的字樣。
+- 還沒測（不能算通過）：390／320 逐關；哪些關會撐寬；行內輸入專項（手機點擊聚焦、Tab、↑↓、多行、長指令、模擬鍵盤）；每路線 2 關真人式試玩與截圖目視；**新保底 zip 沒打包**；PM 的 `builds\ShellQuest_c181f54_20261205_1637.zip` 我沒有解壓實測。
+- 接手照做（在 `Shared\haquaso-qa\qa-tools`，網址 `U=file:///C:/Users/user/OpenBot/Shared/haquaso-qa/wt-c181f54/dist/index.html`，關卡檔 `L=..\reports\levels_c181f54.json`）：
+  1. `node qa_full58.mjs $U c181f54 $L m390`，再跑一次換成 `m320`（各約 4 分鐘）→ `reports\c181f54-m390.json`。
+  2. `node qa_width_sweep.mjs $U $L ..\reports\width_sweep.json` → 列出撐寬的關卡。
+  3. `node qa_inline.mjs $U c181f54` → 行內輸入專項＋6 關真人式試玩，截圖 `screenshots\c181f54\human-*.png`。
+  4. `python -I pack_zip.py ..\wt-c181f54 ..\builds\ShellQuest_c181f54_<時間>.zip`（命中金鑰樣式會擋下）→ 解壓後用 http 伺服器實測。注意：`qa_zip_verify.mjs` 用的是舊版 bash-1-1 指令，要先換成 `levels_c181f54.json` 裡的解法。
+  5. 新版（clue＋兩層提示＋沙盒）推上後，照 16:50 那筆第 3 項加驗。
+
 ### 12/05 16:55｜🟡 進行中｜第五輪驗收 1926db6／c181f54（58 關）＋新保底包
 - 已做：
   - 唯讀 `git archive` 匯出到 `Shared\haquaso-qa\wt-1926db6`、`wt-c181f54`（沒動桌面資料夾、沒改 src）。
