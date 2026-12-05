@@ -77,6 +77,12 @@
 
 ## 工作紀錄（新的在上面）
 
+### 12/06 00:35｜前端（Claude Code）｜首頁「程度測驗」：新玩家確認自己的程度
+- 入口：首頁「📝 程度測驗」按鈕。12 題選擇題（UNIX／Bash／Git 各 4 題，由淺到深，最後一個選項固定是「不確定」），每題答完立刻顯示對錯與解說；結果頁列出各路線程度、答對數、建議起點章節，按鈕直接從該章第一關開始，可重新測驗。
+- 建議規則：各路線答對 0～4 題對應章節表 `RECOMMEND`（UNIX 1/2/3/5/7、Bash 1/2/3/4/4、Git 1/2/3/4/4）；結果存 localStorage `placement`。切中英文時保留作答進度。
+- 程式：`src/game/placement.ts`（題庫＋計分）、`src/ui/placement-view.ts`（畫面）、`src/ui/app.ts`（入口、overlay `placement`、切語系重畫）、`src/styles.css` 檔尾。
+- 測試：`tests/placement.test.ts` 6 項；tsc／vitest 1136 passed／build 全過；headless Chrome（file://）1280 與 390 實測完整作答與「從第 N 章開始」，0 錯誤、0 溢位。
+
 ### 12/05 23:40｜簡報設計師（Claude Code）｜README 新增「61 關在教什麼？」初學者對照表
 - 內容：白話解釋終端機／UNIX／Bash／Git；三條路線各一張章節表（劇情章名 → 其實在學 → 難度），每關對照收在可展開的 details 裡（關名 → 實際技能 → 主要指令），資料取自 `src/game/levels*.ts` 的 61 關。
 - 只改文件，沒動程式。

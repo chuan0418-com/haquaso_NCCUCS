@@ -1,10 +1,12 @@
 # 前端工程師｜即時進度紀錄
 > 寫法見 [README.md](README.md)。新的寫在最上面。
 
-### 12/06 00:26｜🟡 進行中｜首頁「程度測驗」：新玩家確認自己的程度
-- 要做：首頁新增「程度測驗」按鈕；UNIX／Bash／Git 各 4 題由淺到深的選擇題（含「不確定」選項），答完顯示各路線程度與建議起點章節，一鍵從建議章節開始。中英雙語，結果存 localStorage。
-- 會動：新增 `src/game/placement.ts`（題庫與計分）、`src/ui/placement-view.ts`、`tests/placement.test.ts`；小改 `src/ui/app.ts`（首頁按鈕、overlay 種類、切語系重畫）、`src/styles.css`（末尾加樣式）。
-- 下一步：寫題庫與計分 → UI → 測試 → build。
+### 12/06 00:35｜✅ 完成｜首頁「程度測驗」：新玩家確認自己的程度
+- 已做：首頁「📝 程度測驗」；UNIX／Bash／Git 各 4 題（含「不確定」），答完看解說，結果頁顯示各路線程度與建議起點章節、一鍵開始、可重測；中英雙語，結果存 localStorage `placement`。
+- 改了：新增 `src/game/placement.ts`、`src/ui/placement-view.ts`、`tests/placement.test.ts`；`src/ui/app.ts`、`src/styles.css`（檔尾）、README、WORKLOG。
+- 測試：tsc／vitest 1136 passed／build 全過；headless Chrome 1280／390 實測 0 錯誤、0 溢位；金鑰掃描 0 命中。
+- 程式在哪：main（見本筆 commit）
+- 下一步：可依真人試玩回饋調整題目難度或章節對照表 `RECOMMEND`。
 
 ### 12/05 23:59｜✅ 完成｜第 1 關前「Linux 環境介紹」＋可點擊導航「王國地圖」
 - 分支：`frontend/intro-map`（自 `main @ 7622a9c` 獨立 worktree 開），未推遠端、未部署。

@@ -30,6 +30,7 @@ import { buildWhyCardHtml } from './why';
 import { DockLayout } from './dock';
 import { DevToolsView, devToolsLabel, learnedToastText, type DevTab } from './devtools-view';
 import { recordLearned, seedLearnedFromLevels } from '../game/devtools';
+import { PlacementView, placementLabel } from './placement-view';
 
 type Tab = 'mission' | 'tree' | 'graph';
 
@@ -77,7 +78,10 @@ export class App {
     | { kind: 'rewards'; tab: 'badges' | 'shop'; fromTitle: boolean }
     | { kind: 'shortcuts'; fromTitle: boolean }
     | { kind: 'devtools'; tab: DevTab; fromTitle: boolean }
-    | { kind: 'linux-intro'; step: number; fromTitle: boolean; isFirstStart: boolean } = null;
+    | { kind: 'linux-intro'; step: number; fromTitle: boolean; isFirstStart: boolean }
+    | { kind: 'placement' } = null;
+  /** 程度測驗進行中的狀態（切語系時保留，關掉才清空） */
+  private placement: PlacementView | null = null;
   private lastWinOldTitle: string | null = null;
   /** 目前對話框的關閉方式（null 代表這個對話框不能用 Esc／點外面關，例如首頁） */
   private overlayClose: (() => void) | null = null;
@@ -216,6 +220,7 @@ export class App {
       else if (curOv.kind === 'shortcuts') this.showShortcuts(curOv.fromTitle);
       else if (curOv.kind === 'devtools') this.showDevTools(curOv.tab, curOv.fromTitle);
       else if (curOv.kind === 'linux-intro') this.showLinuxIntro(curOv.fromTitle, curOv.step, curOv.isFirstStart);
+      else if (curOv.kind === 'placement') this.placement?.render();
     }
   }
 
@@ -1125,6 +1130,9 @@ export class App {
       button('btn intro-entry', `<span aria-hidden="true">📖</span><span>${esc(t('app.linuxIntro'))}</span>`, () => {
         this.showLinuxIntro(true, 0, false);
       }),
+      button('btn placement-entry', `<span aria-hidden="true">📝</span><span>${esc(placementLabel())}</span>`, () => {
+        this.showPlacement();
+      }),
       button('btn', `<span>${esc(t('app.sandboxEntry'))}</span>`, () => {
         this.showSandboxPicker();
       }),
@@ -1144,6 +1152,20 @@ export class App {
     wrap.append(card);
     this.openOverlay(wrap, 'title-screen', `Shell Quest · ${t('app.subtitle')}`, false);
     this.overlayKind = { kind: 'title' };
+  }
+
+  /** 程度測驗：新玩家先答幾題，看各路線建議從哪一章開始。關掉回首頁。 */
+  private showPlacement(): void {
+    const close = () => {
+      this.placement = null;
+      this.showTitle();
+    };
+    this.placement = new PlacementView(close, (level) => {
+      this.placement = null;
+      this.startLevel(level);
+    });
+    this.openOverlay(this.placement.root, 'center', placementLabel(), true, close);
+    this.overlayKind = { kind: 'placement' };
   }
 
   private showLevelSelect(trackId: TrackId): void {
