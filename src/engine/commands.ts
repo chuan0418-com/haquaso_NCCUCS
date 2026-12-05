@@ -6,6 +6,7 @@ import { HOME, basename, dirname, displayPath, isInside, join, relativePath, rel
 import { countDescendants, isProtectedFor, protectMessage, rmPromptText } from './protect';
 import type { Ctx, OutLine, PendingRmItem, Seg } from './types';
 import { line, segs } from './types';
+import { UnsafeRegex, userRegExp } from './regex';
 import { runVimBatch } from './vim';
 export type Cmd = (ctx: Ctx & { tty: boolean }, args: string[]) => number;
 
@@ -431,9 +432,9 @@ export const COMMANDS: Record<string, Cmd> = {
     let regex: RegExp | null = null;
     try {
       const src = flags.has('E') ? pattern : breToJsRegex(pattern);
-      regex = new RegExp(src, ignore ? 'i' : '');
-    } catch {
-      ctx.err.push(line(`grep: 無效的正規表示式 '${pattern}'`, 'err'));
+      regex = userRegExp(src, ignore ? 'i' : '');
+    } catch (e) {
+      ctx.err.push(line(e instanceof UnsafeRegex ? `grep: ${e.message}` : `grep: 無效的正規表示式 '${pattern}'`, 'err'));
       return 2;
     }
     const matches = (s: string) => regex!.test(s);

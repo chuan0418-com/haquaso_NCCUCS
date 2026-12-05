@@ -4453,5 +4453,205 @@ code {
 
   .lang-btn.top-lang .lang-short {
     display: inline;
+/* ───── VS Code 式自由版面（桌機 >1100px，src/ui/dock.ts） ───── */
+
+.layout-reset {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--muted);
+  font-size: 13px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.layout-reset:hover {
+  color: var(--text);
+  background: rgba(255, 255, 255, 0.09);
+}
+
+@media (max-width: 1100px) {
+  .layout-reset {
+    display: none;
+  }
+}
+
+.stage.docked {
+  display: flex;
+  /* 桌機 .tabs 是 display:none，不指定會落到 auto 列而不是 1fr 列 */
+  grid-row: 3;
+}
+
+.dock-root {
+  position: relative;
+  flex: 1 1 0;
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+}
+
+.dock-split {
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+}
+
+.dock-row {
+  flex-direction: row;
+}
+
+.dock-col {
+  flex-direction: column;
+}
+
+.dock-leaf {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  transition: opacity 0.15s ease;
+}
+
+.dock-leaf > .panel {
+  flex: 1 1 0;
+  min-height: 0;
+  max-height: none;
+}
+
+/* 劇情面板補上的標題列，和面板接成一張卡 */
+.dock-leaf[data-panel='mission'] > .dock-bar {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-bottom-color: var(--line);
+  border-radius: var(--radius) var(--radius) 0 0;
+}
+
+.dock-leaf[data-panel='mission'] > .mission {
+  border-top: 0;
+  border-radius: 0 0 var(--radius) var(--radius);
+}
+
+.dock-leaf .panel-bar {
+  cursor: grab;
+  user-select: none;
+}
+
+.dock-grip {
+  color: var(--dim);
+  font-size: 14px;
+  line-height: 1;
+}
+
+.dock-leaf.dock-src {
+  opacity: 0.45;
+}
+
+.dock-gutter {
+  flex: 0 0 12px;
+  position: relative;
+  outline: none;
+}
+
+.dock-row > .dock-gutter {
+  cursor: col-resize;
+}
+
+.dock-col > .dock-gutter {
+  cursor: row-resize;
+}
+
+.dock-gutter::after {
+  content: '';
+  position: absolute;
+  border-radius: 2px;
+  background: transparent;
+  transition: background 0.12s ease;
+}
+
+.dock-row > .dock-gutter::after {
+  top: 0;
+  bottom: 0;
+  left: 5px;
+  width: 2px;
+}
+
+.dock-col > .dock-gutter::after {
+  left: 0;
+  right: 0;
+  top: 5px;
+  height: 2px;
+}
+
+.dock-gutter:hover::after,
+.dock-gutter:focus-visible::after,
+.dock-gutter.on::after {
+  background: var(--accent);
+}
+
+body.dock-resizing-x,
+body.dock-resizing-x * {
+  cursor: col-resize !important;
+  user-select: none !important;
+}
+
+body.dock-resizing-y,
+body.dock-resizing-y * {
+  cursor: row-resize !important;
+  user-select: none !important;
+}
+
+body.dock-dragging,
+body.dock-dragging * {
+  cursor: grabbing !important;
+  user-select: none !important;
+}
+
+.dock-indicator {
+  position: absolute;
+  z-index: 20;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  border: 2px solid var(--accent);
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 700;
+  transition: left 0.08s ease, top 0.08s ease, width 0.08s ease, height 0.08s ease;
+}
+
+.dock-indicator.on {
+  display: flex;
+}
+
+.dock-ghost {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 1000;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  pointer-events: none;
+  border: 1px solid var(--accent);
+  border-radius: 999px;
+  background: var(--panel-2);
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 700;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dock-indicator {
+    transition: none;
   }
 }

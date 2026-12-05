@@ -86,6 +86,8 @@ npm run build    # 型別檢查並輸出到 dist/
 - 12/5：移除背景音樂（Web Audio API 配樂合成器），僅保留 10 項互動音效與靜音開關。（AI：Antigravity / Gemini）
 - 12/5：依需求進一步全面移除所有互動音效（刪除 `audio.ts` 與 `public/assets/audio/*.mp3` 及靜音按鈕），使遊戲完全靜音。（AI：Antigravity / Gemini）
 - 12/5：建立可擴充多語系架構（`src/i18n/locale.ts`，支援繁中／EN 即時切換與 `localStorage` 容錯），補齊 `webapp`／`docker-deploy` 沙盒網路延遲除錯演練方向，並於 README 補完資安與 i18n 架構說明。（AI：Antigravity / Gemini）
+- 12/5：資安檢查與修補：擋下會讓瀏覽器卡死的正規表示式寫法（ReDoS）、替變數／檔案／`printf`／輸入長度設上限、指令出錯不再讓畫面沒反應、讀存檔時檢查型別（修掉竄改存檔造成的 XSS）、修補玩家作弊漏洞（說明指令前綴免計數、一行串多個指令只算一個、用 `echo`／註解假造過關、用符號連結繞過文物保護），並加上 24 項回歸測試（`regex.ts`、`limits.ts`、`tests/security.test.ts`）。（AI：Claude Code）
+- 12/5：桌機版加入 VS Code 式自由版面：按住面板標題列拖曳到其他面板的上下左右邊緣即可停靠、放中間互換位置，面板間分隔線可拖拉調整長寬（方向鍵微調、雙擊平分），版面存在瀏覽器並可在頂欄「重設版面」（`dock.ts`＋`dock-tree.ts`＋單元測試）；平板／手機維持原版面。（AI：Claude Code）
 - 12/5：優化資料夾樹渲染效能（`fstree.ts` 快照簽章快取 0 重繪、資料夾點擊展開／折疊、單目錄超過 24 項分批展開），擴充進階沙盒場景（升級反向代理 `webapp`、新增 `docker-deploy` 容器部署與 `shell-auto` 24 檔腳本自動化挑戰），並修復開啟 Vim 後點提示／關彈窗失焦的 P1 問題。（AI：Antigravity / Gemini）
 - 12/5：完成 4 項體驗升級：深度錯誤分析接入環境變數 `env` 與「技術原理」列（`why.ts`）、成就解鎖橫幅彈窗與殿堂動態進度條（總計／章節／特殊＋單枚勳章進度）、沙盒擴充 3 個純離線實戰場景（部署 Web 伺服器／線上事故排障／Git 團隊協作衝突）、以及純新手第 1 關 4 步輕量互動導覽（`tour.ts`）。（AI：Antigravity / Gemini）
 - 12/5：內建終端機互動式 Vim 編輯器（`vim.ts`、`vim-view.ts`，支援 NORMAL／INSERT／COMMAND／SEARCH 模式與手機輔助鍵）並於 UNIX 第 6 章新增 3 關 Vim 教學關卡（全站 15 章 61 關，UNIX 30 關、Bash 15 關、Git 16 關）。（AI：Antigravity / Gemini）

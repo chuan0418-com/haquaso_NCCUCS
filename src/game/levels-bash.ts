@@ -1,7 +1,7 @@
 /** Bash 路線：星符學院・卷軸課（符文匣與引號 → 條件與迴圈 → 函式與腳本 → 自動化塔）。 */
 import { validateYaml } from '../engine/extra-commands';
 import { HOME, join } from '../engine/path';
-import { ev, evSeq, fileNamed, headFile, readNamed, repo, shVar, typed, typedAll, varSet, wroteNamed } from './checks';
+import { ev, evSeq, fileNamed, headFile, readNamed, repo, shVar, typed, typedAll, typedWithText, varSet, wroteNamed } from './checks';
 import type { Level } from './levels';
 import { STAR_ACADEMY, shellandiaWorld } from './world';
 
@@ -177,7 +177,7 @@ export const BASH_LEVELS: Level[] = [
     fog: true,
     reveal: [STAR_ACADEMY, WORKSHOP, PANTRY],
     vars: true,
-    par: 6,
+    par: 8, // && 和 || 串起來的每一段各算一個指令
     learned: ['$?', '&&'],
     outro: '太俐落了！`0` 成功、非 `0` 失敗，這是整個 UNIX 與 Bash 世界共通的暗號。下一章學 `if` 條件結界時，背後靠的也是這個機制！',
     solution: [
@@ -267,7 +267,7 @@ export const BASH_LEVELS: Level[] = [
     ],
     objectives: [
       { text: '用 `[ -f pass.txt ] && echo "找到通行證"` 單獨測試檔案存在檢查', clue: '單獨測試通行證在不在', check: (s) => typed(s, /\[[^\]]*-f\s+pass\.txt\s*\]/) },
-      { text: '寫一道完整的 `if ... else ... fi` 判斷 `pass.txt`，存在印「歡迎入場」、否則印「請先補辦」', clue: '築起判斷通行證的完整結界', check: (s) => typedAll(s, /\bif\b/, /歡迎入場/, /請先補辦/) },
+      { text: '寫一道完整的 `if ... else ... fi` 判斷 `pass.txt`，存在印「歡迎入場」、否則印「請先補辦」', clue: '築起判斷通行證的完整結界', check: (s) => typedWithText(s, [/\bif\b/], [/歡迎入場/, /請先補辦/]) },
       { text: '再用 `if` 判斷不存在的 `vip_pass.txt`，讓 `else` 分支把「無貴賓證」寫進 `check_result.txt`', clue: '查驗貴賓證並寫下結果', check: (s) => typed(s, /vip_pass\.txt/) && !!fileNamed(s, 'check_result.txt', (c) => c.includes('無貴賓證')) },
     ],
     hints: [
@@ -279,7 +279,7 @@ export const BASH_LEVELS: Level[] = [
     fog: true,
     reveal: [STAR_ACADEMY, join(STAR_ACADEMY, 'courtyard')],
     vars: true,
-    par: 3,
+    par: 4, // && 串起來的每一段各算一個指令
     learned: ['if', 'else', 'fi', '[ -f ]'],
     outro: '穩穩當當！記住兩件新手最常忘的事：`[ ]` 裡面兩側留空白、結尾用 `fi` 關門，條件結界永遠不會漏氣！',
     solution: [

@@ -8,7 +8,9 @@ import { COMMANDS, type Cmd } from './commands';
 import { COMMAND_DOCS, UNIX_COMMANDS, WINDOWS_ALIASES, suggest } from './docs';
 import { syncGitDir } from './gitcmd';
 import { HOME, basename, dirname, displayPath, isInside, join, resolvePath } from './path';
+import { MAX_INPUT_LEN, MAX_PRINTF_WIDTH, MAX_VAR_LEN, ResourceLimit } from './limits';
 import { isProtectedFor, protectMessage, rmPromptText } from './protect';
+import { UnsafeRegex, userRegExp } from './regex';
 import type { Ctx, Effects, GameEvent, OutLine, ShellState, World } from './types';
 import { line, pushLine, toText } from './types';
 
@@ -1507,6 +1509,7 @@ function formatPrintf(fmt: string, args: string[]): string {
           s = precStr ? [...arg].slice(0, Number(precStr)).join('') : arg;
       }
       const width = widthStr ? Number(widthStr) : 0;
+      if (width > MAX_PRINTF_WIDTH || Number(precStr || 0) > MAX_PRINTF_WIDTH) throw new ResourceLimit(`printf：欄寬太大了（上限 ${MAX_PRINTF_WIDTH.toLocaleString()}）`);
       const len = [...s].length;
       if (len < width) {
         if (flags.includes('-')) s = s + ' '.repeat(width - len);
@@ -1648,6 +1651,7 @@ class Interp {
   }
 
   setVar(name: string, value: string): void {
+    if (value.length > MAX_VAR_LEN) throw new ResourceLimit(`變數 ${name} 太長了（超過 ${MAX_VAR_LEN.toLocaleString()} 個字），已停止`);
     this.sh.vars[name] = value;
     this.emit({ type: 'var', name, value }, `var:${name}`);
   }
@@ -2630,9 +2634,9 @@ class Interp {
         const bs = evalStr(b);
         if (op === '=~') {
           try {
-            return new RegExp(bs).test(as);
-          } catch {
-            throw new BashError(`[[ ]]：${bs} 不是正確的正規表示式`);
+            return userRegExp(bs).test(as);
+          } catch (e) {
+            throw new BashError(e instanceof UnsafeRegex ? `[[ ]]：${e.message}` : `[[ ]]：${bs} 不是正確的正規表示式`);
           }
         }
         if (op.startsWith('-')) {
@@ -3396,6 +3400,11 @@ export function runLine(world: World, input: string): RunResult {
     return res;
   }
   if (!input.trim()) return res;
+  if (input.length > MAX_INPUT_LEN) {
+    res.lines.push(line(`bash: 一次輸入太長了（超過 ${MAX_INPUT_LEN.toLocaleString()} 個字），請分成幾段輸入`, 'err'));
+    res.ok = false;
+    return res;
+  }
   let ast: List;
   try {
     ast = parse(input);
@@ -3421,7 +3430,11 @@ export function runLine(world: World, input: string): RunResult {
       res.lines.push(line(`（停下來了：執行超過 ${MAX_STEPS} 步，可能是無窮迴圈。檢查迴圈的條件會不會變成假，或計數有沒有增加）`, 'err'));
       code = 1;
     } else if (e instanceof Signal) code = e.n;
-    else throw e;
+    else if (e instanceof ResourceLimit || e instanceof RangeError) {
+      // 例如字串長到超過瀏覽器上限：停下來並說明，不讓整個畫面沒反應
+      res.lines.push(line(`（停下來了：${e instanceof ResourceLimit ? e.message : '產生的資料太大，超過瀏覽器能處理的上限'}）`, 'err'));
+      code = 1;
+    } else throw e;
   }
   world.sh.status = code;
   syncGitDir(world);

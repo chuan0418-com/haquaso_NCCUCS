@@ -80,6 +80,20 @@
 ### 12/05 20:44｜前端工程師｜可擴充多語系架構（繁中／EN 即時切換）＋沙盒網路延遲引導與資安／i18n 說明（額度收尾，待補 Playwright 實測）
 - 做了：① 新增 `src/i18n/locale.ts` 與 `tests/i18n.test.ts`，於首頁與頂欄加入 `中文 / EN` 即時切換並雙語化整個應用程式外殼 UI（維持 61 關長劇情與 clue 為繁中，英文模式於 STEP 1 顯示標示）；② 補充 `webapp` 與 `docker-deploy` 網路除錯／延遲演練方向與 `README.md` 資安／i18n 架構說明。未碰 `src/engine/`。
 - 驗證：`tsc --noEmit` 0 錯誤、`vitest` 24 檔 914 passed / 16 skipped、`npm run build` 通過；因 8% 額度收尾，Playwright 1440／390／320 實測留待下一棒補跑。
+### 12/05 21:00｜資安修補（Claude Code）｜修掉資安檢查找到的卡死／當掉問題與 4 項玩家作弊漏洞
+- **卡死／當掉**：玩家的正規表示式（`grep`／`sed`／`awk`／`[[ =~ ]]`）改由 `src/engine/regex.ts` 的 `userRegExp()` 建立，擋下 `(a+)+` 這類「量詞套量詞」寫法（原本會讓分頁永久卡死）；`src/engine/limits.ts` 設上限：變數 100 萬字、檔案 200 萬字、`printf` 欄寬 1 萬、一次輸入 2 萬字，超過就印錯誤停止（原本 `printf "%999999999s"`、迴圈倍增字串會丟出例外讓指令沒反應）；`Game.run`／編輯器／Vim 存檔再包一層，模擬器內部出錯也只印錯誤訊息。
+- **存檔驗證**：`badges.ts` 的 `sanitizeRewards()`、`game.ts` 的 `loadProgress()` 讀檔時檢查型別（coins 被改成 HTML 會變回 0，修掉 self-XSS）；關卡存檔壞掉時直接重開該關，不讓遊戲開不起來。
+- **作弊漏洞**：① `tldr x; 真正指令…` 不再免計數；② 用 `;`／`&&`／`||` 串起來的每一段各算一個指令（管線、整段 for／if 仍算一個）——因此 `bash-1-3` 三星門檻 6→8、`bash-2-1` 3→4，全 61 關參考解法仍三星；③ `typed()` 改看 `codeView()`：去掉 `#` 註解、here-doc 內文、echo／printf 的參數（保留 `$變數`和導向），`echo "grep …"`、`# MANA=35` 不能再假造過關（`bash-2-1` 的 if 判斷改用 `typedWithText`）；④ 文物保護先解析符號連結，`ln -s 文物 x; echo > x` 不能再繞過。
+- 測試：新增 `tests/security.test.ts`（24 項，含全 61 關參考解法三星回歸）；`tsc`、vitest、build 全過（數字見 `logs/security.md`）。
+- 沒處理：CSP（平台用沙箱 iframe／`file://` 開，`'self'` 可能擋掉自己的腳本，風險大於效益）；直接改 localStorage 刷星塵幣（純前端無法防，只做型別檢查）。
+- 給前端：過關卡的「星數規則」文字（`app.ts`）可以補一句「用 `;`／`&&` 串起來的每段各算一個指令」，我沒動 `app.ts`。
+
+### 12/05 20:40｜前端工程師（Claude Code）｜VS Code 式自由版面：面板拖曳停靠＋拖拉調整長寬
+- 桌機（>1100px）：按住任一面板標題列（終端機、資料夾樹、變數盒子、分支圖；劇情面板多一條「劇情與冒險筆記」標題列）拖到別的面板 → 靠邊 28% 內停靠到上／下／左／右，中間＝互換。拖曳中顯示預覽框，Esc 取消。
+- 分隔線可拖拉調整長寬（最小 140px），方向鍵微調、雙擊平分；版面存 localStorage `dockLayout`，頂欄「重設版面」恢復預設三欄。
+- 程式：`src/ui/dock-tree.ts`（純版面樹邏輯）、`src/ui/dock.ts`（DOM／拖曳）、`tests/dock.test.ts`（9 項）；`app.ts` 只改 stage 組裝與頂欄按鈕。≤1100px 自動還原原本固定版面，手機分頁不受影響。
+- 修正：桌機 `.tabs` 為 `display:none` 時 stage 會落在 grid 的 auto 列，dock 模式指定 `grid-row: 3`。
+- 驗證：`tsc`、vitest（919 passed／16 skipped）、build 全過；headless Chrome 實測拖曳停靠、分隔線調整、重新整理後保留、縮窄回原版面，0 console error。
 
 ### 12/05 19:41｜專案管理員｜合併離線 Docker 引擎＋修復 Vim Windows 注音 IME＋更新交接總覽（`37d6835`、`5b35c1a`）
 - 做了：① 零衝突合併後端純離線 `docker`/`docker compose` 引擎（`781e062` → `37d6835`），實測 `docker-deploy` 沙盒 13 步全通；② 依 Sean 回報移除過關 `next` 提示（`a0296b4`）並修復 `src/ui/vim-view.ts` Windows 注音 IME 組字預覽／防中斷緩衝／跟隨游標定位／NORMAL 中文輸入法提示（`5b35c1a`）；③ 同步更新 `WORKLOG.md`「目前狀態」與 `logs/pm.md` 待辦清單，方便新隊友拉取後直接接手。

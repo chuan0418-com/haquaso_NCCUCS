@@ -5,6 +5,7 @@ import { isProtectedFor, protectMessage } from './protect';
 import type { Ctx, RemoteHost, SimProc, World } from './types';
 import { line, segs } from './types';
 import type { Cmd } from './commands';
+import { UnsafeRegex, userRegExp } from './regex';
 
 const TAR_MAGIC = '__SHELLQUEST_TAR_V1__\n';
 
@@ -219,9 +220,9 @@ function parseSedScript(expr: string, extended = false): SedRule[] | string {
       const flags = (isGlobal ? 'g' : '') + (flagsRaw.includes('i') ? 'i' : '');
       const jsPat = extended ? pat : sedBreToJs(pat);
       try {
-        rules.push({ kind: 'sub', re: new RegExp(jsPat, flags), rep, nth });
-      } catch {
-        return `sed: 正規表示式語法錯誤 '${pat}'`;
+        rules.push({ kind: 'sub', re: userRegExp(jsPat, flags), rep, nth });
+      } catch (e) {
+        return e instanceof UnsafeRegex ? `sed: ${e.message}` : `sed: 正規表示式語法錯誤 '${pat}'`;
       }
       i = j;
     } else if (expr[i] === '/') {
@@ -246,9 +247,9 @@ function parseSedScript(expr: string, extended = false): SedRule[] | string {
       j++;
       const jsPat = extended ? pat : sedBreToJs(pat);
       try {
-        rules.push({ kind: 'del', re: new RegExp(jsPat) });
-      } catch {
-        return `sed: 正規表示式語法錯誤 '${pat}'`;
+        rules.push({ kind: 'del', re: userRegExp(jsPat) });
+      } catch (e) {
+        return e instanceof UnsafeRegex ? `sed: ${e.message}` : `sed: 正規表示式語法錯誤 '${pat}'`;
       }
       i = j;
     } else {
@@ -381,7 +382,7 @@ function evalAwkExpr(expr: string, fields: string[], vars: Record<string, number
         const rhs = peek()?.k === 're' ? (pos++, (toks[pos - 1] as { k: 're'; v: string }).v) : String(parseConcat());
         let ok = false;
         try {
-          ok = new RegExp(rhs).test(String(left));
+          ok = userRegExp(rhs).test(String(left));
         } catch {
           ok = false;
         }
@@ -468,7 +469,7 @@ function evalAwkExpr(expr: string, fields: string[], vars: Record<string, number
     if (t.k === 're') {
       pos++;
       try {
-        return new RegExp(t.v).test(fields[0] ?? '') ? 1 : 0;
+        return userRegExp(t.v).test(fields[0] ?? '') ? 1 : 0;
       } catch {
         return 0;
       }

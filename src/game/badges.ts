@@ -129,21 +129,46 @@ export function shopItemById(id: string): ShopItem | undefined {
   return SHOP_ITEMS.find((i) => i.id === id);
 }
 
+/**
+ * 檢查存檔型別再使用：localStorage 可能被手動改過，
+ * 數字欄位一律轉成非負整數、清單只留字串、勳章／商品只留真的存在的 id，
+ * 避免奇怪的值被放進畫面（例如 coins 被改成 HTML）或讓遊戲當掉。
+ */
+export function sanitizeRewards(raw: unknown): RewardState {
+  const s = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
+  const count = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? Math.max(0, Math.floor(v)) : 0);
+  const strings = (v: unknown) => (Array.isArray(v) ? [...new Set(v.filter((x): x is string => typeof x === 'string'))] : []);
+  const owned = strings(s.owned).filter((id) => {
+    const kind = shopItemById(id)?.kind;
+    return kind === 'flame' || kind === 'theme';
+  });
+  const potions: Record<string, number> = {};
+  if (s.potions && typeof s.potions === 'object') {
+    for (const [id, n] of Object.entries(s.potions as Record<string, unknown>)) {
+      if (shopItemById(id)?.kind === 'potion' && count(n) > 0) potions[id] = count(n);
+    }
+  }
+  const equipped = (v: unknown, kind: ShopKind) => (typeof v === 'string' && owned.includes(v) && shopItemById(v)?.kind === kind ? v : null);
+  return {
+    ...defaultState(),
+    coins: count(s.coins),
+    unlocked: strings(s.unlocked).filter((id) => !!badgeById(id)),
+    owned,
+    potions,
+    flame: equipped(s.flame, 'flame'),
+    theme: equipped(s.theme, 'theme'),
+    tldrUsed: s.tldrUsed === true,
+    rewardedClear: strings(s.rewardedClear),
+    rewardedThreeStar: strings(s.rewardedThreeStar),
+    noHintLevels: strings(s.noHintLevels),
+  };
+}
+
 export class RewardStore {
   state: RewardState;
 
   constructor(private persistKey = 'rewards') {
-    const saved = load<Partial<RewardState>>(this.persistKey, {});
-    this.state = {
-      ...defaultState(),
-      ...saved,
-      potions: { ...(saved.potions ?? {}) },
-      unlocked: [...(saved.unlocked ?? [])],
-      owned: [...(saved.owned ?? [])],
-      rewardedClear: [...(saved.rewardedClear ?? [])],
-      rewardedThreeStar: [...(saved.rewardedThreeStar ?? [])],
-      noHintLevels: [...(saved.noHintLevels ?? [])],
-    };
+    this.state = sanitizeRewards(load<unknown>(this.persistKey, {}));
   }
 
   private persist(): void {
