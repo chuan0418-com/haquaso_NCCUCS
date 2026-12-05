@@ -1,4 +1,4 @@
-/** 自由沙盒練習模式：三條基礎路線＋五個實戰演練場景（純離線、無任務目標、不算星、不給幣、不解勳章，隨時可重置）。 */
+/** 自由沙盒練習模式：三條基礎路線＋七個實戰演練場景＋動態 JSON 場景包（純離線、無任務目標、不算星、不給幣、不解勳章，隨時可重置）。 */
 import { HOME, join } from '../engine/path';
 import { runLine } from '../engine/shell';
 import type { World } from '../engine/types';
@@ -6,8 +6,17 @@ import { buildVfs } from '../engine/vfs';
 import type { Level, TrackId } from './levels';
 import { STAR_ACADEMY, WHITE_TOWER, bilingualDocument, shellandiaWorld } from './world';
 
-export type SandboxScenarioId = 'webapp' | 'docker-deploy' | 'shell-auto' | 'incident' | 'git-team';
-export type SandboxId = TrackId | SandboxScenarioId;
+export type SandboxScenarioId =
+  | 'webapp'
+  | 'docker-deploy'
+  | 'shell-auto'
+  | 'incident'
+  | 'git-team'
+  | 'log-forensics'
+  | 'yaml-repair';
+export type BuiltinSandboxId = TrackId | SandboxScenarioId;
+export type CustomSandboxId = `custom:${string}`;
+export type SandboxId = BuiltinSandboxId | CustomSandboxId;
 
 export interface SandboxExtraDoc {
   name: string;
@@ -22,10 +31,16 @@ export interface SandboxPreset {
   /** 對應的主題色與速查手冊分類 */
   track: TrackId;
   title: string;
+  titleEn?: string;
   subtitle: string;
+  subtitleEn?: string;
   intro: string;
+  introEn?: string;
   /** 實戰場景建議練習方向（只描述目標，不洩漏完整指令） */
   goals?: string[];
+  goalsEn?: string[];
+  /** 是否為動態匯入的自訂 JSON 場景 */
+  custom?: boolean;
   /** 場景專屬補充速查（純閱讀，若全域 COMMAND_DOCS 已收錄則自動去重） */
   extraDocs?: SandboxExtraDoc[];
   scene: string;
@@ -33,8 +48,28 @@ export interface SandboxPreset {
   setup: () => World;
 }
 
+export interface CustomScenarioPackJson {
+  id: string;
+  title: string;
+  titleEn?: string;
+  summary: string;
+  summaryEn?: string;
+  goals?: string[];
+  goalsEn?: string[];
+  startDir?: string;
+  files: Record<string, string>;
+}
+
 export const SANDBOX_TRACK_IDS: TrackId[] = ['unix', 'bash', 'git'];
-export const SANDBOX_SCENARIO_IDS: SandboxScenarioId[] = ['webapp', 'docker-deploy', 'shell-auto', 'incident', 'git-team'];
+export const SANDBOX_SCENARIO_IDS: SandboxScenarioId[] = [
+  'webapp',
+  'docker-deploy',
+  'shell-auto',
+  'incident',
+  'git-team',
+  'log-forensics',
+  'yaml-repair',
+];
 
 function unixSandboxWorld(): World {
   const fs = buildVfs('/', {
@@ -434,7 +469,155 @@ function gitTeamSandboxWorld(): World {
   return w;
 }
 
-export const SANDBOX_PRESETS: Record<SandboxId, SandboxPreset> = {
+/** 實戰場景 6：真實伺服器 Log 事故鑑識（/var/log/prod/ 含 42 行存取紀錄與錯誤堆疊） */
+function logForensicsSandboxWorld(): World {
+  const accessLines = [
+    '10.0.1.12 - [06/Dec/2026:01:00:02 +0800] "GET /health HTTP/1.1" 200 64 4ms',
+    '10.0.1.18 - [06/Dec/2026:01:00:05 +0800] "GET /api/products HTTP/1.1" 200 1842 19ms',
+    '10.0.2.45 - [06/Dec/2026:01:00:08 +0800] "GET /api/cart HTTP/1.1" 200 412 14ms',
+    '203.0.113.77 - [06/Dec/2026:01:00:11 +0800] "POST /api/login HTTP/1.1" 401 92 11ms',
+    '203.0.113.77 - [06/Dec/2026:01:00:12 +0800] "POST /api/login HTTP/1.1" 401 92 10ms',
+    '172.16.0.9 - [06/Dec/2026:01:00:14 +0800] "GET /assets/app.js HTTP/1.1" 304 0 3ms',
+    '203.0.113.77 - [06/Dec/2026:01:00:15 +0800] "POST /api/login HTTP/1.1" 401 92 12ms',
+    '10.0.1.12 - [06/Dec/2026:01:00:18 +0800] "GET /api/products HTTP/1.1" 200 1842 22ms',
+    '203.0.113.77 - [06/Dec/2026:01:00:19 +0800] "GET /admin/tokens HTTP/1.1" 403 84 9ms',
+    '203.0.113.77 - [06/Dec/2026:01:00:20 +0800] "POST /api/login HTTP/1.1" 401 92 11ms',
+    '10.0.1.18 - [06/Dec/2026:01:00:24 +0800] "POST /api/checkout HTTP/1.1" 200 512 46ms',
+    '203.0.113.77 - [06/Dec/2026:01:00:25 +0800] "POST /api/login HTTP/1.1" 401 92 13ms',
+    '10.0.2.45 - [06/Dec/2026:01:00:29 +0800] "GET /api/products HTTP/1.1" 200 1842 21ms',
+    '203.0.113.77 - [06/Dec/2026:01:00:30 +0800] "GET /admin/tokens HTTP/1.1" 403 84 8ms',
+    '203.0.113.77 - [06/Dec/2026:01:00:31 +0800] "POST /api/login HTTP/1.1" 401 92 10ms',
+    '10.0.1.12 - [06/Dec/2026:01:00:35 +0800] "POST /api/checkout HTTP/1.1" 502 128 3018ms',
+    '10.0.1.18 - [06/Dec/2026:01:00:37 +0800] "POST /api/checkout HTTP/1.1" 500 144 4120ms',
+    '203.0.113.77 - [06/Dec/2026:01:00:38 +0800] "POST /api/login HTTP/1.1" 401 92 12ms',
+    '10.0.2.45 - [06/Dec/2026:01:00:40 +0800] "POST /api/checkout HTTP/1.1" 502 128 3045ms',
+    '172.16.0.9 - [06/Dec/2026:01:00:42 +0800] "GET /health HTTP/1.1" 200 64 5ms',
+    '203.0.113.77 - [06/Dec/2026:01:00:43 +0800] "GET /admin/tokens HTTP/1.1" 403 84 9ms',
+    '10.0.1.12 - [06/Dec/2026:01:00:46 +0800] "POST /api/checkout HTTP/1.1" 500 144 4890ms',
+    '10.0.1.18 - [06/Dec/2026:01:00:49 +0800] "GET /api/cart HTTP/1.1" 200 412 18ms',
+    '203.0.113.77 - [06/Dec/2026:01:00:50 +0800] "POST /api/login HTTP/1.1" 401 92 11ms',
+    '10.0.2.45 - [06/Dec/2026:01:00:52 +0800] "POST /api/checkout HTTP/1.1" 502 128 3102ms',
+    '10.0.1.12 - [06/Dec/2026:01:00:55 +0800] "GET /api/products HTTP/1.1" 200 1842 25ms',
+    '203.0.113.77 - [06/Dec/2026:01:00:56 +0800] "POST /api/login HTTP/1.1" 401 92 10ms',
+    '10.0.1.18 - [06/Dec/2026:01:00:59 +0800] "POST /api/checkout HTTP/1.1" 502 128 5012ms',
+    '172.16.0.9 - [06/Dec/2026:01:01:01 +0800] "GET / HTTP/1.1" 200 980 15ms',
+    '203.0.113.77 - [06/Dec/2026:01:01:02 +0800] "GET /admin/tokens HTTP/1.1" 403 84 9ms',
+    '10.0.2.45 - [06/Dec/2026:01:01:05 +0800] "POST /api/checkout HTTP/1.1" 500 144 4610ms',
+    '10.0.1.12 - [06/Dec/2026:01:01:08 +0800] "GET /health HTTP/1.1" 200 64 4ms',
+    '203.0.113.77 - [06/Dec/2026:01:01:09 +0800] "POST /api/login HTTP/1.1" 401 92 11ms',
+    '10.0.1.18 - [06/Dec/2026:01:01:12 +0800] "POST /api/checkout HTTP/1.1" 502 128 3290ms',
+    '10.0.2.45 - [06/Dec/2026:01:01:15 +0800] "GET /api/products HTTP/1.1" 200 1842 23ms',
+    '172.16.0.9 - [06/Dec/2026:01:01:18 +0800] "GET /api/cart HTTP/1.1" 200 412 16ms',
+    '10.0.1.12 - [06/Dec/2026:01:01:22 +0800] "GET /api/products HTTP/1.1" 200 1842 20ms',
+    '10.0.1.18 - [06/Dec/2026:01:01:26 +0800] "GET /health HTTP/1.1" 200 64 5ms',
+    '10.0.2.45 - [06/Dec/2026:01:01:30 +0800] "GET / HTTP/1.1" 200 980 14ms',
+    '172.16.0.9 - [06/Dec/2026:01:01:35 +0800] "GET /assets/app.js HTTP/1.1" 200 6420 12ms',
+  ];
+  const errorLines = [
+    '[2026-12-06 01:00:19] WARN  AuthGuard: repeated 401/403 burst detected from 203.0.113.77 (target=/api/login, /admin/tokens)',
+    '[2026-12-06 01:00:35] ERROR CheckoutService: upstream 502 Bad Gateway on POST /api/checkout (3018ms)',
+    '[2026-12-06 01:00:37] ERROR DbPool: TimeoutError: connection pool exhausted (max=20, active=20, waiting=47)',
+    '  at CheckoutRepository.reserveInventory (/srv/app/checkout/repo.ts:142:15)',
+    '  at CheckoutService.createOrder (/srv/app/checkout/service.ts:88:22)',
+    '  at Router.handlePost (/srv/app/http/router.ts:51:9)',
+    '[2026-12-06 01:00:46] ERROR DbPool: connection acquire timeout after 4890ms for POST /api/checkout',
+    '[2026-12-06 01:00:59] CRITICAL Gateway: circuit breaker half-open for /api/checkout (5xx rate > 40%)',
+    '[2026-12-06 01:01:05] ERROR DbPool: TimeoutError: connection pool exhausted (max=20, active=20, waiting=61)',
+  ];
+  const fs = buildVfs('/', {
+    'home/apprentice/README.txt': bilingualDocument(
+      '實戰演練：請在 /var/log/prod 分析線上存取紀錄與錯誤日誌，找出爆破 IP 與 5xx 結帳事故原因。\n',
+      'Server log forensics: Inspect /var/log/prod/access.log and error.log to identify the brute-force IP and root cause of the 5xx checkout failures.\n',
+    ),
+    'var/log/prod/README.txt': bilingualDocument(
+      [
+        '=== 真實伺服器 Log 事故鑑識 ===',
+        '線上服務在 01:00 左右同時爆發高頻驗證失敗與結帳 5xx 異常。',
+        '本目錄包含：',
+        '- access.log：40 行 HTTP 存取紀錄（含來源 IP、請求路徑、狀態碼、回應大小、耗時）',
+        '- error.log：應用程式錯誤堆疊與資料庫連線池告警',
+        '建議分析工具：grep、awk、sort、uniq -c、head、tail，並將結果整理至 summary.txt。',
+      ].join('\n') + '\n',
+      [
+        '=== Server Log Forensics ===',
+        'Around 01:00, production saw both repeated auth failures and a burst of 5xx checkout errors.',
+        'Files here:',
+        '- access.log: 40 lines of HTTP access logs (source IP, path, status code, bytes, latency)',
+        '- error.log: application stack traces and database connection pool alerts',
+        'Suggested tools: grep, awk, sort, uniq -c, head, tail — then save your findings to summary.txt.',
+      ].join('\n') + '\n',
+    ),
+    'var/log/prod/access.log': accessLines.join('\n') + '\n',
+    'var/log/prod/error.log': errorLines.join('\n') + '\n',
+  });
+  return {
+    fs,
+    cwd: '/var/log/prod',
+    git: null,
+  };
+}
+
+/** 實戰場景 7：損壞 YAML 設定檔修復（/srv/config/ 含 3 個真實語法／縮排損壞的 YAML 檔） */
+function yamlRepairSandboxWorld(): World {
+  const fs = buildVfs('/', {
+    'home/apprentice/README.txt': bilingualDocument(
+      '實戰演練：請在 /srv/config 逐一修復 3 份損壞的 YAML 設定檔，並用 yamllint 驗證。\n',
+      'Broken YAML repair: Fix the three broken YAML configs in /srv/config with vim, then validate them with yamllint.\n',
+    ),
+    'srv/config/README.txt': bilingualDocument(
+      [
+        '=== 損壞 YAML 設定檔修復 ===',
+        '部署管線剛因為三個 YAML 設定檔格式錯誤而中斷，請用 vim 逐一檢查並修正：',
+        '1. deploy.yml：混入 Tab 縮排，且有冒號後缺少空白的寫法（例如 port:8080）',
+        '2. ci-pipeline.yml：字串引號未閉合，且同一層級出現重複鍵名',
+        '3. alert-rules.yml：縮排層級錯亂不一致',
+        '修好後可執行 yamllint <檔名>（或 check_yaml <檔名>）確認是否全部通過！',
+      ].join('\n') + '\n',
+      [
+        '=== Broken YAML Repair ===',
+        'The deployment pipeline failed due to three malformed YAML files. Inspect and repair them with vim:',
+        '1. deploy.yml: contains Tab indentation and a missing space after a colon (port:8080)',
+        '2. ci-pipeline.yml: contains an unclosed quote and a duplicate key at the same level',
+        '3. alert-rules.yml: contains inconsistent / misaligned indentation',
+        'After fixing each file, run yamllint <file> (or check_yaml <file>) to verify.',
+      ].join('\n') + '\n',
+    ),
+    'srv/config/deploy.yml': [
+      'service: shellandia-api',
+      'replicas: 3',
+      'network:',
+      '\tport:8080',
+      '  host: 0.0.0.0',
+      'env:',
+      '\tmode: production',
+    ].join('\n') + '\n',
+    'srv/config/ci-pipeline.yml': [
+      'pipeline: release-check',
+      'build:',
+      '  image: node:22-alpine',
+      '  script: "npm test',
+      '  timeout: 300',
+      '  timeout: 600',
+    ].join('\n') + '\n',
+    'srv/config/alert-rules.yml': [
+      'version: 1',
+      'rules:',
+      '  - name: high-5xx',
+      '     threshold: 5',
+      '    severity: critical',
+      '  - name: pool-exhausted',
+      '   threshold: 1',
+      '    severity: warning',
+    ].join('\n') + '\n',
+  });
+  return {
+    fs,
+    cwd: '/srv/config',
+    git: null,
+  };
+}
+
+const BUILTIN_SANDBOX_PRESETS: Record<BuiltinSandboxId, SandboxPreset> = {
   unix: {
     id: 'unix',
     category: 'track',
@@ -565,10 +748,317 @@ export const SANDBOX_PRESETS: Record<SandboxId, SandboxPreset> = {
     vars: false,
     setup: gitTeamSandboxWorld,
   },
+  'log-forensics': {
+    id: 'log-forensics',
+    category: 'scenario',
+    track: 'unix',
+    title: '實戰：真實伺服器 Log 事故鑑識',
+    subtitle: '分析 40 行線上存取與錯誤堆疊日誌，揪出爆破 IP、統計 5xx 端點並產出摘要',
+    intro: '線上伺服器在 `/var/log/prod` 留下了 40 行真實風格的 `access.log` 與 `error.log`：異常 IP 持續爆破登入，同時結帳端點狂噴 500／502。運用 `grep`、`awk`、`sort`、`uniq -c`、`head`/`tail` 展開事故鑑識！',
+    goals: [
+      '分析存取日誌，找出高頻觸發 401 與 403 驗證失敗的異常來源 IP 並統計次數',
+      '篩選出所有 5xx 伺服器錯誤與高耗時請求，定位受影響最嚴重的 API 端點',
+      '對照錯誤日誌中的堆疊與告警，找出造成結帳失敗的底層連線池瓶頸',
+      '將異常來源 IP、5xx 錯誤統計與關鍵錯誤行彙整寫入報告檔',
+    ],
+    scene: 'var_log',
+    vars: false,
+    setup: logForensicsSandboxWorld,
+  },
+  'yaml-repair': {
+    id: 'yaml-repair',
+    category: 'scenario',
+    track: 'bash',
+    title: '實戰：損壞 YAML 設定檔修復',
+    subtitle: '用 vim 修復 3 份含 Tab、缺空白、未閉合引號、重複鍵與錯亂縮排的 YAML 並驗證',
+    intro: '部署管線因為 `/srv/config` 裡三份損壞的 YAML 設定檔（`deploy.yml`、`ci-pipeline.yml`、`alert-rules.yml`）全數卡關！用 `vim` 逐一修補後執行 `yamllint` 驗證是否全部過關。',
+    goals: [
+      '檢查並修復 deploy.yml 中的 Tab 縮排與冒號後方缺少空白的語法錯誤',
+      '檢查並修復 ci-pipeline.yml 中的未閉合引號與同層重複欄位',
+      '檢查並修復 alert-rules.yml 中錯亂不一致的縮排層級',
+      '逐一修補完成後，對三份設定檔執行 YAML 檢查工具確認全部通過',
+    ],
+    extraDocs: [
+      {
+        name: 'yamllint',
+        spell: '卷軸語法檢查',
+        desc: '檢查 YAML 設定檔的縮排、Tab、冒號空白、未閉合引號與重複鍵（純閱讀速查）',
+        examples: [
+          { desc: '檢查單一 YAML 設定檔語法', cmd: 'yamllint deploy.yml' },
+          { desc: '一次檢查目錄下多個設定檔', cmd: 'yamllint deploy.yml ci-pipeline.yml alert-rules.yml' },
+        ],
+      },
+    ],
+    scene: 'staracademy',
+    vars: false,
+    setup: yamlRepairSandboxWorld,
+  },
 };
 
+export const SANDBOX_PRESETS = BUILTIN_SANDBOX_PRESETS as Record<SandboxId, SandboxPreset>;
+
+// ───────────── 動態 JSON 場景包（純前端離線載入，防原型污染與路徑穿越） ─────────────
+
+const FORBIDDEN_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+const MAX_PACKS_PER_IMPORT = 12;
+const MAX_FILES_PER_PACK = 60;
+
+const CUSTOM_SANDBOXES = new Map<CustomSandboxId, SandboxPreset>();
+
+/** 內建離線示範 JSON 場景包範本，讓使用者可檢視格式或一鍵載入體驗動態擴充。 */
+export const SAMPLE_CUSTOM_PACK_JSON = JSON.stringify(
+  {
+    packs: [
+      {
+        id: 'api-rate-limit',
+        title: '自訂範例：API 限流設定調整',
+        titleEn: 'Custom Demo: API Rate-Limit Tuning',
+        summary: '載入自訂 JSON 場景包示範：檢查 /srv/gateway/limits.conf 與流量紀錄，練習用 vim 與 grep 調整限流門檻。',
+        summaryEn: 'Dynamic JSON pack demo: inspect /srv/gateway/limits.conf and traffic logs, then tune rate limits with vim and grep.',
+        goals: [
+          '檢視限流設定檔與異常請求紀錄，找出超過門檻的端點',
+          '使用文字編輯器調整限流參數並另存備份',
+          '確認更新後的設定檔內容正確無誤',
+        ],
+        goalsEn: [
+          'Inspect the rate-limit config and traffic log to spot throttled endpoints.',
+          'Adjust the rate-limit values with an editor and keep a backup.',
+          'Verify the updated configuration file.',
+        ],
+        startDir: '/srv/gateway',
+        files: {
+          'srv/gateway/README.txt':
+            '歡迎體驗動態 JSON 場景包！這組環境完全由 JSON 動態生成，不需重新編譯主程式。\n',
+          'srv/gateway/limits.conf': 'RATE_LIMIT_PER_MIN=30\nBURST=10\nTARGET_ENDPOINT=/api/search\n',
+          'srv/gateway/traffic.log':
+            '[01:10] GET /api/search 200 18ms\n[01:11] GET /api/search 429 rate_limit_exceeded\n[01:12] GET /api/search 429 rate_limit_exceeded\n',
+        },
+      },
+    ],
+  },
+  null,
+  2,
+);
+
+function isPlainObject(v: unknown): v is Record<string, unknown> {
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return false;
+  const proto = Object.getPrototypeOf(v);
+  return proto === Object.prototype || proto === null;
+}
+
+function hasPrototypePollutionKey(v: unknown, depth = 0): boolean {
+  if (depth > 8 || !v || typeof v !== 'object') return false;
+  if (Array.isArray(v)) return v.some((item) => hasPrototypePollutionKey(item, depth + 1));
+  for (const key of Object.getOwnPropertyNames(v)) {
+    if (FORBIDDEN_KEYS.has(key)) return true;
+    const child = (v as Record<string, unknown>)[key];
+    if (hasPrototypePollutionKey(child, depth + 1)) return true;
+  }
+  return false;
+}
+
+function sanitizeVfsRelPath(rawPath: string): string | null {
+  if (typeof rawPath !== 'string' || !rawPath.trim()) return null;
+  if (rawPath.includes('\0') || rawPath.includes('\\')) return null;
+  const trimmed = rawPath.replace(/^\/+/, '').replace(/\/+$/, '');
+  if (!trimmed) return null;
+  const segs = trimmed.split('/');
+  for (const s of segs) {
+    if (!s || s === '.' || s === '..' || FORBIDDEN_KEYS.has(s)) return null;
+  }
+  return segs.join('/');
+}
+
+function sanitizeStartDir(rawDir: unknown): string | null {
+  if (rawDir === undefined || rawDir === null || rawDir === '') return '/workspace';
+  if (typeof rawDir !== 'string') return null;
+  if (rawDir === '/') return '/';
+  const rel = sanitizeVfsRelPath(rawDir);
+  return rel ? `/${rel}` : null;
+}
+
+function cleanStringList(raw: unknown): string[] | undefined {
+  if (!Array.isArray(raw)) return undefined;
+  const list = raw
+    .filter((x): x is string => typeof x === 'string' && x.trim().length > 0)
+    .map((x) => x.trim().slice(0, 200))
+    .slice(0, 8);
+  return list.length ? list : undefined;
+}
+
+export type ImportCustomPackResult =
+  | { ok: true; added: SandboxPreset[] }
+  | { ok: false; error: string; errorEn: string };
+
+/** 驗證並動態註冊自訂 JSON 場景包（支援單一物件或 `{ packs: [...] }`，擋原型污染與 `..` 路徑穿越）。 */
+export function registerCustomSandboxPacks(input: unknown): ImportCustomPackResult {
+  let parsed: unknown = input;
+  if (typeof input === 'string') {
+    if (/"(?:__proto__|constructor|prototype)"\s*:/.test(input)) {
+      return {
+        ok: false,
+        error: '拒絕載入：偵測到不安全的原型污染欄位名稱。',
+        errorEn: 'Rejected: unsafe prototype-pollution property name detected.',
+      };
+    }
+    try {
+      parsed = JSON.parse(input);
+    } catch {
+      return {
+        ok: false,
+        error: 'JSON 格式無法解析，請確認括號與引號是否正確。',
+        errorEn: 'Invalid JSON syntax. Please check brackets and quotes.',
+      };
+    }
+  }
+
+  if (hasPrototypePollutionKey(parsed)) {
+    return {
+      ok: false,
+      error: '拒絕載入：偵測到不安全的原型污染欄位名稱。',
+      errorEn: 'Rejected: unsafe prototype-pollution property name detected.',
+    };
+  }
+
+  let rawList: unknown[];
+  if (isPlainObject(parsed) && Array.isArray(parsed.packs)) {
+    rawList = parsed.packs;
+  } else if (isPlainObject(parsed)) {
+    rawList = [parsed];
+  } else {
+    return {
+      ok: false,
+      error: '格式不符：請提供單一場景物件或 { "packs": [...] } 陣列。',
+      errorEn: 'Invalid format: expected a scenario object or { "packs": [...] }.',
+    };
+  }
+
+  if (rawList.length === 0 || rawList.length > MAX_PACKS_PER_IMPORT) {
+    return {
+      ok: false,
+      error: `場景數量須介於 1 到 ${MAX_PACKS_PER_IMPORT} 個之間。`,
+      errorEn: `Pack count must be between 1 and ${MAX_PACKS_PER_IMPORT}.`,
+    };
+  }
+
+  const built: SandboxPreset[] = [];
+  for (const item of rawList) {
+    if (!isPlainObject(item)) {
+      return { ok: false, error: '每個場景包項目都必須是 JSON 物件。', errorEn: 'Each pack entry must be a JSON object.' };
+    }
+    const rawId = typeof item.id === 'string' ? item.id.trim() : '';
+    if (!/^[a-z0-9][a-z0-9_-]{1,40}$/i.test(rawId) || FORBIDDEN_KEYS.has(rawId)) {
+      return {
+        ok: false,
+        error: `場景 id「${rawId || '(空)'}」無效，請使用英數、連字號或底線（2–41 字元）。`,
+        errorEn: `Invalid scenario id "${rawId || '(empty)'}". Use 2-41 alphanumeric, dash, or underscore characters.`,
+      };
+    }
+    const title = typeof item.title === 'string' ? item.title.trim() : '';
+    const summary = typeof item.summary === 'string' ? item.summary.trim() : '';
+    if (!title || !summary) {
+      return {
+        ok: false,
+        error: `場景「${rawId}」缺少必填欄位 title 或 summary。`,
+        errorEn: `Scenario "${rawId}" is missing required title or summary.`,
+      };
+    }
+    const startDir = sanitizeStartDir(item.startDir);
+    if (!startDir) {
+      return {
+        ok: false,
+        error: `場景「${rawId}」的 startDir 含不安全路徑（禁止 .. 或反斜線）。`,
+        errorEn: `Scenario "${rawId}" has an unsafe startDir (no .. or backslashes allowed).`,
+      };
+    }
+    if (!isPlainObject(item.files)) {
+      return {
+        ok: false,
+        error: `場景「${rawId}」的 files 必須是「路徑 → 文字內容」物件。`,
+        errorEn: `Scenario "${rawId}" files must be a path-to-text object.`,
+      };
+    }
+    const entries = Object.entries(item.files);
+    if (entries.length === 0 || entries.length > MAX_FILES_PER_PACK) {
+      return {
+        ok: false,
+        error: `場景「${rawId}」的檔案數須介於 1 到 ${MAX_FILES_PER_PACK} 之間。`,
+        errorEn: `Scenario "${rawId}" must contain between 1 and ${MAX_FILES_PER_PACK} files.`,
+      };
+    }
+    const safeFiles: Record<string, string> = Object.create(null);
+    for (const [k, v] of entries) {
+      const safePath = sanitizeVfsRelPath(k);
+      if (!safePath) {
+        return {
+          ok: false,
+          error: `拒絕不安全檔案路徑「${k}」（禁止 .. 路徑穿越或特殊保留名）。`,
+          errorEn: `Rejected unsafe file path "${k}" (path traversal or reserved key).`,
+        };
+      }
+      if (typeof v !== 'string') {
+        return {
+          ok: false,
+          error: `檔案「${k}」的內容必須是純文字字串。`,
+          errorEn: `File "${k}" content must be a plain string.`,
+        };
+      }
+      safeFiles[safePath] = v;
+    }
+
+    const titleEn = typeof item.titleEn === 'string' && item.titleEn.trim() ? item.titleEn.trim() : title;
+    const summaryEn = typeof item.summaryEn === 'string' && item.summaryEn.trim() ? item.summaryEn.trim() : summary;
+    const goals = cleanStringList(item.goals);
+    const goalsEn = cleanStringList(item.goalsEn) ?? goals;
+    const fullId: CustomSandboxId = `custom:${rawId}`;
+
+    const preset: SandboxPreset = {
+      id: fullId,
+      category: 'scenario',
+      track: 'unix',
+      custom: true,
+      title,
+      titleEn,
+      subtitle: summary,
+      subtitleEn: summaryEn,
+      intro: summary,
+      introEn: summaryEn,
+      goals,
+      goalsEn,
+      scene: 'bin_library',
+      vars: false,
+      setup: () => {
+        const fs = buildVfs('/', safeFiles);
+        if (startDir !== '/' && !fs.isDir(startDir)) {
+          fs.mkdirp(startDir);
+        }
+        return { fs, cwd: startDir, git: null };
+      },
+    };
+    built.push(preset);
+  }
+
+  for (const p of built) {
+    CUSTOM_SANDBOXES.set(p.id as CustomSandboxId, p);
+  }
+  return { ok: true, added: built };
+}
+
+export function listCustomSandboxes(): SandboxPreset[] {
+  return [...CUSTOM_SANDBOXES.values()];
+}
+
+export function clearCustomSandboxes(): void {
+  CUSTOM_SANDBOXES.clear();
+}
+
+export function getSandboxPreset(id: SandboxId): SandboxPreset | undefined {
+  if (id.startsWith('custom:')) return CUSTOM_SANDBOXES.get(id as CustomSandboxId);
+  return Object.prototype.hasOwnProperty.call(SANDBOX_PRESETS, id) ? SANDBOX_PRESETS[id as BuiltinSandboxId] : undefined;
+}
+
 export function sandboxLevelFor(id: SandboxId): Level {
-  const preset = SANDBOX_PRESETS[id];
+  const preset = getSandboxPreset(id) ?? SANDBOX_PRESETS.unix;
   return {
     id: `sandbox-${id}`,
     stage: `${preset.track}-1`,

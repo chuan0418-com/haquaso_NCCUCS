@@ -1,6 +1,14 @@
 # 前端工程師｜即時進度紀錄
 > 寫法見 [README.md](README.md)。新的寫在最上面。
 
+### 12/06 01:31｜✅ 完成｜實戰沙盒擴充（8→10 個）＋動態 JSON 場景包離線載入介面
+- 分支：`frontend/pro-sandboxes`（自 `main @ 710f5fe` 獨立 worktree 開），未推遠端、未部署。
+- 改了：`src/game/sandbox.ts`、`src/i18n/sandbox-en.ts`、`src/i18n/locale.ts`、`src/ui/app.ts`、`src/styles.css`、`tests/sandbox-extra.test.ts`（新）、`logs/frontend.md`（嚴守檔案邊界，未碰 `src/engine/`、`src/game/content-loader.ts`、`public/packs/`）。
+- 內容：
+  1. 新增 2 個真實開發環境實戰沙盒（內建沙盒升級至 10 個，繁中／EN 完整雙語）：`log-forensics`（`/var/log/prod/` 預置 40 行存取日誌含異常 IP 401/403 爆破與 `/api/checkout` 500/502 高耗時、`error.log` 連線池耗盡堆疊、`README.txt`）與 `yaml-repair`（`/srv/config/` 預置 3 份真實損壞 YAML：`deploy.yml` Tab＋缺空白、`ci-pipeline.yml` 未閉合引號＋重複鍵、`alert-rules.yml` 錯亂縮排與 `README.txt`）。
+  2. 沙盒選擇器底部新增「動態載入自訂 JSON 場景（`.json`）」入口（支援本機 `.json` 檔案匯入、一鍵載入離線示範包、展開檢視格式範本；支援單一物件與 `{ packs: [...] }` 陣列，嚴格擋原型污染與 `..` 路徑穿越，匯入後即時加入清單並可啟動與重置）。
+- 驗證：`npx tsc --noEmit` 0 錯誤、`npx vitest run` 37 檔 **1,146 passed / 16 skipped**、`npm run build` 通過；OpenCC `s2tw` diff 0 簡體字；離線 `file://` Playwright 1440／390 × 繁中／EN 共 4 組 **58/58 通過**（0 console 錯誤、0 外部請求、0 橫向捲動、EN 0 漢字），紀錄與截圖於 `preview/sq/pro-sandboxes/`。
+
 ### 12/06｜✅ 完成｜按鈕回饋時介面元素不位移（尤其對話框分頁）
 - 已做：有分頁／內容會變的對話框固定高度、框內捲動；同一對話框重畫改就地替換（`swapOverlay`：不重播動畫、保留捲動與焦點、換分頁時分頁列不動）；開發者工具換分頁同樣保留分頁列位置。
 - 改了：`src/styles.css`（`.sheet .modal`、`.rewards-modal`、`.linux-intro-modal`、`.placement-modal` 高度）、`src/ui/app.ts`、`src/ui/devtools-view.ts`、`src/ui/linux-intro.ts`、`src/ui/placement-view.ts`、README、WORKLOG。

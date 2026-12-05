@@ -9,7 +9,18 @@ import { LEVELS, STAGES, TRACKS, levelLabel, levelsOfStage, levelsOfTrack, nextL
 import { load, save } from '../game/storage';
 import { COMMAND_DOCS, spellName } from '../engine/docs';
 import { BADGES, RewardStore, SHOP_ITEMS, badgeProgress, badgeSummary, type BadgeDef, type ShopItem } from '../game/badges';
-import { SANDBOX_PRESETS, SANDBOX_SCENARIO_IDS, SANDBOX_TRACK_IDS, type SandboxId } from '../game/sandbox';
+import {
+  SAMPLE_CUSTOM_PACK_JSON,
+  SANDBOX_PRESETS,
+  SANDBOX_SCENARIO_IDS,
+  SANDBOX_TRACK_IDS,
+  getSandboxPreset,
+  listCustomSandboxes,
+  registerCustomSandboxPacks,
+  type BuiltinSandboxId,
+  type SandboxId,
+  type SandboxPreset,
+} from '../game/sandbox';
 import { APOTHECARY_SCENE, HERO_BANNER, ICONS, SCENE_ART, STARDUST_COIN, TRACK_ART, characterImg, cursorImg, noteSvg, pearlSvg, setActiveFlame } from './art';
 import { getLocale, t, tRank, toggleLocale, type I18nKey } from '../i18n/locale';
 import { SANDBOX_EN } from '../i18n/sandbox-en';
@@ -231,10 +242,20 @@ export class App {
     return `<div class="banner-chapter">${esc(t('mission.chapterTag', { track: track.name, no: stage.no, title: tStageTitle(stage) }))}<span class="rank" data-rank="${esc(stage.rank)}">${esc(tRank(stage.rank))}</span></div><div class="banner-title">${esc(levelLabel(level))} ${esc(tLevelTitle(level))}</div><div class="banner-tip">${t('mission.bannerTip')}</div>`;
   }
 
+  private sandboxPreset(id: SandboxId): SandboxPreset {
+    return getSandboxPreset(id) ?? SANDBOX_PRESETS.unix;
+  }
+
+  private sandboxTitle(id: SandboxId): string {
+    const preset = this.sandboxPreset(id);
+    if (preset.custom) return getLocale() === 'en' ? (preset.titleEn ?? preset.title) : preset.title;
+    return t(`sandbox.${id}.title` as I18nKey);
+  }
+
   private sandboxBannerHtml(id: SandboxId): string {
-    const preset = SANDBOX_PRESETS[id];
+    const preset = this.sandboxPreset(id);
     const kindLabel = preset.category === 'scenario' ? t('sandbox.panelTagScenario') : t('sandbox.panelTagFree');
-    const sbTitle = t(`sandbox.${id}.title` as I18nKey);
+    const sbTitle = this.sandboxTitle(id);
     return `<div class="banner-chapter">${esc(kindLabel)}<span class="rank" data-rank="沙盒">${esc(tRank('自由探索'))}</span></div><div class="banner-title">${esc(sbTitle)}</div><div class="banner-tip">${esc(t('sandbox.bannerTip'))}</div>`;
   }
 
@@ -255,7 +276,7 @@ export class App {
 
   private syncTabLabels(): void {
     const hasVars = this.game.sandbox
-      ? SANDBOX_PRESETS[this.game.sandbox].vars
+      ? this.sandboxPreset(this.game.sandbox).vars
       : trackOf(this.game.level).id === 'bash' || !!this.game.level.vars;
     const missionTab = this.tabs.querySelector<HTMLButtonElement>('.tab[data-tab="mission"]');
     if (missionTab) missionTab.textContent = this.game.sandbox ? t('tab.sandbox') : t('tab.mission');
@@ -267,12 +288,12 @@ export class App {
 
   private buildHeader(): void {
     const sandbox = this.game.sandbox;
-    const sandboxPreset = sandbox ? SANDBOX_PRESETS[sandbox] : null;
+    const sandboxPreset = sandbox ? this.sandboxPreset(sandbox) : null;
     const level = this.game.level;
     const track = sandboxPreset ? TRACKS.find((t) => t.id === sandboxPreset.track)! : trackOf(level);
     this.header.innerHTML = '';
     const brand = button('brand', `${pearlSvg(30)}<span class="brand-text"><b>Shell Quest</b><small>${esc(t('app.subtitle'))}</small></span>`, () => this.showTitle(), t('app.homeAria'));
-    const sbTitle = sandbox ? t(`sandbox.${sandbox}.title` as I18nKey) : '';
+    const sbTitle = sandbox ? this.sandboxTitle(sandbox) : '';
     const pill = sandbox
       ? button(
           'level-pill',
@@ -392,7 +413,7 @@ export class App {
     if (!this.game.sandbox) this.savedCampaignLevel = this.game.level;
     this.game.startSandbox(id);
     this.closeOverlay();
-    const preset = SANDBOX_PRESETS[id];
+    const preset = this.sandboxPreset(id);
     const track = preset.track;
     this.shell.dataset.sandbox = 'on';
     this.shell.dataset.track = track;
@@ -414,12 +435,12 @@ export class App {
   }
 
   private renderSandboxPanel(id: SandboxId): void {
-    const preset = SANDBOX_PRESETS[id];
+    const preset = this.sandboxPreset(id);
     const track = preset.track;
     this.mission.innerHTML = '';
     this.hintBtn = null;
     const sceneSrc = SCENE_ART[preset.scene];
-    const sbTitle = t(`sandbox.${id}.title` as I18nKey);
+    const sbTitle = this.sandboxTitle(id);
     const badgeTag = tRank(preset.category === 'scenario' ? '實戰演練' : '無目標');
     const head = el(
       'div',
@@ -427,7 +448,11 @@ export class App {
       `${sceneSrc ? `<div class="mission-scene"><img class="pixel-art" src="${sceneSrc}" alt="" aria-hidden="true" decoding="async" /></div>` : ''}<div class="chapter-tag">${esc(preset.category === 'scenario' ? t('sandbox.panelTagScenario') : t('sandbox.panelTagFree'))}<span class="rank" data-rank="沙盒">${esc(badgeTag)}</span></div><h1 class="level-title">${esc(sbTitle)}</h1>`,
     );
     const english = getLocale() === 'en';
-    const content = english ? SANDBOX_EN[id] : preset;
+    const content = preset.custom
+      ? { intro: english ? (preset.introEn ?? preset.intro) : preset.intro, goals: english ? (preset.goalsEn ?? preset.goals) : preset.goals }
+      : english
+        ? SANDBOX_EN[id as BuiltinSandboxId]
+        : preset;
     const note = el('p', 'sb-intro', `${rich(content.intro)}<br><small>${esc(t('sandbox.disclaimer'))}</small>`);
 
     // 實戰場景建議練習方向（只描述目標，絕不洩漏完整指令）
@@ -458,6 +483,20 @@ export class App {
       );
     }
     switcher.append(trackRow, scenRow);
+    const customList = listCustomSandboxes();
+    if (customList.length) {
+      const custRow = el('div', 'sb-tracks sb-scenarios');
+      custRow.append(el('span', 'sb-group-lbl', esc(t('sandbox.customLabel'))));
+      for (const cp of customList) {
+        const label = english ? (cp.titleEn ?? cp.title) : cp.title;
+        custRow.append(
+          button(`btn sm ${cp.id === id ? 'primary' : 'ghost'}`, esc(label), () => {
+            this.enterSandbox(cp.id);
+          }),
+        );
+      }
+      switcher.append(custRow);
+    }
 
     const actions = el('div', 'mission-actions');
     actions.append(
@@ -502,7 +541,7 @@ export class App {
     this.mission.append(head, note, ...(goalsSec ? [goalsSec] : []), switcher, actions, docsSec);
   }
 
-  private showSandboxPicker(): void {
+  private showSandboxPicker(importStatus?: { ok: boolean; text: string }): void {
     const box = el('div', 'modal sb-picker');
     const head = el('div', 'modal-head', `<h2>${esc(t('sandbox.modalTitle'))}</h2>`);
     head.append(button('icon-btn', ICONS.close, () => this.closeOverlay(true), t('levels.close')));
@@ -528,7 +567,66 @@ export class App {
       scenGrid.append(b);
     }
 
-    box.append(head, desc, baseHead, baseGrid, scenHead, scenGrid);
+    const customNodes: HTMLElement[] = [];
+    const loadedCustom = listCustomSandboxes();
+    if (loadedCustom.length) {
+      const en = getLocale() === 'en';
+      customNodes.push(el('h3', 'sb-picker-sub', esc(t('sandbox.customGroup', { n: loadedCustom.length }))));
+      const cGrid = el('div', 'sb-picker-grid');
+      for (const cp of loadedCustom) {
+        const title = en ? (cp.titleEn ?? cp.title) : cp.title;
+        const sub = en ? (cp.subtitleEn ?? cp.subtitle) : cp.subtitle;
+        const b = button('sb-pick-card scenario custom-pack', `<b>${esc(title)}</b><span>${esc(sub)}</span>`, () => {
+          this.enterSandbox(cp.id);
+        });
+        b.dataset.sandboxId = cp.id;
+        cGrid.append(b);
+      }
+      customNodes.push(cGrid);
+    }
+
+    // 動態載入自訂 JSON 場景包（純前端離線解析，支援單一物件或 { packs: [...] }）
+    const customSec = el('section', 'sb-custom-loader');
+    customSec.innerHTML = `<h3 class="sb-picker-sub">${esc(t('sandbox.customHeading'))}</h3><p class="sb-custom-desc">${esc(t('sandbox.customDesc'))}</p>`;
+    const fileInput = el('input', 'sb-file-input');
+    fileInput.type = 'file';
+    fileInput.accept = '.json,application/json';
+    fileInput.hidden = true;
+    const handleImportText = (rawText: string) => {
+      const res = registerCustomSandboxPacks(rawText);
+      if (res.ok) {
+        this.showSandboxPicker({ ok: true, text: t('sandbox.customLoaded', { n: res.added.length }) });
+      } else {
+        this.showSandboxPicker({ ok: false, text: getLocale() === 'en' ? res.errorEn : res.error });
+      }
+    };
+    fileInput.addEventListener('change', () => {
+      const file = fileInput.files?.[0];
+      if (!file) return;
+      void file.text().then(handleImportText).catch(() => {
+        this.showSandboxPicker({ ok: false, text: bilingual('讀取檔案失敗，請重試。', 'Failed to read file. Please try again.') });
+      });
+    });
+
+    const btnRow = el('div', 'sb-custom-actions');
+    btnRow.append(
+      button('btn sm primary sb-import-btn', esc(t('sandbox.customImportBtn')), () => fileInput.click()),
+      button('btn sm sb-sample-btn', esc(t('sandbox.customSampleBtn')), () => handleImportText(SAMPLE_CUSTOM_PACK_JSON)),
+    );
+    const tpl = el(
+      'details',
+      'sb-json-template',
+      `<summary>${esc(t('sandbox.customTemplateBtn'))}</summary><pre class="sb-json-pre">${esc(SAMPLE_CUSTOM_PACK_JSON)}</pre>`,
+    );
+    customSec.append(fileInput, btnRow);
+    if (importStatus) {
+      const msg = el('div', `sb-import-status ${importStatus.ok ? 'ok' : 'err'}`, esc(importStatus.text));
+      msg.setAttribute('role', 'status');
+      customSec.append(msg);
+    }
+    customSec.append(tpl);
+
+    box.append(head, desc, baseHead, baseGrid, scenHead, scenGrid, ...customNodes, customSec);
     this.openOverlay(box, 'center', t('sandbox.modalTitle'));
     this.overlayKind = { kind: 'sandbox-picker' };
   }
@@ -1125,7 +1223,7 @@ export class App {
     const view = new DevToolsView(
       {
         currentWorld: () => this.game.world,
-        currentLabel: () => (this.game.sandbox ? t(`sandbox.${this.game.sandbox}.title` as I18nKey) : `${trackOf(this.game.level).name} ${levelLabel(this.game.level)} ${tLevelTitle(this.game.level)}`),
+        currentLabel: () => (this.game.sandbox ? this.sandboxTitle(this.game.sandbox) : `${trackOf(this.game.level).name} ${levelLabel(this.game.level)} ${tLevelTitle(this.game.level)}`),
         onLearned: (fresh) => this.toast(learnedToastText(fresh), 'spark'),
         close,
       },
