@@ -1,4 +1,5 @@
 /** Tab 自動補完：指令名稱、git 子指令、分支名稱和路徑。 */
+import { DOCKER_COMPOSE_SUBCOMMANDS, DOCKER_SUBCOMMANDS } from './docker';
 import { GIT_SUBCOMMANDS } from './docs';
 import { HOME, resolvePath } from './path';
 import { KNOWN_COMMANDS } from './shell';
@@ -29,7 +30,21 @@ export function complete(world: World, input: string): Completion {
     candidates = KNOWN_COMMANDS.filter((c) => c.startsWith(partial) && !['nano', 'vim', 'vi', 'code', 'emacs', 'notepad'].includes(c)).map((c) => ({ text: c }));
   } else if (cmdWords[0] === 'git' && cmdWords.length === 1) {
     candidates = GIT_SUBCOMMANDS.filter((c) => c.startsWith(partial)).map((c) => ({ text: c }));
+  } else if (cmdWords[0] === 'docker' && cmdWords.length === 1) {
+    candidates = DOCKER_SUBCOMMANDS.filter((c) => c.startsWith(partial)).map((c) => ({ text: c }));
+  } else if (
+    (cmdWords[0] === 'docker' && cmdWords[1] === 'compose' && cmdWords.length === 2) ||
+    (cmdWords[0] === 'docker-compose' && cmdWords.length === 1)
+  ) {
+    candidates = DOCKER_COMPOSE_SUBCOMMANDS.filter((c) => c.startsWith(partial)).map((c) => ({ text: c }));
   } else {
+    if (cmdWords[0] === 'docker' && world.docker) {
+      if (['logs', 'exec', 'stop', 'rm'].includes(cmdWords[1])) {
+        candidates.push(...world.docker.containers.map((c) => c.name).filter((n) => n.startsWith(partial)).map((n) => ({ text: n })));
+      } else if (cmdWords[1] === 'run') {
+        candidates.push(...world.docker.images.map((im) => `${im.repo}:${im.tag}`).filter((n) => n.startsWith(partial)).map((n) => ({ text: n })));
+      }
+    }
     if (cmdWords[0] === 'git' && world.git && ['checkout', 'switch', 'merge', 'rebase', 'branch', 'cherry-pick', 'reset', 'log', 'diff'].includes(cmdWords[1])) {
       candidates.push(...Object.keys(world.git.branches).filter((b) => b.startsWith(partial)).map((b) => ({ text: b })));
     }

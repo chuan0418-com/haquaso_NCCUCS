@@ -1,4 +1,5 @@
 /** 中後段與專家指令引擎（純前端離線模擬）：Linux 系統、文字四神器、YAML 驗證與 SSH 遠端模擬。 */
+import { handleDockerLocalCurl, runDocker, runDockerCompose } from './docker';
 import { HOME, basename, dirname, isInside, join, normalize, relativeTo, resolvePath } from './path';
 import { isProtectedFor, protectMessage } from './protect';
 import type { Ctx, RemoteHost, SimProc, World } from './types';
@@ -1383,9 +1384,19 @@ export const EXTRA_COMMANDS: Record<string, Cmd> = {
       ctx.err.push(line('curl: 請提供網址，例如：curl -s http://beacon.shellandia/api/status', 'err'));
       return 2;
     }
-    const body = ctx.world.http?.[url] ?? VIRTUAL_HTTP[url];
+    let body = ctx.world.http?.[url] ?? VIRTUAL_HTTP[url];
     if (!body) {
-      ctx.err.push(line(`curl: (6) 無法連線至 '${url}'（本遊戲為純離線環境，目前開放王國內網端點：http://beacon.shellandia/api/status）`, 'err'));
+      const localRes = handleDockerLocalCurl(ctx.world, url);
+      if (localRes.matched) {
+        if (!localRes.ok) {
+          ctx.err.push(line(localRes.err, 'err'));
+          return localRes.code;
+        }
+        body = localRes.body;
+      }
+    }
+    if (!body) {
+      ctx.err.push(line(`curl: (6) 無法連線至 '${url}'（本遊戲為純離線環境，目前開放王國內網端點：http://beacon.shellandia/api/status 或本機已啟動的 Docker 容器 http://localhost:<port>）`, 'err'));
       return 6;
     }
     if (!silent) ctx.err.push(line('  % Total    Received  Time  --:--:--  100%（模擬離線法塔回應）', 'dim'));
@@ -1560,6 +1571,14 @@ export const EXTRA_COMMANDS: Record<string, Cmd> = {
     ctx.out.push(line('（可輸入 ls /srv/beacon、cat /srv/beacon/repair_patch.txt 檢查檔案，輸入 exit 返回本地）', 'dim'));
     ctx.events.push({ type: 'extra', name: 'ssh', args: [target], ok: true });
     return 0;
+  },
+
+  docker(ctx, args) {
+    return runDocker(ctx, args);
+  },
+
+  'docker-compose'(ctx, args) {
+    return runDockerCompose(ctx, args);
   },
 };
 

@@ -1,6 +1,16 @@
 # 後端工程師｜即時進度紀錄
 > 寫法見 [README.md](README.md)。新的寫在最上面。
 
+### 12/05 19:27｜✅ 完成｜離線 Docker 與 Docker Compose 模擬引擎（`src/engine/docker.ts`）
+- 已做（同步自本機 `main @ a0296b4`，嚴守檔案邊界，僅動 `src/engine/docker.ts`、`src/engine/types.ts`、`src/engine/extra-commands.ts`、`src/engine/docs.ts`、`src/engine/complete.ts`、`tests/docker.test.ts`、`logs/backend.md`）：
+  1. `src/engine/types.ts`：於 `World`／`WorldJSON` 加入可選 `docker?: DockerState`（`images`／`containers`／`nextSeq`），懶初始化不影響任何舊關卡或存檔。
+  2. `src/engine/docker.ts`（新）：實作純離線 `docker`（`images`、`build` 解析 VFS `Dockerfile`、`run` 支援 `-d`/`-p`/`--name`/`-e` 與埠號／名稱衝突檢查、`ps`/`ps -a`、`logs`、`exec`、`stop`、`rm`/`rm -f`）與 `docker compose`／`docker-compose`（`up`/`ps`/`logs`/`down`，解析 `docker-compose.yml` 多服務）。
+  3. `src/engine/extra-commands.ts`：註冊 `docker` 與 `docker-compose`，並於 `curl` 支援 `http://localhost:<port>`／`http://127.0.0.1:<port>` 對應執行中容器回傳 JSON／HTML 健康回應並寫入 `docker logs`（未啟動時回 `curl: (7) ... Connection refused`）。
+  4. `src/engine/docs.ts` 與 `src/engine/complete.ts`：新增 `tldr docker`／`man docker` 說明（繁體中文台灣用語），並於 Tab 補完加入 `docker`／`docker compose` 子指令、映像檔與容器名稱補完。
+  5. `tests/docker.test.ts`（新）：8 組完整單元測試，覆蓋所有指令、錯誤處理、`docker compose`、`curl localhost:<port> | jq` 聯動與補完。
+- 驗證：`npx tsc --noEmit` 通過、`npx vitest run` **22 檔 903 passed / 16 skipped**、`npm run build` 通過、OpenCC `s2tw` 0 簡體字。
+- 程式在哪：本機 worktree `wt-qa` 分支 `qa/tests`（待專案管理員自本機合併或推送至 `main`）。
+
 ### 12/05 18:56｜✅ 完成｜優化錯誤分析深度（`src/engine/explain.ts`＋`tests/explain.test.ts`）
 - 已做（同步自本機 `main @ ad91c63`，嚴守檔案邊界，只改 `src/engine/explain.ts`、`tests/explain.test.ts`、`logs/backend.md`）：
   1. **向後相容介面升級**：保留 `ExplainInput`／`ErrorExplanation`（新增別名 `ExplainResult`），新增可選欄位 `ExplainInput.env?: Record<string, string>` 與 `ErrorExplanation.concept?: string`（1～2 句作業系統／Shell／Git 核心技術原理），既有呼叫端 `src/ui/why.ts` 不必修改即可運作。

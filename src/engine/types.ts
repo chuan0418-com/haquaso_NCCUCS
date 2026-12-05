@@ -96,6 +96,44 @@ export interface PendingRm {
   reason: 'interactive' | 'dir';
 }
 
+/** 模擬離線 Docker 映像檔。 */
+export interface DockerImage {
+  id: string;
+  repo: string;
+  tag: string;
+  base: string;
+  size: string;
+  created: string;
+  expose?: number;
+  cmd?: string;
+  workdir?: string;
+  env?: Record<string, string>;
+  contextDir?: string;
+}
+
+/** 模擬離線 Docker 容器。 */
+export interface DockerContainer {
+  id: string;
+  name: string;
+  image: string;
+  status: 'running' | 'exited';
+  hostPort?: number;
+  containerPort?: number;
+  cmd: string;
+  logs: string[];
+  env: Record<string, string>;
+  composeProject?: string;
+  composeService?: string;
+  contextDir?: string;
+}
+
+/** 模擬離線 Docker 引擎狀態（懶初始化，不影響舊關卡或存檔）。 */
+export interface DockerState {
+  images: DockerImage[];
+  containers: DockerContainer[];
+  nextSeq: number;
+}
+
 export interface World {
   fs: Vfs;
   cwd: string;
@@ -123,6 +161,8 @@ export interface World {
   pendingRm?: PendingRm;
   /** 沙盒／關卡專屬離線虛擬 HTTP 回應表（供 curl 離線測試用，不連外網） */
   http?: Record<string, string>;
+  /** 模擬離線 Docker 引擎狀態（懶初始化） */
+  docker?: DockerState;
 }
 
 export interface WorldJSON {
@@ -137,6 +177,7 @@ export interface WorldJSON {
   pkgs?: string[];
   remotes?: Record<string, RemoteHost>;
   sshHost?: string | null;
+  docker?: DockerState;
 }
 
 export interface Effects {
