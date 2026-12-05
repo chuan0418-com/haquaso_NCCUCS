@@ -1,6 +1,10 @@
 # Sean 另一台電腦（agy／Antigravity）｜即時進度紀錄
 > 寫法見 [README.md](README.md)。新的寫在最上面。開工前先 `git pull --rebase origin main`，看其他 log 最上面一筆，避開別人 `🟡 進行中` 的檔案。
 
+### 12/05 17:40｜✅ 完成｜移除背景音樂，僅保留 10 項互動音效
+- 改了：`src/ui/audio.ts`、`src/ui/app.ts`、`README.md`、`WORKLOG.md`
+- 內容：依 Sean 需求移除 `AudioManager` 內的 Web Audio API 背景配樂合成器與 `app.ts` 的 `setBgm()` 呼叫，靜音鈕 `aria-label` 改為「開啟音效」，保留 10 項互動音效（施法、過關、錯誤、勳章等）。
+
 ### 12/05 17:34｜✅ 完成｜重排左側看板閱讀順序：STEP 1 先讀劇情 → STEP 2 冒險筆記 → 底部固定操作列
 - 改了：`src/ui/app.ts`、`src/styles.css`
 - 內容：

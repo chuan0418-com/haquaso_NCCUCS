@@ -133,7 +133,7 @@ export class App {
     const b = button('icon-btn audio-btn', muted ? ICONS.mute : ICONS.sound, () => {
       const m = this.audio.toggleMute();
       this.syncAudioButtons(m);
-    }, muted ? '開啟配樂與音效' : '靜音');
+    }, muted ? '開啟音效' : '靜音');
     b.setAttribute('aria-pressed', String(muted));
     return b;
   }
@@ -141,7 +141,7 @@ export class App {
   private syncAudioButtons(muted: boolean): void {
     for (const b of this.shell.querySelectorAll<HTMLButtonElement>('.audio-btn')) {
       b.innerHTML = muted ? ICONS.mute : ICONS.sound;
-      b.setAttribute('aria-label', muted ? '開啟配樂與音效' : '靜音');
+      b.setAttribute('aria-label', muted ? '開啟音效' : '靜音');
       b.setAttribute('aria-pressed', String(muted));
     }
   }
@@ -208,7 +208,6 @@ export class App {
     if (this.game.history.length) {
       this.term.print([{ text: `（已載入這一關的進度：你下過 ${this.game.history.length} 個指令）`, kind: 'dim' }]);
     }
-    this.audio.setBgm(track.id);
     this.refresh();
     this.setTab('mission');
   }
@@ -234,7 +233,6 @@ export class App {
       'banner',
       `<div class="banner-chapter">自由沙盒練習模式<span class="rank" data-rank="沙盒">自由探索</span></div><div class="banner-title">${esc(preset.title)}</div><div class="banner-tip">隨意嘗試任何指令——本模式不算星、不給星塵幣、不解鎖勳章；弄亂可隨時按左側「重置沙盒世界」。</div>`,
     );
-    this.audio.setBgm(track);
     this.refresh();
     this.setTab('mission');
     this.term.focus();
@@ -618,7 +616,6 @@ export class App {
   }
 
   private showTitle(): void {
-    this.audio.setBgm('home');
     const card = el('div', 'title-card');
     const hero = el('div', 'title-hero');
     hero.innerHTML = `
@@ -656,7 +653,6 @@ export class App {
     const cont = button('btn primary', `繼續上次：${esc(trackOf(resume).name)} ${esc(levelLabel(resume))} ${esc(resume.title)}`, () => {
       this.audio.play('page_turn');
       if (this.game.sandbox) this.enterLevel(resume, false);
-      else this.audio.setBgm(trackOf(resume).id);
       this.closeOverlay();
       this.term.focus();
     });
