@@ -1,6 +1,11 @@
 # 前端工程師｜即時進度紀錄
 > 寫法見 [README.md](README.md)。新的寫在最上面。
 
+### 12/06｜✅ 完成｜手機點擊整片藍色高亮
+- 已做：`src/styles.css` 的 `html` 加 `-webkit-tap-highlight-color: transparent`。
+- 改了：`src/styles.css`、README、WORKLOG。
+- 程式在哪：main（見本筆 commit）
+
 ### 12/06｜✅ 完成｜JS 彈簧動畫改成 CSS 動畫
 - 已做：拿掉 JS 彈簧引擎；按壓、彈入／離場、toast、成就卡片、搖晃全改 `@keyframes`＋`linear()` 彈簧曲線，`motion.ts` 只加減 class；分頁不縮放。
 - 改了：`src/ui/motion.ts`、`src/styles.css`（動畫回饋段）、`tests/motion.test.ts`（改測 CSS 規則）、README、WORKLOG。

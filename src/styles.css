@@ -44,6 +44,12 @@ body {
   margin: 0;
 }
 
+/* 手機點擊不要整片藍色高亮（Android Chrome／iOS Safari 預設 tap highlight）；
+   會繼承，所以設在 html 就涵蓋全站。鍵盤焦點框不受影響。 */
+html {
+  -webkit-tap-highlight-color: transparent;
+}
+
 body {
   background:
     radial-gradient(1200px 500px at 15% -10%, rgba(255, 122, 182, 0.12), transparent 60%),

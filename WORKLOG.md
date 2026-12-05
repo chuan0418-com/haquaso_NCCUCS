@@ -76,6 +76,9 @@
 直接推 `main`、不要 force push；推之前 `git pull --rebase`；每一版都要能 build；每加一個指令就加測試。
 
 ## 工作紀錄（新的在上面）
+### 12/06｜前端（Claude Code）｜手機點擊藍色高亮
+- `src/styles.css` 在 `html` 加 `-webkit-tap-highlight-color: transparent`（會繼承，涵蓋全站），手機點擊不再出現整片藍色框；`:focus-visible` 鍵盤焦點框不受影響。
+
 ### 12/06｜前端（Claude Code）｜JS 彈簧動畫改成 CSS 動畫
 - `src/ui/motion.ts` 從彈簧物理引擎改成只加減 class（`mo-in`／`mo-out`／`mo-shake`／`mo-press`／`mo-release`）與設定起訖姿勢 CSS 變數；動作由 `styles.css`「動畫回饋」段的 `@keyframes` 畫出，彈簧手感用原本參數模擬後取樣成 `linear()` 曲線（`--mo-spring-*`）。
 - 按壓縮放改由 CSS 變數 `--press-scale` 分級（一般 0.95、小按鈕 0.91、關卡按鈕等大元件 0.98）；分頁（`[role=tab]`、`.track-tab`、`.dt-tab`、`.li-tab`、`.tab`）不再縮放。彈入結束加 `mo-idle`，避免 `.modal` 的 `rise` 進場動畫重播。
