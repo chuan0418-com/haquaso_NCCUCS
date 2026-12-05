@@ -1,7 +1,19 @@
 # 遊戲敘事設計師｜即時進度紀錄
 > 寫法見 [README.md](README.md)。新的寫在最上面。
 
-### 12/05 16:47｜🟡 進行中｜UNIX 27 關：改寫 story＋補 clue
+### 12/05 16:58｜🟡 進行中｜Bash 15 關：改寫 story＋補 clue
+- 會動：`src/game/levels-bash.ts`（只改 `story` 與新增 `clue`）、`WORKLOG.md` 一筆。
+- 做法：劇情與 clue 先寫在 repo 外的 `tools\story_bash.json`，用 `tools\apply_story.py` 套進 TS（只換 story、在每個 objective 的 text 後插 clue），再跑 tsc／vitest／build 與簡體字掃描。
+- 程式在哪：分支 `story-text` @ 979039e（= main）
+- 下一步：Bash 推上後做 Git 16 關，最後寫 `STORY_REVIEW_1926db6.md`。
+
+### 12/05 16:57｜✅ 完成｜UNIX 27 關：改寫 story＋補 88 條 clue
+- 改了：`src/game/levels-unix.ts`、`src/game/levels-unix-adv.ts`、`WORKLOG.md`
+- 測試：tsc 通過、vitest 634 passed／2 skipped、build 通過；零簡體字、零 Terminus 禁詞、無 `less`。
+- 程式在哪：main @ 979039e
+- 發現（待寫進對稿清單給前端）：模擬器裡普通學徒 `ls /root` 也看得到內容（真實 Linux 會 Permission denied）；多關過關判斷只認特定寫法（例：`grep -i -n` 分開寫不算、`head -3` 不算、`ls -l` 要指定傳送門檔名）。
+
+### 12/05 16:47｜✅ 完成（已併入上一筆）｜UNIX 27 關：改寫 story＋補 clue
 - 已做：讀完 UNIX 27 關並對照 `docs/story/UNIX.md`；在 worktree 跑基線 `tsc` 通過、vitest 334/334。
 - 改了：還沒改程式檔。
 - 程式在哪：分支 `story-text` @ 06fe2f1（worktree `C:\Users\user\OpenBot\Agents\agent-5f93c919-9f11-45b3-8e9f-e16cb3314091\wt-story`）
