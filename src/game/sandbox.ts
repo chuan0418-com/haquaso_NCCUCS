@@ -117,6 +117,17 @@ function gitSandboxWorld(): World {
 function webappSandboxWorld(): World {
   const fs = buildVfs('/', {
     'home/apprentice/README.txt': '實戰演練：請在 /srv/webapp 檢查反向代理設定、後端設定、啟動／健康檢查腳本與伺服器日誌。\n',
+    'srv/webapp/README.md': [
+      '# 反向代理與 Web 伺服器部署＋網路延遲演練',
+      '',
+      '本機已準備好反向代理設定（nginx.conf）、後端設定（api/app.conf）與維運腳本。',
+      '',
+      '## 網路除錯與延遲演練方向（純離線模擬）',
+      '- 健康檢查：請求本機 /health 端點確認服務狀態與回傳格式',
+      '- 延遲與逾時保護：使用詳細模式觀察 /slow 端點的回應延遲，並加上最大逾時上限測試保護行為',
+      '- 瞬斷與重試：針對會偶發失敗的 /unstable 端點練習自動重試策略',
+      '- 監控指標：檢視 /metrics 端點回傳的即時統計資訊',
+    ].join('\n') + '\n',
     'srv/webapp/nginx.conf': [
       '# Shellandia 反向代理設定檔',
       'worker_processes auto;',
@@ -250,10 +261,16 @@ function dockerDeploySandboxWorld(): World {
       '    HTTPServer(("0.0.0.0", 8000), Handler).serve_forever()',
     ].join('\n') + '\n',
     'srv/docker-app/README.md': [
-      '# Shellandia 容器化應用部署演練',
+      '# Shellandia 容器化應用部署＋網路延遲演練',
       '',
       '這個專案包含單容器建置檔（Dockerfile）與雙服務編排檔（docker-compose.yml：web + redis）。',
-      '請自由練習映像建置、背景啟動與埠號映射、查看容器狀態與日誌，以及用本機網址測試服務回應！',
+      '請自由練習映像建置、背景啟動與埠號映射、查看容器狀態與日誌，以及多服務起停。',
+      '',
+      '## 容器網路除錯與延遲演練方向（純離線模擬）',
+      '- 檢查本機 /health 端點，確認容器服務與快取連線狀態',
+      '- 以詳細輸出模式請求 /slow 端點觀察延遲，並演練設定請求逾時上限',
+      '- 對容易瞬斷的 /unstable 端點測試重試機制，確認失敗恢復流程',
+      '- 讀取 /metrics 端點觀察容器服務的執行指標',
     ].join('\n') + '\n',
   });
   return {
@@ -439,9 +456,9 @@ export const SANDBOX_PRESETS: Record<SandboxId, SandboxPreset> = {
     intro: '你接手了位於 `/srv/webapp` 的反向代理與後端服務架構：目前日誌狂噴 502，且兩個維運腳本尚未開放執行權限。請核對設定檔、修正問題並驗證服務！',
     goals: [
       '比對反向代理設定檔與後端服務設定，修正錯誤的上游埠號與測試環境旗標',
-      '為啟動與健康檢查腳本補上可執行權限並依序試跑',
-      '從存取與錯誤日誌中確認 502 連線失敗原因',
-      '向本機健康檢查端點送出離線請求驗證服務回應',
+      '為啟動與健康檢查腳本補上可執行權限並依序試跑，並從日誌確認 502 原因',
+      '驗證本機 /health 與 /metrics 端點，並用詳細模式觀察 /slow 延遲與逾時保護',
+      '針對 /unstable 瞬斷端點演練自動重試，體會真實網路排障流程',
     ],
     scene: 'bin_library',
     vars: false,
@@ -456,9 +473,9 @@ export const SANDBOX_PRESETS: Record<SandboxId, SandboxPreset> = {
     intro: '位於 `/srv/docker-app` 的專案已經準備好容器建置檔與多服務編排設定（網站服務與快取服務）。演練從建置映像、啟動容器、看日誌到多服務起停的完整流程！',
     goals: [
       '檢視容器建置檔與多服務編排設定，確認對外埠號與服務相依關係',
-      '建置應用程式映像檔，並在背景啟動容器與映射本機埠號',
-      '檢查容器執行狀態與輸出日誌，再用本機網址驗證服務回應',
+      '建置應用程式映像檔、背景啟動並映射埠號，再檢視容器狀態與日誌',
       '嘗試用編排工具一次啟動與停止多組容器服務',
+      '驗證 /health 與 /metrics，並用詳細模式測試 /slow 逾時保護與 /unstable 瞬斷重試',
     ],
     extraDocs: [
       {

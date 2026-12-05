@@ -1,4 +1,5 @@
-/** 純新手第 1 關輕量互動導覽（Onboarding Tour）：不鎖死終端機、支援 Esc／直接打字自動收起、手機自適應。 */
+/** 純新手第 1 關輕量互動導覽（Onboarding Tour）：不鎖死終端機、支援 Esc／直接打字自動收起、手機自適應、支援即時雙語切換。 */
+import { t, type I18nKey } from '../i18n/locale';
 import { cursorImg } from './art';
 import { button, el, esc } from './dom';
 
@@ -6,37 +7,17 @@ const TOUR_KEY = 'sq_tour_seen';
 
 export interface TourStep {
   selector: string;
-  title: string;
-  body: string;
+  titleKey: I18nKey;
+  bodyKey: I18nKey;
   /** 手機版切到哪個頁籤才能看見此區塊（null 表示常駐終端機） */
   mobileTab?: 'mission' | 'tree' | null;
 }
 
 export const TOUR_STEPS: TourStep[] = [
-  {
-    selector: '.story',
-    title: '① 先讀 STEP 1 劇情',
-    body: '先讀這裡的 NPC 對話！劇情裡藏著要用的咒語名字與線索方向，不需要死背指令。',
-    mobileTab: 'mission',
-  },
-  {
-    selector: '.quest-notes',
-    title: '② 看 STEP 2 冒險筆記',
-    body: '完成每一項目標會自動打勾！你也可以自己點選打勾當備忘筆記，不影響過關判定。',
-    mobileTab: 'mission',
-  },
-  {
-    selector: '.term-live',
-    title: '③ 在終端機 $ 旁直接輸入',
-    body: '在 $ 旁直接打指令按 Enter 施法！打檔名按 Tab 可自動補完，按 ↑↓ 可叫回歷史指令。',
-    mobileTab: null,
-  },
-  {
-    selector: '.hint-btn',
-    title: '④ 卡關幫手：提示與 tldr',
-    body: '卡關隨時按「提示」（第 1 層方向提示不扣星），或在終端機打 tldr 指令 翻隨身咒語小抄！',
-    mobileTab: 'mission',
-  },
+  { selector: '.story', titleKey: 'tour.s1.title', bodyKey: 'tour.s1.body', mobileTab: 'mission' },
+  { selector: '.quest-notes', titleKey: 'tour.s2.title', bodyKey: 'tour.s2.body', mobileTab: 'mission' },
+  { selector: '.term-live', titleKey: 'tour.s3.title', bodyKey: 'tour.s3.body', mobileTab: null },
+  { selector: '.hint-btn', titleKey: 'tour.s4.title', bodyKey: 'tour.s4.body', mobileTab: 'mission' },
 ];
 
 export function hasSeenTour(): boolean {
@@ -75,13 +56,20 @@ export class OnboardingTour {
     this.step = 0;
     this.card = el('aside', 'tour-card');
     this.card.setAttribute('role', 'region');
-    this.card.setAttribute('aria-label', '新手互動導覽');
+    this.card.setAttribute('aria-label', t('tour.aria'));
     this.host.append(this.card);
 
     this.onKeyBound = (e: KeyboardEvent) => {
       if (e.key === 'Escape') this.close(true);
     };
     window.addEventListener('keydown', this.onKeyBound);
+    this.render();
+  }
+
+  /** 語系切換時重繪進行中的導覽卡片。 */
+  refreshLocale(): void {
+    if (!this.card) return;
+    this.card.setAttribute('aria-label', t('tour.aria'));
     this.render();
   }
 
@@ -121,11 +109,11 @@ export class OnboardingTour {
     }
 
     const dots = TOUR_STEPS.map((_, i) => `<i class="${i === this.step ? 'on' : ''}"></i>`).join('');
-    this.card.innerHTML = `<div class="tour-head">${cursorImg(32, 'happy')}<div class="tour-head-text"><span class="tour-kicker">新手導覽 ${this.step + 1}/${TOUR_STEPS.length}</span><h3>${esc(s.title)}</h3></div></div><p class="tour-body">${esc(s.body)}</p><div class="tour-foot"><div class="tour-dots" aria-hidden="true">${dots}</div><div class="tour-btns"></div></div>`;
+    this.card.innerHTML = `<div class="tour-head">${cursorImg(32, 'happy')}<div class="tour-head-text"><span class="tour-kicker">${esc(t('tour.kicker', { cur: this.step + 1, total: TOUR_STEPS.length }))}</span><h3>${esc(t(s.titleKey))}</h3></div></div><p class="tour-body">${esc(t(s.bodyKey))}</p><div class="tour-foot"><div class="tour-dots" aria-hidden="true">${dots}</div><div class="tour-btns"></div></div>`;
 
     const btns = this.card.querySelector('.tour-btns')!;
-    const skipBtn = button('btn ghost sm tour-skip', '略過導覽', () => this.close(true));
-    const prevBtn = button('btn ghost sm tour-prev', '上一步', () => {
+    const skipBtn = button('btn ghost sm tour-skip', esc(t('tour.skip')), () => this.close(true));
+    const prevBtn = button('btn ghost sm tour-prev', esc(t('tour.prev')), () => {
       if (this.step > 0) {
         this.step--;
         this.render();
@@ -133,7 +121,7 @@ export class OnboardingTour {
     });
     prevBtn.disabled = this.step === 0;
     const isLast = this.step === TOUR_STEPS.length - 1;
-    const nextBtn = button('btn primary sm tour-next', isLast ? '開始冒險！' : '下一步', () => {
+    const nextBtn = button('btn primary sm tour-next', esc(isLast ? t('tour.done') : t('tour.next')), () => {
       if (isLast) this.close(true);
       else {
         this.step++;

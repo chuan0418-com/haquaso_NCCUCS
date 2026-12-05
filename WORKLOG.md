@@ -77,6 +77,10 @@
 
 ## 工作紀錄（新的在上面）
 
+### 12/05 20:44｜前端工程師｜可擴充多語系架構（繁中／EN 即時切換）＋沙盒網路延遲引導與資安／i18n 說明（額度收尾，待補 Playwright 實測）
+- 做了：① 新增 `src/i18n/locale.ts` 與 `tests/i18n.test.ts`，於首頁與頂欄加入 `中文 / EN` 即時切換並雙語化整個應用程式外殼 UI（維持 61 關長劇情與 clue 為繁中，英文模式於 STEP 1 顯示標示）；② 補充 `webapp` 與 `docker-deploy` 網路除錯／延遲演練方向與 `README.md` 資安／i18n 架構說明。未碰 `src/engine/`。
+- 驗證：`tsc --noEmit` 0 錯誤、`vitest` 24 檔 914 passed / 16 skipped、`npm run build` 通過；因 8% 額度收尾，Playwright 1440／390／320 實測留待下一棒補跑。
+
 ### 12/05 19:41｜專案管理員｜合併離線 Docker 引擎＋修復 Vim Windows 注音 IME＋更新交接總覽（`37d6835`、`5b35c1a`）
 - 做了：① 零衝突合併後端純離線 `docker`/`docker compose` 引擎（`781e062` → `37d6835`），實測 `docker-deploy` 沙盒 13 步全通；② 依 Sean 回報移除過關 `next` 提示（`a0296b4`）並修復 `src/ui/vim-view.ts` Windows 注音 IME 組字預覽／防中斷緩衝／跟隨游標定位／NORMAL 中文輸入法提示（`5b35c1a`）；③ 同步更新 `WORKLOG.md`「目前狀態」與 `logs/pm.md` 待辦清單，方便新隊友拉取後直接接手。
 - 驗證：`tsc --noEmit`、vitest 23 檔 **910 passed / 16 skipped**、`npm run build` 全過；待 Sean 實機驗證 Windows 注音與推送最新提交上 GitHub。

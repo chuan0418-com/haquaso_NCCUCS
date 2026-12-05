@@ -1,6 +1,17 @@
 # 前端工程師｜即時進度紀錄
 > 寫法見 [README.md](README.md)。新的寫在最上面。
 
+### 12/05 20:44｜⏸ 暫停（額度收尾 8%）｜可擴充多語系架構（繁中／EN）＋沙盒網路延遲引導與 README 補完（程式與單測全過，僅待補 Playwright 實測）
+- 改了：`src/i18n/locale.ts`（新）、`src/ui/app.ts`、`src/ui/tour.ts`、`src/ui/vim-view.ts`、`src/styles.css`、`src/game/sandbox.ts`、`tests/i18n.test.ts`（新）、`README.md`、`WORKLOG.md`。未碰 `src/engine/` 任何檔案。
+- 已完成與已驗證：
+  1. `src/i18n/locale.ts`：支援 `zh-TW`/`en`、`localStorage['sq_locale']` 持久化與無儲存容錯、型別安全 `t()` 變數插值與缺鍵退回繁中、`tRank()` 難度轉換。
+  2. 首頁右上角與主介面頂欄新增 `中文 / EN` 切換鈕（窄螢幕自動收合為 `EN`/`中文`），完整雙語化外殼 UI（首頁、頂欄、關卡選單、STEP 1/2 面板、操作按鈕、沙盒入口與場景卡片、勳章殿堂與藥舖、4 步新手導覽、Vim 狀態與輔助列、過關行內卡）；61 關長劇情與 `clue` 維持繁中，切換 `en` 時於 STEP 1 顯示 `Story & clues currently in Traditional Chinese (zh-TW)`。
+  3. `webapp` 與 `docker-deploy` 沙盒補齊 `/health`、`/slow` 延遲與逾時、`/unstable` 瞬斷重試、`/metrics` 演練方向與場景內 `README.md`；專案 `README.md` 補齊「資安與隱私保護說明」與「多語系（i18n）架構說明」。
+  4. 驗證通過：`npx tsc --noEmit` 0 錯誤、`npx vitest run` 24 檔 914 passed / 16 skipped（含新檔 `tests/i18n.test.ts` 4/4）、`npm run build` 通過（`style.css` 54.81 kB、`app.js` 562.17 kB）。
+- 尚未驗證：因 8% 額度立即收尾，尚未執行 Playwright 1440／390／320 離線雙語切換實測與截圖目視檢查，亦未執行 OpenCC 繁簡掃描。
+- 背景程序：無開啟中的 Playwright 或伺服器程序。
+- 接手第一步：基於本機 `main` 最新 commit 執行 Playwright 1440／390／320 離線 `file://` 實測（點擊首頁與頂欄 `中文 / EN` 切換首頁、關卡、沙盒、勳章殿堂並切回繁中，確認 0 console 錯誤、0 外部請求、0 橫向捲動）並確認截圖與 OpenCC 繁簡檢查。
+
 ### 12/05 19:31｜✅ 完成｜資料夾樹效能優化＋進階沙盒 3 場景＋修復 Vim 提示失焦 P1
 - 改了：`src/ui/fstree.ts`、`src/game/sandbox.ts`、`src/ui/app.ts`、`src/ui/vim-view.ts`、`src/styles.css`、`tests/fstree.test.ts`（新）、`tests/sandbox.test.ts`、`README.md`、`WORKLOG.md`。未碰 `src/engine/extra-commands.ts`、`src/engine/types.ts`、`src/engine/docs.ts`、`src/engine/complete.ts`。
 - 內容：

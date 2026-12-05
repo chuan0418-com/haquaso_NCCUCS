@@ -10,6 +10,7 @@ import { COMMAND_DOCS, spellName } from '../engine/docs';
 import { BADGES, RewardStore, SHOP_ITEMS, badgeProgress, badgeSummary, type BadgeDef, type ShopItem } from '../game/badges';
 import { SANDBOX_PRESETS, SANDBOX_SCENARIO_IDS, SANDBOX_TRACK_IDS, type SandboxId } from '../game/sandbox';
 import { APOTHECARY_SCENE, HERO_BANNER, ICONS, SCENE_ART, STARDUST_COIN, TRACK_ART, characterImg, cursorImg, noteSvg, pearlSvg, setActiveFlame } from './art';
+import { getLocale, t, tRank, toggleLocale, type I18nKey } from '../i18n/locale';
 import { button, el, esc, rich } from './dom';
 import { FsTreeView, gitBadges } from './fstree';
 import { GraphView } from './graph';
@@ -56,6 +57,7 @@ export class App {
   private readonly achStack: HTMLElement;
   private readonly tour: OnboardingTour;
   private overlay: HTMLElement | null = null;
+  private overlayKind: null | { kind: 'title' } | { kind: 'levels'; track: TrackId } | { kind: 'sandbox-picker' } | { kind: 'rewards'; tab: 'badges' | 'shop'; fromTitle: boolean } = null;
   private vimView: VimView | null = null;
   private tab: Tab = 'mission';
   private readonly rewards = new RewardStore();
@@ -97,12 +99,69 @@ export class App {
     this.term.onCancel = () => this.game.cancelPending();
     this.term.onTab = (value) => complete(this.game.world, value);
 
+    if (typeof document !== 'undefined') document.documentElement.lang = getLocale();
     this.applyAppearance();
+    this.updatePanelTitles();
     this.enterLevel(this.game.level, false, false);
     this.showTitle();
   }
 
   // ───────────── 版面 ─────────────
+
+  private makeLangBtn(extraClass = ''): HTMLButtonElement {
+    const b = button(
+      `lang-btn ${extraClass}`.trim(),
+      `<span class="lang-full">${esc(t('app.langDesktop'))}</span><span class="lang-short">${esc(t('app.langCompact'))}</span>`,
+      () => this.switchLocale(),
+      t('app.langToggleAria'),
+    );
+    b.dataset.locale = getLocale();
+    return b;
+  }
+
+  private updatePanelTitles(): void {
+    const termTitle = this.term.root.querySelector('.panel-title');
+    if (termTitle) termTitle.textContent = t('panel.terminal');
+    const termTip = this.term.root.querySelector('.term-tip');
+    if (termTip) termTip.textContent = t('panel.termTip');
+    const treeTitle = this.tree.root.querySelector('.panel-title');
+    if (treeTitle) treeTitle.textContent = t('panel.tree');
+    const varsTitle = this.vars.root.querySelector('.panel-title');
+    if (varsTitle) varsTitle.textContent = t('panel.vars');
+    const graphTitle = this.graph.root.querySelector('.panel-title');
+    if (graphTitle) graphTitle.textContent = t('panel.graph');
+  }
+
+  private switchLocale(): void {
+    toggleLocale();
+    const curOv = this.overlayKind;
+    this.buildHeader();
+    this.buildTabs();
+    this.syncTabLabels();
+    this.updatePanelTitles();
+    if (this.game.sandbox) this.renderSandboxPanel(this.game.sandbox);
+    else this.renderMission();
+    this.vimView?.refreshLocale();
+    this.tour.refreshLocale();
+    if (curOv) {
+      if (curOv.kind === 'title') this.showTitle();
+      else if (curOv.kind === 'levels') this.showLevelSelect(curOv.track);
+      else if (curOv.kind === 'sandbox-picker') this.showSandboxPicker();
+      else if (curOv.kind === 'rewards') this.showRewardsModal(curOv.tab, curOv.fromTitle);
+    }
+  }
+
+  private syncTabLabels(): void {
+    const hasVars = this.game.sandbox
+      ? SANDBOX_PRESETS[this.game.sandbox].vars
+      : trackOf(this.game.level).id === 'bash' || !!this.game.level.vars;
+    const missionTab = this.tabs.querySelector<HTMLButtonElement>('.tab[data-tab="mission"]');
+    if (missionTab) missionTab.textContent = this.game.sandbox ? t('tab.sandbox') : t('tab.mission');
+    const treeTab = this.tabs.querySelector<HTMLButtonElement>('.tab[data-tab="tree"]');
+    if (treeTab) treeTab.textContent = hasVars ? t('tab.treeVars') : t('tab.tree');
+    const graphTab = this.tabs.querySelector<HTMLButtonElement>('.tab[data-tab="graph"]');
+    if (graphTab) graphTab.textContent = t('tab.graph');
+  }
 
   private buildHeader(): void {
     const sandbox = this.game.sandbox;
@@ -110,39 +169,44 @@ export class App {
     const level = this.game.level;
     const track = sandboxPreset ? TRACKS.find((t) => t.id === sandboxPreset.track)! : trackOf(level);
     this.header.innerHTML = '';
-    const brand = button('brand', `${pearlSvg(30)}<span class="brand-text"><b>Shell Quest</b><small>指令冒險</small></span>`, () => this.showTitle(), '回到標題畫面');
+    const brand = button('brand', `${pearlSvg(30)}<span class="brand-text"><b>Shell Quest</b><small>${esc(t('app.subtitle'))}</small></span>`, () => this.showTitle(), t('app.homeAria'));
+    const sbTitle = sandbox ? t(`sandbox.${sandbox}.title` as I18nKey) : '';
     const pill = sandbox
       ? button(
           'level-pill',
-          `${ICONS.map}<span class="pill-text"><small>${sandboxPreset?.category === 'scenario' ? '實戰演練沙盒' : '自由沙盒練習'}</small><b>${esc(sandboxPreset!.title)}</b></span>${ICONS.chevron}`,
+          `${ICONS.map}<span class="pill-text"><small>${esc(sandboxPreset?.category === 'scenario' ? t('header.sandboxLab') : t('header.sandboxFree'))}</small><b>${esc(sbTitle)}</b></span>${ICONS.chevron}`,
           () => this.showSandboxPicker(),
-          '切換沙盒路線',
+          t('header.switchSandbox'),
         )
       : button(
           'level-pill',
           `${ICONS.map}<span class="pill-text"><small>${esc(track.name)}・${esc(stageOf(level).title)}</small><b>${esc(levelLabel(level))} ${esc(level.title)}</b></span>${ICONS.chevron}`,
           () => this.showLevelSelect(track.id),
-          '開啟關卡選單',
+          t('header.openLevels'),
         );
     pill.dataset.track = track.id;
     const right = el('div', 'top-right');
     const coinBtn = button(
       'coin-pill',
-      `<img class="pixel-art coin-icon" src="${STARDUST_COIN}" width="18" height="18" alt="" aria-hidden="true" /><b>${this.rewards.state.coins}</b><span class="coin-sep" aria-hidden="true">・</span><span class="coin-label">勳章 </span><span class="coin-badges">${this.rewards.state.unlocked.length}/${BADGES.length}</span>`,
+      `<img class="pixel-art coin-icon" src="${STARDUST_COIN}" width="18" height="18" alt="" aria-hidden="true" /><b>${this.rewards.state.coins}</b><span class="coin-sep" aria-hidden="true">・</span><span class="coin-label">${esc(t('header.badgeLabel'))}</span><span class="coin-badges">${this.rewards.state.unlocked.length}/${BADGES.length}</span>`,
       () => {
         this.showRewardsModal('badges', false);
       },
-      '開啟勳章殿堂與星露藥舖',
+      t('header.openRewards'),
     );
-    right.append(coinBtn, el('span', 'player-title', `<small>${esc(track.name)} 稱號</small><b>${esc(this.game.titleFor(track.id))}</b>`));
+    right.append(
+      this.makeLangBtn('top-lang'),
+      coinBtn,
+      el('span', 'player-title', `<small>${esc(t('header.trackTitle', { track: track.name }))}</small><b>${esc(this.game.titleFor(track.id))}</b>`),
+    );
     this.header.append(brand, pill, right);
   }
 
   private buildTabs(): void {
     const items: Array<[Tab, string]> = [
-      ['mission', '劇情'],
-      ['tree', '資料夾'],
-      ['graph', '分支圖'],
+      ['mission', t('tab.mission')],
+      ['tree', t('tab.tree')],
+      ['graph', t('tab.graph')],
     ];
     this.tabs.innerHTML = '';
     for (const [id, label] of items) {
@@ -185,10 +249,7 @@ export class App {
     this.shell.dataset.track = trackOf(level).id;
     const hasVars = trackOf(level).id === 'bash' || !!level.vars;
     this.shell.dataset.vars = hasVars ? 'on' : 'off';
-    const missionTab = this.tabs.querySelector<HTMLButtonElement>('.tab[data-tab="mission"]');
-    if (missionTab) missionTab.textContent = '劇情';
-    const treeTab = this.tabs.querySelector<HTMLButtonElement>('.tab[data-tab="tree"]');
-    if (treeTab) treeTab.textContent = hasVars ? '資料夾／變數' : '資料夾';
+    this.syncTabLabels();
     this.vars.reset();
     this.buildHeader();
     this.renderMission();
@@ -229,10 +290,7 @@ export class App {
     this.shell.dataset.track = track;
     const hasVars = preset.vars;
     this.shell.dataset.vars = hasVars ? 'on' : 'off';
-    const missionTab = this.tabs.querySelector<HTMLButtonElement>('.tab[data-tab="mission"]');
-    if (missionTab) missionTab.textContent = '沙盒';
-    const treeTab = this.tabs.querySelector<HTMLButtonElement>('.tab[data-tab="tree"]');
-    if (treeTab) treeTab.textContent = hasVars ? '資料夾／變數' : '資料夾';
+    this.syncTabLabels();
     this.vars.reset();
     this.buildHeader();
     this.renderSandboxPanel(id);
@@ -255,44 +313,38 @@ export class App {
     this.mission.innerHTML = '';
     this.hintBtn = null;
     const sceneSrc = SCENE_ART[preset.scene];
-    const badgeTag = preset.category === 'scenario' ? '實戰演練' : '無目標';
+    const sbTitle = t(`sandbox.${id}.title` as I18nKey);
+    const badgeTag = tRank(preset.category === 'scenario' ? '實戰演練' : '無目標');
     const head = el(
       'div',
       'mission-head',
-      `${sceneSrc ? `<div class="mission-scene"><img class="pixel-art" src="${sceneSrc}" alt="" aria-hidden="true" decoding="async" /></div>` : ''}<div class="chapter-tag">${preset.category === 'scenario' ? '沙盒實戰場景' : '自由沙盒練習'}<span class="rank" data-rank="沙盒">${badgeTag}</span></div><h1 class="level-title">${esc(preset.title)}</h1>`,
+      `${sceneSrc ? `<div class="mission-scene"><img class="pixel-art" src="${sceneSrc}" alt="" aria-hidden="true" decoding="async" /></div>` : ''}<div class="chapter-tag">${esc(preset.category === 'scenario' ? t('sandbox.panelTagScenario') : t('sandbox.panelTagFree'))}<span class="rank" data-rank="沙盒">${esc(badgeTag)}</span></div><h1 class="level-title">${esc(sbTitle)}</h1>`,
     );
-    const note = el('p', 'sb-intro', `${rich(preset.intro)}<br><small>本模式純離線運作，不算星、不給星塵幣、不解鎖勳章，也不會影響你的冒險進度。</small>`);
+    const note = el('p', 'sb-intro', `${rich(preset.intro)}<br><small>${esc(t('sandbox.disclaimer'))}</small>`);
 
     // 實戰場景建議練習方向（只描述目標，絕不洩漏完整指令）
     let goalsSec: HTMLElement | null = null;
     if (preset.goals?.length) {
       goalsSec = el('section', 'sb-goals');
-      goalsSec.innerHTML = `<div class="notes-head"><h2>建議練習方向</h2><span class="notes-count">純目標・自由解法</span></div><ul class="sb-goal-list">${preset.goals.map((g) => `<li>${esc(g)}</li>`).join('')}</ul>`;
+      goalsSec.innerHTML = `<div class="notes-head"><h2>${esc(t('sandbox.goalsTitle'))}</h2><span class="notes-count">${esc(t('sandbox.goalsCount'))}</span></div><ul class="sb-goal-list">${preset.goals.map((g) => `<li>${esc(g)}</li>`).join('')}</ul>`;
     }
 
     const switcher = el('div', 'sb-switcher');
     const trackRow = el('div', 'sb-tracks');
-    trackRow.append(el('span', 'sb-group-lbl', '基礎路線'));
+    trackRow.append(el('span', 'sb-group-lbl', esc(t('sandbox.baseLabel'))));
     for (const tid of SANDBOX_TRACK_IDS) {
-      const t = TRACKS.find((x) => x.id === tid)!;
+      const tr = TRACKS.find((x) => x.id === tid)!;
       trackRow.append(
-        button(`btn sm ${tid === id ? 'primary' : 'ghost'}`, esc(t.name), () => {
+        button(`btn sm ${tid === id ? 'primary' : 'ghost'}`, esc(tr.name), () => {
           this.enterSandbox(tid);
         }),
       );
     }
     const scenRow = el('div', 'sb-tracks sb-scenarios');
-    scenRow.append(el('span', 'sb-group-lbl', '實戰場景'));
-    const scenShort: Record<string, string> = {
-      webapp: 'Web 部署',
-      'docker-deploy': 'Docker 部署',
-      'shell-auto': 'Shell 自動化',
-      incident: '事故排障',
-      'git-team': 'Git 協作',
-    };
+    scenRow.append(el('span', 'sb-group-lbl', esc(t('sandbox.scenarioLabel'))));
     for (const sid of SANDBOX_SCENARIO_IDS) {
       scenRow.append(
-        button(`btn sm ${sid === id ? 'primary' : 'ghost'}`, esc(scenShort[sid] ?? SANDBOX_PRESETS[sid].title), () => {
+        button(`btn sm ${sid === id ? 'primary' : 'ghost'}`, esc(t(`sandbox.short.${sid}` as I18nKey)), () => {
           this.enterSandbox(sid);
         }),
       );
@@ -301,11 +353,11 @@ export class App {
 
     const actions = el('div', 'mission-actions');
     actions.append(
-      button('btn ghost', `${ICONS.restart}<span>${preset.category === 'scenario' ? '重置場景' : '重置沙盒世界'}</span>`, () => {
+      button('btn ghost', `${ICONS.restart}<span>${esc(preset.category === 'scenario' ? t('sandbox.resetScenario') : t('sandbox.resetWorld'))}</span>`, () => {
         this.enterSandbox(id);
-        this.toast('沙盒場景已重置');
+        this.toast(t('sandbox.resetToast'));
       }),
-      button('btn', `${ICONS.map}<span>回到冒險</span>`, () => {
+      button('btn', `${ICONS.map}<span>${esc(t('sandbox.backCampaign'))}</span>`, () => {
         this.enterLevel(this.savedCampaignLevel ?? LEVELS[0], false);
         this.term.focus();
       }),
@@ -313,7 +365,7 @@ export class App {
 
     // 咒語說明側欄（純閱讀，顯示 tldr 與範例，絕不自動填入終端機）
     const docsSec = el('section', 'sb-docs');
-    docsSec.innerHTML = '<div class="notes-head"><h2>咒語速查手冊</h2><span class="notes-count">純閱讀・請親手輸入</span></div>';
+    docsSec.innerHTML = `<div class="notes-head"><h2>${esc(t('sandbox.docsTitle'))}</h2><span class="notes-count">${esc(t('sandbox.docsSub'))}</span></div>`;
     const list = el('div', 'sb-doc-list');
     const docs = COMMAND_DOCS.filter((d) => d.group === track || (track === 'bash' && d.group === 'unix') || d.group === 'game');
     const seenDocNames = new Set(docs.map((d) => d.name));
@@ -342,26 +394,24 @@ export class App {
 
   private showSandboxPicker(): void {
     const box = el('div', 'modal sb-picker');
-    const head = el('div', 'modal-head', '<h2>自由沙盒與實戰場景</h2>');
-    head.append(button('icon-btn', ICONS.close, () => this.closeOverlay(true), '關閉'));
-    const desc = el('p', 'sb-picker-desc', '純離線自由練習場：無過關限制、不算星、不改冒險存檔，弄亂隨時一鍵重置。');
+    const head = el('div', 'modal-head', `<h2>${esc(t('sandbox.modalTitle'))}</h2>`);
+    head.append(button('icon-btn', ICONS.close, () => this.closeOverlay(true), t('levels.close')));
+    const desc = el('p', 'sb-picker-desc', esc(t('sandbox.modalDesc')));
 
-    const baseHead = el('h3', 'sb-picker-sub', '基礎路線練習場');
+    const baseHead = el('h3', 'sb-picker-sub', esc(t('sandbox.baseHeading')));
     const baseGrid = el('div', 'sb-picker-grid');
     for (const tid of SANDBOX_TRACK_IDS) {
-      const p = SANDBOX_PRESETS[tid];
-      const b = button('sb-pick-card', `<b>${esc(p.title)}</b><span>${esc(p.subtitle)}</span>`, () => {
+      const b = button('sb-pick-card', `<b>${esc(t(`sandbox.${tid}.title` as I18nKey))}</b><span>${esc(t(`sandbox.${tid}.subtitle` as I18nKey))}</span>`, () => {
         this.enterSandbox(tid);
       });
       b.dataset.sandboxId = tid;
       baseGrid.append(b);
     }
 
-    const scenHead = el('h3', 'sb-picker-sub', '實戰演練場景（模擬真實工程情境）');
+    const scenHead = el('h3', 'sb-picker-sub', esc(t('sandbox.scenarioHeading')));
     const scenGrid = el('div', 'sb-picker-grid');
     for (const sid of SANDBOX_SCENARIO_IDS) {
-      const p = SANDBOX_PRESETS[sid];
-      const b = button('sb-pick-card scenario', `<b>${esc(p.title)}</b><span>${esc(p.subtitle)}</span>`, () => {
+      const b = button('sb-pick-card scenario', `<b>${esc(t(`sandbox.${sid}.title` as I18nKey))}</b><span>${esc(t(`sandbox.${sid}.subtitle` as I18nKey))}</span>`, () => {
         this.enterSandbox(sid);
       });
       b.dataset.sandboxId = sid;
@@ -369,7 +419,8 @@ export class App {
     }
 
     box.append(head, desc, baseHead, baseGrid, scenHead, scenGrid);
-    this.openOverlay(box, 'center', '自由沙盒與實戰場景');
+    this.openOverlay(box, 'center', t('sandbox.modalTitle'));
+    this.overlayKind = { kind: 'sandbox-picker' };
   }
 
   private renderMission(): void {
@@ -381,17 +432,18 @@ export class App {
     const head = el(
       'div',
       'mission-head',
-      `${sceneSrc ? `<div class="mission-scene"><img class="pixel-art" src="${sceneSrc}" alt="" aria-hidden="true" decoding="async" /></div>` : ''}<div class="chapter-tag">${esc(track.name)}・第 ${stage.no} 章 ${esc(stage.title)}<span class="rank" data-rank="${esc(stage.rank)}">${esc(stage.rank)}</span></div><h1 class="level-title"><span class="level-no">${esc(levelLabel(level))}</span>${esc(level.title)}</h1>`,
+      `${sceneSrc ? `<div class="mission-scene"><img class="pixel-art" src="${sceneSrc}" alt="" aria-hidden="true" decoding="async" /></div>` : ''}<div class="chapter-tag">${esc(t('mission.chapterTag', { track: track.name, no: stage.no, title: stage.title }))}<span class="rank" data-rank="${esc(stage.rank)}">${esc(tRank(stage.rank))}</span></div><h1 class="level-title"><span class="level-no">${esc(levelLabel(level))}</span>${esc(level.title)}</h1>`,
     );
     // 左側閱讀與遊玩順序導引：① 先讀劇情 → ② 照冒險筆記在終端機施法
     const guide = el(
       'div',
       'flow-guide',
-      `<span class="flow-step active"><b>①</b> 先讀劇情找咒語</span><span class="flow-arrow" aria-hidden="true">→</span><button type="button" class="flow-step flow-jump"><b>②</b> 照冒險筆記施法</button>`,
+      `<span class="flow-step active"><b>①</b> ${esc(t('mission.flow1'))}</span><span class="flow-arrow" aria-hidden="true">→</span><button type="button" class="flow-step flow-jump"><b>②</b> ${esc(t('mission.flow2'))}</button>`,
     );
     const story = el('details', 'story');
     story.open = true;
-    story.innerHTML = `<summary class="step-head"><span class="step-pill">STEP 1</span><span class="step-title">先讀劇情</span><span class="step-sub">背景與新咒語都在這裡</span></summary>`;
+    const langNote = t('mission.storyLangNote');
+    story.innerHTML = `<summary class="step-head"><span class="step-pill">STEP 1</span><span class="step-title">${esc(t('mission.step1Title'))}</span><span class="step-sub">${esc(t('mission.step1Sub'))}</span></summary>${langNote ? `<div class="story-lang-note">${esc(langNote)}</div>` : ''}`;
     const list = el('div', 'story-list');
     for (const d of level.story) {
       list.append(el('div', `say say-${d.who}`, `<div class="avatar">${AVATAR[d.who]()}</div><div class="bubble"><div class="who">${SPEAKER_NAME[d.who]}</div><p>${rich(d.text)}</p></div>`));
@@ -421,13 +473,13 @@ export class App {
       ol.append(li);
     });
     ol.addEventListener('change', (e) => this.onClueToggle(e));
-    notes.append(ol, el('p', 'notes-tip', '讀完劇情後，在右側終端機打指令；達成會自動打勾，未達成的也可手動勾當筆記。'));
+    notes.append(ol, el('p', 'notes-tip', esc(t('mission.notesTip'))));
     const actions = el('div', 'mission-actions mission-sticky');
     this.hintBtn = button('btn hint-btn', '', () => this.showHint());
     actions.append(
       this.hintBtn,
-      button('btn ghost', `${ICONS.restart}<span>重新開始</span>`, () => this.restartLevel()),
-      button('btn ghost tour-replay-btn', '導覽', () => this.tour.start(), '重看新手互動導覽'),
+      button('btn ghost', `${ICONS.restart}<span>${esc(t('mission.restart'))}</span>`, () => this.restartLevel()),
+      button('btn ghost tour-replay-btn', esc(t('mission.tour')), () => this.tour.start(), t('mission.tourAria')),
     );
     const hintBox = el('div', 'hint-box');
     hintBox.hidden = true;
@@ -471,7 +523,7 @@ export class App {
       const mark = li.querySelector('.clue-mark');
       if (mark) mark.innerHTML = checked[i] ? ICONS.check : String(i + 1);
       const tag = li.querySelector('.clue-tag');
-      if (tag) tag.textContent = verified ? '達成' : checked[i] ? '筆記' : '';
+      if (tag) tag.textContent = verified ? t('mission.clueDone') : checked[i] ? t('mission.clueNote') : '';
     });
     const count = this.mission.querySelector('.notes-count');
     if (count) count.textContent = `${shown.filter(Boolean).length}/${shown.length}`;
@@ -508,8 +560,8 @@ export class App {
     const b = this.hintBtn;
     if (!b) return;
     const full = this.game.nextHintLayer() === 2;
-    const cost = full && !this.game.usedHint ? (this.game.freeHints > 0 ? '免費' : '−1★') : '';
-    b.innerHTML = `${ICONS.bulb}<span>${full ? '完整提示' : '提示'}</span>${cost ? `<small class="hint-cost">${cost}</small>` : ''}`;
+    const cost = full && !this.game.usedHint ? (this.game.freeHints > 0 ? (getLocale() === 'en' ? 'Free' : '免費') : '−1★') : '';
+    b.innerHTML = `${ICONS.bulb}<span>${esc(full ? t('mission.hintFull') : t('mission.hintBtn'))}</span>${cost ? `<small class="hint-cost">${cost}</small>` : ''}`;
     b.classList.toggle('full', full);
     b.setAttribute(
       'aria-label',
@@ -678,6 +730,7 @@ export class App {
   private closeOverlay(focusTerm = false): void {
     this.overlay?.remove();
     this.overlay = null;
+    this.overlayKind = null;
     this.shell.classList.remove('has-overlay');
     if (focusTerm) this.focusActiveInput();
   }
@@ -690,32 +743,33 @@ export class App {
       <div class="hero-scrim"></div>
       <div class="hero-content">
         <div class="title-pearl">${cursorImg(104, 'normal', 'bob')}</div>
-        <h1 class="logo"><span class="logo-en">Shell Quest</span><span class="logo-zh">指令冒險</span></h1>
-        <p class="tagline">在指令王國 Shellandia，用真實終端機咒語從新手練到專家</p>
-        <p class="title-story">這裡沒有滑鼠，王國的一磚一瓦全由<b>資料夾與檔案</b>編織而成。<br>帶著小火精「游標」，任選一條路線展開冒險！</p>
+        <h1 class="logo"><span class="logo-en">Shell Quest</span><span class="logo-zh">${esc(t('app.subtitle'))}</span></h1>
+        <p class="tagline">${esc(t('app.tagline'))}</p>
+        <p class="title-story">${t('app.storyHtml')}</p>
       </div>`;
+    hero.append(this.makeLangBtn('title-lang'));
     card.append(hero);
     const cards = el('div', 'track-cards');
-    for (const t of TRACKS) {
-      const p = this.game.trackProgress(t.id);
+    for (const tItem of TRACKS) {
+      const p = this.game.trackProgress(tItem.id);
       const ready = p.total > 0;
-      const art = TRACK_ART[t.id];
+      const art = TRACK_ART[tItem.id];
       const b = button(
         'track-card',
-        `<span class="track-art"><img class="pixel-art" src="${art.src}" alt="" aria-hidden="true" decoding="async" /><span class="track-place">${esc(art.place)}</span></span><span class="track-body"><span class="track-name">${esc(t.name)}</span><span class="track-tag">${esc(t.tagline)}</span><span class="track-desc">${esc(t.desc)}</span><span class="track-meta">${ready ? `稱號：<b>${esc(this.game.titleFor(t.id))}</b>・${p.done}/${p.total} 關・${ICONS.star}${p.stars}` : '關卡製作中'}</span><span class="track-go">${ready ? (p.done ? '繼續' : '開始') : '敬請期待'}${ICONS.chevron}</span></span>`,
+        `<span class="track-art"><img class="pixel-art" src="${art.src}" alt="" aria-hidden="true" decoding="async" /><span class="track-place">${esc(t(`track.${tItem.id}.place` as I18nKey))}</span></span><span class="track-body"><span class="track-name">${esc(tItem.name)}</span><span class="track-tag">${esc(t(`track.${tItem.id}.tagline` as I18nKey))}</span><span class="track-desc">${esc(t(`track.${tItem.id}.desc` as I18nKey))}</span><span class="track-meta">${ready ? `${t('track.meta', { title: esc(this.game.titleFor(tItem.id)), done: p.done, total: p.total })}${ICONS.star}${p.stars}` : esc(t('track.wip'))}</span><span class="track-go">${esc(ready ? (p.done ? t('track.goContinue') : t('track.goStart')) : t('track.goSoon'))}${ICONS.chevron}</span></span>`,
         () => {
-          const lv = this.game.nextInTrack(t.id);
+          const lv = this.game.nextInTrack(tItem.id);
           if (lv) this.startLevel(lv);
         },
       );
-      b.dataset.track = t.id;
+      b.dataset.track = tItem.id;
       b.disabled = !ready;
       cards.append(b);
     }
     card.append(cards);
     const actions = el('div', 'title-actions');
     const resume = this.savedCampaignLevel ?? this.game.level;
-    const cont = button('btn primary', `繼續上次：${esc(trackOf(resume).name)} ${esc(levelLabel(resume))} ${esc(resume.title)}`, () => {
+    const cont = button('btn primary', `${esc(t('app.continuePrefix'))}${esc(trackOf(resume).name)} ${esc(levelLabel(resume))} ${esc(resume.title)}`, () => {
       this.closeOverlay();
       if (this.game.sandbox) this.enterLevel(resume, false);
       else this.maybeStartTour();
@@ -724,15 +778,15 @@ export class App {
     cont.dataset.autofocus = '';
     actions.append(
       cont,
-      button('btn', `${ICONS.map}<span>關卡選單</span>`, () => {
+      button('btn', `${ICONS.map}<span>${esc(t('app.levelSelect'))}</span>`, () => {
         this.showLevelSelect(trackOf(resume).id);
       }),
-      button('btn', `<span>自由沙盒練習</span>`, () => {
+      button('btn', `<span>${esc(t('app.sandboxEntry'))}</span>`, () => {
         this.showSandboxPicker();
       }),
       button(
         'btn',
-        `<img class="pixel-art coin-icon" src="${STARDUST_COIN}" width="18" height="18" alt="" aria-hidden="true" /><span>勳章與藥舖（${this.rewards.state.unlocked.length}/${BADGES.length}）</span>`,
+        `<img class="pixel-art coin-icon" src="${STARDUST_COIN}" width="18" height="18" alt="" aria-hidden="true" /><span>${esc(t('app.rewardsEntry', { got: this.rewards.state.unlocked.length, total: BADGES.length }))}</span>`,
         () => {
           this.showRewardsModal('badges', true);
         },
@@ -747,15 +801,15 @@ export class App {
   private showLevelSelect(trackId: TrackId): void {
     const box = el('div', 'modal level-select');
     const head = el('div', 'modal-head');
-    head.append(el('h2', '', '關卡選單'), button('icon-btn', ICONS.close, () => this.closeOverlay(true), '關閉關卡選單'));
+    head.append(el('h2', '', esc(t('levels.title'))), button('icon-btn', ICONS.close, () => this.closeOverlay(true), t('levels.close')));
     box.append(head);
     const tabs = el('div', 'track-tabs');
     tabs.setAttribute('role', 'tablist');
-    for (const t of TRACKS) {
-      const b = button(`track-tab${t.id === trackId ? ' on' : ''}`, `${esc(t.name)}`, () => this.showLevelSelect(t.id));
-      b.dataset.track = t.id;
+    for (const tr of TRACKS) {
+      const b = button(`track-tab${tr.id === trackId ? ' on' : ''}`, `${esc(tr.name)}`, () => this.showLevelSelect(tr.id));
+      b.dataset.track = tr.id;
       b.setAttribute('role', 'tab');
-      b.setAttribute('aria-selected', String(t.id === trackId));
+      b.setAttribute('aria-selected', String(tr.id === trackId));
       tabs.append(b);
     }
     box.append(tabs);
@@ -766,7 +820,7 @@ export class App {
       el(
         'div',
         'progress-card',
-        `<div class="progress-text"><span>${esc(track.name)} 稱號 <b>${esc(this.game.titleFor(trackId))}</b></span><span>完成 ${p.done}/${p.total} 關・${ICONS.star} ${p.stars}</span></div><div class="progress-bar" role="progressbar" aria-label="${esc(track.name)} 路線進度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><i style="width:${pct}%"></i></div>`,
+        `<div class="progress-text"><span>${t('levels.progress', { track: esc(track.name), title: esc(this.game.titleFor(trackId)) })}</span><span>${esc(t('levels.doneCount', { done: p.done, total: p.total }))}${ICONS.star} ${p.stars}</span></div><div class="progress-bar" role="progressbar" aria-label="${esc(track.name)} 路線進度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><i style="width:${pct}%"></i></div>`,
       ),
     );
     const list = el('div', 'chapter-list');
@@ -778,7 +832,7 @@ export class App {
         el(
           'div',
           'chapter-head',
-          `<span class="chapter-no">${s.no}</span><div><h3>${esc(s.title)}<span class="rank" data-rank="${esc(s.rank)}">${esc(s.rank)}</span></h3><p>${esc(s.subtitle)}</p></div><span class="chapter-count">${levels.length ? `${cdone}/${levels.length}` : '製作中'}</span>`,
+          `<span class="chapter-no">${s.no}</span><div><h3>${esc(s.title)}<span class="rank" data-rank="${esc(s.rank)}">${esc(tRank(s.rank))}</span></h3><p>${esc(s.subtitle)}</p></div><span class="chapter-count">${levels.length ? `${cdone}/${levels.length}` : esc(t('levels.wip'))}</span>`,
         ),
       );
       const grid = el('div', 'level-grid');
@@ -799,7 +853,8 @@ export class App {
       list.append(sec);
     }
     box.append(list);
-    this.openOverlay(box, 'sheet', '關卡選單');
+    this.openOverlay(box, 'sheet', t('levels.title'));
+    this.overlayKind = { kind: 'levels', track: trackId };
   }
 
   private showCompleteInline(oldTitle: string): void {
@@ -819,15 +874,15 @@ export class App {
         return `<code>${esc(c)}${sp ? `｜${esc(sp)}` : ''}</code>`;
       })
       .join('');
-    card.innerHTML = `<div class="win-head"><div class="win-avatar">${cursorImg(52, 'happy', 'jump')}</div><div class="win-title-block"><div class="win-kicker">${esc(levelLabel(level))} ${esc(level.title)}</div><div class="win-heading-row"><h2 class="win-title">${next ? '過關！' : '路線全破！'}</h2><div class="big-stars win-stars" aria-label="${stars} 顆星">${starsHtml}</div></div></div></div><p class="complete-stat win-stat">你用了 <b>${this.game.commandCount}</b> 個指令（三星目標：${par} 個以內）${this.game.usedHint ? '・看過完整提示 <b>−1★</b>' : ''}</p><p class="star-rule win-rule">星數規則：${par} 個指令內 3 星、${par * 2} 個內 2 星，其餘 1 星；看過「完整提示」少 1 星（最低 1 星），只看「方向提示」不扣星。</p>${newTitle !== oldTitle && newTitle ? `<div class="new-title win-new-title">獲得 ${esc(track.name)} 新稱號：<b>${esc(newTitle)}</b></div>` : ''}${this.renderCompleteRewards()}<p class="outro win-outro">${rich(level.outro)}</p><div class="learned win-learned">${learnedHtml}</div>`;
+    card.innerHTML = `<div class="win-head"><div class="win-avatar">${cursorImg(52, 'happy', 'jump')}</div><div class="win-title-block"><div class="win-kicker">${esc(levelLabel(level))} ${esc(level.title)}</div><div class="win-heading-row"><h2 class="win-title">${esc(next ? t('win.title') : t('win.trackClear'))}</h2><div class="big-stars win-stars" aria-label="${stars} 顆星">${starsHtml}</div></div></div></div><p class="complete-stat win-stat">${t('win.stat', { count: this.game.commandCount, par })}${this.game.usedHint ? t('win.usedHint') : ''}</p><p class="star-rule win-rule">${esc(t('win.starRule', { par, par2: par * 2 }))}</p>${newTitle !== oldTitle && newTitle ? `<div class="new-title win-new-title">${t('win.newTitle', { track: esc(track.name), title: esc(newTitle) })}</div>` : ''}${this.renderCompleteRewards()}<p class="outro win-outro">${rich(level.outro)}</p><div class="learned win-learned">${learnedHtml}</div>`;
     const actions = el('div', 'win-actions');
     const primary = next
-      ? button('btn primary', `下一關：${esc(levelLabel(next))} ${esc(next.title)}`, () => this.goNext())
-      : button('btn primary', '回到關卡選單', () => this.showLevelSelect(track.id));
+      ? button('btn primary', esc(t('win.nextBtn', { label: levelLabel(next), title: next.title })), () => this.goNext())
+      : button('btn primary', esc(t('win.backMapBtn')), () => this.showLevelSelect(track.id));
     actions.append(
       primary,
-      ...(next ? [button('btn', '關卡選單', () => this.showLevelSelect(track.id))] : []),
-      button('btn ghost', '再玩一次', () => this.restartLevel()),
+      ...(next ? [button('btn', esc(t('win.mapBtn')), () => this.showLevelSelect(track.id))] : []),
+      button('btn ghost', esc(t('win.replayBtn')), () => this.restartLevel()),
     );
     card.append(actions);
     this.term.printNode('win-card-line', card);
@@ -955,7 +1010,7 @@ export class App {
       window.setTimeout(() => {
         const card = el('div', 'ach-toast');
         card.setAttribute('role', 'status');
-        card.innerHTML = `<div class="ach-glow" aria-hidden="true"></div><img class="pixel-art ach-icon" src="${b.img}" width="44" height="44" alt="" aria-hidden="true" /><div class="ach-body"><div class="ach-kicker">✦ 成就解鎖！<span class="ach-coin">+50 星塵幣</span></div><div class="ach-name">${esc(b.name)}</div><div class="ach-desc">${esc(b.desc)}</div></div><div class="ach-actions"></div>`;
+        card.innerHTML = `<div class="ach-glow" aria-hidden="true"></div><img class="pixel-art ach-icon" src="${b.img}" width="44" height="44" alt="" aria-hidden="true" /><div class="ach-body"><div class="ach-kicker">${esc(t('rewards.achKicker'))}<span class="ach-coin">+50 ${esc(t('rewards.coins'))}</span></div><div class="ach-name">${esc(b.name)}</div><div class="ach-desc">${esc(b.desc)}</div></div><div class="ach-actions"></div>`;
         let timer = 0;
         const dismiss = () => {
           window.clearTimeout(timer);
@@ -963,11 +1018,11 @@ export class App {
           window.setTimeout(() => card.remove(), 260);
         };
         const acts = card.querySelector('.ach-actions')!;
-        const hallBtn = button('btn sm primary ach-open', '前往殿堂', () => {
+        const hallBtn = button('btn sm primary ach-open', esc(t('rewards.achOpen')), () => {
           dismiss();
           this.showRewardsModal('badges');
         });
-        const closeBtn = button('ach-close', '✕', dismiss, '關閉成就通知');
+        const closeBtn = button('ach-close', '✕', dismiss, t('rewards.achClose'));
         acts.append(hallBtn, closeBtn);
         this.achStack.append(card);
         timer = window.setTimeout(dismiss, 5500);
@@ -999,13 +1054,13 @@ export class App {
     };
     const head = el('div', 'modal-head');
     head.append(
-      el('h2', '', '勳章殿堂與星露藥舖'),
+      el('h2', '', esc(t('rewards.title'))),
       el(
         'div',
         'rewards-head-right',
-        `<span class="coin-summary"><img class="pixel-art coin-icon" src="${STARDUST_COIN}" width="20" height="20" alt="" aria-hidden="true" /><b>${this.rewards.state.coins}</b> 星塵幣</span>`,
+        `<span class="coin-summary"><img class="pixel-art coin-icon" src="${STARDUST_COIN}" width="20" height="20" alt="" aria-hidden="true" /><b>${this.rewards.state.coins}</b> ${esc(t('rewards.coins'))}</span>`,
       ),
-      button('icon-btn', ICONS.close, close, '關閉勳章與藥舖'),
+      button('icon-btn', ICONS.close, close, t('rewards.close')),
     );
     box.append(head);
 
@@ -1013,14 +1068,14 @@ export class App {
     tabs.setAttribute('role', 'tablist');
     const bTab = button(
       `track-tab${tab === 'badges' ? ' on' : ''}`,
-      `勳章殿堂（${this.rewards.state.unlocked.length}/${BADGES.length}）`,
+      esc(t('rewards.tabBadges', { got: this.rewards.state.unlocked.length, total: BADGES.length })),
       () => this.showRewardsModal('badges', fromTitle),
     );
     bTab.setAttribute('role', 'tab');
     bTab.setAttribute('aria-selected', String(tab === 'badges'));
     const sTab = button(
       `track-tab${tab === 'shop' ? ' on' : ''}`,
-      '星露藥舖（道具與外觀）',
+      esc(t('rewards.tabShop')),
       () => this.showRewardsModal('shop', fromTitle),
     );
     sTab.setAttribute('role', 'tab');
@@ -1034,7 +1089,7 @@ export class App {
       const summaryEl = el(
         'div',
         'rewards-progress-summary',
-        `<div class="rps-main"><div class="rps-row"><b>總成就進度</b><span>${sum.total.current}/${sum.total.target}（${sum.total.pct}%）</span></div><div class="rps-bar" role="progressbar" aria-label="總成就進度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${sum.total.pct}"><i style="width:${sum.total.pct}%"></i></div></div><div class="rps-subs"><div class="rps-sub"><div class="rps-row"><span>章節通關</span><b>${sum.chapter.current}/${sum.chapter.target}</b></div><div class="rps-bar sm"><i style="width:${sum.chapter.pct}%"></i></div></div><div class="rps-sub"><div class="rps-row"><span>特殊彩蛋</span><b>${sum.special.current}/${sum.special.target}</b></div><div class="rps-bar sm special"><i style="width:${sum.special.pct}%"></i></div></div></div>`,
+        `<div class="rps-main"><div class="rps-row"><b>${esc(t('rewards.totalProgress'))}</b><span>${sum.total.current}/${sum.total.target}（${sum.total.pct}%）</span></div><div class="rps-bar" role="progressbar" aria-label="總成就進度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${sum.total.pct}"><i style="width:${sum.total.pct}%"></i></div></div><div class="rps-subs"><div class="rps-sub"><div class="rps-row"><span>${esc(t('rewards.chapterProgress'))}</span><b>${sum.chapter.current}/${sum.chapter.target}</b></div><div class="rps-bar sm"><i style="width:${sum.chapter.pct}%"></i></div></div><div class="rps-sub"><div class="rps-row"><span>${esc(t('rewards.specialProgress'))}</span><b>${sum.special.current}/${sum.special.target}</b></div><div class="rps-bar sm special"><i style="width:${sum.special.pct}%"></i></div></div></div>`,
       );
       body.append(summaryEl);
 
@@ -1054,7 +1109,7 @@ export class App {
             el(
               'div',
               `badge-card${unlocked ? ' unlocked' : ' locked'}`,
-              `<img class="pixel-art badge-img" src="${b.img}" width="56" height="56" alt="" aria-hidden="true" decoding="async" /><div class="badge-info"><b>${esc(b.name)}</b><p>${esc(b.desc)}</p>${progHtml}<span class="badge-tag">${unlocked ? '已解鎖' : '未解鎖'}</span></div>`,
+              `<img class="pixel-art badge-img" src="${b.img}" width="56" height="56" alt="" aria-hidden="true" decoding="async" /><div class="badge-info"><b>${esc(b.name)}</b><p>${esc(b.desc)}</p>${progHtml}<span class="badge-tag">${esc(unlocked ? t('rewards.unlocked') : t('rewards.locked'))}</span></div>`,
             ),
           );
         }
@@ -1062,15 +1117,15 @@ export class App {
         return sec;
       };
       body.append(
-        renderGroup('章節通關勳章（15 枚）', BADGES.filter((b) => b.group === 'chapter')),
-        renderGroup('特殊與彩蛋勳章（9 枚）', BADGES.filter((b) => b.group === 'special')),
+        renderGroup(t('rewards.chapterGroup'), BADGES.filter((b) => b.group === 'chapter')),
+        renderGroup(t('rewards.specialGroup'), BADGES.filter((b) => b.group === 'special')),
       );
     } else {
       body.append(
         el(
           'div',
           'shop-banner',
-          `<img class="pixel-art" src="${APOTHECARY_SCENE}" alt="" aria-hidden="true" decoding="async" /><div class="shop-banner-text"><b>星露藥舖</b><p>首次過關 +30、三星 +20、每枚勳章 +50 星塵幣。永久外觀可隨時免費切換！</p></div>`,
+          `<img class="pixel-art" src="${APOTHECARY_SCENE}" alt="" aria-hidden="true" decoding="async" /><div class="shop-banner-text"><b>${esc(t('rewards.shopTitle'))}</b><p>${esc(t('rewards.shopDesc'))}</p></div>`,
         ),
       );
       const renderShopGroup = (title: string, items: ShopItem[], resetKind?: 'flame' | 'theme') => {
@@ -1178,7 +1233,8 @@ export class App {
       );
     }
     box.append(body);
-    this.openOverlay(box, 'sheet', '勳章殿堂與星露藥舖');
+    this.openOverlay(box, 'sheet', t('rewards.title'));
+    this.overlayKind = { kind: 'rewards', tab, fromTitle };
   }
 
   private applyPotionEffect(it: ShopItem): void {

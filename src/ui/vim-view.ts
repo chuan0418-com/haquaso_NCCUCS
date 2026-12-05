@@ -1,5 +1,6 @@
 /** 終端機內嵌互動式 Mini-Vim 介面：行號、模式狀態列、完整中文輸入法（注音 IME）組字預覽與輔助鍵。 */
 import { VimSession, type VimOptions } from '../engine/vim';
+import { t } from '../i18n/locale';
 import { el, esc } from './dom';
 
 export interface VimViewCallbacks {
@@ -20,6 +21,7 @@ export class VimView {
   private readonly editor: HTMLElement;
   private readonly status: HTMLElement;
   private readonly cmdbar: HTMLElement;
+  private readonly helpbar: HTMLElement;
   private readonly sink: HTMLInputElement;
   private readonly cb: VimViewCallbacks;
   private composing = false;
@@ -40,6 +42,7 @@ export class VimView {
     this.cmdbar = el('div', 'vim-cmdbar');
 
     const helpbar = el('div', 'vim-helpbar');
+    this.helpbar = helpbar;
     const addHelp = (keyLabel: string, desc: string, triggerKey?: string) => {
       if (triggerKey) {
         const b = el('button', 'vim-help-btn', `<b>${esc(keyLabel)}</b> ${esc(desc)}`);
@@ -55,14 +58,14 @@ export class VimView {
         helpbar.append(el('span', '', `<b>${esc(keyLabel)}</b> ${esc(desc)}`));
       }
     };
-    addHelp('i', '插入', 'i');
-    addHelp('o', '新行插入', 'o');
-    addHelp('Esc', '返回', 'Escape');
-    addHelp('dd', '刪行');
-    addHelp('u', '復原', 'u');
-    addHelp('/', '搜尋', '/');
-    addHelp(':wq', '存檔離開');
-    addHelp(':q!', '放棄離開');
+    addHelp('i', t('vim.help.i'), 'i');
+    addHelp('o', t('vim.help.o'), 'o');
+    addHelp('Esc', t('vim.help.esc'), 'Escape');
+    addHelp('dd', t('vim.help.dd'));
+    addHelp('u', t('vim.help.u'), 'u');
+    addHelp('/', t('vim.help.search'), '/');
+    addHelp(':wq', t('vim.help.wq'));
+    addHelp(':q!', t('vim.help.qbang'));
 
     // 行動端與觸控輔助鍵（只模擬單一按鍵，絕不預填解答）
     const touchKeys = el('div', 'vim-touch-keys');
@@ -175,6 +178,25 @@ export class VimView {
 
     this.sink.addEventListener('keydown', (e) => this.onKeyDown(e));
 
+    this.render();
+  }
+
+  refreshLocale(): void {
+    const spans = this.helpbar.children;
+    const labels: Array<[string, string]> = [
+      ['i', t('vim.help.i')],
+      ['o', t('vim.help.o')],
+      ['Esc', t('vim.help.esc')],
+      ['dd', t('vim.help.dd')],
+      ['u', t('vim.help.u')],
+      ['/', t('vim.help.search')],
+      [':wq', t('vim.help.wq')],
+      [':q!', t('vim.help.qbang')],
+    ];
+    labels.forEach(([k, d], i) => {
+      const node = spans[i] as HTMLElement | undefined;
+      if (node) node.innerHTML = `<b>${esc(k)}</b> ${esc(d)}`;
+    });
     this.render();
   }
 
@@ -306,12 +328,13 @@ export class VimView {
 
     const flags: string[] = [];
     if (s.dirty) flags.push('[+]');
-    if (s.protectedOverwrite) flags.push('[受保護]');
-    else if (s.readonly) flags.push('[唯讀]');
-    else if (s.isNew && !s.savedOnce) flags.push('[新檔]');
+    if (s.protectedOverwrite) flags.push(t('vim.flag.protected'));
+    else if (s.readonly) flags.push(t('vim.flag.readonly'));
+    else if (s.isNew && !s.savedOnce) flags.push(t('vim.flag.new'));
 
     const pending = s.pendingKey ? `<span class="vim-pending">${esc(s.pendingKey)}…</span>` : '';
-    this.status.innerHTML = `<span class="vim-mode m-${s.mode.toLowerCase()}">${MODE_LABEL[s.mode]}</span><span class="vim-file">${esc(s.displayName)} ${esc(flags.join(' '))}</span><span class="vim-pos">${pending}第 ${s.row + 1}/${s.lines.length} 行，第 ${s.col + 1} 欄</span>`;
+    const posText = t('vim.pos', { row: s.row + 1, total: s.lines.length, col: s.col + 1 });
+    this.status.innerHTML = `<span class="vim-mode m-${s.mode.toLowerCase()}">${MODE_LABEL[s.mode]}</span><span class="vim-file">${esc(s.displayName)} ${esc(flags.join(' '))}</span><span class="vim-pos">${pending}${esc(posText)}</span>`;
 
     const compCmd = this.composingText ? `<span class="vim-composing">${esc(this.composingText)}</span>` : '';
     if (s.mode === 'COMMAND') {
