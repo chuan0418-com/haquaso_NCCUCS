@@ -1,6 +1,11 @@
 ﻿# 前端工程師｜即時進度紀錄
 > 寫法見 [README.md](README.md)。新的寫在最上面。
 
+### 12/06 00:26｜🟡 進行中｜首頁「程度測驗」：新玩家確認自己的程度
+- 要做：首頁新增「程度測驗」按鈕；UNIX／Bash／Git 各 4 題由淺到深的選擇題（含「不確定」選項），答完顯示各路線程度與建議起點章節，一鍵從建議章節開始。中英雙語，結果存 localStorage。
+- 會動：新增 `src/game/placement.ts`（題庫與計分）、`src/ui/placement-view.ts`、`tests/placement.test.ts`；小改 `src/ui/app.ts`（首頁按鈕、overlay 種類、切語系重畫）、`src/styles.css`（末尾加樣式）。
+- 下一步：寫題庫與計分 → UI → 測試 → build。
+
 ### 12/05 23:44｜✅ 完成｜開發者工具四分頁補齊英文（預演範例 chips、指令總表、拆解與預演結果、Markdown 匯出）
 - 分支：`frontend/devtools-en`（自 `main @ 40e2ab4` 開），commit `22bb86a`。未推 `main`、未部署、未發外部請求。
 - 改了：`src/i18n/devtools.ts`（新）、`src/engine/cmdexplain.ts`、`src/engine/dryrun.ts`、`src/game/devtools.ts`、`src/ui/devtools-view.ts`、`tests/devtools.test.ts`、`logs/frontend.md`。未動 `src/ui/app.ts`、引擎其他檔、關卡與沙盒。
