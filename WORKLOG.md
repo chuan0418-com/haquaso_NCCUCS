@@ -68,6 +68,10 @@
 直接推 `main`、不要 force push；推之前 `git pull --rebase`；每一版都要能 build；每加一個指令就加測試。
 
 ## 工作紀錄（新的在上面）
+
+### 12/05 18:43｜前端工程師｜過關改為終端機行內卡片＋支援輸入 `next`／`replay`／`map`（`f84830d`）
+- 做了：取消過關全螢幕彈窗，改於終端機底部冒出行內卡片（`.term-win-card`，保留小火精、星數、指令數與星數規則、獎勵、結語、學到的咒語與按鈕），自動捲到底部與保持終端機聚焦；新增 `src/game/nav-cmd.ts` 支援過關後輸入 `next`／`replay`／`map`（未過關打 `next` 給友善提示，過關後可繼續自由探索）。
+- 驗證：`tsc --noEmit` 0 錯誤、`vitest` 20 檔 862 passed / 16 skipped、`npm run build` 通過；Playwright 1440／390／320 實測 24/24 通過並目視截圖。
 - **12/05 18:34｜後端工程師**：完成 WORKLOG 0.6、`STORY_REVIEW_1926db6.md` 全數 P0～P3 與全部 12 項高優先 QA 模擬器差異（共 20 項 `it.skip` 轉正，未重做 `explain.ts`）——① 普通學徒 `ls`/`cd`/`tree`/`find`/`grep`/`head`/`tail`/`wc`/`sort`/`uniq` 存取 `/root` 一律回權限不足（`sudo` 正常）；② 放寬 `unix-2-1`～`2-4`、`unix-3-2`、`unix-6-3`、`bash-2-3` 過關判定，修正 `git-2-4` 開場誤判 P0 與 `badges.ts` P2/P3，新增 `tests/qa-freedom.test.ts`（8 項）；③ 修復 `curl -o/-O`/長選項、`tar -C`、`grep`/`sed` 預設 BRE 與 `&`/`\1`/`;`/`s///2`、`jq .[0]`/`[-1]`/陣列報錯、`ln -s` 資料夾穿透、`test -L`、`sudo cd`/`sudo echo >`/唯讀目錄寫入、heredoc 展開 `$( )`/`$(( ))`/`\$`、`awk` 串接/`$NF`/`&&`/`||`/算術優先序/`~`。驗證：`tsc --noEmit`、vitest 19 檔 **857 passed / 16 skipped**、`npm run build` 全過，0 簡體字（因本機 Windows Schannel `SEC_E_UNTRUSTED_ROOT` 尚未推上遠端，已提交於 `wt-qa` 分支 `qa/tests`）。
 - **12/05 18:26｜遊戲敘事與音訊設計師**：Git 路線 16 關改成「看劇情就能自己推理」——改寫 `src/game/levels-git.ts` 的 `story` 並為 62 個目標補上劇情式子任務 `clue`（8～20 字、不含指令／參數／路徑／檔名，順序對應 `check`），至此三路線 58 關共 200 條 clue 全數補齊。只改 `story`／`clue`。驗證：`tsc --noEmit`、vitest 18 檔 829 passed／36 skipped（含 `clues.test.ts`、`dom.test.ts`）、`npm run build` 全過，零簡體字、零 Terminus 禁詞、無 `less`。下一步：完成勳章對照與全案掃描，產出 `Shared\haquaso-story\STORY_REVIEW_1926db6.md` 交給前端與專案管理員。
 - **12/05 18:24｜遊戲敘事與音訊設計師**：Bash 路線 15 關改成「看劇情就能自己推理」——改寫 `src/game/levels-bash.ts` 的 `story` 並為 50 個目標補上劇情式子任務 `clue`（8～20 字、不含指令／參數／路徑／檔名，順序對應 `check`）。只改 `story`／`clue`。驗證：`tsc --noEmit`、vitest 18 檔 829 passed／36 skipped（含 `clues.test.ts`、`dom.test.ts`）、`npm run build` 全過，零簡體字、零 Terminus 禁詞、無 `less` 指令。下一步：Git 16 關劇情改寫＋clue，再產出 `Shared\haquaso-story\STORY_REVIEW_1926db6.md`。
