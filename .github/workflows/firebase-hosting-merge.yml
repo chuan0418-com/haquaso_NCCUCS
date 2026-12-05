@@ -1,0 +1,36 @@
+# 推到 main 就自動部署到 Firebase Hosting（https://shell-quest-web.web.app）。
+# 最早由 Firebase CLI（firebase init hosting:github）產生，後來改成：裝 Node 22、
+# 從網站公開的 /__/firebase/init.json 讀 Firebase 網頁設定（不用額外 Secret，repo 也不放金鑰），
+# 先跑測試，失敗就不部署。
+name: Deploy to Firebase Hosting on merge
+on:
+  push:
+    branches:
+      - main
+concurrency:
+  group: firebase-hosting-live
+  cancel-in-progress: true
+jobs:
+  build_and_deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Load Firebase web config
+        run: |
+          curl -fsS https://shell-quest-web.web.app/__/firebase/init.json -o init.json
+          KEY=$(node -p "require('./init.json').apiKey")
+          echo "::add-mask::$KEY"
+          echo "VITE_FIREBASE_API_KEY=$KEY" >> "$GITHUB_ENV"
+          echo "VITE_FIREBASE_PROJECT_ID=$(node -p "require('./init.json').projectId")" >> "$GITHUB_ENV"
+          rm init.json
+      - run: npm ci && npm test && npm run build
+      - uses: FirebaseExtended/action-hosting-deploy@v0
+        with:
+          repoToken: ${{ secrets.GITHUB_TOKEN }}
+          firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_SHELL_QUEST_WEB }}
+          channelId: live
+          projectId: shell-quest-web

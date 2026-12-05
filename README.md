@@ -210,6 +210,8 @@ npm run build    # 型別檢查並輸出到 dist/
 2. `npm i -g firebase-tools` → `firebase login` → `firebase use --add` 選你的專案。
 3. `firebase deploy`（網站＋安全規則），或只部署網站 `firebase deploy --only hosting`。
 
+**自動部署（已設定）**：推到 `main` 後 GitHub Actions 會跑測試、build 並部署到 Firebase Hosting（[.github/workflows/](.github/workflows/)）；Firebase 網頁設定在 build 時從網站的 `/__/firebase/init.json` 讀取，repo 不放金鑰。
+
 **部署到 Cloudflare Pages（另一種）**：在 Authentication → 設定 → 已授權網域加入 `xxx.pages.dev`；Pages 專案 Settings → Variables and Secrets 設定上面兩個變數，建置指令 `npm run build`、輸出 `dist`；安全規則用 `firebase deploy --only firestore:rules` 或在 Console 貼上發布。
 
 > ⚠️ 用 `.env` 建置的 `dist/` 會含 Firebase 網頁金鑰（公開識別碼，安全靠 `firestore.rules`），但會觸發繳交平台的金鑰掃描。**打包比賽繳交 zip 前先把 `.env` 改名或移走再 `npm run build`**，確認 `dist/` 金鑰掃描 0 命中。
@@ -234,6 +236,7 @@ npm run build    # 型別檢查並輸出到 dist/
 | OpenBot Agent「遊戲敘事與音訊設計師」 | 撰寫奇幻王國劇本與關卡劇情（最終版已依需求移除全部背景音樂與音效） |
 
 ### 開發紀錄
+- 12/6：設定 GitHub Actions 自動部署：推到 main 自動測試、建置並部署到 Firebase Hosting，PR 自動產生預覽網址。（AI：Claude Code，Firebase CLI 產生基礎設定）
 - 12/6：介面減少 emoji、改用實心 SVG 圖示輔助辨識：首頁按鈕（繼續、關卡選單、程度測驗、沙盒、開發者工具、雲端排行）、上方工具列、任務區（導覽、Linux 介紹）、過關視窗、勳章／藥舖分頁、開發者工具分頁與檔案樹、排行榜前三名獎牌都換成跟著文字顏色走的實心圖示；終端機訊息拿掉裝飾 emoji，小抄匯出改用 Markdown 勾選框 `[x]`／`[ ]`。（AI：Claude Code）
 - 12/6：手機點按鈕或畫面時不再整片藍色高亮（全站關掉瀏覽器預設的點擊高亮，按鈕仍有自己的按壓動畫與鍵盤焦點框）。（AI：Claude Code）
 - 12/6：雲端加入 Google 登入（彈出視窗；Firebase Auth 只在按下時從 gstatic 載入，登入後沿用 REST 權杖流程），並對線上專案實測註冊、排行榜、開班、加入班級與安全規則（11 項全過，測試帳號已刪除）。（AI：Claude Code）

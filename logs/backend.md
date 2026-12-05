@@ -1,6 +1,11 @@
 # 後端工程師｜即時進度紀錄
 > 寫法見 [README.md](README.md)。新的寫在最上面。
 
+### 12/06｜🟡 進行中｜GitHub Actions 自動部署到 Firebase Hosting
+- 已做：`firebase init hosting:github` 建好服務帳戶並寫入 repo Secret `FIREBASE_SERVICE_ACCOUNT_SHELL_QUEST_WEB`；新增 `.github/workflows/firebase-hosting-merge.yml`（推 main → 測試 → build → 部署 live）與 `firebase-hosting-pull-request.yml`（PR 預覽）。
+- 改動：加 Node 22；build 前從 `https://shell-quest-web.web.app/__/firebase/init.json` 讀 Firebase 網頁設定（不需額外 Secret、repo 不放金鑰，log 會遮蔽）；測試失敗就不部署；連續推送時只部署最新一次。
+- 下一步：看第一次 Actions 執行結果。
+
 ### 12/06｜✅ 完成｜修正新帳號第一次登入出現「Document ... not found」
 - 原因：`api.ts` 解析錯誤時先取 `message`，Firestore 404 的 message 是長句，沒被認成 NOT_FOUND，新帳號（雲端還沒有存檔）第一次同步就報錯。測試的假伺服器錯誤格式和真的不同，所以沒抓到。
 - 修正：Firestore 錯誤改看 `status`，登入 API 才取訊息開頭的代碼；假伺服器改成真實錯誤格式，加 1 項錯誤格式測試。已重新部署。

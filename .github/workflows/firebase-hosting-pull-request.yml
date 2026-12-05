@@ -1,0 +1,32 @@
+# PR 預覽：每個 PR 部署到暫時網址並在 PR 留言（同 repo 的分支才會跑）。
+# 注意：預覽網址不在 Firebase 已授權網域，Google 登入在預覽版會失敗；電子郵件登入可用。
+name: Deploy to Firebase Hosting on PR
+on: pull_request
+permissions:
+  checks: write
+  contents: read
+  pull-requests: write
+jobs:
+  build_and_preview:
+    if: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Load Firebase web config
+        run: |
+          curl -fsS https://shell-quest-web.web.app/__/firebase/init.json -o init.json
+          KEY=$(node -p "require('./init.json').apiKey")
+          echo "::add-mask::$KEY"
+          echo "VITE_FIREBASE_API_KEY=$KEY" >> "$GITHUB_ENV"
+          echo "VITE_FIREBASE_PROJECT_ID=$(node -p "require('./init.json').projectId")" >> "$GITHUB_ENV"
+          rm init.json
+      - run: npm ci && npm test && npm run build
+      - uses: FirebaseExtended/action-hosting-deploy@v0
+        with:
+          repoToken: ${{ secrets.GITHUB_TOKEN }}
+          firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_SHELL_QUEST_WEB }}
+          projectId: shell-quest-web
