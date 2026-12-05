@@ -5,7 +5,7 @@
 > **即時進度（12/05 16:50 起）**：每個角色在 [logs/](logs/README.md) 有自己的檔案，**邊做邊寫、寫完就推**，額度突然用完也看得到停在哪一步、半成品在哪個 `wip/<角色>` 分支。接手時先看本檔「目前狀態」，再看 `logs/` 各檔最上面一筆。
 
 ## 目前狀態（每次更新時一併改這段）
-- 更新時間：12/05 19:41（已合併資料夾樹效能優化、離線 Docker 引擎、進階實戰沙盒、Vim 焦點與 Windows 注音修復至本機 `main @ 5b35c1a`，全隊待命中，歡迎隊友直接拉最新版接手）
+- 更新時間：12/06（完成介面文案精簡；程式已建置，尚未提交。同步 main 時因既有 package-lock.json 修改而停止。）
 - **接手先看**：本段「目前狀態」＋ `logs/` 各角色檔最上面一筆；目前無任何 `wip/*` 未合併半成品分支，全部成果都在 `main`。
 - **已完成（`main @ 5b35c1a`，910 passed / 16 skipped，`tsc` 與 `build` 全過）**：
   - **15 章 61 關全部可玩**（UNIX 30 關含第 6 章 `6-5`～`6-7` 三關 Vim 教學＋Bash 15 關＋Git 16 關）、全 61 關劇情改寫與劇情式「冒險筆記」線索（0 洩題）、兩層提示（第 1 層不扣星／第 2 層 −1★）。
@@ -76,6 +76,17 @@
 直接推 `main`、不要 force push；推之前 `git pull --rebase`；每一版都要能 build；每加一個指令就加測試。
 
 ## 工作紀錄（新的在上面）
+### 12/06｜前端（Claude Code）｜JS 彈簧動畫改成 CSS 動畫
+- `src/ui/motion.ts` 從彈簧物理引擎改成只加減 class（`mo-in`／`mo-out`／`mo-shake`／`mo-press`／`mo-release`）與設定起訖姿勢 CSS 變數；動作由 `styles.css`「動畫回饋」段的 `@keyframes` 畫出，彈簧手感用原本參數模擬後取樣成 `linear()` 曲線（`--mo-spring-*`）。
+- 按壓縮放改由 CSS 變數 `--press-scale` 分級（一般 0.95、小按鈕 0.91、關卡按鈕等大元件 0.98）；分頁（`[role=tab]`、`.track-tab`、`.dt-tab`、`.li-tab`、`.tab`）不再縮放。彈入結束加 `mo-idle`，避免 `.modal` 的 `rise` 進場動畫重播。
+- 實測（headless Chrome）：彈入／離場／按下／放開回彈／搖晃都由 CSS 動畫播放，`requestAnimationFrame` 呼叫 0 次；各對話框分頁列 1280／390 皆 0 位移、0 錯誤。tsc／vitest 1172 passed／build 通過。
+
+### 12/06｜Claude Code｜精簡介面文案
+- 首頁移除背景敘述；關卡與沙盒橫幅移除重複說明，任務區、路線與沙盒標籤改用直接、專業的繁中／英文。保留導覽、操作提示與關卡教材。
+- 驗證：npm run build（含 tsc --noEmit）通過；規定的原始碼與 dist 金鑰掃描零命中；未執行測試。
+- 變更：src/ui/app.ts、src/i18n/locale.ts、README.md、logs/frontend.md、WORKLOG.md。
+- Git：尚未提交。開工同步 main 因工作目錄已有 package-lock.json 修改而未完成；保留該既有變更。
+
 
 ### 12/06｜後端（Claude Code）｜Firebase Hosting 部署設定
 - 新增 `firebase.json`：網站目錄 `dist/`、部署前自動 `npm run build`、`index.html` 不快取，並一起部署 `firestore.rules`；`.gitignore` 加 `.firebase/`。README「雲端功能（選用）」改寫為 Firebase Hosting（建議）與 Cloudflare 兩種部署方式。

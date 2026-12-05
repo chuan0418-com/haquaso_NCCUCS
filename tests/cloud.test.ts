@@ -1,6 +1,6 @@
 /** 雲端（Firebase REST）：欄位轉換、進度合併、班級代碼，以及用假伺服器跑登入、同步、排行榜、導生流程。 */
 import { afterEach, describe, expect, it } from 'vitest';
-import { setFetch } from '../src/cloud/api';
+import { CloudError, setFetch } from '../src/cloud/api';
 import { cleanName, makeClassCode, mergeProgress, normalizeClassCode, progressFromCloud, progressToCloud, summarize } from '../src/cloud/model';
 import { CloudService } from '../src/cloud/service';
 import { decodeFields, decodeValue, encodeFields, type Plain } from '../src/cloud/value';
@@ -198,5 +198,27 @@ describe('雲端服務流程（假伺服器）', () => {
     expect(student.classes).toEqual([]);
     expect(await mentor.classStudents(cls.code)).toEqual([]);
     expect(decodeFields(fb.docs.get('users/uid-de')).classes).toEqual([]);
+  });
+});
+
+describe('Google 登入（換掉彈出視窗）', () => {
+  it('第一次登入用 Google 名稱，之後沿用雲端名稱；權杖走同一套同步', async () => {
+    const fb = fakeFirebase();
+    setFetch(fb.fetcher as typeof fetch);
+    save('progress', { completed: { [L1]: { stars: 3, commands: 2 } } });
+    const session = { uid: 'g-1', email: 'g@example.test', idToken: 'tok-g', refreshToken: 'r', expiresAt: Date.now() + 3600_000 };
+    const a = new CloudService();
+    await a.loginWithGoogle(async () => ({ session, displayName: '  Google 使用者 ' }));
+    expect(a.name).toBe('Google 使用者');
+    expect((await a.leaderboard())[0]).toMatchObject({ uid: 'g-1', name: 'Google 使用者', stars: 3 });
+    await a.rename('改過的名字');
+    const b = new CloudService();
+    await b.loginWithGoogle(async () => ({ session, displayName: 'Google 使用者' }));
+    expect(b.name).toBe('改過的名字');
+  });
+  it('取消登入時保持未登入', async () => {
+    const s = new CloudService();
+    await expect(s.loginWithGoogle(async () => { throw new CloudError('POPUP_CLOSED_BY_USER'); })).rejects.toMatchObject({ code: 'POPUP_CLOSED_BY_USER' });
+    expect(s.signedIn).toBe(false);
   });
 });

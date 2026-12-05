@@ -1,6 +1,17 @@
 # 前端工程師｜即時進度紀錄
 > 寫法見 [README.md](README.md)。新的寫在最上面。
 
+### 12/06｜✅ 完成｜JS 彈簧動畫改成 CSS 動畫
+- 已做：拿掉 JS 彈簧引擎；按壓、彈入／離場、toast、成就卡片、搖晃全改 `@keyframes`＋`linear()` 彈簧曲線，`motion.ts` 只加減 class；分頁不縮放。
+- 改了：`src/ui/motion.ts`、`src/styles.css`（動畫回饋段）、`tests/motion.test.ts`（改測 CSS 規則）、README、WORKLOG。
+- 測試：tsc／vitest 1172 passed／build；headless Chrome 實測各動畫由 CSS 播放、rAF 0 次、分頁列 0 位移、0 錯誤；金鑰掃描 src 等 0 命中。
+- 程式在哪：main（見本筆 commit）
+
+### 12/06｜✅ 完成｜精簡非教學介面文字
+- 已做：移除首頁背景敘述、關卡與沙盒橫幅的重複說明；精簡任務區與路線、沙盒中英文標籤。保留關卡教學、操作導覽和快捷操作提示。
+- 驗證：npm run build（含 tsc --noEmit）通過；金鑰掃描 src／tests／scripts／index.html／dist 零命中；未執行測試。
+- 改了：src/ui/app.ts、src/i18n/locale.ts、README、WORKLOG、logs/frontend.md。程式在目前工作目錄，尚未提交。
+
 ### 12/06 01:31｜✅ 完成｜實戰沙盒擴充（8→10 個）＋動態 JSON 場景包離線載入介面
 - 分支：`frontend/pro-sandboxes`（自 `main @ 710f5fe` 獨立 worktree 開），未推遠端、未部署。
 - 改了：`src/game/sandbox.ts`、`src/i18n/sandbox-en.ts`、`src/i18n/locale.ts`、`src/ui/app.ts`、`src/styles.css`、`tests/sandbox-extra.test.ts`（新）、`logs/frontend.md`（嚴守檔案邊界，未碰 `src/engine/`、`src/game/content-loader.ts`、`public/packs/`）。

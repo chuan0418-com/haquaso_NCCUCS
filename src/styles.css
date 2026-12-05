@@ -4772,7 +4772,116 @@ kbd {
   }
 }
 
-/* ───── 動畫回饋（彈簧物理，見 src/ui/motion.ts） ───── */
+/* ───── 動畫回饋（CSS 動畫；src/ui/motion.ts 只負責加減 class） ─────
+   彈簧手感：用原本阻尼彈簧參數模擬後取樣成 linear() 緩動，所以會自然回彈。
+   只動 scale／translate／opacity 個別屬性，不影響版面，也不蓋掉既有的 transform。 */
+
+:root {
+  /* 按下（stiffness 1100, damping 42） */
+  --mo-spring-press: linear(0, 0.074, 0.235, 0.433, 0.619, 0.783, 0.905, 0.992, 1.043, 1.069, 1.075, 1.069, 1.056, 1.042, 1.027, 1.016, 1.006, 1, 0.996, 0.995, 0.994, 0.995, 0.996, 0.997, 1);
+  /* 放開：彈回原尺寸並稍微超過（560, 15） */
+  --mo-spring-release: linear(0, 0.218, 0.668, 1.085, 1.315, 1.335, 1.214, 1.052, 0.928, 0.879, 0.896, 0.948, 1.002, 1.036, 1.042, 1.029, 1.01, 0.993, 0.986, 0.987, 0.992, 0.999, 1.004, 1.005, 1);
+  /* 對話框彈入：明顯但不誇張的回彈（340, 21） */
+  --mo-spring-enter: linear(0, 0.072, 0.243, 0.448, 0.649, 0.821, 0.955, 1.043, 1.093, 1.112, 1.109, 1.092, 1.07, 1.047, 1.026, 1.009, 0.998, 0.991, 0.988, 0.987, 0.989, 0.991, 0.994, 0.996, 1);
+  /* 離開：過阻尼、乾淨俐落（620, 52） */
+  --mo-spring-exit: linear(0, 0.051, 0.162, 0.287, 0.412, 0.521, 0.615, 0.696, 0.76, 0.811, 0.853, 0.885, 0.911, 0.931, 0.946, 0.959, 0.968, 0.975, 0.981, 0.985, 0.989, 0.991, 0.993, 0.995, 1);
+}
+
+/* 按下去縮多少：一般按鈕約 5%，小按鈕多一點，大卡片少一點（大約都凹 3～4px） */
+button,
+.btn,
+[role='button'],
+summary,
+.level-card {
+  --press-scale: 0.95;
+}
+.icon-btn,
+.btn.sm,
+.ach-close,
+.coin-pill,
+.dev-btn,
+.lang-btn {
+  --press-scale: 0.91;
+}
+.level-btn,
+.level-card,
+.placement-opt,
+.chapter-list .level-btn {
+  --press-scale: 0.98;
+}
+
+@keyframes mo-in {
+  from {
+    scale: var(--mo-s, 0.9);
+    translate: var(--mo-x, 0px) var(--mo-y, 22px);
+    opacity: var(--mo-o, 0);
+  }
+}
+@keyframes mo-out {
+  to {
+    scale: var(--mo-s, 0.94);
+    translate: var(--mo-x, 0px) var(--mo-y, 14px);
+    opacity: var(--mo-o, 0);
+  }
+}
+/* 給一個衝量後左右來回（900, 11），取波峰 */
+@keyframes mo-shake {
+  0%,
+  100% {
+    translate: 0 0;
+  }
+  7.5% {
+    translate: calc(var(--mo-shake, 1) * 10.7px) 0;
+  }
+  22.5% {
+    translate: calc(var(--mo-shake, 1) * -6px) 0;
+  }
+  40% {
+    translate: calc(var(--mo-shake, 1) * 3.3px) 0;
+  }
+  55% {
+    translate: calc(var(--mo-shake, 1) * -1.9px) 0;
+  }
+  71% {
+    translate: calc(var(--mo-shake, 1) * 1px) 0;
+  }
+  87.5% {
+    translate: calc(var(--mo-shake, 1) * -0.6px) 0;
+  }
+}
+@keyframes mo-press {
+  to {
+    scale: var(--press-scale, 0.95);
+  }
+}
+@keyframes mo-release {
+  from {
+    scale: var(--press-scale, 0.95);
+  }
+  to {
+    scale: 1;
+  }
+}
+
+/* 彈入播完：不要再播元素自己的 CSS 進場動畫（例如 .modal 的 rise） */
+.mo-idle.mo-idle {
+  animation: none;
+}
+.mo-in.mo-in {
+  animation: mo-in 0.53s var(--mo-spring-enter) both;
+}
+.mo-out.mo-out {
+  animation: mo-out 0.34s var(--mo-spring-exit) forwards;
+}
+.mo-shake.mo-shake {
+  animation: mo-shake 0.66s ease-in-out;
+}
+.mo-press.mo-press {
+  animation: mo-press 0.3s var(--mo-spring-press) forwards;
+}
+.mo-release.mo-release {
+  animation: mo-release 0.73s var(--mo-spring-release);
+}
 
 /* 對話框離場：背景暗色與模糊淡掉，內容由彈簧縮小淡出；期間不能點 */
 .overlay.leaving {
@@ -6793,4 +6902,38 @@ kbd {
 }
 .cloud-body > .btn {
   justify-self: start;
+}
+.cloud-modal .google-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  background: #fff;
+  color: #1f1f1f;
+  border-color: #dadce0;
+  font-weight: 700;
+}
+.google-btn .g-mark {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: conic-gradient(#ea4335 0 25%, #fbbc05 0 50%, #34a853 0 75%, #4285f4 0);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 900;
+}
+.cloud-or {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--dim);
+  font-size: 12px;
+}
+.cloud-or::before,
+.cloud-or::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--line);
 }

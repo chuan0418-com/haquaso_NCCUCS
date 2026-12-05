@@ -29,6 +29,11 @@ export function errorText(e: unknown): string {
     EMAIL_NOT_FOUND: ['電子郵件或密碼錯誤。', 'Wrong email or password.'],
     MISSING_PASSWORD: ['請輸入密碼。', 'Please enter a password.'],
     MISSING_EMAIL: ['請輸入電子郵件。', 'Please enter an email.'],
+    POPUP_CLOSED_BY_USER: ['已取消 Google 登入。', 'Google sign-in was cancelled.'],
+    CANCELLED_POPUP_REQUEST: ['已取消 Google 登入。', 'Google sign-in was cancelled.'],
+    POPUP_BLOCKED: ['瀏覽器擋住了登入視窗，請允許此網站開啟彈出視窗後再試。', 'The sign-in popup was blocked. Allow popups for this site and try again.'],
+    UNAUTHORIZED_DOMAIN: ['這個網域還沒加入 Firebase 已授權網域。', 'This domain is not in Firebase’s authorized domains.'],
+    ACCOUNT_EXISTS_WITH_DIFFERENT_CREDENTIAL: ['這個電子郵件已用密碼註冊，請改用電子郵件登入。', 'This email already uses password sign-in. Sign in with email instead.'],
     TOO_MANY_ATTEMPTS_TRY_LATER: ['嘗試太多次，請稍後再試。', 'Too many attempts. Try again later.'],
     USER_DISABLED: ['這個帳號已停用。', 'This account is disabled.'],
     OPERATION_NOT_ALLOWED: ['雲端尚未開啟電子郵件登入（Firebase Authentication）。', 'Email sign-in is not enabled in Firebase Authentication.'],
@@ -267,7 +272,19 @@ export class CloudView {
       this.act(bilingual('登入', 'Sign in'), () => { this.authMode = 'login'; this.msg = null; this.render(); }, `btn${reg ? '' : ' on'}`),
       this.act(bilingual('註冊', 'Register'), () => { this.authMode = 'register'; this.msg = null; this.render(); }, `btn${reg ? ' on' : ''}`),
     );
-    box.append(el('p', 'cloud-note', esc(bilingual('登入後可以雲端存檔、上排行榜，並加入導師的班級。不登入也能照常玩。', 'Sign in to save to the cloud, join the leaderboard and your mentor’s class. You can still play without an account.'))), switcher);
+    box.append(el('p', 'cloud-note', esc(bilingual('登入後可以雲端存檔、上排行榜，並加入導師的班級。不登入也能照常玩。', 'Sign in to save to the cloud, join the leaderboard and your mentor’s class. You can still play without an account.'))));
+    const google = this.act(
+      bilingual('使用 Google 登入', 'Sign in with Google'),
+      () =>
+        void this.run(async () => {
+          await cloud.loginWithGoogle();
+          this.form.rename = cloud.name;
+          return bilingual(`歡迎，${cloud.name}！進度已同步。`, `Welcome, ${cloud.name}! Progress synced.`);
+        }),
+      'btn google-btn',
+    );
+    google.insertAdjacentHTML('afterbegin', '<span class="g-mark" aria-hidden="true">G</span>');
+    box.append(google, el('div', 'cloud-or', `<span>${esc(bilingual('或使用電子郵件', 'or use email'))}</span>`), switcher);
     const fields: HTMLElement[] = [];
     if (reg) fields.push(this.input({ label: bilingual('顯示名稱（排行榜、班級看得到）', 'Display name (shown to others)'), name: 'name', value: this.form.name, max: NAME_MAX, autocomplete: 'nickname' }));
     fields.push(
