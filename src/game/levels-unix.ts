@@ -235,12 +235,26 @@ export const UNIX_LEVELS: Level[] = [
       { who: 'cursor', text: '先用最原始的尋跡術搜一次，看看會漏掉幾筆；再加上 `-i`（忽略大小寫）把紅霧全部找齊；最後把 `-i` 和 `-n`（標出行號）合寫在同一個 `-` 後面，讓布蘭知道每筆在第幾行！' },
     ],
     objectives: [
-      { text: '用 `grep redmist patrol.log` 先試試預設區分大小寫的搜尋結果', clue: '照原樣搜一次紅霧紀錄', check: (s) => typed(s, /grep\s+redmist\s+patrol\.log/) },
-      { text: '用 `grep -i redmist patrol.log` 忽略大小寫，把全部 3 筆紅霧紀錄都找出來', clue: '無視大小寫找齊三筆紅霧', check: (s) => typed(s, /grep\s+-[a-z]*i[a-z]*\s+redmist\s+patrol\.log/) },
+      {
+        text: '用 `grep redmist patrol.log` 先試試預設區分大小寫的搜尋結果',
+        clue: '照原樣搜一次紅霧紀錄',
+        check: (s) =>
+          typed(s, /\bgrep\b(?![^\n]*\s-[a-zA-Z]*i)[^\n]*['"]?redmist['"]?[^\n]*patrol\.log/) ||
+          typed(s, /\bcat\b[^\n]*patrol\.log[^\n]*\|\s*grep\b(?![^\n]*\s-[a-zA-Z]*i)[^\n]*['"]?redmist['"]?/),
+      },
+      {
+        text: '用 `grep -i redmist patrol.log` 忽略大小寫，把全部 3 筆紅霧紀錄都找出來',
+        clue: '無視大小寫找齊三筆紅霧',
+        check: (s) =>
+          typed(s, /\bgrep\b(?=[^\n]*\s-[a-zA-Z]*i)[^\n]*['"]?redmist['"]?[^\n]*patrol\.log/) ||
+          typed(s, /\bcat\b[^\n]*patrol\.log[^\n]*\|\s*grep\b(?=[^\n]*\s-[a-zA-Z]*i)[^\n]*['"]?redmist['"]?/),
+      },
       {
         text: '用 `grep -in redmist patrol.log` 印出每一筆紅霧紀錄的行號',
         clue: '標出每筆紅霧所在的行號',
-        check: (s) => typed(s, /grep\s+-[a-z]*i[a-z]*n[a-z]*\s+redmist\s+patrol\.log/) || typed(s, /grep\s+-[a-z]*n[a-z]*i[a-z]*\s+redmist\s+patrol\.log/),
+        check: (s) =>
+          typed(s, /\bgrep\b(?=[^\n]*\s-[a-zA-Z]*i)(?=[^\n]*\s-[a-zA-Z]*n)[^\n]*['"]?redmist['"]?[^\n]*patrol\.log/) ||
+          typed(s, /\bcat\b[^\n]*patrol\.log[^\n]*\|\s*grep\b(?=[^\n]*\s-[a-zA-Z]*i)(?=[^\n]*\s-[a-zA-Z]*n)[^\n]*['"]?redmist['"]?/),
       },
     ],
     hints: [
@@ -268,9 +282,29 @@ export const UNIX_LEVELS: Level[] = [
       { who: 'note', text: '窺首術和窺尾術預設各看 10 行，在咒語後面加上 `-n 數字` 就能指定要看幾行。' },
     ],
     objectives: [
-      { text: '用 `head -n 3 visitors.log` 查看今天最早進城的 3 筆紀錄', clue: '查出最早進城的三位訪客', check: (s) => typed(s, /head\s+-n\s*3\s+visitors\.log/) },
-      { text: '用 `tail -n 3 visitors.log` 查看最近進城的 3 筆紀錄', clue: '查出最晚進城的三位訪客', check: (s) => typed(s, /tail\s+-n\s*3\s+visitors\.log/) },
-      { text: '用 `wc -l visitors.log` 數出名冊總共有幾行', clue: '數出名冊上總共幾位訪客', check: (s) => typed(s, /wc\s+-l\s+visitors\.log/) },
+      {
+        text: '用 `head -n 3 visitors.log` 查看今天最早進城的 3 筆紀錄',
+        clue: '查出最早進城的三位訪客',
+        check: (s) =>
+          typed(s, /\bhead\b[^\n]*(-n\s*3|-3)\b[^\n]*visitors\.log/) ||
+          typed(s, /\bhead\b[^\n]*visitors\.log[^\n]*(-n\s*3|-3)\b/) ||
+          typed(s, /\bcat\b[^\n]*visitors\.log[^\n]*\|\s*head\b[^\n]*(-n\s*3|-3)\b/),
+      },
+      {
+        text: '用 `tail -n 3 visitors.log` 查看最近進城的 3 筆紀錄',
+        clue: '查出最晚進城的三位訪客',
+        check: (s) =>
+          typed(s, /\btail\b[^\n]*(-n\s*3|-3)\b[^\n]*visitors\.log/) ||
+          typed(s, /\btail\b[^\n]*visitors\.log[^\n]*(-n\s*3|-3)\b/) ||
+          typed(s, /\bcat\b[^\n]*visitors\.log[^\n]*\|\s*tail\b[^\n]*(-n\s*3|-3)\b/),
+      },
+      {
+        text: '用 `wc -l visitors.log` 數出名冊總共有幾行',
+        clue: '數出名冊上總共幾位訪客',
+        check: (s) =>
+          typed(s, /\bwc\b[^\n]*-[a-zA-Z]*l[^\n]*visitors\.log/) ||
+          typed(s, /\bcat\b[^\n]*visitors\.log[^\n]*\|\s*wc\b[^\n]*-[a-zA-Z]*l/),
+      },
     ],
     hints: [
       '輸入 head -n 3 visitors.log，看最前面三行。',
@@ -298,9 +332,28 @@ export const UNIX_LEVELS: Level[] = [
       { who: 'cursor', text: '小秘訣：**去重術 `uniq`** 只會合併「相鄰」的重複行，所以要先施放**列陣術 `sort`** 把同樣的名字排在一起再交給它；想順便計次，就幫去重術加上 `-c`！' },
     ],
     objectives: [
-      { text: '用 `sort gate_scans.txt` 先看看把名單排整齊的樣子', clue: '把刷卡名單排列整齊', check: (s) => typed(s, /sort\s+gate_scans\.txt/) },
-      { text: '用管線 `sort gate_scans.txt | uniq` 列出所有不重複的刷卡者名單', clue: '列出每位刷卡者各一次', check: (s) => typed(s, /sort\s+gate_scans\.txt\s*\|\s*uniq(?!\s*-c)/) },
-      { text: '用管線 `sort gate_scans.txt | uniq -c` 統計每個人各自刷了幾次城門', clue: '算出每個人刷了幾次門', check: (s) => typed(s, /sort\s+gate_scans\.txt\s*\|\s*uniq\s+-c/) },
+      {
+        text: '用 `sort gate_scans.txt` 先看看把名單排整齊的樣子',
+        clue: '把刷卡名單排列整齊',
+        check: (s) =>
+          typed(s, /\bsort\b[^\n]*gate_scans\.txt/) ||
+          typed(s, /\bcat\b[^\n]*gate_scans\.txt[^\n]*\|\s*sort\b/),
+      },
+      {
+        text: '用管線 `sort gate_scans.txt | uniq` 列出所有不重複的刷卡者名單',
+        clue: '列出每位刷卡者各一次',
+        check: (s) =>
+          typed(s, /\bsort\b[^\n]*gate_scans\.txt[^\n]*\|\s*uniq(?!\s*-[a-zA-Z]*c)/) ||
+          typed(s, /\bcat\b[^\n]*gate_scans\.txt[^\n]*\|\s*sort\b[^\n]*\|\s*uniq(?!\s*-[a-zA-Z]*c)/) ||
+          typed(s, /\bsort\b[^\n]*-[a-zA-Z]*u[^\n]*gate_scans\.txt/),
+      },
+      {
+        text: '用管線 `sort gate_scans.txt | uniq -c` 統計每個人各自刷了幾次城門',
+        clue: '算出每個人刷了幾次門',
+        check: (s) =>
+          typed(s, /\bsort\b[^\n]*gate_scans\.txt[^\n]*\|\s*uniq\s+-[a-zA-Z]*c/) ||
+          typed(s, /\bcat\b[^\n]*gate_scans\.txt[^\n]*\|\s*sort\b[^\n]*\|\s*uniq\s+-[a-zA-Z]*c/),
+      },
     ],
     hints: [
       '輸入 sort gate_scans.txt，先把名字排在一起。',
@@ -328,9 +381,29 @@ export const UNIX_LEVELS: Level[] = [
       { who: 'cursor', text: '千萬記住：單箭頭 `>` 會把舊內容整個清空重寫，雙箭頭 `>>` 才會乖乖排隊接在後面喔。' },
     ],
     objectives: [
-      { text: '用 `grep ALERT patrol.log > report.txt` 把所有警報行寫進新戰報', clue: '把所有警報行寫進新戰報', check: (s) => typed(s, /grep\s+ALERT\s+patrol\.log\s*>/) && fileHas(s, 'watchtower/report.txt', 'ALERT') },
-      { text: '用 `echo "--- 異常刷卡嫌疑人：shadow_cloak ---" >> report.txt` 在戰報尾巴補上結論（不能蓋掉警報行）', clue: '在戰報尾巴補上嫌疑人結論', check: (s) => typed(s, /echo[^\n]*>>\s*report\.txt/) && fileHas(s, 'watchtower/report.txt', 'shadow_cloak') && fileHas(s, 'watchtower/report.txt', 'ALERT') },
-      { text: '用 `cat report.txt` 檢查戰報是否同時保留警報紀錄與嫌疑人結論', clue: '讀一遍戰報確認內容齊全', check: (s) => typed(s, /cat\s+report\.txt/) && fileHas(s, 'watchtower/report.txt', 'ALERT') && fileHas(s, 'watchtower/report.txt', 'shadow_cloak') },
+      {
+        text: '用 `grep ALERT patrol.log > report.txt` 把所有警報行寫進新戰報',
+        clue: '把所有警報行寫進新戰報',
+        check: (s) =>
+          (typed(s, /\bgrep\b[^\n]*ALERT[^\n]*>/) || typed(s, /\bcat\b[^\n]*patrol\.log[^\n]*\|\s*grep\b[^\n]*ALERT[^\n]*>/)) &&
+          fileHas(s, 'watchtower/report.txt', 'ALERT'),
+      },
+      {
+        text: '用 `echo "--- 異常刷卡嫌疑人：shadow_cloak ---" >> report.txt` 在戰報尾巴補上結論（不能蓋掉警報行）',
+        clue: '在戰報尾巴補上嫌疑人結論',
+        check: (s) =>
+          typed(s, />>\s*(\.\/)?report\.txt/) &&
+          fileHas(s, 'watchtower/report.txt', 'shadow_cloak') &&
+          fileHas(s, 'watchtower/report.txt', 'ALERT'),
+      },
+      {
+        text: '用 `cat report.txt` 檢查戰報是否同時保留警報紀錄與嫌疑人結論',
+        clue: '讀一遍戰報確認內容齊全',
+        check: (s) =>
+          ev(s, 'read', (e) => e.path === H('watchtower/report.txt')) &&
+          fileHas(s, 'watchtower/report.txt', 'ALERT') &&
+          fileHas(s, 'watchtower/report.txt', 'shadow_cloak'),
+      },
     ],
     hints: [
       '輸入 grep ALERT patrol.log > report.txt，單箭頭會建立新檔並寫入搜尋結果。',

@@ -349,7 +349,14 @@ export const BASH_LEVELS: Level[] = [
     objectives: [
       { text: '用 `ls` 確認五份 `.scroll` 論文都在桌上', clue: '清點桌上的五份論文', check: (s) => ev(s, 'cmd', (e) => e.name === 'ls' && e.code === 0) },
       { text: '用 `for f in *.scroll; do echo "【已通過星符檢核】" >> "$f"; done` 一口氣替全部五份論文蓋章', clue: '用迴圈替五份論文蓋章', check: (s) => typed(s, /for\s+\w+\s+in\s+\*\.scroll/) && ['fire', 'wind', 'water', 'earth', 'star'].every((n) => !!fileNamed(s, `${n}.scroll`, (c) => c.includes('已通過星符檢核'))) },
-      { text: '用 `grep 已通過 *.scroll`（或 `cat star.scroll`）驗證每一份尾巴都蓋上印章', clue: '抽查論文尾巴的印章', check: (s) => typed(s, /grep[^\n]*已通過/) || typed(s, /cat\s+star\.scroll/) },
+      {
+        text: '用 `grep 已通過 *.scroll`（或 `cat star.scroll`）驗證每一份尾巴都蓋上印章',
+        clue: '抽查論文尾巴的印章',
+        check: (s) =>
+          typed(s, /grep[^\n]*已通過/) ||
+          typed(s, /\b(cat|tail)\b[^\n]*\.scroll/) ||
+          ev(s, 'read', (e) => e.path.endsWith('.scroll')),
+      },
     ],
     hints: [
       '輸入 ls，確認 fire、wind、water、earth、star 五份 .scroll 都在。',

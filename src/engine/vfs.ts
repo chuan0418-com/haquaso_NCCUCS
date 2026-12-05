@@ -72,13 +72,29 @@ export class Vfs {
     this.symlinks.set(np, target);
   }
 
-  /** 解析符號連結的最終路徑（防循環最多追 16 層）。 */
+  /** 解析符號連結（包含路徑中間層的符號連結資料夾；防循環最多追 16 層）。 */
   resolveLink(p: string, depth = 0): string {
     if (depth > 16) return p;
-    const target = this.symlinks.get(p);
-    if (target === undefined) return p;
-    const next = target.startsWith('/') ? normalize(target) : normalize(join(dirname(p), target));
-    return this.resolveLink(next, depth + 1);
+    const norm = normalize(p);
+    const direct = this.symlinks.get(norm);
+    if (direct !== undefined) {
+      const next = direct.startsWith('/') ? normalize(direct) : normalize(join(dirname(norm), direct));
+      return this.resolveLink(next, depth + 1);
+    }
+    if (norm === '/' || this.symlinks.size === 0) return norm;
+    const parts = norm.slice(1).split('/');
+    let cur = '';
+    for (let i = 0; i < parts.length; i++) {
+      cur = `${cur}/${parts[i]}`;
+      const target = this.symlinks.get(cur);
+      if (target !== undefined) {
+        const resolved = target.startsWith('/') ? normalize(target) : normalize(join(dirname(cur), target));
+        const rest = parts.slice(i + 1);
+        const combined = rest.length ? normalize(`${resolved}/${rest.join('/')}`) : resolved;
+        return this.resolveLink(combined, depth + 1);
+      }
+    }
+    return norm;
   }
 
   owner(p: string): string {
@@ -141,24 +157,26 @@ export class Vfs {
 
   isDir(p: string): boolean {
     if (this.dirs.has(p)) return true;
-    if (this.symlinks.has(p)) return this.dirs.has(this.resolveLink(p));
-    return false;
+    const real = this.resolveLink(p);
+    return this.dirs.has(real);
   }
 
   isFile(p: string): boolean {
     if (this.files.has(p)) return true;
-    if (this.symlinks.has(p)) return this.files.has(this.resolveLink(p));
-    return false;
+    const real = this.resolveLink(p);
+    return this.files.has(real);
   }
 
   exists(p: string): boolean {
-    return this.dirs.has(p) || this.files.has(p) || this.symlinks.has(p);
+    if (this.dirs.has(p) || this.files.has(p) || this.symlinks.has(p)) return true;
+    const real = this.resolveLink(p);
+    return real !== p && (this.dirs.has(real) || this.files.has(real) || this.symlinks.has(real));
   }
 
   read(p: string): string | undefined {
     if (this.files.has(p)) return this.files.get(p);
-    if (this.symlinks.has(p)) return this.files.get(this.resolveLink(p));
-    return undefined;
+    const real = this.resolveLink(p);
+    return this.files.get(real);
   }
 
   /** 直接在資料夾底下的項目，依名稱排序。 */
@@ -216,7 +234,7 @@ export class Vfs {
   }
 
   write(p: string, content: string): void {
-    const target = this.symlinks.has(p) ? this.resolveLink(p) : p;
+    const target = this.resolveLink(p);
     this.mkdirp(dirname(target));
     this.files.set(target, content);
   }

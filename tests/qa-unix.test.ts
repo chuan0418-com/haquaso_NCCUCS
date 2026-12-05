@@ -212,7 +212,7 @@ describe('錯誤訊息與結束碼', () => {
     expect(r.lines.map((l) => l.text).join('\n')).toContain('權限不足');
   });
 
-  it.skip('對唯讀資料夾 touch 或用 > 建檔要出現 Permission denied', () => {
+  it('對唯讀資料夾 touch 或用 > 建檔要出現 Permission denied', () => {
     // QA-U02（未修）：touch 與 > 沒有檢查上層資料夾的寫入權限，chmod 555 之後仍能在裡面建檔
     // bash：chmod 555 dir; touch dir/new.txt → touch: cannot touch 'dir/new.txt': Permission denied
     const w = world();
@@ -438,7 +438,7 @@ describe('管線與重新導向', () => {
     expect(out(w, 'wc -l < a.txt')).toBe('3');
   });
 
-  it.skip('grep 不加 -E 也支援基本正規表示式（^、$、.、[ ]）', () => {
+  it('grep 不加 -E 也支援基本正規表示式（^、$、.、[ ]）', () => {
     // QA-U08（未修）：grep 不加 -E 時只比對固定字串；真實 grep 預設就是 BRE 正規表示式，
     // unix-7-2 教了 Regex 之後，玩家照真實系統打 grep '^SPELL' 會什麼都找不到
     const w = world();

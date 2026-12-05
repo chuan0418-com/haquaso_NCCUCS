@@ -170,7 +170,7 @@ describe('sed：串流編輯', () => {
     expect(r.lines.map((l) => l.text).join('\n')).toContain(NOENT);
   });
 
-  it.skip('替換字串的 & 代表整段符合文字、\\1 \\2 代表群組、\\& 是字面的 &', () => {
+  it('替換字串的 & 代表整段符合文字、\\1 \\2 代表群組、\\& 是字面的 &', () => {
     // QA-U13（未修）：替換字串直接丟給 JS String.replace，& 與 \1 被當成普通文字，反而 $1 會被當成群組
     // GNU sed：echo 'item 42' | sed 's/[0-9][0-9]*/<&>/' → item <42>
     const w = world();
@@ -181,14 +181,14 @@ describe('sed：串流編輯', () => {
     expect(out(w, "echo 'ab' | sed -E 's/(a)b/[$1]/'")).toBe('[$1]');
   });
 
-  it.skip('樣式或替換字串裡的 ; 不是規則分隔', () => {
+  it('樣式或替換字串裡的 ; 不是規則分隔', () => {
     // QA-U14（未修）：parseSedScript 先用 ; 切開整段腳本，s/;/,/g 會被切成 s/ 與 /,/g 而報語法錯誤
     const w = world();
     expect(out(w, "echo 'a;b;c' | sed 's/;/,/g'")).toBe('a,b,c');
     expect(out(w, "echo 'a,b' | sed 's/,/;/'")).toBe('a;b');
   });
 
-  it.skip('不加 -E 時是基本正規表示式（BRE）；s///2 只換第 2 個', () => {
+  it('不加 -E 時是基本正規表示式（BRE）；s///2 只換第 2 個', () => {
     // QA-U15（未修，低）：樣式直接當 JS 正規表示式，( ) { } + 的意義和 GNU sed BRE 相反；數字旗標被忽略
     // GNU sed：( ) 是字面括號、\+ 是一個以上、{3} 是字面文字，要 -E 才是群組與次數
     const w = world();
@@ -225,28 +225,28 @@ describe('awk：分欄處理', () => {
     expect(out(w, "awk 'END {print NR}' scores.txt")).toBe('3');
   });
 
-  it.skip('字串串接：$1 "-" $2、NR": "$0', () => {
+  it('字串串接：$1 "-" $2、NR": "$0', () => {
     // QA-U16（未修）：print 只認得單一運算式，串接會印出空白行；$1 "-" $2 更被當成減法印出 0（安靜地算錯）
     const w = world();
     expect(lines(w, `awk '{print $1 "-" $2}' scores.txt`)).toEqual(['alice-90', 'bob-72', 'carol-85']);
     expect(lines(w, `awk '{print NR": "$1}' scores.txt`)).toEqual(['1: alice', '2: bob', '3: carol']);
   });
 
-  it.skip('$NF 是最後一欄', () => {
+  it('$NF 是最後一欄', () => {
     // QA-U17（未修）：欄位只認得 $數字，$NF 印出空白；awk '{print $NF}' 是最常見的用法之一
     const w = world();
     expect(lines(w, "awk '{print $NF}' scores.txt")).toEqual(['A', 'C', 'B']);
     expect(lines(w, "awk '{print $(NF-1)}' scores.txt")).toEqual(['90', '72', '85']);
   });
 
-  it.skip('條件裡的 && 與 ||', () => {
+  it('條件裡的 && 與 ||', () => {
     // QA-U18（未修）：條件只切第一個比較運算子，$2 > 70 && $2 < 90 變成「$2 > '70 && ...'」，三行全部通過（安靜地算錯）
     const w = world();
     expect(lines(w, "awk '$2 > 70 && $2 < 90 {print $1}' scores.txt")).toEqual(['bob', 'carol']);
     expect(lines(w, "awk '$2 < 75 || $2 > 88 {print $1}' scores.txt")).toEqual(['alice', 'bob']);
   });
 
-  it.skip('算術先乘除後加減，括號優先', () => {
+  it('算術先乘除後加減，括號優先', () => {
     // QA-U19（未修）：運算式從第一個運算子切開，$2 * 2 + 1 被算成 $2 * (2 + 1)，alice 得到 270 而不是 181
     const w = world();
     expect(lines(w, "awk '{print $2 * 2 + 1}' scores.txt")).toEqual(['181', '145', '171']);
@@ -260,7 +260,7 @@ describe('awk：分欄處理', () => {
     expect(lines(w, "awk '{print length($1)}' scores.txt")).toEqual(['5', '3', '5']);
   });
 
-  it.skip('~ / !~ 比對與 !/樣式/ 反向篩選', () => {
+  it('~ / !~ 比對與 !/樣式/ 反向篩選', () => {
     // QA-U21（未修）：條件不支援 ~、!~ 與 !，三種寫法都安靜地一行都不印
     const w = world();
     expect(lines(w, "awk '$1 ~ /^a/' scores.txt")).toEqual(['alice 90 A']);
@@ -314,7 +314,7 @@ describe('jq：JSON 查詢', () => {
     expect(r.ok).toBe(false);
   });
 
-  it.skip('.[0] 取最上層陣列元素、.[-1] 取最後一個', () => {
+  it('.[0] 取最上層陣列元素、.[-1] 取最後一個', () => {
     // QA-U24（未修）：路徑只接受 .欄位 開頭，.[0]、.[1].name、.[-1] 都回「不支援的篩選語法」
     const w = world();
     expect(out(w, "jq '.[0].name' list.json")).toBe('"a"');
@@ -322,7 +322,7 @@ describe('jq：JSON 查詢', () => {
     expect(out(w, "jq -r '.beacons[-1].name' status.json")).toBe('echo_tower');
   });
 
-  it.skip('對陣列取 .欄位 要報錯，不能安靜地回 null', () => {
+  it('對陣列取 .欄位 要報錯，不能安靜地回 null', () => {
     // QA-U25（未修）：jq 1.7：jq '.name' list.json → jq: error: Cannot index array with "name"（結束碼 5）
     // 模擬器回 null，玩家會以為欄位不存在，學不到「先用 .[] 展開陣列」
     const w = world();
@@ -378,7 +378,7 @@ describe('curl：離線模擬', () => {
     expect(status(w)).toBe(2);
   });
 
-  it.skip('-o 檔名把內容存檔、-O 用網址最後一段當檔名，畫面不印內容', () => {
+  it('-o 檔名把內容存檔、-O 用網址最後一段當檔名，畫面不印內容', () => {
     // QA-U27（未修）：-o 後面的檔名被當成網址（curl: (6) 無法連線至 'out.json'）；
     // 網址在前時 -o 被忽略、內容照印在畫面上且沒有存檔；-O 也只是印出來
     const w = world();
@@ -391,7 +391,7 @@ describe('curl：離線模擬', () => {
     expect(w.fs.isFile(`${HOME}/status`)).toBe(true);
   });
 
-  it.skip('長選項 --request、--header、--data 會吃掉後面的值；-fsSL 也要安靜', () => {
+  it('長選項 --request、--header、--data 會吃掉後面的值；-fsSL 也要安靜', () => {
     // QA-U28（未修）：長選項的值被當成網址，例如 curl --request GET <網址> → 無法連線至 'GET'；
     // -fsSL 沒有被當成靜音，仍印出進度列
     const w = world();

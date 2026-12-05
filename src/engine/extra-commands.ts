@@ -122,41 +122,136 @@ interface SedRule {
   kind: 'sub' | 'del';
   re: RegExp;
   rep?: string;
+  nth?: number;
 }
 
-function parseSedScript(expr: string): SedRule[] | string {
+function sedBreToJs(pat: string): string {
+  let out = '';
+  let inClass = false;
+  for (let i = 0; i < pat.length; i++) {
+    const ch = pat[i];
+    if (inClass) {
+      out += ch;
+      if (ch === '\\' && i + 1 < pat.length) out += pat[++i];
+      else if (ch === ']') inClass = false;
+      continue;
+    }
+    if (ch === '[') {
+      inClass = true;
+      out += ch;
+      if (pat[i + 1] === '^') out += pat[++i];
+      if (pat[i + 1] === ']') out += pat[++i];
+      continue;
+    }
+    if (ch === '\\' && i + 1 < pat.length) {
+      const next = pat[++i];
+      if ('(){}+?|'.includes(next)) out += next;
+      else out += '\\' + next;
+      continue;
+    }
+    if ('(){}+?|'.includes(ch)) out += '\\' + ch;
+    else out += ch;
+  }
+  return out;
+}
+
+function applySedRep(rep: string, match: string, groups: unknown[]): string {
+  let out = '';
+  for (let i = 0; i < rep.length; i++) {
+    const ch = rep[i];
+    if (ch === '\\' && i + 1 < rep.length) {
+      const next = rep[++i];
+      if (next >= '1' && next <= '9') {
+        const g = groups[Number(next) - 1];
+        out += typeof g === 'string' ? g : '';
+      } else if (next === '&' || next === '\\') {
+        out += next;
+      } else if (next === 'n') {
+        out += '\n';
+      } else if (next === 't') {
+        out += '\t';
+      } else {
+        out += next;
+      }
+    } else if (ch === '&') {
+      out += match;
+    } else {
+      out += ch;
+    }
+  }
+  return out;
+}
+
+function parseSedScript(expr: string, extended = false): SedRule[] | string {
   const rules: SedRule[] = [];
-  for (const raw of expr.split(';').map((s) => s.trim()).filter(Boolean)) {
-    if (raw.startsWith('s') && raw.length >= 4) {
-      const delim = raw[1];
+  let i = 0;
+  const n = expr.length;
+  while (i < n) {
+    while (i < n && /[\s;]/.test(expr[i])) i++;
+    if (i >= n) break;
+    if (expr[i] === 's' && i + 3 < n) {
+      const delim = expr[i + 1];
+      let j = i + 2;
       const parts: string[] = [];
       let cur = '';
-      for (let i = 2; i < raw.length; i++) {
-        if (raw[i] === '\\' && i + 1 < raw.length) {
-          cur += raw[i + 1] === delim ? delim : raw[i] + raw[i + 1];
-          i++;
-        } else if (raw[i] === delim) {
+      while (j < n && parts.length < 2) {
+        if (expr[j] === '\\' && j + 1 < n) {
+          cur += expr[j + 1] === delim ? delim : expr[j] + expr[j + 1];
+          j += 2;
+        } else if (expr[j] === delim) {
           parts.push(cur);
           cur = '';
-        } else cur += raw[i];
+          j++;
+        } else {
+          cur += expr[j++];
+        }
       }
-      parts.push(cur);
-      if (parts.length < 3) return `sed: 語法不完整 '${raw}'（例如 s/舊字/新字/g）`;
-      const [pat, rep, flagsRaw] = parts;
-      const flags = (flagsRaw.includes('g') ? 'g' : '') + (flagsRaw.includes('i') ? 'i' : '');
+      if (parts.length < 2) return `sed: 語法不完整 '${expr.slice(i)}'（例如 s/舊字/新字/g）`;
+      let flagsRaw = '';
+      while (j < n && expr[j] !== ';' && expr[j] !== '\n') {
+        flagsRaw += expr[j++];
+      }
+      const [pat, rep] = parts;
+      const nthMatch = /\d+/.exec(flagsRaw);
+      const nth = nthMatch ? Number(nthMatch[0]) : undefined;
+      const isGlobal = flagsRaw.includes('g') || nth !== undefined;
+      const flags = (isGlobal ? 'g' : '') + (flagsRaw.includes('i') ? 'i' : '');
+      const jsPat = extended ? pat : sedBreToJs(pat);
       try {
-        rules.push({ kind: 'sub', re: new RegExp(pat, flags), rep });
+        rules.push({ kind: 'sub', re: new RegExp(jsPat, flags), rep, nth });
       } catch {
         return `sed: 正規表示式語法錯誤 '${pat}'`;
       }
-    } else if (/^\/.+\/d$/.test(raw)) {
-      try {
-        rules.push({ kind: 'del', re: new RegExp(raw.slice(1, -2)) });
-      } catch {
-        return `sed: 正規表示式語法錯誤 '${raw}'`;
+      i = j;
+    } else if (expr[i] === '/') {
+      let j = i + 1;
+      let pat = '';
+      let closed = false;
+      while (j < n) {
+        if (expr[j] === '\\' && j + 1 < n) {
+          pat += expr[j] + expr[j + 1];
+          j += 2;
+        } else if (expr[j] === '/') {
+          closed = true;
+          j++;
+          break;
+        } else {
+          pat += expr[j++];
+        }
       }
+      if (!closed || expr[j] !== 'd') {
+        return `sed: 目前支援取代 s/舊/新/g 與刪除 /關鍵字/d（收到 '${expr.slice(i)}'）`;
+      }
+      j++;
+      const jsPat = extended ? pat : sedBreToJs(pat);
+      try {
+        rules.push({ kind: 'del', re: new RegExp(jsPat) });
+      } catch {
+        return `sed: 正規表示式語法錯誤 '${pat}'`;
+      }
+      i = j;
     } else {
-      return `sed: 目前支援取代 s/舊/新/g 與刪除 /關鍵字/d（收到 '${raw}'）`;
+      return `sed: 目前支援取代 s/舊/新/g 與刪除 /關鍵字/d（收到 '${expr.slice(i)}'）`;
     }
   }
   return rules;
@@ -164,58 +259,240 @@ function parseSedScript(expr: string): SedRule[] | string {
 
 // ───────────────────────── awk 解析與執行 ─────────────────────────
 
+type AwkTok =
+  | { k: 'num'; v: number }
+  | { k: 'str'; v: string }
+  | { k: 'id'; v: string }
+  | { k: 're'; v: string }
+  | { k: 'op'; v: string };
+
+function tokenizeAwk(src: string): AwkTok[] {
+  const toks: AwkTok[] = [];
+  let i = 0;
+  const n = src.length;
+  while (i < n) {
+    if (/\s/.test(src[i])) {
+      i++;
+      continue;
+    }
+    const ch = src[i];
+    if (ch === '"' || ch === "'") {
+      const q = ch;
+      i++;
+      let s = '';
+      while (i < n && src[i] !== q) {
+        if (src[i] === '\\' && i + 1 < n) {
+          const nx = src[++i];
+          s += nx === 'n' ? '\n' : nx === 't' ? '\t' : nx;
+        } else {
+          s += src[i];
+        }
+        i++;
+      }
+      if (i < n) i++;
+      toks.push({ k: 'str', v: s });
+      continue;
+    }
+    const two = src.slice(i, i + 2);
+    if (['&&', '||', '==', '!=', '>=', '<=', '!~'].includes(two)) {
+      toks.push({ k: 'op', v: two });
+      i += 2;
+      continue;
+    }
+    const prevTok = toks[toks.length - 1];
+    if (ch === '/' && (!prevTok || (prevTok.k === 'op' && !['+', '-', '*', '/', '%', ')'].includes(prevTok.v)))) {
+      i++;
+      let pat = '';
+      while (i < n && src[i] !== '/') {
+        if (src[i] === '\\' && i + 1 < n) {
+          pat += src[i] + src[i + 1];
+          i += 2;
+        } else {
+          pat += src[i++];
+        }
+      }
+      if (i < n) i++;
+      toks.push({ k: 're', v: pat });
+      continue;
+    }
+    if (/[0-9]/.test(ch) || (ch === '.' && i + 1 < n && /[0-9]/.test(src[i + 1]))) {
+      let j = i;
+      while (j < n && /[0-9.]/.test(src[j])) j++;
+      toks.push({ k: 'num', v: Number(src.slice(i, j)) });
+      i = j;
+      continue;
+    }
+    if (/[A-Za-z_]/.test(ch)) {
+      let j = i;
+      while (j < n && /[A-Za-z0-9_]/.test(src[j])) j++;
+      toks.push({ k: 'id', v: src.slice(i, j) });
+      i = j;
+      continue;
+    }
+    toks.push({ k: 'op', v: ch });
+    i++;
+  }
+  return toks;
+}
+
+function awkTruthy(v: number | string): boolean {
+  if (typeof v === 'number') return v !== 0 && !Number.isNaN(v);
+  return v !== '';
+}
+
 function evalAwkExpr(expr: string, fields: string[], vars: Record<string, number | string>): number | string {
-  const t = expr.trim();
-  if ((t.startsWith('"') && t.endsWith('"')) || (t.startsWith("'") && t.endsWith("'"))) return t.slice(1, -1);
-  if (/^\$\d+$/.test(t)) {
-    const idx = Number(t.slice(1));
-    return fields[idx] ?? '';
-  }
-  if (/^-?\d+(?:\.\d+)?$/.test(t)) return Number(t);
-  // 簡單二元算術：a + b, a - b, a * b, a / b
-  const arith = /^(.+?)\s*([+\-*/])\s*(.+)$/.exec(t);
-  if (arith) {
-    const a = Number(evalAwkExpr(arith[1], fields, vars)) || 0;
-    const b = Number(evalAwkExpr(arith[3], fields, vars)) || 0;
-    if (arith[2] === '+') return a + b;
-    if (arith[2] === '-') return a - b;
-    if (arith[2] === '*') return a * b;
-    return b === 0 ? 0 : a / b;
-  }
-  if (Object.prototype.hasOwnProperty.call(vars, t)) return vars[t];
-  return '';
+  const toks = tokenizeAwk(expr.trim());
+  if (!toks.length) return '';
+  let pos = 0;
+  const peek = () => toks[pos];
+  const eat = (op?: string): AwkTok | undefined => {
+    const t = toks[pos];
+    if (!t) return undefined;
+    if (op !== undefined && (t.k !== 'op' || t.v !== op)) return undefined;
+    pos++;
+    return t;
+  };
+
+  const parseOr = (): number | string => {
+    let left = parseAnd();
+    while (eat('||')) {
+      const right = parseAnd();
+      left = awkTruthy(left) || awkTruthy(right) ? 1 : 0;
+    }
+    return left;
+  };
+
+  const parseAnd = (): number | string => {
+    let left = parseCmp();
+    while (eat('&&')) {
+      const right = parseCmp();
+      left = awkTruthy(left) && awkTruthy(right) ? 1 : 0;
+    }
+    return left;
+  };
+
+  const parseCmp = (): number | string => {
+    const left = parseConcat();
+    const t = peek();
+    if (t?.k === 'op' && ['==', '!=', '>=', '<=', '>', '<', '~', '!~'].includes(t.v)) {
+      pos++;
+      if (t.v === '~' || t.v === '!~') {
+        const rhs = peek()?.k === 're' ? (pos++, (toks[pos - 1] as { k: 're'; v: string }).v) : String(parseConcat());
+        let ok = false;
+        try {
+          ok = new RegExp(rhs).test(String(left));
+        } catch {
+          ok = false;
+        }
+        return (t.v === '~' ? ok : !ok) ? 1 : 0;
+      }
+      const right = parseConcat();
+      const ln = Number(left);
+      const rn = Number(right);
+      const bothNum = String(left).trim() !== '' && String(right).trim() !== '' && Number.isFinite(ln) && Number.isFinite(rn);
+      const a = bothNum ? ln : String(left);
+      const b = bothNum ? rn : String(right);
+      let ok = false;
+      switch (t.v) {
+        case '==': ok = a === b; break;
+        case '!=': ok = a !== b; break;
+        case '>': ok = a > b; break;
+        case '>=': ok = a >= b; break;
+        case '<': ok = a < b; break;
+        case '<=': ok = a <= b; break;
+      }
+      return ok ? 1 : 0;
+    }
+    return left;
+  };
+
+  const isPrimaryStart = (t: AwkTok | undefined): boolean =>
+    Boolean(t && (t.k === 'num' || t.k === 'str' || t.k === 'id' || t.k === 're' || (t.k === 'op' && (t.v === '$' || t.v === '(' || t.v === '!'))));
+
+  const parseConcat = (): number | string => {
+    let left = parseAdd();
+    while (isPrimaryStart(peek())) {
+      const right = parseAdd();
+      left = `${left}${right}`;
+    }
+    return left;
+  };
+
+  const parseAdd = (): number | string => {
+    let left = parseMul();
+    while (peek()?.k === 'op' && (peek()!.v === '+' || peek()!.v === '-')) {
+      const op = pos < toks.length ? toks[pos++].v : '+';
+      const right = parseMul();
+      const a = Number(left) || 0;
+      const b = Number(right) || 0;
+      left = op === '+' ? a + b : a - b;
+    }
+    return left;
+  };
+
+  const parseMul = (): number | string => {
+    let left = parseUnary();
+    while (peek()?.k === 'op' && (peek()!.v === '*' || peek()!.v === '/' || peek()!.v === '%')) {
+      const op = toks[pos++].v;
+      const right = parseUnary();
+      const a = Number(left) || 0;
+      const b = Number(right) || 0;
+      left = op === '*' ? a * b : op === '/' ? (b === 0 ? 0 : a / b) : b === 0 ? 0 : a % b;
+    }
+    return left;
+  };
+
+  const parseUnary = (): number | string => {
+    if (eat('!')) return awkTruthy(parseUnary()) ? 0 : 1;
+    if (eat('-')) return -(Number(parseUnary()) || 0);
+    if (eat('+')) return +(Number(parseUnary()) || 0);
+    if (eat('$')) {
+      const idx = Math.trunc(Number(parseUnary()) || 0);
+      return idx >= 0 ? fields[idx] ?? '' : '';
+    }
+    return parsePrimary();
+  };
+
+  const parsePrimary = (): number | string => {
+    const t = peek();
+    if (!t) return '';
+    if (t.k === 'num') {
+      pos++;
+      return t.v;
+    }
+    if (t.k === 'str') {
+      pos++;
+      return t.v;
+    }
+    if (t.k === 're') {
+      pos++;
+      try {
+        return new RegExp(t.v).test(fields[0] ?? '') ? 1 : 0;
+      } catch {
+        return 0;
+      }
+    }
+    if (t.k === 'op' && t.v === '(') {
+      pos++;
+      const v = parseOr();
+      eat(')');
+      return v;
+    }
+    if (t.k === 'id') {
+      pos++;
+      return Object.prototype.hasOwnProperty.call(vars, t.v) ? vars[t.v] : '';
+    }
+    pos++;
+    return '';
+  };
+
+  return parseOr();
 }
 
 function evalAwkCond(cond: string, fields: string[], vars: Record<string, number | string>): boolean {
   const t = cond.trim();
   if (!t) return true;
-  if (t.startsWith('/') && t.endsWith('/') && t.length > 2) {
-    try {
-      return new RegExp(t.slice(1, -1)).test(fields[0] ?? '');
-    } catch {
-      return false;
-    }
-  }
-  const cmp = /^(.+?)\s*(==|!=|>=|<=|>|<)\s*(.+)$/.exec(t);
-  if (cmp) {
-    const lv = evalAwkExpr(cmp[1], fields, vars);
-    const rv = evalAwkExpr(cmp[3], fields, vars);
-    const ln = Number(lv);
-    const rn = Number(rv);
-    const bothNum = String(lv).trim() !== '' && String(rv).trim() !== '' && Number.isFinite(ln) && Number.isFinite(rn);
-    const a = bothNum ? ln : String(lv);
-    const b = bothNum ? rn : String(rv);
-    switch (cmp[2]) {
-      case '==': return a === b;
-      case '!=': return a !== b;
-      case '>': return a > b;
-      case '>=': return a >= b;
-      case '<': return a < b;
-      case '<=': return a <= b;
-    }
-  }
-  const v = evalAwkExpr(t, fields, vars);
-  return Boolean(v && v !== '0');
+  return awkTruthy(evalAwkExpr(t, fields, vars));
 }
 
 function execAwkBody(body: string, fields: string[], vars: Record<string, number | string>, out: string[]): void {
@@ -370,7 +647,7 @@ function evalJqStep(values: unknown[], step: string): unknown[] {
       }
     });
   }
-  // 鏈式存取：.beacons[] 或 .a.b[0] 或 .[]
+  // 鏈式存取：.beacons[]、.a.b[0]、.[0]、.[-1]、.[]
   const tokens: Array<{ kind: 'prop'; name: string } | { kind: 'iter' } | { kind: 'idx'; n: number }> = [];
   let rest = t;
   while (rest.length) {
@@ -380,8 +657,8 @@ function evalJqStep(values: unknown[], step: string): unknown[] {
     } else if (rest.startsWith('[]')) {
       tokens.push({ kind: 'iter' });
       rest = rest.slice(2);
-    } else if (/^\[\d+\]/.test(rest)) {
-      const m = /^\[(\d+)\]/.exec(rest)!;
+    } else if (/^\.?\[-?\d+\]/.test(rest)) {
+      const m = /^\.?\[(-?\d+)\]/.exec(rest)!;
       tokens.push({ kind: 'idx', n: Number(m[1]) });
       rest = rest.slice(m[0].length);
     } else if (/^\.[A-Za-z0-9_-]+/.test(rest)) {
@@ -399,12 +676,20 @@ function evalJqStep(values: unknown[], step: string): unknown[] {
     const next: unknown[] = [];
     for (const v of cur) {
       if (tok.kind === 'prop') {
+        if (Array.isArray(v)) {
+          throw new Error(`jq: error: Cannot index array with "${tok.name}"`);
+        }
         next.push(v && typeof v === 'object' ? (v as Record<string, unknown>)[tok.name] ?? null : null);
       } else if (tok.kind === 'iter') {
         if (Array.isArray(v)) next.push(...v);
         else if (v && typeof v === 'object') next.push(...Object.values(v as Record<string, unknown>));
       } else if (tok.kind === 'idx') {
-        next.push(Array.isArray(v) ? v[tok.n] ?? null : null);
+        if (Array.isArray(v)) {
+          const i = tok.n < 0 ? v.length + tok.n : tok.n;
+          next.push(i >= 0 && i < v.length ? v[i] : null);
+        } else {
+          next.push(null);
+        }
       }
     }
     cur = next;
@@ -719,12 +1004,21 @@ export const EXTRA_COMMANDS: Record<string, Cmd> = {
       return 1;
     }
     let flags = '';
+    let changeDir: string | null = null;
     const rest: string[] = [];
     for (let i = 0; i < args.length; i++) {
       const a = args[i];
-      if (i === 0 && !a.startsWith('-') && /^[cxztvfz]+$/.test(a)) flags += a;
-      else if (a.startsWith('-')) flags += a.slice(1);
-      else rest.push(a);
+      if ((a === '-C' || a === '--directory') && i + 1 < args.length) {
+        changeDir = args[++i];
+      } else if (a.startsWith('--directory=')) {
+        changeDir = a.slice('--directory='.length);
+      } else if (i === 0 && !a.startsWith('-') && /^[cxztvfz]+$/.test(a)) {
+        flags += a;
+      } else if (a.startsWith('-')) {
+        flags += a.slice(1);
+      } else {
+        rest.push(a);
+      }
     }
     const create = flags.includes('c');
     const extract = flags.includes('x');
@@ -792,9 +1086,14 @@ export const EXTRA_COMMANDS: Record<string, Cmd> = {
         ctx.events.push({ type: 'extra', name: 'tar', args, ok: true });
         return 0;
       }
-      for (const d of data.dirs) fs.mkdirp(resolvePath(cwd, d));
+      const extractBase = changeDir ? resolvePath(cwd, changeDir) : cwd;
+      if (changeDir && !fs.isDir(extractBase)) {
+        ctx.err.push(line(`tar: ${changeDir}：沒有這個資料夾`, 'err'));
+        return 2;
+      }
+      for (const d of data.dirs) fs.mkdirp(resolvePath(extractBase, d));
       for (const [rel, content] of Object.entries(data.files)) {
-        const dest = resolvePath(cwd, rel);
+        const dest = resolvePath(extractBase, rel);
         if (fs.exists(dest) && isProtectedFor(ctx.world, dest, 'overwrite')) {
           ctx.err.push(line(protectMessage('tar', rel, false, 'overwrite'), 'err'));
           return 1;
@@ -955,12 +1254,13 @@ export const EXTRA_COMMANDS: Record<string, Cmd> = {
 
   sed(ctx, args) {
     let inPlace = false;
+    let extended = false;
     const exprs: string[] = [];
     const files: string[] = [];
     for (let i = 0; i < args.length; i++) {
       const a = args[i];
       if (a === '-i') inPlace = true;
-      else if (a === '-E' || a === '-r') continue;
+      else if (a === '-E' || a === '-r') extended = true;
       else if (a === '-e' && i + 1 < args.length) exprs.push(args[++i]);
       else if (!exprs.length) exprs.push(a);
       else files.push(a);
@@ -971,7 +1271,7 @@ export const EXTRA_COMMANDS: Record<string, Cmd> = {
     }
     const allRules: SedRule[] = [];
     for (const ex of exprs) {
-      const parsed = parseSedScript(ex);
+      const parsed = parseSedScript(ex, extended);
       if (typeof parsed === 'string') {
         ctx.err.push(line(parsed, 'err'));
         return 1;
@@ -991,8 +1291,11 @@ export const EXTRA_COMMANDS: Record<string, Cmd> = {
               deleted = true;
               break;
             }
+          } else if (r.nth !== undefined) {
+            let count = 0;
+            cur = cur.replace(r.re, (m, ...groups) => (++count === r.nth ? applySedRep(r.rep ?? '', m, groups) : m));
           } else {
-            cur = cur.replace(r.re, r.rep ?? '');
+            cur = cur.replace(r.re, (m, ...groups) => applySedRep(r.rep ?? '', m, groups));
           }
         }
         if (!deleted) res.push(cur);
@@ -1043,13 +1346,37 @@ export const EXTRA_COMMANDS: Record<string, Cmd> = {
 
   curl(ctx, args) {
     let silent = false;
+    let outFile: string | null = null;
+    let remoteName = false;
     const urls: string[] = [];
+    const valueFlags = new Set(['-X', '-H', '-d', '-u', '-A', '-e', '--request', '--header', '--data', '--data-raw', '--data-binary', '--user', '--user-agent']);
     for (let i = 0; i < args.length; i++) {
       const a = args[i];
-      if (a === '-s' || a === '-S' || a === '-sS' || a === '-L') {
-        if (a.includes('s')) silent = true;
-      } else if ((a === '-X' || a === '-H' || a === '-d') && i + 1 < args.length) i++;
-      else if (!a.startsWith('-')) urls.push(a);
+      if (a === '-o' || a === '--output') {
+        if (i + 1 < args.length) outFile = args[++i];
+      } else if (a.startsWith('--output=')) {
+        outFile = a.slice('--output='.length);
+      } else if (a === '-O' || a === '--remote-name') {
+        remoteName = true;
+      } else if (a === '--silent') {
+        silent = true;
+      } else if (valueFlags.has(a)) {
+        if (i + 1 < args.length) i++;
+      } else if (a.startsWith('--')) {
+        // 忽略其他長選項（含 --foo=bar）
+      } else if (a.startsWith('-') && a.length > 1) {
+        const chars = a.slice(1);
+        if (chars.includes('s')) silent = true;
+        if (chars.includes('O')) remoteName = true;
+        const oIdx = chars.indexOf('o');
+        if (oIdx >= 0) {
+          const tail = chars.slice(oIdx + 1);
+          if (tail) outFile = tail;
+          else if (i + 1 < args.length) outFile = args[++i];
+        }
+      } else {
+        urls.push(a);
+      }
     }
     const url = urls[0];
     if (!url) {
@@ -1062,7 +1389,18 @@ export const EXTRA_COMMANDS: Record<string, Cmd> = {
       return 6;
     }
     if (!silent) ctx.err.push(line('  % Total    Received  Time  --:--:--  100%（模擬離線法塔回應）', 'dim'));
-    ctx.out.push(line(body));
+    const saveName = outFile ?? (remoteName ? url.replace(/\/+$/, '').split('/').pop() || 'index.html' : null);
+    if (saveName) {
+      const dest = resolvePath(ctx.world.cwd, saveName);
+      if (ctx.world.fs.exists(dest) && isProtectedFor(ctx.world, dest, 'overwrite')) {
+        ctx.err.push(line(protectMessage('curl', saveName, false, 'overwrite'), 'err'));
+        return 23;
+      }
+      ctx.world.fs.write(dest, body);
+      ctx.events.push({ type: 'write', path: dest, append: false });
+    } else {
+      ctx.out.push(line(body));
+    }
     ctx.events.push({ type: 'extra', name: 'curl', args: [url], ok: true });
     return 0;
   },

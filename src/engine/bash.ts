@@ -1227,6 +1227,9 @@ function unaryTest(world: World, op: string, arg: string): boolean {
       return arg !== '' && fs.exists(p) && fs.can(p, 'w');
     case '-x':
       return arg !== '' && fs.exists(p) && fs.can(p, 'x');
+    case '-L':
+    case '-h':
+      return arg !== '' && fs.isSymlink(p);
     default:
       return false;
   }
@@ -2159,16 +2162,88 @@ class Interp {
     if (fs.isDir(p)) return `bash: ${label}：是資料夾，不能寫入`;
     if (!fs.isDir(dirname(p))) return `bash: ${label}：沒有這個檔案或資料夾（上層資料夾不存在）`;
     if (git && isInside(p, join(git.root, '.git'))) return `bash: ${label}：.git 裡的檔案由 Git 管理，這個遊戲不讓你直接改`;
-    if (fs.isFile(p) && !fs.can(p, 'w', this.world.user)) return `bash: ${label}：權限不足（這個檔案現在是唯讀的）`;
+    if (fs.isFile(p) && !fs.can(p, 'w', this.world.user)) return `bash: ${label}：Permission denied（權限不足，這個檔案現在是唯讀的）`;
+    if (!fs.exists(p) && !fs.can(dirname(p), 'w', this.world.user)) return `bash: ${label}：Permission denied（權限不足，無法在這個資料夾建立檔案）`;
     return null;
   }
 
-  private expandHeredoc(body: string): string {
-    if (!body.includes('$')) return body;
-    return body.replace(/\$(?:\{([^}]+)\}|([A-Za-z_][A-Za-z0-9_]*|[?#@*$0-9]))/g, (_m, braced: string | undefined, plain: string | undefined) => {
-      const name = braced ?? plain ?? '';
-      return this.getVar(name) ?? '';
-    });
+  private expandHeredoc(body: string, io: IO): string {
+    if (!body.includes('$') && !body.includes('\\')) return body;
+    let out = '';
+    for (let i = 0; i < body.length; i++) {
+      const ch = body[i];
+      if (ch === '\\' && i + 1 < body.length) {
+        const next = body[i + 1];
+        if (next === '$' || next === '`' || next === '\\') {
+          out += next;
+          i++;
+          continue;
+        }
+        if (next === '\n') {
+          i++;
+          continue;
+        }
+        out += ch;
+        continue;
+      }
+      if (ch === '$') {
+        if (body.startsWith('$((', i)) {
+          let depth = 0;
+          let j = i + 3;
+          while (j < body.length) {
+            if (body.startsWith('))', j) && depth === 0) break;
+            if (body[j] === '(') depth++;
+            else if (body[j] === ')') depth--;
+            j++;
+          }
+          if (body.startsWith('))', j)) {
+            out += String(this.arithText(body.slice(i + 3, j), io));
+            i = j + 1;
+            continue;
+          }
+        }
+        if (body.startsWith('$(', i)) {
+          let depth = 1;
+          let j = i + 2;
+          let q = '';
+          while (j < body.length && depth > 0) {
+            const c = body[j];
+            if (q) {
+              if (c === '\\' && q !== "'") j++;
+              else if (c === q) q = '';
+            } else if (c === "'" || c === '"') {
+              q = c;
+            } else if (c === '(') {
+              depth++;
+            } else if (c === ')') {
+              depth--;
+            }
+            if (depth > 0) j++;
+          }
+          if (depth === 0) {
+            out += this.substitute(body.slice(i + 2, j), io);
+            i = j;
+            continue;
+          }
+        }
+        if (body[i + 1] === '{') {
+          const end = body.indexOf('}', i + 2);
+          if (end > i + 2) {
+            out += this.expandNoSplit(Lexer.inlineWord(body.slice(i, end + 1)), io);
+            i = end;
+            continue;
+          }
+        }
+        const m = /^\$([A-Za-z_][A-Za-z0-9_]*|[?#@*$0-9])/.exec(body.slice(i));
+        if (m) {
+          out += this.getVar(m[1]) ?? '';
+          i += m[0].length - 1;
+          continue;
+        }
+      }
+      out += ch;
+    }
+    return out;
   }
 
   withRedirs(redirs: Redir[], io: IO, fn: (io: IO) => number): number {
@@ -2187,7 +2262,7 @@ class Interp {
       }
       if (r.op === '<<' || r.op === '<<-') {
         const raw = r.hd?.body ?? '';
-        const text = r.hd?.expand ? this.expandHeredoc(raw) : raw;
+        const text = r.hd?.expand ? this.expandHeredoc(raw, io) : raw;
         cur.stdin = { buf: text, pos: 0 };
         continue;
       }
@@ -3103,6 +3178,14 @@ const BUILTINS: Record<string, Builtin> = {
       it.fail(io, 'sudo: 要接要執行的指令，例如：sudo cat /root/royal_edict.txt');
       return 1;
     }
+    const SHELL_ONLY_BUILTINS = new Set([
+      'cd', 'export', 'unset', 'local', 'alias', 'unalias', 'source', '.',
+      'read', 'shift', 'return', 'exit', 'set', 'break', 'continue', 'eval',
+    ]);
+    if (SHELL_ONLY_BUILTINS.has(clean[0])) {
+      it.fail(io, `sudo: ${clean[0]}: command not found（${clean[0]} 是 shell 內建指令，不能用 sudo 執行）`);
+      return 1;
+    }
     const prevUser = it.world.user;
     it.world.user = targetUser;
     try {
@@ -3173,6 +3256,7 @@ const BUILTINS: Record<string, Builtin> = {
       const b = iname ? namePat.toLowerCase() : namePat;
       return globMatch(b, a);
     };
+    let walkCode = 0;
     const walk = (abs: string, disp: string) => {
       const isDir = fs.isDir(abs);
       const isFile = fs.isFile(abs);
@@ -3180,6 +3264,11 @@ const BUILTINS: Record<string, Builtin> = {
       const typeOk = !typeFilter || (typeFilter === 'd' ? isDir : isFile);
       if (typeOk && matchName(bname)) hits.push(disp);
       if (isDir) {
+        if (!fs.can(abs, 'r', it.world.user)) {
+          it.fail(io, `find: '${disp}'：Permission denied（權限不足）`);
+          walkCode = 1;
+          return;
+        }
         for (const e of fs.children(abs)) {
           if (e.name === '.git') continue;
           const nextDisp = disp === '.' ? `./${e.name}` : disp === '/' ? `/${e.name}` : `${disp}/${e.name}`;
@@ -3195,7 +3284,7 @@ const BUILTINS: Record<string, Builtin> = {
       }
       walk(abs, r.replace(/\/+$/, '') || '/');
     }
-    let code = 0;
+    let code = walkCode;
     if (doDelete) {
       for (const h of [...hits].reverse()) {
         const abs = resolvePath(cwd, h);

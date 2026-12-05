@@ -80,7 +80,7 @@ describe('tar：打包與解包', () => {
     expect(r.lines.map((l) => l.text).join('\n')).toContain(NOENT);
   });
 
-  it.skip('-C 資料夾：解到指定資料夾，不能動到目前資料夾', () => {
+  it('-C 資料夾：解到指定資料夾，不能動到目前資料夾', () => {
     // QA-U29（未修）：-C 被當成旗標字母忽略，檔案直接解到目前資料夾，還會安靜地蓋掉同名檔案
     // GNU tar：tar -xzf pack.tar.gz -C dest → dest/supply/...
     const w = world();
@@ -164,7 +164,7 @@ describe('ln -s：符號連結（傳送門）', () => {
     expect(run(w, 'cat l2').ok).toBe(false);
   });
 
-  it.skip('連到資料夾：ls 列出目標內容、可以穿過連結讀檔、cd 進去後相對路徑可用', () => {
+  it('連到資料夾：ls 列出目標內容、可以穿過連結讀檔、cd 進去後相對路徑可用', () => {
     // QA-U31（未修）：路徑中間經過連結資料夾時不會解析——ls loglink 只印出「loglink」，
     // cat loglink/syslog 與 cd loglink 後的 cat syslog 都說找不到檔案。ln -s 最常見的用途就是幫深層資料夾開捷徑
     const w = world();
@@ -176,7 +176,7 @@ describe('ln -s：符號連結（傳送門）', () => {
     expect(out(w, 'cat syslog')).toBe('boot ok');
   });
 
-  it.skip('test -L／-h 判斷符號連結', () => {
+  it('test -L／-h 判斷符號連結', () => {
     // QA-U32（未修）：[ -L link ] 一律回傳假
     const w = world();
     run(w, 'ln -s notes.txt link.txt');
@@ -241,7 +241,7 @@ describe('sudo：借用 root 權限', () => {
     expect(run(w, 'sudo').ok).toBe(false);
   });
 
-  it.skip('sudo 不能執行 cd 這類 shell 內建指令', () => {
+  it('sudo 不能執行 cd 這類 shell 內建指令', () => {
     // QA-U34（未修）：sudo cd /root 會成功並把目前位置換到 /root。
     // 真實系統：sudo: cd: command not found（結束碼 1），目前位置不變——這是新手最常見的誤解，遊戲不該教反
     const w = world();
@@ -249,7 +249,7 @@ describe('sudo：借用 root 權限', () => {
     expect(w.cwd).toBe(HOME);
   });
 
-  it.skip('sudo echo … > 檔案 的重新導向是由一般身分的 shell 做的，寫不進 /root', () => {
+  it('sudo echo … > 檔案 的重新導向是由一般身分的 shell 做的，寫不進 /root', () => {
     // QA-U35（未修）：重新導向也用 root 身分寫入，/root/x.txt 被成功建立。
     // 真實系統：bash: /root/x.txt: Permission denied；正確做法是 echo hi | sudo tee /root/x.txt
     const w = world();
@@ -360,7 +360,7 @@ describe('heredoc（<<）', () => {
     expect(run(w, 'cat << EOF\nline1').incomplete).toBe(true);
   });
 
-  it.skip('沒加引號的 heredoc 也要展開 $( ) 與 $(( ))，\\$ 是字面的 $', () => {
+  it('沒加引號的 heredoc 也要展開 $( ) 與 $(( ))，\\$ 是字面的 $', () => {
     // QA-B11（未修）：只展開 $變數；$(echo sub)、$((1+2)) 原樣印出，\$HOME 印成「\/home/apprentice」
     // 真實 Bash：cat << EOF 內容 $(echo sub) $((1+2)) \$HOME → sub 3 $HOME
     const w = world();

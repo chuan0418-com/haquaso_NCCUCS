@@ -71,8 +71,8 @@ export const BADGES: BadgeDef[] = [
   badge('badge_dotfiles_nomad', '法袍帶著走', 'special', '完成個人 Dotfiles 備份與一鍵還原'),
   badge('badge_star_bridge', '星橋築夢師', 'special', '以 SSH 公私鑰免密碼連上遠端城堡'),
   badge('badge_clean_hands', '無傷三星手', 'special', '任一章節所有關卡皆不使用提示並拿下三星'),
-  badge('badge_reflog_hero', '時空撈月人', 'special', '透過 git reflog 成功救回誤刪分支'),
-  badge('badge_grand_sage', '雪蘭迪亞大賢者', 'special', '三條路線所有已開放關卡 100% 通關'),
+  badge('badge_reflog_hero', '時空撈月人', 'special', '透過 git reflog 成功從時空裂縫救回遺失的提交'),
+  badge('badge_grand_sage', '雪蘭迪亞大賢者', 'special', '三條路線全部 58 關 100% 通關'),
 ];
 
 const item = (id: string, kind: ShopKind, name: string, price: number, desc: string): ShopItem => ({
@@ -219,7 +219,9 @@ export class RewardStore {
 
     // 特殊勳章
     if (completed['git-1-4']) this.unlock('badge_secret_guard', newBadges);
-    if (completed['unix-7-4']) this.unlock('badge_four_relics', newBadges);
+    if (completed['unix-2-1'] && completed['unix-7-2'] && completed['unix-7-3'] && completed['unix-7-4']) {
+      this.unlock('badge_four_relics', newBadges);
+    }
     if (completed['bash-4-2']) this.unlock('badge_yaml_perfection', newBadges);
     if (completed['bash-4-4']) this.unlock('badge_dotfiles_nomad', newBadges);
     if (completed['unix-7-5']) this.unlock('badge_star_bridge', newBadges);
