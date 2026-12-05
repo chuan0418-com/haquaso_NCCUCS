@@ -1,6 +1,10 @@
 # 後端工程師｜即時進度紀錄
 > 寫法見 [README.md](README.md)。新的寫在最上面。
 
+### 12/06｜✅ 完成｜修正新帳號第一次登入出現「Document ... not found」
+- 原因：`api.ts` 解析錯誤時先取 `message`，Firestore 404 的 message 是長句，沒被認成 NOT_FOUND，新帳號（雲端還沒有存檔）第一次同步就報錯。測試的假伺服器錯誤格式和真的不同，所以沒抓到。
+- 修正：Firestore 錯誤改看 `status`，登入 API 才取訊息開頭的代碼；假伺服器改成真實錯誤格式，加 1 項錯誤格式測試。已重新部署。
+
 ### 12/06｜✅ 完成｜修正 Google 登入 redirect_uri_mismatch
 - 原因：在 web.app 上改用同網域登入處理頁，但 Firebase 自動建立的 OAuth 用戶端只登記 `shell-quest-web.firebaseapp.com/__/auth/handler`。
 - 修正：`src/cloud/google.ts` 一律用 `<專案>.firebaseapp.com`（可用 `VITE_FIREBASE_AUTH_DOMAIN` 覆寫，需先在 Google Cloud 憑證加重新導向 URI）。已重新部署。

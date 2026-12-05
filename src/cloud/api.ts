@@ -33,17 +33,22 @@ export function setFetch(f: Fetch | null): void {
 }
 const doFetch: Fetch = (input, init) => (fetchImpl ?? globalThis.fetch)(input, init);
 
+/** Firestore 的錯誤看 status（NOT_FOUND 等），訊息是給人看的長句；登入 API 的 status 都是 INVALID_ARGUMENT，代碼在訊息開頭。 */
+const FIRESTORE_STATUS = new Set(['NOT_FOUND', 'ALREADY_EXISTS', 'FAILED_PRECONDITION', 'PERMISSION_DENIED', 'UNAUTHENTICATED', 'RESOURCE_EXHAUSTED', 'UNAVAILABLE']);
+
 async function readError(res: Response): Promise<CloudError> {
   let code = `HTTP_${res.status}`;
   try {
     const data = (await res.json()) as { error?: { message?: string; status?: string } } | Array<{ error?: { message?: string; status?: string } }>;
     const err = Array.isArray(data) ? data[0]?.error : data.error;
+    if (err?.status && FIRESTORE_STATUS.has(err.status)) code = err.status;
     // Identity Toolkit 的訊息像「WEAK_PASSWORD : Password should be…」，只取代碼
-    code = (err?.message ?? err?.status ?? code).split(/\s*:\s*/)[0];
-    if (err?.status === 'PERMISSION_DENIED') code = 'PERMISSION_DENIED';
+    else if (err?.message && /^[A-Z_]+(\s*:|$)/.test(err.message)) code = err.message.split(/\s*:\s*/)[0];
+    else if (err?.status) code = err.status;
   } catch {
     /* 不是 JSON */
   }
+  if (res.status === 404 && code.startsWith('HTTP_')) code = 'NOT_FOUND';
   return new CloudError(code);
 }
 

@@ -72,10 +72,10 @@ function fakeFirebase() {
       const op = url.pathname.split(':').pop();
       const email = String(body.email);
       if (op === 'signUp') {
-        if (users.has(email)) return json({ error: { message: 'EMAIL_EXISTS' } }, 400);
+        if (users.has(email)) return json({ error: { code: 400, message: 'EMAIL_EXISTS', status: 'INVALID_ARGUMENT' } }, 400);
         users.set(email, String(body.password));
       } else if (op === 'signInWithPassword' && users.get(email) !== body.password) {
-        return json({ error: { message: 'INVALID_LOGIN_CREDENTIALS' } }, 400);
+        return json({ error: { code: 400, message: 'INVALID_LOGIN_CREDENTIALS', status: 'INVALID_ARGUMENT' } }, 400);
       }
       return json({ localId: `uid-${email.split('@')[0]}`, email, idToken: `tok-${email}`, refreshToken: 'r', expiresIn: '3600' });
     }
@@ -103,9 +103,9 @@ function fakeFirebase() {
       const list = [...docs.entries()].filter(([p]) => p.startsWith(path + '/') && p.split('/').length === segs.length + 1);
       return json({ documents: list.map(([p, f]) => ({ name: name(p), fields: f })) });
     }
-    if (method === 'GET') return docs.has(path) ? json({ name: name(path), fields: docs.get(path) }) : json({ error: { status: 'NOT_FOUND' } }, 404);
+    if (method === 'GET') return docs.has(path) ? json({ name: name(path), fields: docs.get(path) }) : json({ error: { code: 404, message: `Document "${name(path)}" not found.`, status: 'NOT_FOUND' } }, 404);
     if (method === 'PATCH') {
-      if (url.searchParams.get('currentDocument.exists') === 'false' && docs.has(path)) return json({ error: { status: 'ALREADY_EXISTS' } }, 409);
+      if (url.searchParams.get('currentDocument.exists') === 'false' && docs.has(path)) return json({ error: { code: 409, message: `Document already exists: ${name(path)}`, status: 'ALREADY_EXISTS' } }, 409);
       docs.set(path, body.fields);
       return json({ name: name(path), fields: body.fields });
     }
@@ -220,5 +220,18 @@ describe('Google 登入（換掉彈出視窗）', () => {
     const s = new CloudService();
     await expect(s.loginWithGoogle(async () => { throw new CloudError('POPUP_CLOSED_BY_USER'); })).rejects.toMatchObject({ code: 'POPUP_CLOSED_BY_USER' });
     expect(s.signedIn).toBe(false);
+  });
+});
+
+describe('錯誤代碼（真實 API 的錯誤格式）', () => {
+  it('Firestore 用 status、登入 API 用訊息開頭的代碼', async () => {
+    const { getDoc, signIn } = await import('../src/cloud/api');
+    const body = (b: unknown, status: number) => new Response(JSON.stringify(b), { status });
+    setFetch((async () => body({ error: { code: 404, message: 'Document "projects/p/x" not found.', status: 'NOT_FOUND' } }, 404)) as typeof fetch);
+    expect(await getDoc('t', 'users/x')).toBeNull();
+    setFetch((async () => body({ error: { code: 400, message: 'WEAK_PASSWORD : Password should be at least 6 characters', status: 'INVALID_ARGUMENT' } }, 400)) as typeof fetch);
+    await expect(signIn('a@b.c', 'x')).rejects.toMatchObject({ code: 'WEAK_PASSWORD' });
+    setFetch((async () => body([{ error: { code: 403, message: 'Missing or insufficient permissions.', status: 'PERMISSION_DENIED' } }], 403)) as typeof fetch);
+    await expect(getDoc('t', 'users/y')).rejects.toMatchObject({ code: 'PERMISSION_DENIED' });
   });
 });
