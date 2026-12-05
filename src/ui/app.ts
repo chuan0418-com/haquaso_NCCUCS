@@ -228,14 +228,14 @@ export class App {
   private levelBannerHtml(level: Level): string {
     const stage = stageOf(level);
     const track = trackOf(level);
-    return `<div class="banner-chapter">${esc(t('mission.chapterTag', { track: track.name, no: stage.no, title: tStageTitle(stage) }))}<span class="rank" data-rank="${esc(stage.rank)}">${esc(tRank(stage.rank))}</span></div><div class="banner-title">${esc(levelLabel(level))} ${esc(tLevelTitle(level))}</div><div class="banner-tip">${t('mission.bannerTip')}</div>`;
+    return `<div class="banner-chapter">${esc(t('mission.chapterTag', { track: track.name, no: stage.no, title: tStageTitle(stage) }))}<span class="rank" data-rank="${esc(stage.rank)}">${esc(tRank(stage.rank))}</span></div><div class="banner-title">${esc(levelLabel(level))} ${esc(tLevelTitle(level))}</div>`;
   }
 
   private sandboxBannerHtml(id: SandboxId): string {
     const preset = SANDBOX_PRESETS[id];
     const kindLabel = preset.category === 'scenario' ? t('sandbox.panelTagScenario') : t('sandbox.panelTagFree');
     const sbTitle = t(`sandbox.${id}.title` as I18nKey);
-    return `<div class="banner-chapter">${esc(kindLabel)}<span class="rank" data-rank="沙盒">${esc(tRank('自由探索'))}</span></div><div class="banner-title">${esc(sbTitle)}</div><div class="banner-tip">${esc(t('sandbox.bannerTip'))}</div>`;
+    return `<div class="banner-chapter">${esc(kindLabel)}<span class="rank" data-rank="沙盒">${esc(tRank('自由探索'))}</span></div><div class="banner-title">${esc(sbTitle)}</div>`;
   }
 
   private refreshTerminalBanner(): void {
@@ -428,7 +428,7 @@ export class App {
     );
     const english = getLocale() === 'en';
     const content = english ? SANDBOX_EN[id] : preset;
-    const note = el('p', 'sb-intro', `${rich(content.intro)}<br><small>${esc(t('sandbox.disclaimer'))}</small>`);
+    const note = el('p', 'sb-intro', rich(content.intro));
 
     // 實戰場景建議練習方向（只描述目標，絕不洩漏完整指令）
     let goalsSec: HTMLElement | null = null;
@@ -1092,7 +1092,6 @@ export class App {
         <div class="title-pearl">${cursorImg(104, 'normal', 'bob')}</div>
         <h1 class="logo"><span class="logo-en">Shell Quest</span><span class="logo-zh">${esc(t('app.subtitle'))}</span></h1>
         <p class="tagline">${esc(t('app.tagline'))}</p>
-        <p class="title-story">${t('app.storyHtml')}</p>
       </div>`;
     hero.append(this.makeLangBtn('title-lang'));
     card.append(hero);
