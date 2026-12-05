@@ -394,7 +394,14 @@ export const GIT_LEVELS: Level[] = [
     ],
     objectives: [
       { text: '用 `git stash` 把 `feat-new-map` 上改到一半的 `map_draft.txt` 收進時光行囊', clue: '把改到一半的地圖收進行囊', check: (s) => ev(s, 'git', (e) => e.sub === 'stash' && e.ok && !e.args.includes('pop')) },
-      { text: '用 `git switch main` 切回主線，把 `gate_notice.txt` 修正為 `06:00 - 23:00` 並封存', clue: '切回主線修好城門通告並封存', check: (s) => !!branchFile(s, 'main', 'gate_notice.txt')?.includes('23:00') },
+      {
+        text: '用 `git switch main` 切回主線，把 `gate_notice.txt` 修正為 `06:00 - 23:00` 並封存',
+        clue: '切回主線修好城門通告並封存',
+        check: (s) => {
+          const content = branchFile(s, 'main', 'gate_notice.txt') ?? '';
+          return content.includes('23:00') && !content.includes('誤植') && !content.includes('22:00');
+        },
+      },
       {
         text: '用 `git switch feat-new-map` 回到開發時間線，再 `git stash pop` 取回半成品草稿',
         clue: '回到開發支線並準備取回草稿',

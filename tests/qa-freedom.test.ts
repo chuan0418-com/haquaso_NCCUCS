@@ -84,4 +84,22 @@ describe('WORKLOG 0.6：UNIX 關卡等價寫法自由度', () => {
     g.run('cat quick_ore.txt');
     expect(g.allDone()).toBe(true);
   });
+
+  it('git-2-4（P0）：開場時第 2 個目標不能提早成立，修掉誤植並封存才算完成', () => {
+    const g = new Game();
+    g.start(levelById('git-2-4')!);
+    g.evaluate();
+    expect(g.done[1]).toBe(false);
+    g.run('git stash');
+    expect(g.done[1]).toBe(false);
+  });
+
+  it('bash-2-3（P1）：抽查任一份 .scroll（例如 cat fire.scroll）皆可過關', () => {
+    const g = new Game();
+    g.start(levelById('bash-2-3')!);
+    g.run('ls');
+    g.run('for f in *.scroll; do echo "【已通過星符檢核】" >> "$f"; done');
+    g.run('cat fire.scroll');
+    expect(g.allDone()).toBe(true);
+  });
 });
