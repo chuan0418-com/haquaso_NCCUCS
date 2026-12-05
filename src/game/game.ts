@@ -4,6 +4,7 @@ import { HOME, isInside } from '../engine/path';
 import { parse, runLine, type RunResult } from '../engine/shell';
 import type { GameEvent, World, WorldJSON } from '../engine/types';
 import { Vfs } from '../engine/vfs';
+import { bilingual } from '../i18n/copy';
 import { directionHint } from './hints';
 import { LEVELS, STAGES, TRACKS, levelById, levelsOfStage, levelsOfTrack, type Level, type TrackId } from './levels';
 import { buildLevelProtect, defaultStuckHint } from './protect-rules';
@@ -72,7 +73,8 @@ export function loadProgress(): Progress {
 
 function crashResult(e: unknown): RunResult {
   const msg = e instanceof Error ? e.message : String(e);
-  return { lines: [{ text: `（指令執行時出錯，已停止：${msg}）`, kind: 'err' }], events: [], effects: {}, ok: false };
+  const text = bilingual(`（指令執行時出錯，已停止：${msg}）`, `Command stopped after an error: ${msg}`);
+  return { lines: [{ text, kind: 'err' }], events: [], effects: {}, ok: false };
 }
 
 export interface TurnResult extends RunResult {
