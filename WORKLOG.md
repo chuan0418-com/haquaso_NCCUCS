@@ -1,0 +1,51 @@
+# WORKLOG — 交接工作紀錄
+
+> 給接手的人（換模型的 AI、或隊友和隊友的 AI）：先讀 [PROJECT.md](PROJECT.md)，再讀本檔最新一段，就能接著做。
+> 規則：**每完成一段就在「工作紀錄」最上面加一筆**（時間、誰、做了什麼、commit、下一步）。新的寫在上面。
+
+## 目前狀態（每次更新時一併改這段）
+- 更新時間：12/05 12:55
+- 最新 commit：`9e99135`（Git 模擬引擎、分支圖、Git 第 1 章）
+- 可玩：UNIX 1-1、Git 第 1 章（4 關）。Bash 路線還是「製作中」。
+- 測試：vitest 68/68、tsc、build 通過；Playwright 冒煙測試（1440／390／320、file://、沙箱 iframe）通過。
+- 本機預覽：`npx vite --port 5180`，網址 http://127.0.0.1:5180/
+
+## 已定案的決定（不要再改）
+- 作品名：**Shell Quest：指令冒險**；比賽 Track 01 Build for Builders；共同主題「網頁遊戲」。
+- 內容：**UNIX＋Bash＋Git，從 0 到專家**。首頁三條路線讓玩家**自由選擇**，每條都從新手到專家。
+- 世界觀：**原創奇幻王國**（城堡、森林、魔法學院），**指令就是咒語**。玩法參考「世界是檔案系統」的文字冒險，但**不能沿用 MIT Terminus 的任何名稱、文字、關卡**；讀檔用 `cat`，不用 `less`。
+  - 建議命名：指令王國 Shellandia、霧語森林、星符學院、白塔城堡、迴聲礦坑；小幫手是小火精「游標」。
+  - 咒語：mkdir 造屋術、rm 消散術、chmod 解封術、grep 尋跡術、`|` 咒語連鎖（畫面同時顯示真實指令）。
+  - Bash＝學院的「卷軸」（腳本）；Git＝城堡的「時之書」（commit 封存時刻、branch 平行時間線、revert／reflog 時光回溯）。
+- UNIX 路線加入 Linux 內容：① 檔案系統階層（/etc、/home、/var/log、/tmp、/bin 做成王國地圖）② 使用者與權限（root、sudo、chown、rwx）③ 程序管理（ps、kill、&、jobs、top）④ apt install 模擬 ⑤ tar／gzip ⑥ ln -s 傳送門 ⑦ df、du、uname、history、man。①～③ 優先。
+- 另外要做：find／sed／awk 基礎、關卡資料抽成 JSON（build 時 import，不能執行期 fetch）、勳章與稱號、獎勵兌換（配合世界觀）。
+- 不加後端、不用 SQLite：進度存 localStorage（沒有也不能壞）。
+- 作品必須註明 AI 協助：README 的「AI 使用說明」。
+
+## 開發優先順序
+1. 三條路線都有可玩的新手關（Bash 新手關進行中）
+2. 套用奇幻王國劇情（以 JSON 關卡資料改寫）
+3. UNIX：Linux ①～③、find／sed／awk
+4. 各路線往專家關加深；Linux ④～⑦；勳章與兌換
+
+## 時程
+| 時間 | 目標 |
+| --- | --- |
+| 12/5 18:00 | 三條路線各有可玩新手關 |
+| 12/5 23:00 | 各路線中段完成、手機可玩 |
+| 12/6 12:00 | 介紹稿、截圖、作品簡介定稿 |
+| 12/6 15:30 | **最後一版推上、停止改程式** |
+| 12/6 15:45 | 打包 zip（含 dist/），16:00 前上傳參賽者專區 |
+
+## 繳交規範（必守）
+`npm run build` → `dist/index.html`；vite `base: './'`；相對路徑；不連外網、不用 CDN；zip 不含 `.env`／金鑰／node_modules；repo 是 Public。
+注意：專案路徑有中文，Vite 8 在 dist 剛刪除就重建時會當掉，build 腳本已改成不清空 dist、直接覆蓋。
+
+## 協作規則
+直接推 `main`、不要 force push；推之前 `git pull --rebase`；每一版都要能 build；每加一個指令就加測試。
+
+## 工作紀錄（新的在上面）
+- **12/05 12:55｜專案管理員**：建立本檔，整理到目前為止的所有決定。下一步：前端工程師做 Bash 新手關，接著套奇幻王國劇情。
+- **12/05 12:48｜前端工程師**：`9e99135` Git 模擬引擎（commit／branch／merge／衝突／stash／reset／revert／cherry-pick／rebase／reflog／bisect）、分支圖、Git 第 1 章 4 關。
+- **12/05 12:23｜前端工程師**：`6ede56a` 遊戲骨架、三條路線卡、UNIX 1-1、終端機（引號、管線、重新導向、&&、萬用字元、Tab 補完）、資料夾樹迷霧。
+- **12/05 12:20｜專案管理員**：`05002c7` PROJECT.md、AGENTS.md、CLAUDE.md。
