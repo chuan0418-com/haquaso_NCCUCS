@@ -1,0 +1,20 @@
+{
+  "name": "shell-quest",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Shell Quest：指令冒險。在瀏覽器裡用模擬終端機，從 0 開始學 UNIX、Bash 和 Git 的網頁遊戲",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "clean": "node scripts/clean.mjs",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "typescript": "^7.0.2",
+    "vite": "^8.4.1",
+    "vitest": "^5.1.2"
+  }
+}

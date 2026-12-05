@@ -1,0 +1,476 @@
+/** 整個遊戲畫面：標題畫面（選路線）、關卡選單、任務面板、終端機、資料夾樹、分支圖與各種對話框。 */
+import { complete } from '../engine/complete';
+import { currentBranch, headId } from '../engine/git';
+import { displayPath } from '../engine/path';
+import { Game, type TurnResult } from '../game/game';
+import { LEVELS, STAGES, TRACKS, levelLabel, levelsOfStage, levelsOfTrack, nextLevel, stageOf, trackOf, type Level, type Speaker, type TrackId } from '../game/levels';
+import { save } from '../game/storage';
+import { ICONS, grandmaSvg, noteSvg, pearlSvg } from './art';
+import { button, el, esc, rich } from './dom';
+import { FsTreeView } from './fstree';
+import { GraphView } from './graph';
+import { Terminal } from './terminal';
+
+type Tab = 'mission' | 'tree' | 'graph';
+
+const AVATAR: Record<Speaker, () => string> = {
+  pearl: () => pearlSvg(40),
+  grandma: () => grandmaSvg(40),
+  note: () => noteSvg(40),
+};
+
+const SPEAKER_NAME: Record<Speaker, string> = { pearl: '珍珠', grandma: '阿嬤', note: '阿嬤的紙條' };
+
+export class App {
+  private game: Game;
+  private readonly term = new Terminal();
+  private readonly tree = new FsTreeView();
+  private readonly graph = new GraphView();
+  private readonly shell: HTMLElement;
+  private readonly header: HTMLElement;
+  private readonly stage: HTMLElement;
+  private readonly mission: HTMLElement;
+  private readonly tabs: HTMLElement;
+  private readonly toastHost: HTMLElement;
+  private overlay: HTMLElement | null = null;
+  private tab: Tab = 'mission';
+
+  constructor(private readonly root: HTMLElement) {
+    this.game = new Game();
+    this.shell = el('div', 'app');
+    this.header = el('header', 'topbar');
+    this.stage = el('main', 'stage');
+    this.mission = el('aside', 'panel mission');
+    this.mission.setAttribute('aria-label', '任務');
+    this.tabs = el('nav', 'tabs');
+    this.tabs.setAttribute('aria-label', '切換畫面');
+    this.toastHost = el('div', 'toasts');
+    this.toastHost.setAttribute('aria-live', 'polite');
+
+    const viz = el('div', 'viz');
+    viz.append(this.tree.root, this.graph.root);
+    this.stage.append(this.mission, this.term.root, viz);
+    this.shell.append(this.header, this.tabs, this.stage, this.toastHost);
+    this.root.append(this.shell);
+
+    this.buildTabs();
+    this.term.onSubmit = (cmd) => this.submit(cmd);
+    this.term.onTab = (value) => complete(this.game.world, value);
+
+    this.enterLevel(this.game.level, false);
+    this.showTitle();
+  }
+
+  // ───────────── 版面 ─────────────
+
+  private buildHeader(): void {
+    const level = this.game.level;
+    const stage = stageOf(level);
+    const track = trackOf(level);
+    this.header.innerHTML = '';
+    const brand = button('brand', `${pearlSvg(30)}<span class="brand-text"><b>Shell Quest</b><small>指令冒險</small></span>`, () => this.showTitle(), '回到標題畫面');
+    const pill = button(
+      'level-pill',
+      `${ICONS.map}<span class="pill-text"><small>${esc(track.name)}・${esc(stage.title)}</small><b>${esc(levelLabel(level))} ${esc(level.title)}</b></span>${ICONS.chevron}`,
+      () => this.showLevelSelect(track.id),
+      '開啟關卡選單',
+    );
+    pill.dataset.track = track.id;
+    const right = el('div', 'top-right');
+    right.append(el('span', 'player-title', `<small>${esc(track.name)} 稱號</small><b>${esc(this.game.titleFor(track.id))}</b>`));
+    this.header.append(brand, pill, right);
+  }
+
+  private buildTabs(): void {
+    const items: Array<[Tab, string]> = [
+      ['mission', '任務'],
+      ['tree', '資料夾'],
+      ['graph', '分支圖'],
+    ];
+    this.tabs.innerHTML = '';
+    for (const [id, label] of items) {
+      const b = button('tab', esc(label), () => this.setTab(id));
+      b.dataset.tab = id;
+      this.tabs.append(b);
+    }
+    this.setTab(this.tab);
+  }
+
+  private setTab(tab: Tab): void {
+    this.tab = tab;
+    this.stage.dataset.tab = tab;
+    for (const b of this.tabs.querySelectorAll<HTMLButtonElement>('.tab')) {
+      const on = b.dataset.tab === tab;
+      b.classList.toggle('on', on);
+      b.setAttribute('aria-pressed', String(on));
+      if (on) b.classList.remove('ping');
+    }
+  }
+
+  private pingTab(tab: Tab): void {
+    if (this.tab === tab) return;
+    this.tabs.querySelector(`.tab[data-tab="${tab}"]`)?.classList.add('ping');
+  }
+
+  // ───────────── 關卡 ─────────────
+
+  private enterLevel(level: Level, fresh: boolean): void {
+    if (fresh || this.game.level.id !== level.id) this.game.start(level);
+    save('lastLevel', level.id);
+    this.shell.dataset.track = trackOf(level).id;
+    this.buildHeader();
+    this.renderMission();
+    this.term.clear();
+    const stage = stageOf(level);
+    const track = trackOf(level);
+    this.term.printHtml(
+      'banner',
+      `<div class="banner-chapter">${esc(track.name)} 路線・第 ${stage.no} 章 ${esc(stage.title)}<span class="rank" data-rank="${esc(stage.rank)}">${esc(stage.rank)}</span></div><div class="banner-title">${esc(levelLabel(level))} ${esc(level.title)}</div><div class="banner-tip">輸入 <code>help</code> 看所有指令，卡關時輸入 <code>hint</code> 或按「提示」。</div>`,
+    );
+    if (this.game.history.length) {
+      this.term.print([{ text: `（已載入這一關的進度：你下過 ${this.game.history.length} 個指令）`, kind: 'dim' }]);
+    }
+    this.term.setChips(level.quick, (cmd) => {
+      this.term.setValue(cmd);
+      this.term.focus();
+    });
+    this.refresh();
+    this.setTab('mission');
+  }
+
+  private renderMission(): void {
+    const { level } = this.game;
+    const stage = stageOf(level);
+    const track = trackOf(level);
+    this.mission.innerHTML = '';
+    const head = el(
+      'div',
+      'mission-head',
+      `<div class="chapter-tag">${esc(track.name)}・第 ${stage.no} 章 ${esc(stage.title)}<span class="rank" data-rank="${esc(stage.rank)}">${esc(stage.rank)}</span></div><h1 class="level-title"><span class="level-no">${esc(levelLabel(level))}</span>${esc(level.title)}</h1>`,
+    );
+    const story = el('details', 'story');
+    story.open = true;
+    story.innerHTML = `<summary>劇情</summary>`;
+    const list = el('div', 'story-list');
+    for (const d of level.story) {
+      list.append(el('div', `say say-${d.who}`, `<div class="avatar">${AVATAR[d.who]()}</div><div class="bubble"><div class="who">${SPEAKER_NAME[d.who]}</div><p>${rich(d.text)}</p></div>`));
+    }
+    story.append(list);
+    const goals = el('section', 'goals');
+    goals.innerHTML = `<h2>任務目標</h2>`;
+    goals.append(el('ol', 'goal-list'));
+    const actions = el('div', 'mission-actions');
+    actions.append(
+      button('btn', `${ICONS.bulb}<span>提示</span>`, () => this.showHint()),
+      button('btn ghost', `${ICONS.restart}<span>重新開始</span>`, () => this.restartLevel()),
+    );
+    const hintBox = el('div', 'hint-box');
+    hintBox.hidden = true;
+    this.mission.append(head, goals, actions, hintBox, story);
+    this.renderGoals();
+  }
+
+  private renderGoals(): void {
+    const ol = this.mission.querySelector('.goal-list');
+    if (!ol) return;
+    const cur = this.game.currentObjective();
+    ol.innerHTML = '';
+    this.game.level.objectives.forEach((o, i) => {
+      const done = this.game.done[i];
+      ol.append(el('li', `goal${done ? ' done' : ''}${i === cur ? ' current' : ''}`, `<span class="goal-mark">${done ? ICONS.check : i + 1}</span><span class="goal-text">${rich(o.text)}</span>`));
+    });
+  }
+
+  private refresh(): void {
+    const { world } = this.game;
+    const branch = world.git ? (currentBranch(world.git) ?? (headId(world.git) ?? '').slice(0, 7)) : null;
+    this.term.setPrompt({ path: displayPath(world.cwd), branch });
+    this.tree.render(this.game);
+    this.graph.render(this.game);
+    this.renderGoals();
+  }
+
+  private submit(cmd: string): void {
+    this.term.echo(cmd);
+    if (this.game.completed && cmd.trim() === 'next') {
+      this.goNext();
+      return;
+    }
+    const res = this.game.run(cmd);
+    if (res.effects.clear) this.term.clear();
+    this.term.print(res.lines);
+    if (res.effects.hint) this.showHint();
+    if (res.effects.edit) this.openEditor(res.effects.edit);
+    this.afterTurn(res);
+  }
+
+  private afterTurn(res: Pick<TurnResult, 'newlyDone' | 'completed'>): void {
+    for (const i of res.newlyDone) {
+      const text = this.game.level.objectives[i].text;
+      this.term.printHtml('goal-done', `${ICONS.check}<span>目標完成：${rich(text)}</span>`);
+      this.toast(`完成：${text.replace(/`/g, '')}`);
+      this.pingTab('mission');
+    }
+    this.refresh();
+    if (res.completed) {
+      this.term.printHtml('level-clear', `${pearlSvg(28)}<span>過關！輸入 <code>next</code> 或按畫面上的按鈕前往下一關。</span>`);
+      window.setTimeout(() => this.showComplete(), 650);
+    }
+  }
+
+  private showHint(): void {
+    const text = this.game.nextHint();
+    this.term.printHtml('hint-line', `${ICONS.bulb}<span>${rich(text)}</span>`);
+    const box = this.mission.querySelector<HTMLElement>('.hint-box');
+    if (box) {
+      box.hidden = false;
+      box.innerHTML = `${ICONS.bulb}<p>${rich(text)}</p>`;
+    }
+  }
+
+  private restartLevel(): void {
+    this.enterLevel(this.game.level, true);
+    this.toast('已重新開始這一關');
+    this.term.focus();
+  }
+
+  private goNext(): void {
+    this.closeOverlay();
+    const next = nextLevel(this.game.level.id);
+    if (next) this.enterLevel(next, true);
+    else this.showLevelSelect(trackOf(this.game.level).id);
+    this.term.focus();
+  }
+
+  private startLevel(level: Level): void {
+    this.closeOverlay();
+    const same = level.id === this.game.level.id;
+    this.enterLevel(level, !same || this.game.completed);
+    this.term.focus();
+  }
+
+  // ───────────── 對話框 ─────────────
+
+  private openOverlay(node: HTMLElement, className: string, label: string, closable = true): void {
+    this.closeOverlay();
+    const ov = el('div', `overlay ${className}`);
+    ov.setAttribute('role', 'dialog');
+    ov.setAttribute('aria-modal', 'true');
+    ov.setAttribute('aria-label', label);
+    ov.append(node);
+    ov.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && closable) this.closeOverlay(true);
+      if (e.key === 'Tab') trapFocus(ov, e);
+    });
+    this.shell.append(ov);
+    this.overlay = ov;
+    this.shell.classList.add('has-overlay');
+    const first = node.querySelector<HTMLElement>('[data-autofocus]') ?? node.querySelector<HTMLElement>('button, textarea, input');
+    first?.focus();
+  }
+
+  private closeOverlay(focusTerm = false): void {
+    this.overlay?.remove();
+    this.overlay = null;
+    this.shell.classList.remove('has-overlay');
+    if (focusTerm) this.term.focus();
+  }
+
+  private showTitle(): void {
+    const card = el('div', 'title-card');
+    card.innerHTML = `
+      <div class="title-pearl">${pearlSvg(112, 'bob')}</div>
+      <h1 class="logo"><span class="logo-en">Shell Quest</span><span class="logo-zh">指令冒險</span></h1>
+      <p class="tagline">從 0 開始學終端機：選一條路線，從新手練到專家</p>
+      <p class="title-story">阿嬤年輕時是工程師，退休後在夜市開了珍奶攤。<br>她把攤位和一台<b>只能打字</b>的電腦留給了你……</p>`;
+    const cards = el('div', 'track-cards');
+    for (const t of TRACKS) {
+      const p = this.game.trackProgress(t.id);
+      const ready = p.total > 0;
+      const b = button(
+        'track-card',
+        `<span class="track-name">${esc(t.name)}</span><span class="track-tag">${esc(t.tagline)}</span><span class="track-desc">${esc(t.desc)}</span><span class="track-meta">${ready ? `稱號：<b>${esc(this.game.titleFor(t.id))}</b>・${p.done}/${p.total} 關・${ICONS.star}${p.stars}` : '關卡製作中'}</span><span class="track-go">${ready ? (p.done ? '繼續' : '開始') : '敬請期待'}${ICONS.chevron}</span>`,
+        () => {
+          const lv = this.game.nextInTrack(t.id);
+          if (lv) this.startLevel(lv);
+        },
+      );
+      b.dataset.track = t.id;
+      b.disabled = !ready;
+      cards.append(b);
+    }
+    card.append(cards);
+    const actions = el('div', 'title-actions');
+    const resume = this.game.level;
+    const cont = button('btn primary', `繼續上次：${esc(trackOf(resume).name)} ${esc(levelLabel(resume))} ${esc(resume.title)}`, () => {
+      this.closeOverlay();
+      this.term.focus();
+    });
+    cont.dataset.autofocus = '';
+    actions.append(cont, button('btn', `${ICONS.map}<span>關卡選單</span>`, () => this.showLevelSelect(trackOf(resume).id)));
+    card.append(actions);
+    const wrap = el('div', 'title-wrap');
+    wrap.append(el('div', 'lantern-row', '<i></i><i></i><i></i><i></i><i></i><i></i><i></i>'), card);
+    this.openOverlay(wrap, 'title-screen', 'Shell Quest：指令冒險', false);
+  }
+
+  private showLevelSelect(trackId: TrackId): void {
+    const box = el('div', 'modal level-select');
+    const head = el('div', 'modal-head');
+    head.append(el('h2', '', '關卡選單'), button('icon-btn', ICONS.close, () => this.closeOverlay(true), '關閉關卡選單'));
+    box.append(head);
+    const tabs = el('div', 'track-tabs');
+    tabs.setAttribute('role', 'tablist');
+    for (const t of TRACKS) {
+      const b = button(`track-tab${t.id === trackId ? ' on' : ''}`, `${esc(t.name)}`, () => this.showLevelSelect(t.id));
+      b.dataset.track = t.id;
+      b.setAttribute('role', 'tab');
+      b.setAttribute('aria-selected', String(t.id === trackId));
+      tabs.append(b);
+    }
+    box.append(tabs);
+    const track = TRACKS.find((t) => t.id === trackId)!;
+    const p = this.game.trackProgress(trackId);
+    const pct = p.total ? Math.round((p.done / p.total) * 100) : 0;
+    box.append(
+      el(
+        'div',
+        'progress-card',
+        `<div class="progress-text"><span>${esc(track.name)} 稱號 <b>${esc(this.game.titleFor(trackId))}</b></span><span>完成 ${p.done}/${p.total} 關・${ICONS.star} ${p.stars}</span></div><div class="progress-bar" role="progressbar" aria-label="${esc(track.name)} 路線進度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><i style="width:${pct}%"></i></div>`,
+      ),
+    );
+    const list = el('div', 'chapter-list');
+    for (const s of STAGES.filter((x) => x.track === trackId)) {
+      const levels = levelsOfStage(s.id);
+      const cdone = levels.filter((l) => this.game.progress.completed[l.id]).length;
+      const sec = el('section', 'chapter');
+      sec.append(
+        el(
+          'div',
+          'chapter-head',
+          `<span class="chapter-no">${s.no}</span><div><h3>${esc(s.title)}<span class="rank" data-rank="${esc(s.rank)}">${esc(s.rank)}</span></h3><p>${esc(s.subtitle)}</p></div><span class="chapter-count">${levels.length ? `${cdone}/${levels.length}` : '製作中'}</span>`,
+        ),
+      );
+      const grid = el('div', 'level-grid');
+      for (const l of levels) {
+        const r = this.game.progress.completed[l.id];
+        const cur = l.id === this.game.level.id;
+        const stars = r ? '★'.repeat(r.stars) + '☆'.repeat(3 - r.stars) : '';
+        const b = button(
+          `level-btn${r ? ' cleared' : ''}${cur ? ' current' : ''}`,
+          `<span class="lv-id">${esc(levelLabel(l))}</span><span class="lv-title">${esc(l.title)}</span><span class="lv-stars" aria-label="${r ? `${r.stars} 顆星` : '尚未完成'}">${stars}</span>`,
+          () => this.startLevel(l),
+        );
+        if (cur) b.dataset.autofocus = '';
+        grid.append(b);
+      }
+      if (!levels.length) grid.append(el('p', 'coming', '這一章還在準備中，敬請期待！'));
+      sec.append(grid);
+      list.append(sec);
+    }
+    box.append(list);
+    this.openOverlay(box, 'sheet', '關卡選單');
+  }
+
+  private showComplete(): void {
+    const { level } = this.game;
+    const track = trackOf(level);
+    const stars = this.game.stars();
+    const next = nextLevel(level.id);
+    const box = el('div', 'modal complete');
+    const oldTitle = this.header.querySelector('.player-title b')?.textContent ?? '';
+    const newTitle = this.game.titleFor(track.id);
+    box.innerHTML = `
+      <div class="complete-pearl">${pearlSvg(84, 'jump')}</div>
+      <div class="big-stars" aria-label="${stars} 顆星">${[0, 1, 2].map((i) => `<span class="${i < stars ? 'on' : ''}">${ICONS.star}</span>`).join('')}</div>
+      <h2>過關！</h2>
+      <p class="complete-stat">你用了 <b>${this.game.commandCount}</b> 個指令（三星目標：${level.par} 個以內）</p>
+      <p class="outro">${rich(level.outro)}</p>
+      <div class="learned">${level.learned.map((c) => `<code>${esc(c)}</code>`).join('')}</div>
+      ${newTitle !== oldTitle ? `<div class="new-title">獲得 ${esc(track.name)} 新稱號：<b>${esc(newTitle)}</b></div>` : ''}`;
+    const actions = el('div', 'modal-actions');
+    const primary = next
+      ? button('btn primary', `下一關：${esc(levelLabel(next))} ${esc(next.title)}`, () => this.goNext())
+      : button('btn primary', '回到關卡選單', () => this.showLevelSelect(track.id));
+    primary.dataset.autofocus = '';
+    actions.append(
+      primary,
+      button('btn', '關卡選單', () => this.showLevelSelect(track.id)),
+      button('btn ghost', '再玩一次', () => {
+        this.closeOverlay();
+        this.restartLevel();
+      }),
+    );
+    box.append(actions);
+    this.buildHeader();
+    this.openOverlay(box, 'center', '過關');
+    this.celebrate();
+  }
+
+  private openEditor(path: string): void {
+    const box = el('div', 'modal editor');
+    const content = this.game.world.fs.read(path) ?? '';
+    box.innerHTML = `<div class="modal-head"><h2>編輯 <code>${esc(displayPath(path))}</code></h2></div><p class="editor-tip">改完按「儲存」。這是遊戲提供的簡易編輯器。</p>`;
+    const ta = el('textarea', 'editor-text');
+    ta.value = content;
+    ta.spellcheck = false;
+    ta.setAttribute('aria-label', '檔案內容');
+    ta.dataset.autofocus = '';
+    const actions = el('div', 'modal-actions');
+    actions.append(
+      button('btn primary', '儲存', () => {
+        const text = ta.value === '' || ta.value.endsWith('\n') ? ta.value : ta.value + '\n';
+        this.closeOverlay(true);
+        const res = this.game.applyEdit(path, text);
+        this.term.print([{ text: `（已儲存 ${displayPath(path)}）`, kind: 'dim' }]);
+        this.afterTurn(res);
+      }),
+      button('btn ghost', '取消', () => this.closeOverlay(true)),
+    );
+    box.append(ta, actions);
+    this.openOverlay(box, 'center', '編輯檔案');
+  }
+
+  private celebrate(): void {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const host = el('div', 'confetti');
+    host.setAttribute('aria-hidden', 'true');
+    const colors = ['#ffc857', '#ff6b4a', '#3ee6c4', '#ff7ab6', '#8fb8ff', '#fff4d6'];
+    for (let i = 0; i < 60; i++) {
+      const p = el('i');
+      p.style.left = `${Math.random() * 100}%`;
+      p.style.background = colors[i % colors.length];
+      p.style.animationDelay = `${Math.random() * 0.4}s`;
+      p.style.animationDuration = `${1.6 + Math.random() * 1.2}s`;
+      p.style.setProperty('--dx', `${(Math.random() - 0.5) * 160}px`);
+      p.style.setProperty('--rot', `${Math.random() * 720 - 360}deg`);
+      host.append(p);
+    }
+    this.shell.append(host);
+    window.setTimeout(() => host.remove(), 3200);
+  }
+
+  private toast(text: string): void {
+    const t = el('div', 'toast', `${ICONS.check}<span>${esc(text)}</span>`);
+    this.toastHost.append(t);
+    window.setTimeout(() => t.classList.add('out'), 2200);
+    window.setTimeout(() => t.remove(), 2700);
+  }
+}
+
+function trapFocus(container: HTMLElement, e: KeyboardEvent): void {
+  const items = [...container.querySelectorAll<HTMLElement>('button:not([disabled]), textarea, input, [tabindex="0"]')].filter((x) => x.offsetParent !== null);
+  if (!items.length) return;
+  const first = items[0];
+  const last = items[items.length - 1];
+  if (e.shiftKey && document.activeElement === first) {
+    e.preventDefault();
+    last.focus();
+  } else if (!e.shiftKey && document.activeElement === last) {
+    e.preventDefault();
+    first.focus();
+  }
+}
+
+export const ALL_LEVEL_COUNT = LEVELS.length;
+export const TRACK_LEVELS = (t: TrackId) => levelsOfTrack(t).length;

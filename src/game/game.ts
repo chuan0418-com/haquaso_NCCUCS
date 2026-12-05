@@ -1,0 +1,254 @@
+/** 一局遊戲的狀態：目前關卡、世界、事件紀錄、目標進度、迷霧和存檔。 */
+import { HOME, isInside } from '../engine/path';
+import { runLine, type RunResult } from '../engine/shell';
+import type { GameEvent, World, WorldJSON } from '../engine/types';
+import { Vfs } from '../engine/vfs';
+import { LEVELS, STAGES, TRACKS, levelById, levelsOfStage, levelsOfTrack, type Level, type TrackId } from './levels';
+import { load, save } from './storage';
+
+export interface LevelResult {
+  stars: number;
+  commands: number;
+}
+
+export interface Progress {
+  completed: Record<string, LevelResult>;
+}
+
+interface Snapshot {
+  levelId: string;
+  world: WorldJSON;
+  events: GameEvent[];
+  history: string[];
+  done: boolean[];
+  hintIndex: number;
+  commandCount: number;
+  reveal: { dirs: string[]; hidden: string[]; known: string[] };
+}
+
+const META_COMMANDS = new Set(['help', 'hint', 'man', 'clear']);
+
+export interface TurnResult extends RunResult {
+  newlyDone: number[];
+  completed: boolean;
+}
+
+export class Game {
+  level!: Level;
+  world!: World;
+  events: GameEvent[] = [];
+  history: string[] = [];
+  done: boolean[] = [];
+  hintIndex = 0;
+  commandCount = 0;
+  completed = false;
+  revealDirs = new Set<string>();
+  revealHidden = new Set<string>();
+  known = new Set<string>();
+  progress: Progress = load<Progress>('progress', { completed: {} });
+
+  constructor(levelId?: string) {
+    const snap = load<Snapshot | null>('snapshot', null);
+    const target = levelId ?? snap?.levelId ?? LEVELS[0].id;
+    if (snap && snap.levelId === target && levelById(target)) this.restore(snap);
+    else this.start(levelById(target) ?? LEVELS[0]);
+  }
+
+  start(level: Level): void {
+    this.level = level;
+    this.world = level.setup();
+    this.events = [];
+    this.history = [];
+    this.done = level.objectives.map(() => false);
+    this.hintIndex = 0;
+    this.commandCount = 0;
+    this.completed = false;
+    this.revealDirs = new Set();
+    this.revealHidden = new Set();
+    this.known = new Set([this.world.cwd]);
+    if (!level.fog) this.revealDirs.add('*');
+    this.persist();
+  }
+
+  private restore(s: Snapshot): void {
+    this.level = levelById(s.levelId)!;
+    this.world = { fs: Vfs.from(s.world.fs), cwd: s.world.cwd, git: s.world.git };
+    this.events = s.events;
+    this.history = s.history;
+    this.done = this.level.objectives.map((_, i) => s.done[i] ?? false);
+    this.hintIndex = s.hintIndex;
+    this.commandCount = s.commandCount;
+    this.completed = false;
+    this.revealDirs = new Set(s.reveal.dirs);
+    this.revealHidden = new Set(s.reveal.hidden);
+    this.known = new Set(s.reveal.known);
+  }
+
+  persist(): void {
+    const snap: Snapshot = {
+      levelId: this.level.id,
+      world: { fs: this.world.fs.toJSON(), cwd: this.world.cwd, git: this.world.git },
+      events: this.events.slice(-400),
+      history: this.history.slice(-100),
+      done: this.done,
+      hintIndex: this.hintIndex,
+      commandCount: this.commandCount,
+      reveal: { dirs: [...this.revealDirs], hidden: [...this.revealHidden], known: [...this.known] },
+    };
+    save('snapshot', snap);
+  }
+
+  run(input: string): TurnResult {
+    const trimmed = input.trim();
+    const res = runLine(this.world, trimmed);
+    if (trimmed) {
+      this.history.push(trimmed);
+      const first = trimmed.split(/\s+/)[0];
+      if (!META_COMMANDS.has(first)) this.commandCount++;
+    }
+    return { ...res, ...this.afterEvents(res.events) };
+  }
+
+  /** 遊戲內建編輯器存檔。 */
+  applyEdit(path: string, content: string): TurnResult {
+    this.world.fs.write(path, content);
+    const events: GameEvent[] = [{ type: 'write', path, append: false }];
+    return { lines: [], events, effects: {}, ok: true, ...this.afterEvents(events) };
+  }
+
+  private afterEvents(events: GameEvent[]): { newlyDone: number[]; completed: boolean } {
+    this.events.push(...events);
+    this.applyReveal(events);
+    const before = [...this.done];
+    this.evaluate();
+    const newlyDone = this.done.flatMap((d, i) => (d && !before[i] ? [i] : []));
+    let completed = false;
+    if (!this.completed && this.allDone()) {
+      this.completed = true;
+      completed = true;
+      this.recordCompletion();
+    }
+    this.persist();
+    return { newlyDone, completed };
+  }
+
+  evaluate(): void {
+    const state = { world: this.world, events: this.events, history: this.history };
+    this.level.objectives.forEach((o, i) => {
+      const ok = o.check(state);
+      if (o.live) this.done[i] = ok;
+      else if (ok) this.done[i] = true;
+    });
+  }
+
+  allDone(): boolean {
+    return this.done.every(Boolean);
+  }
+
+  /** 目前要做的目標（第一個還沒完成的）。 */
+  currentObjective(): number {
+    const i = this.done.findIndex((d) => !d);
+    return i;
+  }
+
+  nextHint(): string {
+    const hints = this.level.hints;
+    const cur = this.currentObjective();
+    // 優先給目前目標對應的提示，再往後給更多
+    const idx = Math.max(Math.min(this.hintIndex, hints.length - 1), cur >= 0 ? Math.min(cur, hints.length - 1) : 0);
+    this.hintIndex = idx + 1;
+    this.persist();
+    return hints[idx] ?? '你已經完成所有目標了！';
+  }
+
+  stars(): number {
+    const { par } = this.level;
+    if (this.commandCount <= par) return 3;
+    if (this.commandCount <= par * 2) return 2;
+    return 1;
+  }
+
+  private recordCompletion(): void {
+    const prev = this.progress.completed[this.level.id];
+    const result = { stars: this.stars(), commands: this.commandCount };
+    if (!prev || result.stars > prev.stars || (result.stars === prev.stars && result.commands < prev.commands)) {
+      this.progress.completed[this.level.id] = result;
+    }
+    save('progress', this.progress);
+  }
+
+  private applyReveal(events: GameEvent[]): void {
+    for (const e of events) {
+      switch (e.type) {
+        case 'ls':
+          this.revealDirs.add(e.path);
+          if (e.all) this.revealHidden.add(e.path);
+          break;
+        case 'tree':
+          for (const d of this.world.fs.dirs) if (isInside(d, e.path)) this.revealDirs.add(d);
+          break;
+        case 'cd':
+        case 'read':
+        case 'write':
+        case 'touch':
+        case 'mkdir':
+        case 'edit':
+          this.known.add(e.path);
+          break;
+        case 'mv':
+        case 'cp':
+          this.known.add(e.to);
+          break;
+        default:
+          break;
+      }
+    }
+    this.known.add(this.world.cwd);
+  }
+
+  isRevealed(dir: string): boolean {
+    return this.revealDirs.has('*') || this.revealDirs.has(dir);
+  }
+
+  showsHidden(dir: string): boolean {
+    return this.revealDirs.has('*') || this.revealHidden.has(dir);
+  }
+
+  isKnown(path: string): boolean {
+    if (path === HOME) return true;
+    for (const k of this.known) if (isInside(k, path)) return true;
+    return false;
+  }
+
+  /** 依這條路線完成的章節數決定稱號。 */
+  titleFor(track: TrackId): string {
+    const t = TRACKS.find((x) => x.id === track)!;
+    let n = 0;
+    for (const s of STAGES.filter((x) => x.track === track)) {
+      const levels = levelsOfStage(s.id);
+      if (levels.length && levels.every((l) => this.progress.completed[l.id])) n++;
+      else break;
+    }
+    return t.titles[Math.min(n, t.titles.length - 1)];
+  }
+
+  trackProgress(track: TrackId): { done: number; total: number; stars: number } {
+    const levels = levelsOfTrack(track);
+    let done = 0;
+    let stars = 0;
+    for (const l of levels) {
+      const r = this.progress.completed[l.id];
+      if (r) {
+        done++;
+        stars += r.stars;
+      }
+    }
+    return { done, total: levels.length, stars };
+  }
+
+  /** 這條路線第一個還沒過的關卡。 */
+  nextInTrack(track: TrackId): Level | undefined {
+    const levels = levelsOfTrack(track);
+    return levels.find((l) => !this.progress.completed[l.id]) ?? levels[0];
+  }
+}
