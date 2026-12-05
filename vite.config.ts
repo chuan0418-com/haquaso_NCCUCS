@@ -1,4 +1,5 @@
 import { defineConfig, type Plugin } from 'vite';
+import { serviceWorker } from './scripts/pwa-plugin.mjs';
 
 const BUILD_ID = Date.now().toString(36);
 
@@ -26,7 +27,7 @@ function classicScript(): Plugin {
 
 export default defineConfig({
   base: './',
-  plugins: [classicScript()],
+  plugins: [classicScript(), serviceWorker(BUILD_ID)],
   build: {
     outDir: 'dist',
     // 不清空、用固定檔名直接覆蓋：Vite 8 在 Windows 上刪掉資料夾後馬上重建，偶爾會整個當掉

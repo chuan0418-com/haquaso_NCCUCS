@@ -1,15 +1,16 @@
 # 前端工程師｜即時進度紀錄
 > 寫法見 [README.md](README.md)。新的寫在最上面。
 
+### 12/06｜✅ 完成｜PWA：可安裝、離線也能玩
+- 已做：manifest、建置時自動產生的 service worker（預先快取全部 76 個檔案）、`src/main.ts` 註冊（只在 http(s)）；細節見 WORKLOG。
+- 改了：`vite.config.ts`、`index.html`、`src/main.ts`、`src/pwa.ts`（新）、`public/manifest.webmanifest`（新）、`scripts/pwa-plugin.mjs`／`.d.mts`／`sw-template.js`（新）、`firebase.json`、README、WORKLOG。
+- 測試：tsc／vitest 1175 passed／build；headless Chrome 關掉伺服器後重新整理仍可玩。
+- 程式在哪：main（見本筆 commit）
+
 ### 12/06 02:50｜🟡 進行中｜帳號、排行榜、班級拆成三個獨立入口；帳號移到右上角
 - 要做：雲端對話框拆開：右上角帳號按鈕（登入／登出、雲端存檔）、首頁「排行榜」與「班級」各自獨立。
 - 會動：`src/ui/cloud-view.ts`、`src/ui/app.ts`、`src/styles.css`、`src/i18n/locale.ts`。請先避開。
 - 程式在哪：獨立 worktree（origin/main @ d7a12a8），完成後推 main。
-
-### 12/06｜🟡 進行中｜PWA：可安裝、離線也能玩
-- 要做：加 `manifest.webmanifest`、service worker（建置時自動列出要預先快取的檔案）、在 `src/main.ts` 註冊（只在 http/https 下，file:// 不受影響）。
-- 會動：`vite.config.ts`、`index.html`、`src/main.ts`、新檔 `src/pwa.ts`、`public/manifest.webmanifest`、`firebase.json`（sw.js 不快取）。
-- 程式在哪：獨立 worktree（以 origin/main @ d7a12a8 為底），完成後推 main。
 
 ### 12/06 02:45｜✅ 完成｜介面動線與功能位置人性化
 - 已做：首頁主按鈕移到標題下（新玩家「開始冒險」＋程度測驗、過關後「下一關」），其他功能收進「更多」；任務區加固定「目前目標」列；導覽／Linux 簡介移到玩法導引框；終端機首次輸入提示。細節見 WORKLOG。

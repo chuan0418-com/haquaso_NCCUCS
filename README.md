@@ -170,6 +170,8 @@ npm run build    # 型別檢查並輸出到 dist/
 ```
 
 `dist/index.html` 可以直接用瀏覽器開啟（`file://` 也可以），也能放在沙箱 iframe 裡執行。
+**PWA（可安裝、離線玩）**：用 http(s) 開啟（例如 <https://shell-quest-web.web.app>）時會註冊 service worker，第一次載入就把整個遊戲（程式、圖片、擴充關卡包）存進瀏覽器快取，之後沒網路也能開啟和遊玩；瀏覽器網址列或選單可「安裝」成桌面／手機 App。快取清單由 `scripts/pwa-plugin.mjs` 在 `npm run build` 時自動產生 `dist/sw.js`（範本在 `scripts/sw-template.js`），新版部署後舊快取自動清除。雲端存檔、排行榜、登入仍需連線。`file://` 開啟不受影響（不註冊 service worker）。
+
 在 Windows 的中文路徑下，Vite 8 刪掉 `dist` 後馬上重建偶爾會當掉，所以 `npm run build` 不會先清空 `dist`，而是用固定檔名直接覆蓋。需要時可以手動執行 `npm run clean`。
 
 ## 技術
@@ -236,6 +238,7 @@ npm run build    # 型別檢查並輸出到 dist/
 | OpenBot Agent「遊戲敘事與音訊設計師」 | 撰寫奇幻王國劇本與關卡劇情（最終版已依需求移除全部背景音樂與音效） |
 
 ### 開發紀錄
+- 12/6：改成 PWA：加 `manifest.webmanifest` 與 service worker，建置時自動列出所有檔案預先快取，第一次連線開啟後離線也能玩、可安裝到桌面或手機主畫面；導覽用「先連網、離線用快取」拿最新版，圖片與程式用快取優先；雲端 API 與登入頁不經過快取。（AI：Claude Code，用 headless Chrome 實測：載入一次後關掉伺服器重新整理，遊戲、圖片與擴充關卡包都正常）
 - 12/6：介面動線人性化：首頁先給「開始／繼續」再選路線，其他功能收進「更多」；過關後首頁主按鈕直接帶到下一關；關卡任務區加固定的「目前目標」列；終端機第一次輸入時顯示操作提示。（AI：Claude Code，用 headless Chrome 走完流程截圖檢查）
 - 12/6：設定 GitHub Actions 自動部署：推到 main 自動測試、建置並部署到 Firebase Hosting，PR 自動產生預覽網址。（AI：Claude Code，Firebase CLI 產生基礎設定）
 - 12/6：介面減少 emoji、改用實心 SVG 圖示輔助辨識：首頁按鈕（繼續、關卡選單、程度測驗、沙盒、開發者工具、雲端排行）、上方工具列、任務區（導覽、Linux 介紹）、過關視窗、勳章／藥舖分頁、開發者工具分頁與檔案樹、排行榜前三名獎牌都換成跟著文字顏色走的實心圖示；終端機訊息拿掉裝飾 emoji，小抄匯出改用 Markdown 勾選框 `[x]`／`[ ]`。（AI：Claude Code）

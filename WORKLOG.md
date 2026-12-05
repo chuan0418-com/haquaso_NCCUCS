@@ -76,6 +76,13 @@
 直接推 `main`、不要 force push；推之前 `git pull --rebase`；每一版都要能 build；每加一個指令就加測試。
 
 ## 工作紀錄（新的在上面）
+### 12/06｜前端（Claude Code）｜PWA：可安裝、離線也能玩
+- 新增 `public/manifest.webmanifest`（名稱、主題色、favicon.svg／app_icon 圖示）、`index.html` 加 manifest 與 apple-touch-icon。
+- `scripts/pwa-plugin.mjs`（Vite 外掛，`vite.config.ts` 引用）在建置時用 `scripts/sw-template.js` 產生 `dist/sw.js`：預先快取 public/ 全部檔案與這次建置的輸出（含帶 `?v=` 的 app.js／style.css 網址），快取名稱帶 BUILD_ID，新版啟用時刪舊快取。外掛寫成 .mjs 是因為專案沒有 `@types/node`，型別在 `pwa-plugin.d.mts`。
+- 快取策略：頁面導覽與 .json 先連網、離線用快取；其他同網域檔案快取優先；跨網域（googleapis、gstatic）與 `/__/` 登入頁不攔截。
+- `src/pwa.ts` 只在正式建置且 http(s) 下註冊；file:// 與開發伺服器不受影響。`firebase.json` 讓 `/sw.js` 不被快取。
+- tsc／vitest 1175 passed／build 通過；headless Chrome 實測：載入一次（快取 76 個檔案）→ 關掉伺服器 → 重新整理，首頁與關卡正常顯示，圖片與 `packs/extra-scenarios.json` 回 200。
+
 ### 12/06｜前端（Claude Code）｜介面動線人性化
 - 首頁：「開始／繼續」主按鈕移到標題正下方（手機一打開就看得到），接著「或直接選一條路線」三張路線卡，最後「更多」一列次要功能（關卡選單、程度測驗、沙盒、開發者工具、勳章、雲端）。新玩家主按鈕寫「開始冒險：UNIX 1-1」，旁邊是「已經會一點？做程度測驗」；這一關已過關時主按鈕改成「下一關：…」，不再帶回做完的關卡。
 - 關卡任務區：新增「目前目標」列（第一個未完成線索＋進度），讀劇情時固定在任務區頂端，點了捲到任務清單，清單在畫面上時淡出、全部完成後收起。導覽／Linux 簡介移進上方玩法導引框（「不熟操作？」），底部操作列只留提示與重新開始，不再折成兩行。

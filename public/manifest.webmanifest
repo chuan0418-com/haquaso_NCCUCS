@@ -1,0 +1,18 @@
+{
+  "name": "Shell Quest：指令冒險",
+  "short_name": "Shell Quest",
+  "description": "在瀏覽器裡用模擬終端機，從 0 開始學 UNIX、Bash 和 Git 的冒險遊戲。安裝後離線也能玩。",
+  "lang": "zh-Hant-TW",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#14112b",
+  "theme_color": "#14112b",
+  "categories": ["education", "games"],
+  "icons": [
+    { "src": "favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" },
+    { "src": "assets/images/items/app_icon.webp", "sizes": "256x256", "type": "image/webp", "purpose": "any" }
+  ]
+}
