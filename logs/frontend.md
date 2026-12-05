@@ -1,6 +1,10 @@
 # 前端工程師｜即時進度紀錄
 > 寫法見 [README.md](README.md)。新的寫在最上面。
 
+### 12/06｜🟡 進行中｜按鈕回饋時介面元素不位移（尤其對話框分頁）
+- 範圍：`src/styles.css`（對話框高度）、`src/ui/app.ts` 的 `openOverlay`（同視窗重繪不重播動畫、保留捲動）、`src/ui/placement-view.ts`。
+- 做法：獨立 worktree，未動主工作目錄。
+
 ### 12/06 01:04｜✅ 完成｜「Linux 環境介紹」收納進 UNIX 關卡選單 `0-0`＋精簡首頁按鈕
 - 分支：`frontend/unix-0-0-intro`（自 `main @ b1e6191` 獨立 worktree 開），未推遠端、未部署。
 - 改了：`src/ui/app.ts`、`src/ui/linux-intro.ts`、`src/i18n/locale.ts`、`src/styles.css`、`tests/intro-map.test.ts`、`logs/frontend.md`。未改動 61 關過關條件、星數與總關數。
