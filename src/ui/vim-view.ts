@@ -1,4 +1,4 @@
-/** 終端機內嵌互動式 Mini-Vim 介面：行號、模式狀態列、中文輸入法支援與手機輔助鍵。 */
+/** 終端機內嵌互動式 Mini-Vim 介面：行號、模式狀態列、完整中文輸入法（注音 IME）組字預覽與輔助鍵。 */
 import { VimSession, type VimOptions } from '../engine/vim';
 import { el, esc } from './dom';
 
@@ -23,6 +23,9 @@ export class VimView {
   private readonly sink: HTMLInputElement;
   private readonly cb: VimViewCallbacks;
   private composing = false;
+  private composingText = '';
+  private lastCompEndAt = 0;
+  private lastCompData = '';
 
   constructor(opts: VimOptions, cb: VimViewCallbacks) {
     this.session = new VimSession(opts);
@@ -36,11 +39,30 @@ export class VimView {
     this.status = el('div', 'vim-status');
     this.cmdbar = el('div', 'vim-cmdbar');
 
-    const helpbar = el(
-      'div',
-      'vim-helpbar',
-      '<span><b>i</b> 插入</span><span><b>Esc</b> 返回</span><span><b>dd</b> 刪行</span><span><b>u</b> 復原</span><span><b>/</b> 搜尋</span><span><b>:wq</b> 存檔離開</span><span><b>:q!</b> 放棄離開</span>',
-    );
+    const helpbar = el('div', 'vim-helpbar');
+    const addHelp = (keyLabel: string, desc: string, triggerKey?: string) => {
+      if (triggerKey) {
+        const b = el('button', 'vim-help-btn', `<b>${esc(keyLabel)}</b> ${esc(desc)}`);
+        b.type = 'button';
+        b.addEventListener('pointerdown', (e) => e.preventDefault());
+        b.addEventListener('click', (e) => {
+          e.stopPropagation();
+          this.dispatchKey(triggerKey);
+          this.focus();
+        });
+        helpbar.append(b);
+      } else {
+        helpbar.append(el('span', '', `<b>${esc(keyLabel)}</b> ${esc(desc)}`));
+      }
+    };
+    addHelp('i', '插入', 'i');
+    addHelp('o', '新行插入', 'o');
+    addHelp('Esc', '返回', 'Escape');
+    addHelp('dd', '刪行');
+    addHelp('u', '復原', 'u');
+    addHelp('/', '搜尋', '/');
+    addHelp(':wq', '存檔離開');
+    addHelp(':q!', '放棄離開');
 
     // 行動端與觸控輔助鍵（只模擬單一按鍵，絕不預填解答）
     const touchKeys = el('div', 'vim-touch-keys');
@@ -58,6 +80,7 @@ export class VimView {
       touchKeys.append(b);
     };
     addKey('Esc', 'Escape', '返回 NORMAL 一般模式', 'vim-key-esc');
+    addKey('i', 'i', '進入 INSERT 插入模式');
     addKey(':', ':', '進入指令模式（:wq / :q!）');
     addKey('/', '/', '搜尋關鍵字');
     addKey('←', 'ArrowLeft', '左移');
@@ -66,7 +89,7 @@ export class VimView {
     addKey('→', 'ArrowRight', '右移');
     addKey('↵', 'Enter', '換行或送出指令');
 
-    // 隱藏鍵盤接收框（手機字級 16px 防 iOS 自動放大，完整支援中文輸入法）
+    // 隱藏鍵盤接收框（跟隨游標定位、字級 16px 防 iOS 放大，完整支援 Windows 注音與各類中文 IME）
     this.sink = el('input', 'vim-sink');
     this.sink.type = 'text';
     this.sink.autocomplete = 'off';
@@ -104,20 +127,50 @@ export class VimView {
 
     this.sink.addEventListener('compositionstart', () => {
       this.composing = true;
+      this.composingText = '';
+      this.render();
     });
 
-    this.sink.addEventListener('compositionend', () => {
+    this.sink.addEventListener('compositionupdate', (e) => {
+      this.composing = true;
+      this.composingText = e.data || this.sink.value;
+      this.render();
+    });
+
+    this.sink.addEventListener('compositionend', (e) => {
       this.composing = false;
-      const val = this.sink.value;
-      this.sink.value = '';
-      if (val) this.dispatchText(val);
+      this.composingText = '';
+      const committed = e.data || this.sink.value;
+      this.lastCompEndAt = performance.now();
+      this.lastCompData = committed;
+      // 延後清空 sink，避免同步改寫 value 中斷 Windows 微軟新注音的連打組字緩衝
+      queueMicrotask(() => {
+        if (!this.composing && this.sink.value) this.sink.value = '';
+      });
+      if (committed) this.dispatchCommittedText(committed);
+      else this.render();
     });
 
-    this.sink.addEventListener('input', () => {
-      if (this.composing) return;
+    this.sink.addEventListener('input', (ev) => {
+      const e = ev as InputEvent;
+      if (this.composing || e.isComposing || e.inputType === 'insertCompositionText') {
+        this.composingText = this.sink.value || (typeof e.data === 'string' ? e.data : '');
+        this.render();
+        return;
+      }
       const val = this.sink.value;
       this.sink.value = '';
-      if (val) this.dispatchText(val);
+      if (!val) return;
+      // 某些瀏覽器會在 compositionend 後立刻再觸發一次同內容的 input，避免重複寫入
+      if (
+        (e.inputType === 'insertFromComposition' || performance.now() - this.lastCompEndAt < 40) &&
+        val === this.lastCompData
+      ) {
+        this.lastCompData = '';
+        return;
+      }
+      this.lastCompData = '';
+      this.dispatchCommittedText(val);
     });
 
     this.sink.addEventListener('keydown', (e) => this.onKeyDown(e));
@@ -130,7 +183,12 @@ export class VimView {
   }
 
   private onKeyDown(e: KeyboardEvent): void {
-    if (this.composing || e.isComposing || e.keyCode === 229) return;
+    if (this.composing || e.isComposing || e.keyCode === 229 || e.key === 'Process' || e.key === 'Dead') return;
+    // 微軟注音按 Enter 確認選字時，部分瀏覽器會在 compositionend 後緊接著送出 Enter keydown
+    if (e.key === 'Enter' && performance.now() - this.lastCompEndAt < 50) {
+      e.preventDefault();
+      return;
+    }
     if (e.ctrlKey && e.key === '[') {
       e.preventDefault();
       this.dispatchKey('Escape');
@@ -157,8 +215,8 @@ export class VimView {
       return;
     }
 
-    // NORMAL 模式下直接攔截單鍵指令，避免進到 input 框
-    if (this.session.mode === 'NORMAL' && e.key.length === 1) {
+    // NORMAL 模式下直接攔截英文單鍵指令，避免進到 input 框
+    if (this.session.mode === 'NORMAL' && e.key.length === 1 && e.key.charCodeAt(0) < 128) {
       e.preventDefault();
       this.dispatchKey(e.key);
     }
@@ -169,7 +227,14 @@ export class VimView {
     this.afterStep(step.action);
   }
 
-  private dispatchText(text: string): void {
+  private dispatchCommittedText(text: string): void {
+    // 若在 NORMAL 模式不小心開著中文輸入法，給清楚提示而不是靜默吃掉
+    if (this.session.mode === 'NORMAL' && /[^\x00-\x7f]/.test(text)) {
+      this.session.statusMsg = '目前在 NORMAL 模式且開著中文輸入法：請先切回英文再按 i／o，或直接點下方「i 插入」按鈕！';
+      this.session.statusIsError = false;
+      this.render();
+      return;
+    }
     const step = this.session.insertText(text);
     this.afterStep(step.action);
   }
@@ -190,19 +255,35 @@ export class VimView {
       return text.length ? esc(text) : '&nbsp;';
     }
     const c = this.session.col;
+    const compHtml = this.composingText ? `<span class="vim-composing">${esc(this.composingText)}</span>` : '';
     if (isInsert) {
       const before = esc(text.slice(0, c));
       const after = esc(text.slice(c));
-      return `${before}<span class="vim-cursor bar" aria-hidden="true"></span>${after || '&nbsp;'}`;
+      return `${before}${compHtml}<span class="vim-cursor bar" aria-hidden="true"></span>${after || '&nbsp;'}`;
     }
     if (text.length === 0) {
-      return '<span class="vim-cursor block">&nbsp;</span>';
+      return `${compHtml}<span class="vim-cursor block">&nbsp;</span>`;
     }
     const pos = Math.max(0, Math.min(text.length - 1, c));
     const before = esc(text.slice(0, pos));
     const ch = esc(text[pos]);
     const after = esc(text.slice(pos + 1));
-    return `${before}<span class="vim-cursor block">${ch}</span>${after}`;
+    return `${before}${compHtml}<span class="vim-cursor block">${ch}</span>${after}`;
+  }
+
+  private syncSinkPosition(): void {
+    const cursorEl =
+      this.session.mode === 'COMMAND' || this.session.mode === 'SEARCH'
+        ? this.cmdbar.querySelector<HTMLElement>('.vim-cursor')
+        : this.editor.querySelector<HTMLElement>('.vim-cursor');
+    if (!cursorEl) return;
+    const rootRect = this.root.getBoundingClientRect();
+    const curRect = cursorEl.getBoundingClientRect();
+    if (rootRect.width === 0 || rootRect.height === 0) return;
+    const left = Math.max(4, Math.min(rootRect.width - 16, curRect.left - rootRect.left));
+    const top = Math.max(4, Math.min(rootRect.height - 24, curRect.top - rootRect.top));
+    this.sink.style.left = `${Math.round(left)}px`;
+    this.sink.style.top = `${Math.round(top)}px`;
   }
 
   render(): void {
@@ -217,8 +298,11 @@ export class VimView {
     const tildeHtml = Array.from({ length: tildes }, () => '<div class="vim-line tilde"><span class="vim-gutter">~</span><span class="vim-text">&nbsp;</span></div>').join('');
     this.editor.innerHTML = rowsHtml + tildeHtml;
 
-    const curEl = this.editor.querySelector<HTMLElement>('.vim-line.cur');
-    curEl?.scrollIntoView({ block: 'nearest' });
+    // 組字中避免呼叫 scrollIntoView 導致瀏覽器重排而關閉 Windows IME 選字窗
+    if (!this.composing) {
+      const curEl = this.editor.querySelector<HTMLElement>('.vim-line.cur');
+      curEl?.scrollIntoView({ block: 'nearest' });
+    }
 
     const flags: string[] = [];
     if (s.dirty) flags.push('[+]');
@@ -229,15 +313,18 @@ export class VimView {
     const pending = s.pendingKey ? `<span class="vim-pending">${esc(s.pendingKey)}…</span>` : '';
     this.status.innerHTML = `<span class="vim-mode m-${s.mode.toLowerCase()}">${MODE_LABEL[s.mode]}</span><span class="vim-file">${esc(s.displayName)} ${esc(flags.join(' '))}</span><span class="vim-pos">${pending}第 ${s.row + 1}/${s.lines.length} 行，第 ${s.col + 1} 欄</span>`;
 
+    const compCmd = this.composingText ? `<span class="vim-composing">${esc(this.composingText)}</span>` : '';
     if (s.mode === 'COMMAND') {
       this.cmdbar.className = 'vim-cmdbar active';
-      this.cmdbar.innerHTML = `<span class="vim-cmd-prefix">:</span><span class="vim-cmd-text">${esc(s.cmdBuf)}</span><span class="vim-cursor block">&nbsp;</span>`;
+      this.cmdbar.innerHTML = `<span class="vim-cmd-prefix">:</span><span class="vim-cmd-text">${esc(s.cmdBuf)}</span>${compCmd}<span class="vim-cursor block">&nbsp;</span>`;
     } else if (s.mode === 'SEARCH') {
       this.cmdbar.className = 'vim-cmdbar active';
-      this.cmdbar.innerHTML = `<span class="vim-cmd-prefix">/</span><span class="vim-cmd-text">${esc(s.cmdBuf)}</span><span class="vim-cursor block">&nbsp;</span>`;
+      this.cmdbar.innerHTML = `<span class="vim-cmd-prefix">/</span><span class="vim-cmd-text">${esc(s.cmdBuf)}</span>${compCmd}<span class="vim-cursor block">&nbsp;</span>`;
     } else {
       this.cmdbar.className = s.statusIsError ? 'vim-cmdbar err' : 'vim-cmdbar';
       this.cmdbar.textContent = s.statusMsg || '';
     }
+
+    if (!this.composing) this.syncSinkPosition();
   }
 }

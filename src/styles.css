@@ -3806,15 +3806,41 @@ code {
 
 .vim-sink {
   position: absolute;
-  left: 0;
-  bottom: 0;
-  width: 1px;
-  height: 1px;
+  left: 8px;
+  top: 8px;
+  width: 2px;
+  height: 20px;
   opacity: 0;
   border: 0;
   padding: 0;
   font-size: 16px;
+  line-height: 20px;
   pointer-events: none;
+}
+
+.vim-composing {
+  text-decoration: underline;
+  text-decoration-style: dotted;
+  text-underline-offset: 3px;
+  background: rgba(62, 230, 196, 0.22);
+  color: var(--text);
+  border-radius: 3px;
+  padding: 0 2px;
+}
+
+.vim-help-btn {
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  color: inherit;
+  font: inherit;
+  padding: 1px 5px;
+  cursor: pointer;
+}
+
+.vim-help-btn:hover {
+  border-color: rgba(62, 230, 196, 0.45);
+  background: rgba(62, 230, 196, 0.12);
 }
 
 .app[data-theme='theme_parchment'] .vim-pane {
