@@ -1,7 +1,21 @@
 # 前端工程師｜即時進度紀錄
 > 寫法見 [README.md](README.md)。新的寫在最上面。
 
-### 12/05 16:45｜🟡 進行中｜第 1 段：劇情式子任務清單＋兩層提示＋clue 自動檢查
+### 12/05 16:58｜⏸ 暫停（額度收尾）｜停在第 2 段開始前，沒有未提交的程式
+- 已完成：第 1 段（冒險筆記＋兩層提示＋clue 檢查）已在 main @ `330570e`、`5fc0f6d`，測試全過（見下一筆）。
+- 還沒做（都沒有寫任何程式，也沒有 wip 分支）：
+  1. 錯誤分析「為什麼錯？」卡片。接手作法：新檔 `src/ui/why.ts`，用 `import.meta.glob('../engine/explain.ts', { eager: true })` 接後端的 `explainError({ input, stderr, exitCode, cwd, levelId, knownPaths })`（後端還沒推，先回傳 null 的 stub）；在 `src/ui/app.ts` 的 `submit()` 於 `!res.ok` 時呼叫：stderr＝`res.lines` 裡 `kind === 'err'` 的文字，exitCode＝`game.world.sh?.status`；結果用 `term.printHtml` 印一個 `<details class="why-card">`（游標 thinking 頭像＋「為什麼錯？」＋title，展開顯示 why／tryNext）。若文字含本關 `solution` 裡帶參數的完整指令，就拿掉 tryNext。`src/ui/terminal.ts` 的 `mouseup` 要略過 `summary`，避免點卡片就叫出手機鍵盤。不要改 `src/engine/explain.ts`。
+  2. 沙盒練習模式（首頁入口、選路線、無目標／不算星／不給幣／不解勳章、咒語說明側欄只顯示 tldr 不自動填入、重置世界）。
+  3. 舊派工：刪 `public/assets/audio/bgm_*.mp3`（確認只有 `src/ui/audio.ts` 的 `SFX_SRC` 用 sfx 檔，bgm 已無引用；`dist/assets/audio/` 的舊 bgm 也要刪）並改 README「AI 使用說明」第 60 行配樂描述；1440／390／320 實測行內輸入（已看出的風險：手機 `.term-input` 字級 14px 會讓 iOS 聚焦時自動放大，建議觸控裝置改 16px；`<input>` 長指令不會換行；手機沒有 Tab／↑↓ 鍵）。
+  4. `git-2-4` 第 2 個目標 check 開場就成立（初始 `gate_notice.txt` 含「23:00」），等敘事設計師改完 Git clue 後把 check 改成比對 `06:00 - 23:00`。
+- 程式在哪：main @ `5fc0f6d`（工作區乾淨，沒有背景伺服器）
+- 下一步：照上面 1 → 2 → 3 → 4 做；驗證腳本可參考前端工作資料夾 `scripts/cpe-playwright/verify-clues.js`。
+
+### 12/05 16:54｜✅ 完成｜第 1 段：劇情式子任務清單＋兩層提示＋clue 自動檢查
+- 結果：main @ `330570e`（功能）＋`5fc0f6d`（手機版標題疊在場景圖、README／WORKLOG）。tsc、vitest 757 通過／2 略過、build 全過；Playwright 1440／390／320 共 44 項全過（截圖在前端工作資料夾 `preview/sq/clues/`）。敘事設計師剛推的 UNIX 88 條 clue 通過 `tests/clues.test.ts`。
+- 規則：方向提示不扣星；完整提示少 1 星（最低 1 星）；澄澈思路藥水抵一次完整提示；`live` 目標等前面都完成才打勾。
+
+### 12/05 16:45｜✅ 完成（見上一筆）｜第 1 段：劇情式子任務清單＋兩層提示＋clue 自動檢查
 - 要做：
   - 任務面板「任務目標」改成「冒險筆記」：顯示 `Objective.clue`（沒有就「？？？」），達成自動打勾＋動畫＋音效；玩家可手動勾選當筆記（存 localStorage），過關仍只看 `check`。狀態型（`live`）目標要等前面的目標都完成才顯示打勾，避免開場就自動打勾。
   - 終端機與 toast 改用 `clue`（沒有就「王國起了變化…（2/4）」），不再出現含指令的 `text`。
