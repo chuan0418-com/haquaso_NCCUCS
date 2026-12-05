@@ -1,11 +1,11 @@
 # 前端工程師｜即時進度紀錄
 > 寫法見 [README.md](README.md)。新的寫在最上面。
 
-### 12/06 02:35｜🟡 進行中｜介面動線與功能位置人性化（首頁→選關→關卡→過關的順序與入口位置）
-- 要做：先實際走一遍首頁、選關、關卡、過關、沙盒的流程，找出入口太多、順序不直覺、找不到下一步的地方，再調整位置與順序。
-- 會動：`src/ui/app.ts`、`src/styles.css`、`src/i18n/locale.ts`，可能動 `src/ui/tour.ts`、`src/ui/dock.ts`。請先避開這幾個檔。
-- 程式在哪：獨立 worktree（以 origin/main @ eac5fcb 為底），完成後推 main。
-
+### 12/06 02:45｜✅ 完成｜介面動線與功能位置人性化
+- 已做：首頁主按鈕移到標題下（新玩家「開始冒險」＋程度測驗、過關後「下一關」），其他功能收進「更多」；任務區加固定「目前目標」列；導覽／Linux 簡介移到玩法導引框；終端機首次輸入提示。細節見 WORKLOG。
+- 改了：`src/ui/app.ts`、`src/ui/terminal.ts`、`src/i18n/locale.ts`、`src/styles.css`、README、WORKLOG。
+- 測試：tsc／vitest 1175 passed／build；headless Chrome 桌機＋手機、中英文截圖。
+- 程式在哪：main（見本筆 commit）
 ### 12/06｜✅ 完成｜減少 emoji、改用實心圖示
 - 已做：介面 emoji 換成 `ICONS` 實心 SVG，文字按鈕補圖示，終端機訊息拿掉裝飾 emoji。
 - 改了：`src/ui/art.ts`、`src/ui/app.ts`、`src/ui/devtools-view.ts`、`src/ui/cloud-view.ts`、`src/game/devtools.ts`、`src/engine/{commands,protect,extra-commands}.ts`、`src/i18n/locale.ts`、`src/styles.css`、`tests/devtools.test.ts`、README、WORKLOG。

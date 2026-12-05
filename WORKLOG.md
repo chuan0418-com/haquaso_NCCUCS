@@ -76,6 +76,13 @@
 直接推 `main`、不要 force push；推之前 `git pull --rebase`；每一版都要能 build；每加一個指令就加測試。
 
 ## 工作紀錄（新的在上面）
+### 12/06｜前端（Claude Code）｜介面動線人性化
+- 首頁：「開始／繼續」主按鈕移到標題正下方（手機一打開就看得到），接著「或直接選一條路線」三張路線卡，最後「更多」一列次要功能（關卡選單、程度測驗、沙盒、開發者工具、勳章、雲端）。新玩家主按鈕寫「開始冒險：UNIX 1-1」，旁邊是「已經會一點？做程度測驗」；這一關已過關時主按鈕改成「下一關：…」，不再帶回做完的關卡。
+- 關卡任務區：新增「目前目標」列（第一個未完成線索＋進度），讀劇情時固定在任務區頂端，點了捲到任務清單，清單在畫面上時淡出、全部完成後收起。導覽／Linux 簡介移進上方玩法導引框（「不熟操作？」），底部操作列只留提示與重新開始，不再折成兩行。
+- 終端機：還沒下過指令時輸入框顯示「輸入指令後按 Enter（不知道打什麼？輸入 hint）」。
+- 改了：`src/ui/app.ts`、`src/ui/terminal.ts`、`src/i18n/locale.ts`（7 個新字串，中英都有）、`src/styles.css`（最後一段）。
+- tsc／vitest 1175 passed／build 通過；headless Chrome 1440 與 390 寬、中英文截圖確認首頁、關卡、過關後回首頁的流程。
+
 ### 12/06｜前端（Claude Code）｜emoji 改實心圖示
 - `src/ui/art.ts` 的 `ICONS` 新增 16 個實心圖示（tools、quiz、trophy、book、flask、search、sparkle、warning、grid、compass、terminal、play、medal、bag、upload、download），`map`／`box` 改成實心。
 - 取代 `app.ts`、`devtools-view.ts`、`cloud-view.ts` 的介面 emoji，並替原本只有文字的按鈕補圖示；終端機輸出拿掉 ✨⚡📖⚠ 等裝飾（保留 ✓／✔／✗ 這類模擬真實 CLI 的符號）；小抄匯出改 `[x]`／`[ ]`（`tests/devtools.test.ts` 同步）。尺寸與獎牌配色在 `styles.css` 最後一段。

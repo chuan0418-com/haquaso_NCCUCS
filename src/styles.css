@@ -4311,11 +4311,6 @@ code {
   cursor: default;
 }
 
-.tour-replay-btn {
-  margin-left: auto;
-  padding-inline: 10px !important;
-  font-size: 12.5px !important;
-}
 
 @media (max-width: 720px) {
   .ach-stack {
@@ -7008,4 +7003,148 @@ summary,
   width: 15px;
   height: 15px;
   color: var(--muted);
+}
+
+/* ───────────── 動線：首頁主要行動、目前目標、玩法說明 ───────────── */
+/* 首頁：標題下方先給「開始／繼續」，再選路線，最後才是其他功能 */
+.title-start {
+  margin-top: 18px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  justify-content: center;
+}
+.title-start .btn {
+  max-width: 100%;
+  white-space: normal;
+  text-align: center;
+}
+.title-start .title-go {
+  min-height: 50px;
+  padding: 10px 22px;
+  font-size: 16px;
+  font-weight: 800;
+}
+.title-section {
+  margin: 22px 0 -12px;
+  text-align: center;
+  font-size: 12.5px;
+  letter-spacing: 0.08em;
+  color: var(--dim);
+}
+.track-cards + .title-section {
+  margin: 0 0 8px;
+}
+.title-actions .btn {
+  min-height: 36px;
+  padding: 6px 12px;
+  font-size: 13px;
+  background: transparent;
+}
+
+/* 任務區：玩法導引內的說明按鈕 */
+.flow-help {
+  flex-basis: 100%;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  padding-top: 5px;
+  margin-top: 1px;
+  border-top: 1px dashed rgba(255, 193, 94, 0.22);
+  color: var(--dim);
+}
+.flow-help .flow-help-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 28px;
+  padding: 2px 8px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+.flow-help .flow-help-btn:hover,
+.flow-help .flow-help-btn:focus-visible {
+  border-color: var(--amber);
+}
+.flow-help .flow-help-btn svg {
+  width: 14px;
+  height: 14px;
+}
+
+/* 目前目標：讀劇情時固定在任務區頂端 */
+.now-goal {
+  position: sticky;
+  top: -16px;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: calc(100% + 32px);
+  margin: 0 -16px;
+  padding: 8px 16px;
+  border: 0;
+  border-bottom: 1px solid rgba(62, 230, 196, 0.35);
+  background: rgba(20, 17, 42, 0.96);
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+  transition: opacity 0.18s ease;
+}
+.now-goal[hidden] {
+  display: none;
+}
+.now-goal.away {
+  opacity: 0;
+  pointer-events: none;
+}
+.now-goal-label {
+  flex: none;
+  font-size: 11.5px;
+  font-weight: 800;
+  color: var(--teal);
+}
+.now-goal-no {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--teal);
+  color: #1a1230;
+  font-size: 11.5px;
+  font-weight: 800;
+}
+.now-goal-text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.now-goal-count {
+  flex: none;
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--amber);
+}
+@media (max-width: 720px) {
+  .now-goal {
+    top: -12px;
+    width: calc(100% + 24px);
+    margin: 0 -12px;
+    padding: 7px 12px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .now-goal {
+    transition: none;
+  }
 }
