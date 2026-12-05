@@ -1,6 +1,9 @@
 # 前端工程師｜即時進度紀錄
 > 寫法見 [README.md](README.md)。新的寫在最上面。
 
+### 12/05 22:40｜🟡 進行中｜help 與 man 清單裡的指令也可以點，點了顯示 man 說明
+- 會動：`src/engine/commands.ts`（man 抽成 `manLines()`）、`src/engine/types.ts`、`src/ui/terminal.ts`、`src/ui/app.ts`、`tests/tldr-link.test.ts`、README、WORKLOG。
+
 ### 12/05 22:50｜✅ 完成｜UI 動畫回饋：彈簧物理（按鈕按壓回彈、對話框彈入／彈出、提示訊息、點不可關的背景會搖一下）
 - 會動：`src/ui/motion.ts`（新，阻尼彈簧＋保留速度可中途反轉）、`src/ui/app.ts`（`openOverlay`／`closeOverlay`／`toast`／成就橫幅接動畫）、`src/styles.css`（檔尾新增動畫區塊）、`tests/motion.test.ts`（新）、README、WORKLOG。
 - 只用 CSS 個別屬性 `scale`／`translate`／`rotate`，不碰既有 `transform`，不會跟懸停效果打架；`prefers-reduced-motion` 時全部跳過。
