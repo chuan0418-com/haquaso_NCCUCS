@@ -72,6 +72,29 @@ export type GameEvent =
   | { type: 'cmd'; name: string; code: number }
   | { type: 'extra'; name: string; args: string[]; ok: boolean };
 
+/** 關卡檔案保護清單：阻擋玩家把關卡重要文物或地點刪光／覆寫。 */
+export interface ProtectRules {
+  /** 禁止刪除（rm / rm -r / git rm / find -delete / gzip）的路徑 */
+  remove: string[];
+  /** 禁止搬離（mv 來源）的路徑 */
+  move: string[];
+  /** 禁止覆寫內容（> / >> / cp 蓋檔 / mv 蓋檔 / sed -i / ln -sf / tar 蓋檔）的路徑 */
+  overwrite: string[];
+}
+
+/** 互動式 rm -i 或 rm -r 刪除有內容資料夾時的待確認項目。 */
+export interface PendingRmItem {
+  label: string;
+  path: string;
+  isDir: boolean;
+  childCount: number;
+}
+
+export interface PendingRm {
+  queue: PendingRmItem[];
+  reason: 'interactive' | 'dir';
+}
+
 export interface World {
   fs: Vfs;
   cwd: string;
@@ -91,6 +114,12 @@ export interface World {
   sshHost?: string | null;
   /** 同步自 Game.history 供 history 指令回放 */
   history?: string[];
+  /** 正式關卡自動啟用的受保護路徑（沙盒與純單元測試未設定時不攔截） */
+  protect?: ProtectRules;
+  /** 是否在 rm -r 刪除有內容的非保護資料夾前要求確認（正式關卡啟用） */
+  confirmDirRm?: boolean;
+  /** rm -i / rm -r 風險確認中的待刪清單 */
+  pendingRm?: PendingRm;
 }
 
 export interface WorldJSON {

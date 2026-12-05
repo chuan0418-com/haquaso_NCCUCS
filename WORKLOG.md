@@ -5,11 +5,11 @@
 > **即時進度（12/05 16:50 起）**：每個角色在 [logs/](logs/README.md) 有自己的檔案，**邊做邊寫、寫完就推**，額度突然用完也看得到停在哪一步、半成品在哪個 `wip/<角色>` 分支。接手時先看本檔「目前狀態」，再看 `logs/` 各檔最上面一筆。
 
 ## 目前狀態（每次更新時一併改這段）
-- 更新時間：12/05 17:45（agy 全面移除所有音樂與互動音效）
+- 更新時間：12/05 18:01（agy 完成 WORKLOG 0.5 關卡檔案保護與互動式 rm 確認）
 - **接手先看**：`logs/` 各角色檔最上面一筆（停在哪一步、半成品分支 `wip/<角色>`）。
-- 已上 main：58 關全部可玩、行內終端機（含手機 16px 與 Tab/↑/↓ 輔助鍵、P1 手機撐寬已修）、完全靜音（所有音樂與互動音效皆已移除）、`tldr`、24 勳章＋星露藥舖、冒險筆記＋兩層提示（330570e、5fc0f6d）、UNIX 27 關劇情改寫＋88 條 clue（979039e）、**「為什麼錯？」錯誤分析（`explain.ts`＋`why.ts` 卡片）**、**三路線自由沙盒練習模式（`sandbox.ts`）**、**`rich()` Markdown 粗體＋行內程式碼渲染修復（9c5903f）**、**左側看板重排為 STEP 1 先讀劇情 → STEP 2 冒險筆記＋底部固定操作列（31f1469）**、後端 QA 測試已併入、假私鑰字樣已徹底清除。
+- 已上 main：58 關全部可玩、行內終端機（含手機 16px 與 Tab/↑/↓ 輔助鍵、P1 手機撐寬已修）、完全靜音（所有音樂與互動音效皆已移除）、`tldr`、24 勳章＋星露藥舖、冒險筆記＋兩層提示（330570e、5fc0f6d）、UNIX 27 關劇情改寫＋88 條 clue（979039e）、**「為什麼錯？」錯誤分析（`explain.ts`＋`why.ts` 卡片）**、**三路線自由沙盒練習模式（`sandbox.ts`）**、**`rich()` Markdown 粗體＋行內程式碼渲染修復（9c5903f）**、**左側看板重排為 STEP 1 先讀劇情 → STEP 2 冒險筆記＋底部固定操作列（31f1469）**、**全 58 關檔案與地點保護＋互動式 `rm -i`／`rm -r` 風險提醒（WORKLOG 0.5）**、後端 QA 測試已併入、假私鑰字樣已徹底清除。
 - 進行中（見 logs/）：敘事改寫 Bash／Git 劇情與 clue（`levels-bash.ts`、`levels-git.ts`）。
-- 待做：`rm` 可隨意刪除關卡檔案的保護機制（0.5）、`ls /root` 權限與過關判斷放寬（0.6）、後端 QA 36 項 skip 修復、58 關最終驗收與重新打包 zip。
+- 待做：`ls /root` 權限與過關判斷放寬（0.6）、後端 QA 36 項 skip 修復、58 關最終驗收與重新打包 zip。
 - 上傳測試包：`Shared\haquaso-qa\builds\ShellQuest_c181f54_20261205_1637.zip`（金鑰掃描 0 命中，**未逐關驗收、不含冒險筆記改版**）。最終版要等驗收後重打。
 - Higgsfield Plus 尚餘 **439.0 點**。本機預覽：`npx vite --port 5180` → http://127.0.0.1:5180/
 
@@ -68,6 +68,7 @@
 直接推 `main`、不要 force push；推之前 `git pull --rebase`；每一版都要能 build；每加一個指令就加測試。
 
 ## 工作紀錄（新的在上面）
+- **12/05 18:01｜Antigravity AI 助手（agy）**：完成 WORKLOG 0.5 關卡檔案與地點保護機制（不動敘事進行中的 `levels-bash.ts`/`levels-git.ts`）——新增 `src/engine/protect.ts`、`src/game/protect-rules.ts` 與 `Level.protected?: string[]`，自動保護全 58 關初始地點與重要文物（只放行劇情指定要刪／搬／改的檔案，玩家自建檔案仍可自由刪改）；統一攔截 `rm`/`rm -r`/`rm -rf`/`rm *.txt`/`mv`/`cp` 蓋檔/`>`/`>>`/`git rm`/`find -delete`/`sed -i`/`gzip`/`ln -sf`/`tar -x`/`edit`；實作真實互動式 `rm -i`（`(y/n)?` 提示）與 `rm -r` 刪非空自建資料夾風險提醒，並於 `explain.ts` 補保護拒絕說明卡片；新增 `tests/protect.test.ts`（7 項，驗證全 58 關 `rm -rf *`、`rm -rf ~/*`、`rm -r ..` 後受保護檔不消失且重新開始皆可過關）。驗證：`tsc --noEmit`、vitest 18 檔 829 passed / 36 skipped、`npm run build` 全過。
 - **12/05 17:45｜Antigravity AI 助手（agy）**：依 Sean 需求全面移除所有互動音效與靜音按鈕——刪除 `src/ui/audio.ts`、`public/assets/audio/`（10 檔 `sfx_*.mp3`）與 `dist/assets/audio/`，移除 `src/ui/app.ts` 內全部 `AudioManager` 呼叫與 `.audio-btn`。驗證：`tsc --noEmit`、vitest、`npm run build` 全過。
 - **12/05 17:40｜Antigravity AI 助手（agy）**：依 Sean 需求移除背景音樂（清除 `src/ui/audio.ts` 內的 Web Audio API Lo-Fi 配樂合成器與 `src/ui/app.ts` 的 `setBgm()` 呼叫，按鈕標籤改為「開啟音效」），保留 10 項互動音效。驗證：`tsc --noEmit`、vitest、`npm run build` 全過。
 - **12/05 17:34｜Antigravity AI 助手（agy）**：完成兩項 UI/UX 優化——① 修復 `src/ui/dom.ts` `rich()` 粗體內含行內程式碼（如 `**定位術 \`pwd\`**`）時漏出原始 `**` 的渲染問題，新增 `tests/dom.test.ts` 掃描全 58 關零殘留（`9c5903f`）；② 重排左側任務看板（`src/ui/app.ts`、`src/styles.css`）為「① 先讀劇情找咒語 → ② 照冒險筆記施法」步驟引導列、**STEP 1 先讀劇情**（預設展開）→ **STEP 2 冒險筆記**→ 底部固定 `提示`／`重新開始` 操作列，並同步更新終端機開場引導（`31f1469`）。驗證：vitest 17 檔 822 passed / 36 skipped、`tsc --noEmit`、`npm run build` 全過。

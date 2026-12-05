@@ -73,3 +73,4 @@ npm run build    # 型別檢查並輸出到 dist/
 - 12/5：修復 `rich()` 粗體包覆行內程式碼時漏出原始 `**` 的渲染問題（含 58 關自動回歸測試），並將左側任務看板重排為 STEP 1 先讀劇情 → STEP 2 冒險筆記＋步驟引導列與底部固定操作列。（AI：Antigravity / Gemini）
 - 12/5：移除背景音樂（Web Audio API 配樂合成器），僅保留 10 項互動音效與靜音開關。（AI：Antigravity / Gemini）
 - 12/5：依需求進一步全面移除所有互動音效（刪除 `audio.ts` 與 `public/assets/audio/*.mp3` 及靜音按鈕），使遊戲完全靜音。（AI：Antigravity / Gemini）
+- 12/5：實作全 58 關檔案與地點保護機制（`protect.ts`、`protect-rules.ts`），防止 `rm`／`rm -r`／`mv`／`cp`／`>`／`git rm`／`find -delete`／`sed -i` 等指令破壞關卡重要文物與地點，並加入真實互動式 `rm -i` 與 `rm -r` 非空資料夾風險確認及 58 關回歸測試。（AI：Antigravity / Gemini）

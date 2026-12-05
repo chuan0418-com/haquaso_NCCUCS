@@ -177,6 +177,7 @@ export class App {
     this.renderMission();
     this.term.clear();
     this.term.setContinuation(false);
+    this.term.setConfirmMode(false);
     const stage = stageOf(level);
     const track = trackOf(level);
     this.term.printHtml(
@@ -206,6 +207,7 @@ export class App {
     this.renderSandboxPanel(track);
     this.term.clear();
     this.term.setContinuation(false);
+    this.term.setConfirmMode(false);
     const preset = SANDBOX_PRESETS[track];
     this.term.printHtml(
       'banner',
@@ -446,6 +448,7 @@ export class App {
     }
     const res = this.game.run(cmd);
     this.term.setContinuation(!!res.incomplete);
+    this.term.setConfirmMode(!!this.game.world.pendingRm?.queue.length);
     if (res.incomplete) return;
     if (res.effects.clear) this.term.clear();
     this.term.print(res.lines);

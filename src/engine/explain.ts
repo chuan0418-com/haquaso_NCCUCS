@@ -84,7 +84,14 @@ export function explainError(ctx: ExplainInput): ErrorExplanation | null {
     };
   }
 
-  // 6. 權限不足（含 sudo、/root、chmod +r/+x）
+  // 6. 權限不足（含 sudo、/root、chmod +r/+x）或王國重要文物保護
+  if (/王國的重要文物|王國的重要地點|那可是整個家目錄/.test(stderr)) {
+    return {
+      title: '這個檔案或地點受到王國保護',
+      why: '關卡預設的劇情卷軸與地點資料夾不能隨意刪除、搬走或覆寫，以免破壞冒險場景；但你自己新建的檔案或資料夾可以自由操作。',
+      tryNext: '先看看左側 STEP 1 劇情與 STEP 2 冒險筆記，確認真正需要操作的目標；如果想自由練習 rm／rm -r，可以切換到「自由沙盒練習」。',
+    };
+  }
   if (/Permission denied|權限不足|Operation not permitted|無法開啟鎖定檔/.test(stderr)) {
     if (/\/root\b|chown|apt/.test(input) || /國王王璽|加上 sudo/.test(stderr)) {
       return {

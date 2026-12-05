@@ -41,6 +41,8 @@ export interface Level {
   hints: string[];
   /** 玩家走進無法挽回的狀態時，優先給出的重來或補救提示 */
   stuckHint?: (s: CheckState) => string | null;
+  /** 可選：明確指定受保護的絕對路徑清單；未設定時由關卡保護系統自動保護所有初始檔案與資料夾 */
+  protected?: string[];
   setup: () => World;
   /** 資料夾樹要不要用「迷霧」：沒看過的資料夾先不顯示內容 */
   fog: boolean;

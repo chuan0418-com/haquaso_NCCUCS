@@ -1,6 +1,16 @@
 # Sean 另一台電腦（agy／Antigravity）｜即時進度紀錄
 > 寫法見 [README.md](README.md)。新的寫在最上面。開工前先 `git pull --rebase origin main`，看其他 log 最上面一筆，避開別人 `🟡 進行中` 的檔案。
 
+### 12/05 18:01｜✅ 完成｜實作 WORKLOG 0.5：關卡檔案與資料夾保護機制＋互動式 `rm -i`／`rm -r` 風險提醒
+- 改了：`src/engine/types.ts`、`src/engine/protect.ts`（新）、`src/engine/commands.ts`、`src/engine/bash.ts`、`src/engine/extra-commands.ts`、`src/engine/gitcmd.ts`、`src/engine/explain.ts`、`src/game/levels.ts`、`src/game/protect-rules.ts`（新）、`src/game/game.ts`、`src/ui/terminal.ts`、`src/ui/app.ts`、`tests/protect.test.ts`（新）、`WORKLOG.md`、`README.md`。
+- 避開：未動 `src/game/levels-bash.ts`、`src/game/levels-git.ts`（敘事設計師 🟡 進行中）。
+- 內容：
+  - 新增 `Level.protected?: string[]` 與預設全 58 關自動保護清單（`buildLevelProtect`）：保護關卡初始所有王國地點（資料夾）與重要檔案，只放行劇情明確要求刪除／搬移／改寫的目標；玩家自己新建的檔案與資料夾不受限。
+  - 統一攔截所有破壞性繞道：`rm`／`rm -r`／`rm -rf`／`rm *.txt`、`mv`（搬走來源或覆蓋目標）、`cp` 覆蓋、`>` 與 `>>` 導向、`git rm`、`find -delete`、`sed -i`、`gzip`、`ln -sf`、`tar -x` 覆寫、`edit`，均以奇幻劇情語氣拒絕並回傳非 0，`explainError` 亦提供對應說明卡片。
+  - 實作真實互動式 `rm -i`（逐一 `(y/n)?` 確認，Enter 預設取消、`^C` 中斷）與正式關卡 `rm -r` 刪除非空自建資料夾時的風險提醒確認；自由沙盒維持無限制且可一鍵重置。
+  - 新增 `tests/protect.test.ts`（7 項，含全 58 關 `rm -rf *`／`rm -rf ~/*`／`rm -r ..`＋重新開始過關回歸）。
+- 驗證：`tsc --noEmit`、vitest 18 檔 829 passed / 36 skipped、`npm run build` 全過。
+
 ### 12/05 17:45｜✅ 完成｜全面移除所有音樂與互動音效
 - 改了：`src/ui/app.ts`、刪除 `src/ui/audio.ts` 與 `public/assets/audio/`（10 檔 `sfx_*.mp3`）、`WORKLOG.md`、`README.md`
 - 內容：依 Sean 需求連同互動音效與頂部／首頁靜音按鈕一併移除，遊戲完全靜音無音訊載入，`dist/assets/audio/` 同步清除。

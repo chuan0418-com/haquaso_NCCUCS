@@ -3,7 +3,8 @@ import { COMMAND_DOCS, suggest } from './docs';
 import { EXTRA_COMMANDS } from './extra-commands';
 import { runGit } from './gitcmd';
 import { HOME, basename, dirname, displayPath, isInside, join, relativePath, relativeTo, resolvePath } from './path';
-import type { Ctx, OutLine, Seg } from './types';
+import { countDescendants, isProtectedFor, protectMessage, rmPromptText } from './protect';
+import type { Ctx, OutLine, PendingRmItem, Seg } from './types';
 import { line, segs } from './types';
 export type Cmd = (ctx: Ctx & { tty: boolean }, args: string[]) => number;
 
@@ -327,6 +328,10 @@ export const COMMANDS: Record<string, Cmd> = {
       return 1;
     }
     const { fs } = ctx.world;
+    const interactive = flags.has('i');
+    const force = flags.has('f');
+    const pending: PendingRmItem[] = [];
+    let pendingReason: 'interactive' | 'dir' = interactive ? 'interactive' : 'dir';
     let code = 0;
     for (const t of rest) {
       const p = resolvePath(ctx.world.cwd, t);
@@ -336,16 +341,35 @@ export const COMMANDS: Record<string, Cmd> = {
         continue;
       }
       if (!fs.exists(p)) {
-        if (!flags.has('f')) {
+        if (!force) {
           ctx.err.push(line(`rm: 無法刪除 '${t}'：沒有這個檔案或資料夾`, 'err'));
           code = 1;
         }
         continue;
       }
-      if (fs.isDir(p) && !flags.has('r')) {
+      const isDir = fs.isDir(p);
+      if (isDir && !flags.has('r')) {
         ctx.err.push(line(`rm: 無法刪除 '${t}'：是資料夾（刪資料夾要用 rm -r）`, 'err'));
         code = 1;
         continue;
+      }
+      if (isProtectedFor(ctx.world, p, 'remove')) {
+        ctx.err.push(line(protectMessage('rm', t, isDir, 'remove'), 'err'));
+        code = 1;
+        continue;
+      }
+      const childCount = isDir ? countDescendants(fs, p) : 0;
+      if (interactive) {
+        pendingReason = 'interactive';
+        pending.push({ label: t, path: p, isDir, childCount });
+        continue;
+      }
+      if (isDir && childCount > 0 && !force) {
+        if (ctx.world.confirmDirRm) {
+          pending.push({ label: t, path: p, isDir, childCount });
+          continue;
+        }
+        ctx.err.push(line(`⚠ 風險提醒：'${t}' 內含 ${childCount} 個項目，真實系統中 rm -r 刪除後無法復原（建議加 -i 確認）`, 'warn'));
       }
       if (isInside(ctx.world.cwd, p)) {
         ctx.world.cwd = dirname(p);
@@ -353,6 +377,10 @@ export const COMMANDS: Record<string, Cmd> = {
       }
       fs.remove(p);
       ctx.events.push({ type: 'rm', path: p });
+    }
+    if (pending.length) {
+      ctx.world.pendingRm = { queue: pending, reason: pendingReason };
+      ctx.out.push(line(rmPromptText(pending[0], pendingReason), 'warn'));
     }
     return code;
   },
@@ -699,6 +727,10 @@ export const COMMANDS: Record<string, Cmd> = {
       ctx.err.push(line(`edit: ${t}：上層資料夾不存在`, 'err'));
       return 1;
     }
+    if (ctx.world.fs.exists(p) && isProtectedFor(ctx.world, p, 'overwrite')) {
+      ctx.err.push(line(protectMessage('edit', t, false, 'overwrite'), 'err'));
+      return 1;
+    }
     ctx.effects.edit = p;
     ctx.events.push({ type: 'edit', path: p });
     return 0;
@@ -804,6 +836,11 @@ function moveOrCopy(ctx: Ctx, rest: string[], name: 'mv' | 'cp', recursive: bool
       code = 1;
       continue;
     }
+    if (name === 'mv' && isProtectedFor(ctx.world, sp, 'move')) {
+      ctx.err.push(line(protectMessage('mv', src, fs.isDir(sp), 'move'), 'err'));
+      code = 1;
+      continue;
+    }
     const target = fs.isDir(dstPath) ? join(dstPath, basename(sp)) : dstPath;
     if (target === sp) {
       ctx.err.push(line(`${name}: '${src}' 和 '${dst}' 是同一個檔案`, 'err'));
@@ -823,6 +860,11 @@ function moveOrCopy(ctx: Ctx, rest: string[], name: 'mv' | 'cp', recursive: bool
     if (fs.exists(target)) {
       if (fs.isDir(target) || fs.isDir(sp)) {
         ctx.err.push(line(`${name}: 無法${verb}：'${displayPath(target)}' 已經存在`, 'err'));
+        code = 1;
+        continue;
+      }
+      if (isProtectedFor(ctx.world, target, 'overwrite')) {
+        ctx.err.push(line(protectMessage(name, displayPath(target), false, 'overwrite'), 'err'));
         code = 1;
         continue;
       }

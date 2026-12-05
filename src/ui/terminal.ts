@@ -25,6 +25,7 @@ export class Terminal {
   private readonly cancelBtn: HTMLButtonElement;
   /** 多行指令還沒打完：提示字元變成 > */
   private continuing = false;
+  private confirmMode = false;
   onSubmit: (cmd: string) => void = () => {};
   /** Ctrl+C 或按「取消」時呼叫；回傳 true 代表真的有東西被取消 */
   onCancel: () => boolean = () => false;
@@ -166,15 +167,27 @@ export class Terminal {
     this.histIdx = -1;
     if (this.onCancel()) this.print([{ text: '（已取消還沒打完的指令）', kind: 'dim' }]);
     this.setContinuation(false);
+    this.setConfirmMode(false);
   }
 
   /** 切換「繼續輸入」模式：提示字元變成 >，顯示取消按鈕 */
   setContinuation(on: boolean): void {
     if (this.continuing === on) return;
     this.continuing = on;
-    this.live.classList.toggle('continuing', on);
-    this.cancelBtn.hidden = !on;
-    this.input.placeholder = on ? '繼續輸入下一行（done / fi / EOF）' : '';
+    this.live.classList.toggle('continuing', on || this.confirmMode);
+    this.cancelBtn.hidden = !(on || this.confirmMode);
+    this.input.placeholder = on ? '繼續輸入下一行（done / fi / EOF）' : this.confirmMode ? '輸入 y 確認刪除，或 n／Enter 取消' : '';
+    this.prompt.innerHTML = this.promptHtml(this.promptInfo);
+    this.scrollBottom();
+  }
+
+  /** 切換 rm -i／rm -r 風險確認模式：提示字元變成 (y/n)? */
+  setConfirmMode(on: boolean): void {
+    if (this.confirmMode === on) return;
+    this.confirmMode = on;
+    this.live.classList.toggle('continuing', on || this.continuing);
+    this.cancelBtn.hidden = !(on || this.continuing);
+    this.input.placeholder = on ? '輸入 y 確認刪除，或 n／Enter 取消' : this.continuing ? '繼續輸入下一行（done / fi / EOF）' : '';
     this.prompt.innerHTML = this.promptHtml(this.promptInfo);
     this.scrollBottom();
   }
@@ -195,6 +208,7 @@ export class Terminal {
   }
 
   private promptHtml(info: PromptInfo): string {
+    if (this.confirmMode) return '<span class="p-cont" title="輸入 y 確認，n 取消">(y/n)?</span>';
     if (this.continuing) return '<span class="p-cont" title="指令還沒打完，繼續輸入下一行">&gt;</span>';
     const user = info.user ?? 'apprentice';
     const host = info.host ?? 'shellandia';

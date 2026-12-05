@@ -5,6 +5,7 @@ import type { GameEvent, World, WorldJSON } from '../engine/types';
 import { Vfs } from '../engine/vfs';
 import { directionHint } from './hints';
 import { LEVELS, STAGES, TRACKS, levelById, levelsOfStage, levelsOfTrack, type Level, type TrackId } from './levels';
+import { buildLevelProtect, defaultStuckHint } from './protect-rules';
 import { sandboxLevelFor } from './sandbox';
 import { load, save } from './storage';
 
@@ -76,6 +77,8 @@ export class Game {
     this.sandbox = null;
     this.level = level;
     this.world = level.setup();
+    this.world.protect = buildLevelProtect(level, this.world);
+    this.world.confirmDirRm = true;
     this.events = [];
     this.history = [];
     this.done = level.objectives.map(() => false);
@@ -136,6 +139,8 @@ export class Game {
       pkgs: s.world.pkgs,
       remotes: s.world.remotes,
       sshHost: s.world.sshHost,
+      protect: buildLevelProtect(this.level, this.level.setup()),
+      confirmDirRm: true,
     };
     this.pending = [];
     this.events = s.events;
@@ -184,6 +189,11 @@ export class Game {
   }
 
   run(input: string): TurnResult {
+    const answeringRm = !!this.world.pendingRm?.queue.length;
+    if (answeringRm) {
+      const res = runLine(this.world, input);
+      return { ...res, ...this.afterEvents(res.events) };
+    }
     const continuing = this.pending.length > 0;
     const text = continuing ? [...this.pending, input].join('\n') : input.trim();
     this.world.history = [...this.history];
@@ -202,10 +212,11 @@ export class Game {
     return { ...res, ...this.afterEvents(res.events) };
   }
 
-  /** Ctrl+C：放棄還沒打完的多行指令，回傳原本有沒有東西 */
+  /** Ctrl+C：放棄還沒打完的多行指令（或 rm -i 確認），回傳原本有沒有東西 */
   cancelPending(): boolean {
-    const had = this.pending.length > 0;
+    const had = this.pending.length > 0 || !!this.world.pendingRm?.queue.length;
     this.pending = [];
+    this.world.pendingRm = undefined;
     return had;
   }
 
@@ -263,7 +274,7 @@ export class Game {
   /** 下一次按「提示」會拿到第幾層：1＝方向（不扣星）、2＝完整提示。 */
   nextHintLayer(): 1 | 2 {
     const state = { world: this.world, events: this.events, history: this.history };
-    if (this.level.stuckHint?.(state)) return 1;
+    if (this.level.stuckHint?.(state) || defaultStuckHint(this.level, this.world)) return 1;
     const cur = this.currentObjective();
     if (cur < 0) return 1;
     return this.hintDirFor === cur ? 2 : 1;
@@ -275,7 +286,9 @@ export class Game {
    * 玩家走進無法挽回的狀態時，優先給「重新開始」的補救提示（不扣星）。
    */
   nextHint(): string {
-    const stuck = this.level.stuckHint?.({ world: this.world, events: this.events, history: this.history });
+    const stuck =
+      this.level.stuckHint?.({ world: this.world, events: this.events, history: this.history }) ??
+      defaultStuckHint(this.level, this.world);
     if (stuck) {
       this.lastHintLayer = 1;
       return stuck;

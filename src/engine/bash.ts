@@ -7,7 +7,8 @@
 import { COMMANDS, type Cmd } from './commands';
 import { COMMAND_DOCS, UNIX_COMMANDS, WINDOWS_ALIASES, suggest } from './docs';
 import { syncGitDir } from './gitcmd';
-import { HOME, basename, dirname, isInside, join, resolvePath } from './path';
+import { HOME, basename, dirname, displayPath, isInside, join, resolvePath } from './path';
+import { isProtectedFor, protectMessage, rmPromptText } from './protect';
 import type { Ctx, Effects, GameEvent, OutLine, ShellState, World } from './types';
 import { line, pushLine, toText } from './types';
 
@@ -2226,6 +2227,10 @@ class Interp {
           this.fail(io, problem);
           return 1;
         }
+        if (fs.exists(p) && isProtectedFor(this.world, p, 'overwrite')) {
+          this.fail(io, protectMessage('bash', target, false, 'overwrite'));
+          return 1;
+        }
         const append = r.op.endsWith('>>');
         if (!append) fs.write(p, '');
         pending.push({ path: p, sink, append });
@@ -3137,6 +3142,7 @@ const BUILTINS: Record<string, Builtin> = {
     let typeFilter: 'f' | 'd' | null = null;
     let execCmd: string[] | null = null;
     let execBatch = false;
+    let doDelete = false;
     while (i < args.length) {
       const a = args[i++];
       if (a === '-name' && i < args.length) {
@@ -3148,6 +3154,8 @@ const BUILTINS: Record<string, Builtin> = {
       } else if (a === '-type' && i < args.length) {
         const t = args[i++];
         if (t === 'f' || t === 'd') typeFilter = t;
+      } else if (a === '-delete') {
+        doDelete = true;
       } else if (a === '-exec') {
         execCmd = [];
         while (i < args.length && args[i] !== ';' && args[i] !== '+') execCmd.push(args[i++]);
@@ -3188,7 +3196,26 @@ const BUILTINS: Record<string, Builtin> = {
       walk(abs, r.replace(/\/+$/, '') || '/');
     }
     let code = 0;
-    if (execCmd) {
+    if (doDelete) {
+      for (const h of [...hits].reverse()) {
+        const abs = resolvePath(cwd, h);
+        if (!fs.exists(abs)) continue;
+        if (isInside(HOME, abs)) {
+          it.fail(io, `find: 為了安全，遊戲不讓你刪除 '${h}'`);
+          code = 1;
+          continue;
+        }
+        const isDir = fs.isDir(abs);
+        if (isProtectedFor(it.world, abs, 'remove')) {
+          it.fail(io, protectMessage('find', h, isDir, 'remove'));
+          code = 1;
+          continue;
+        }
+        if (isDir && fs.children(abs).length > 0) continue;
+        fs.remove(abs);
+        it.emit({ type: 'rm', path: abs });
+      }
+    } else if (execCmd) {
       if (execBatch) {
         if (hits.length) {
           const argv = execCmd.flatMap((t) => (t === '{}' ? hits : [t]));
@@ -3253,6 +3280,32 @@ export const KNOWN_COMMANDS = [...new Set([...Object.keys(COMMANDS), ...Object.k
 /** 執行使用者輸入的一行（或一整段腳本）。 */
 export function runLine(world: World, input: string): RunResult {
   const res: RunResult = { lines: [], events: [], effects: {}, ok: true };
+  if (world.pendingRm?.queue.length) {
+    const cur = world.pendingRm.queue.shift()!;
+    const ans = input.trim().toLowerCase();
+    if (ans === 'y' || ans === 'yes') {
+      if (world.fs.exists(cur.path) && !isProtectedFor(world, cur.path, 'remove')) {
+        if (isInside(world.cwd, cur.path)) {
+          world.cwd = dirname(cur.path);
+          res.lines.push(line(`（你原本所在的資料夾被刪掉了，已經退回 ${displayPath(world.cwd)}）`, 'dim'));
+        }
+        world.fs.remove(cur.path);
+        res.events.push({ type: 'rm', path: cur.path });
+        res.lines.push(line(`（已刪除 '${cur.label}'）`, 'dim'));
+      }
+    } else {
+      res.lines.push(line(`（已取消刪除 '${cur.label}'）`, 'dim'));
+    }
+    if (world.pendingRm.queue.length > 0) {
+      res.lines.push(line(rmPromptText(world.pendingRm.queue[0], world.pendingRm.reason), 'warn'));
+    } else {
+      world.pendingRm = undefined;
+    }
+    world.sh ??= defaultShell();
+    world.sh.status = 0;
+    syncGitDir(world);
+    return res;
+  }
   if (!input.trim()) return res;
   let ast: List;
   try {

@@ -30,6 +30,7 @@ import {
 } from './git';
 import { isIgnored, parseIgnore } from './ignore';
 import { dirname, displayPath, isInside, join, relativePath, relativeTo, resolvePath } from './path';
+import { isProtectedFor, protectMessage } from './protect';
 import type { Ctx, LineKind, OutLine, World } from './types';
 import { line, segs } from './types';
 
@@ -324,6 +325,11 @@ const SUBS: Record<string, Sub> = {
       }
       const resolved: string[] = [];
       for (const p of hits) {
+        const abs = join(g.root, p);
+        if (!cached && isProtectedFor(ctx.world, abs, 'remove')) {
+          code = fail(ctx, protectMessage('git rm', p, false, 'remove'));
+          continue;
+        }
         delete g.index[p];
         for (const st of [g.merge, g.rebase, g.pick]) {
           if (st && st.conflicts.includes(p)) {
@@ -332,7 +338,6 @@ const SUBS: Record<string, Sub> = {
           }
         }
         if (!cached) {
-          const abs = join(g.root, p);
           fs.remove(abs);
           fs.pruneEmptyDirs(dirname(abs), g.root);
         }

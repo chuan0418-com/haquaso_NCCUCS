@@ -1,5 +1,6 @@
 /** 中後段與專家指令引擎（純前端離線模擬）：Linux 系統、文字四神器、YAML 驗證與 SSH 遠端模擬。 */
 import { HOME, basename, dirname, isInside, join, normalize, relativeTo, resolvePath } from './path';
+import { isProtectedFor, protectMessage } from './protect';
 import type { Ctx, RemoteHost, SimProc, World } from './types';
 import { line, segs } from './types';
 import type { Cmd } from './commands';
@@ -794,6 +795,10 @@ export const EXTRA_COMMANDS: Record<string, Cmd> = {
       for (const d of data.dirs) fs.mkdirp(resolvePath(cwd, d));
       for (const [rel, content] of Object.entries(data.files)) {
         const dest = resolvePath(cwd, rel);
+        if (fs.exists(dest) && isProtectedFor(ctx.world, dest, 'overwrite')) {
+          ctx.err.push(line(protectMessage('tar', rel, false, 'overwrite'), 'err'));
+          return 1;
+        }
         fs.write(dest, content);
         ctx.events.push({ type: 'write', path: dest, append: false });
         if (verbose) ctx.out.push(line(rel));
@@ -818,6 +823,10 @@ export const EXTRA_COMMANDS: Record<string, Cmd> = {
       const p = resolvePath(cwd, f);
       if (!fs.isFile(p)) {
         ctx.err.push(line(`gzip: ${f}：沒有這個檔案`, 'err'));
+        return 1;
+      }
+      if (isProtectedFor(ctx.world, p, 'remove')) {
+        ctx.err.push(line(protectMessage('gzip', f, false, 'remove'), 'err'));
         return 1;
       }
       const c = fs.read(p)!;
@@ -866,6 +875,10 @@ export const EXTRA_COMMANDS: Record<string, Cmd> = {
     if (fs.exists(linkPath)) {
       if (!force) {
         ctx.err.push(line(`ln: 無法建立符號連結 '${rest[1] ?? basename(rawTarget)}'：檔案已存在（可加 -f 強制覆蓋）`, 'err'));
+        return 1;
+      }
+      if (isProtectedFor(ctx.world, linkPath, 'overwrite') || isProtectedFor(ctx.world, linkPath, 'remove')) {
+        ctx.err.push(line(protectMessage('ln', rest[1] ?? basename(rawTarget), fs.isDir(linkPath), 'overwrite'), 'err'));
         return 1;
       }
       fs.remove(linkPath);
@@ -987,12 +1000,17 @@ export const EXTRA_COMMANDS: Record<string, Cmd> = {
       return res;
     };
     if (inPlace && files.length) {
-      files.forEach((f, idx) => {
+      for (let idx = 0; idx < files.length; idx++) {
+        const f = files[idx];
         const p = resolvePath(ctx.world.cwd, f);
+        if (isProtectedFor(ctx.world, p, 'overwrite')) {
+          ctx.err.push(line(protectMessage('sed', f, false, 'overwrite'), 'err'));
+          return 1;
+        }
         const out = transform(inp.texts[idx]);
         ctx.world.fs.write(p, out.length ? out.join('\n') + '\n' : '');
         ctx.events.push({ type: 'write', path: p, append: false });
-      });
+      }
     } else {
       for (const text of inp.texts) for (const l of transform(text)) ctx.out.push(line(l));
     }
