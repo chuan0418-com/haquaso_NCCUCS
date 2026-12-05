@@ -1,10 +1,11 @@
 /** Git 路線：白塔城堡・時之書（開啟時之書 → 平行時間線與衝突 → 時光補救術 → 時光編織大師）。 */
+import { currentBranch, headId, treeOf } from '../engine/git';
 import { isIgnored, parseIgnore } from '../engine/ignore';
 import { join } from '../engine/path';
 import { runLine } from '../engine/shell';
 import type { World } from '../engine/types';
-import { anyCommitHas, commitCount, ev, evSeq, gitOk, headFile, repo } from './checks';
-import type { Level } from './levels';
+import { anyCommitHas, commitCount, ev, evSeq, gitOk, headFile, readNamed, repo } from './checks';
+import type { CheckState, Level } from './levels';
 import { WHITE_TOWER, shellandiaWorld } from './world';
 
 const CHRONICLE = join(WHITE_TOWER, 'chronicle');
@@ -41,8 +42,24 @@ function scripted(steps: Step[]): World {
 
 const put = (rel: string, content: string) => (w: World) => w.fs.write(join(CHRONICLE, rel), content);
 
+/** 指定分支最新提交裡某個檔案的內容（不必先切到該分支）。 */
+function branchFile(s: CheckState, branch: string, name: string): string | undefined {
+  const g = repo(s);
+  if (!g) return undefined;
+  const id = g.branches[branch];
+  if (!id) return undefined;
+  const tree = treeOf(g, id);
+  const p = Object.keys(tree).find((k) => k === name || k.endsWith('/' + name));
+  return p === undefined ? undefined : tree[p];
+}
+
 const FIRST: Step[] = ['git init', 'git add edict.txt', 'git commit -m "封存第一條法典"'];
 const SECOND: Step[] = [...FIRST, 'echo "第二條：每日黎明清掃晨露營地。" >> edict.txt', 'git add edict.txt', 'git commit -m "新增晨露營地清掃條文"'];
+
+const LANTERN_OLD = '城牆燈火：夜間全亮\n';
+const LANTERN_NEW = '城牆燈火：午夜後改為節能微光\n';
+const THIRD: Step[] = [...SECOND, put('lantern_rule.txt', LANTERN_OLD), 'git add lantern_rule.txt', 'git commit -m "封存城牆燈火條文"'];
+
 
 export const GIT_LEVELS: Level[] = [
   {
@@ -230,5 +247,178 @@ export const GIT_LEVELS: Level[] = [
     outro: '`.gitignore` 是每個公開專案必備的「隱匿清單」：密鑰、密碼、`node_modules` 都要放進去。記住：密鑰一旦提交進歷史，之後刪檔也還看得到——第 3 章會教你怎麼搶救！',
     solution: ['ls -a', 'echo ".env" > .gitignore', 'git status', 'git add .gitignore guild_log.txt', 'git commit -m "加入隱匿清單與王國公告"'],
     quick: ['ls -a', 'echo ".env" > .gitignore', 'git status', 'git add .', 'git commit -m "加入隱匿清單與王國公告"'],
+  },
+  {
+    id: 'git-2-1',
+    stage: 'git-2',
+    title: '開啟平行時間線',
+    scene: 'whitetower',
+    story: [
+      { who: 'baldo', text: '學院想在王國法典裡測試一條「夜間燈火減半」的實驗條文，但還沒確定會不會讓霧氣變濃——絕對不能直接改在正式主線 `main` 上！' },
+      { who: 'cursor', text: '這正是時之書最強大的能力：**開啟平行時間線（Branch 分支）**！用 `git switch -c feat-lantern`（或傳統寫法 `git checkout -b feat-lantern`），就能從現在這刻分出一條全新時間線！' },
+      { who: 'baldo', text: '在平行時間線裡怎麼實驗、怎麼封存，都不會弄亂 `main` 主史冊。去試試看，順便盯著右邊的分支圖變化喔！' },
+    ],
+    objectives: [
+      { text: '用 `git branch` 確認目前只有 `main` 一條時間線', check: (s) => ev(s, 'git', (e) => e.sub === 'branch' && e.ok) },
+      { text: '用 `git switch -c feat-lantern` 開啟平行時間線 `feat-lantern`', check: (s) => !!repo(s)?.branches['feat-lantern'] },
+      { text: '在 `feat-lantern` 上把 `lantern_rule.txt` 改成節能微光並封存', check: (s) => !!branchFile(s, 'feat-lantern', 'lantern_rule.txt')?.includes('節能微光') },
+      {
+        text: '用 `git switch main` 切回主線，再用 `cat lantern_rule.txt` 確認主線仍是「夜間全亮」',
+        check: (s) => {
+          const g = repo(s);
+          return !!g && currentBranch(g) === 'main' && !!headFile(s, 'lantern_rule.txt')?.includes('夜間全亮') && evSeq(s, gitOk('switch', (a) => a.includes('main')), readNamed('lantern_rule.txt'));
+        },
+        live: true,
+      },
+    ],
+    hints: [
+      '先輸入 git branch，看看目前站在哪一條時間線上（前面有 * 號）。',
+      '輸入 git switch -c feat-lantern，建立並立刻切換到新的平行時間線。',
+      '用 echo "城牆燈火：午夜後改為節能微光" > lantern_rule.txt 改寫條文，再 git add 與 git commit。',
+      '輸入 git switch main 切回主線，再 cat lantern_rule.txt，你會發現主線完全沒被動到。',
+    ],
+    setup: () => scripted(THIRD),
+    fog: true,
+    reveal: [WHITE_TOWER, CHRONICLE],
+    par: 7,
+    learned: ['git branch', 'git switch -c', 'git switch'],
+    outro: '在 `feat-lantern` 改好的新點子，切回 `main` 竟然瞬間恢復原狀——以後做新功能或實驗，一律先開一條分支就對了！',
+    solution: ['git branch', 'git switch -c feat-lantern', 'echo "城牆燈火：午夜後改為節能微光" > lantern_rule.txt', 'git add lantern_rule.txt', 'git commit -m "測試夜間節能燈火"', 'git switch main', 'cat lantern_rule.txt'],
+    quick: ['git branch', 'git switch -c feat-lantern', 'echo "城牆燈火：午夜後改為節能微光" > lantern_rule.txt', 'git add .', 'git commit -m "測試夜間節能燈火"', 'git switch main', 'cat lantern_rule.txt'],
+  },
+  {
+    id: 'git-2-2',
+    stage: 'git-2',
+    title: '時間線融合',
+    scene: 'whitetower',
+    story: [
+      { who: 'bran', text: '回報史官！衛兵們昨晚試用 `feat-lantern` 的節能燈火法典，霧氣沒變濃還省了一半星油，國王批准正式併回 `main` 主線！' },
+      { who: 'cursor', text: '把別條時間線的成果拉回現在站著的線，就要施放**時間線融合 `git merge`**！口訣：**先站到要「接收」的那條線（`main`），再唸 `git merge 來源分支`**！' },
+      { who: 'baldo', text: '融合完成後，順手用 `git branch -d feat-lantern` 把功成身退的支線收好，史料桌才會保持清爽！' },
+    ],
+    objectives: [
+      { text: '用 `git branch` 確認自己正站在 `main` 主線上', check: (s) => ev(s, 'git', (e) => e.sub === 'branch' && e.ok) && (() => { const g = repo(s); return !!g && currentBranch(g) === 'main'; })() },
+      { text: '用 `git merge feat-lantern` 將節能燈火時間線融合進 `main`', check: (s) => ev(s, 'git', (e) => e.sub === 'merge' && e.ok) },
+      { text: '用 `cat lantern_rule.txt` 確認主線已更新成節能微光', check: (s) => !!headFile(s, 'lantern_rule.txt')?.includes('節能微光'), live: true },
+      { text: '用 `git branch -d feat-lantern` 刪除已融合完畢的舊分支', check: (s) => !!repo(s) && repo(s)!.branches['feat-lantern'] === undefined },
+    ],
+    hints: [
+      '輸入 git branch，確認 * 號在 main 前面。',
+      '輸入 git merge feat-lantern，把支線成果併進來（這次會是快轉合併）。',
+      '輸入 cat lantern_rule.txt，看看主線的條文已經變成節能微光。',
+      '輸入 git branch -d feat-lantern，收掉已經沒用的舊支線。',
+    ],
+    setup: () => scripted([...THIRD, 'git switch -c feat-lantern', put('lantern_rule.txt', LANTERN_NEW), 'git add lantern_rule.txt', 'git commit -m "測試夜間節能燈火"', 'git switch main']),
+    fog: true,
+    reveal: [WHITE_TOWER, CHRONICLE],
+    par: 4,
+    learned: ['git merge', 'git branch -d'],
+    outro: '分支圖上 `main` 指標順滑地往前一跳就接上去了（這叫 Fast-Forward 快轉合併）。那萬一兩條時間線同時改了同一行怎麼辦？下一關馬上遇得到！',
+    solution: ['git branch', 'git merge feat-lantern', 'cat lantern_rule.txt', 'git branch -d feat-lantern'],
+    quick: ['git branch', 'git merge feat-lantern', 'cat lantern_rule.txt', 'git branch -d feat-lantern'],
+  },
+  {
+    id: 'git-2-3',
+    stage: 'git-2',
+    title: '親手化解時間線衝突',
+    scene: 'whitetower',
+    story: [
+      { who: 'baldo', text: '大事不好！主線 `main` 和支線 `feat-festival` 竟然**同時修改了 `banner.txt` 的同一行**——一邊寫「星光祭 19:00 開場」，一邊寫「星光祭 20:00 開場（附煙火）」！' },
+      { who: 'cursor', text: '這時候執行 `git merge` 會跳出 **`CONFLICT`（時間線衝突）**！別怕，衝突不是壞掉了，只是時之書很有禮貌地問你：「這兩句打架了，請你決定最後要留哪一句？」' },
+      { who: 'cursor', text: '用 `cat banner.txt` 會看到 `<<<<<<< HEAD`、`=======`、`>>>>>>> feat-festival` 三條標記線。把標記清掉、寫入最終定案，再 `git add` 跟 `git commit` 就化解囉！' },
+    ],
+    objectives: [
+      { text: '用 `git merge feat-festival` 嘗試融合，觸發時間線衝突', check: (s) => ev(s, 'git', (e) => e.sub === 'merge' && e.args.some((a) => a.includes('feat-festival'))) },
+      { text: '用 `cat banner.txt` 觀察衝突標記（`<<<<<<<`、`=======`、`>>>>>>>`）', check: (s) => evSeq(s, (e) => e.type === 'git' && e.sub === 'merge', readNamed('banner.txt')) },
+      {
+        text: '把最終協調版寫回 `banner.txt`（含 `19:30` 與 `煙火`，且不留任何衝突標記），再 `git add` 與 `git commit` 完成合併',
+        check: (s) => {
+          const c = headFile(s, 'banner.txt') ?? '';
+          const g = repo(s);
+          const id = g && headId(g);
+          return c.includes('19:30') && c.includes('煙火') && !c.includes('<<<<<<<') && !c.includes('>>>>>>>') && !!g && !!id && g.commits[id].parents.length > 1;
+        },
+        live: true,
+      },
+    ],
+    hints: [
+      '先輸入 git merge feat-festival，讓衝突發生，這是正常的。',
+      '輸入 cat banner.txt，看看時之書插進去的三條衝突標記。',
+      '用 echo "星光祭 19:30 開場（附煙火）" > banner.txt 寫入最終定案，標記就全被蓋掉了。',
+      '最後輸入 git add banner.txt 與 git commit -m "解決星光祭開場時間衝突"，完成三方合併。',
+    ],
+    setup: () =>
+      scripted([
+        ...THIRD,
+        put('banner.txt', '星光祭 19:00 開場\n'),
+        'git add banner.txt',
+        'git commit -m "封存星光祭開場時間"',
+        'git switch -c feat-festival',
+        put('banner.txt', '星光祭 20:00 開場（附煙火）\n'),
+        'git add banner.txt',
+        'git commit -m "調整星光祭開場時間"',
+        'git switch main',
+        put('banner.txt', '星光祭 19:00 開場（王國正式公告）\n'),
+        'git add banner.txt',
+        'git commit -m "主線更新開場公告"',
+      ]),
+    fog: true,
+    reveal: [WHITE_TOWER, CHRONICLE],
+    par: 5,
+    learned: ['git merge', '衝突標記', 'git add', 'git commit'],
+    outro: '太穩健了！新手最怕的 Merge Conflict 被你輕鬆拆解——記住：衝突只是請你當裁判，把標記線清乾淨、`add`、`commit`，時間線就重歸平靜！',
+    solution: ['git merge feat-festival', 'cat banner.txt', 'echo "星光祭 19:30 開場（附煙火）" > banner.txt', 'git add banner.txt', 'git commit -m "解決星光祭開場時間衝突"'],
+    quick: ['git merge feat-festival', 'cat banner.txt', 'echo "星光祭 19:30 開場（附煙火）" > banner.txt', 'git add .', 'git commit -m "解決星光祭開場時間衝突"'],
+  },
+  {
+    id: 'git-2-4',
+    stage: 'git-2',
+    title: '把半成品收進時光行囊',
+    scene: 'whitetower',
+    story: [
+      { who: 'bran', text: '緊急通報！你正在 `feat-new-map` 畫新地圖畫到一半（還沒寫完、不想隨便封存半成品），但 `main` 主線的城門通告寫錯字，必須立刻切回去改！' },
+      { who: 'cursor', text: '工作桌上還有沒封存的半成品，硬切時間線很容易撞車！快唸**時光行囊 `git stash`**——它會把你改到一半的草稿咻一聲收進魔法行囊，讓桌面瞬間變乾淨！' },
+      { who: 'cursor', text: '等你切回 `main` 修完通告並封存好，再跳回 `feat-new-map` 唸一聲 **`git stash pop`**，剛才寫到一半的草稿就原封不動拿出來繼續寫啦！' },
+    ],
+    objectives: [
+      { text: '用 `git stash` 把 `feat-new-map` 上改到一半的 `map_draft.txt` 收進時光行囊', check: (s) => ev(s, 'git', (e) => e.sub === 'stash' && e.ok && !e.args.includes('pop')) },
+      { text: '用 `git switch main` 切回主線，把 `gate_notice.txt` 修正為 `06:00 - 23:00` 並封存', check: (s) => !!branchFile(s, 'main', 'gate_notice.txt')?.includes('23:00') },
+      {
+        text: '用 `git switch feat-new-map` 回到開發時間線，再 `git stash pop` 取回半成品草稿',
+        check: (s) => {
+          const g = repo(s);
+          return !!g && currentBranch(g) === 'feat-new-map' && g.stash.length === 0 && !!s.world.fs.read(join(CHRONICLE, 'map_draft.txt'))?.includes('寫到一半');
+        },
+        live: true,
+      },
+      { text: '曾執行 `git stash pop` 把草稿拿回來', check: (s) => ev(s, 'git', (e) => e.sub === 'stash' && e.ok && e.args.includes('pop')) },
+    ],
+    hints: [
+      '先輸入 git stash，把還沒寫完的地圖草稿收進行囊，工作桌立刻變乾淨。',
+      '輸入 git switch main，用 echo "城門開放時間：06:00 - 23:00" > gate_notice.txt 修正通告，再 git add 與 git commit。',
+      '輸入 git switch feat-new-map 回到原本的開發時間線。',
+      '最後輸入 git stash pop，把剛才的半成品草稿原封不動拿回來。',
+    ],
+    setup: () => {
+      const w = scripted([
+        ...THIRD,
+        put('gate_notice.txt', '城門開放時間：06:00 - 22:00（誤植：請改為 23:00）\n'),
+        'git add gate_notice.txt',
+        'git commit -m "封存城門通告"',
+        'git switch -c feat-new-map',
+        put('map_draft.txt', '新礦坑草稿：第三層入口\n'),
+        'git add map_draft.txt',
+        'git commit -m "開始繪製新礦坑地圖"',
+      ]);
+      w.fs.write(join(CHRONICLE, 'map_draft.txt'), '新礦坑草稿：第三層入口（寫到一半……）\n');
+      return w;
+    },
+    fog: true,
+    reveal: [WHITE_TOWER, CHRONICLE],
+    par: 7,
+    learned: ['git stash', 'git stash pop'],
+    outro: '收起草稿 → 救火 → 取回草稿無縫續寫！你已經完全駕馭平行時間線，榮登白塔「分支達人」！',
+    solution: ['git stash', 'git switch main', 'echo "城門開放時間：06:00 - 23:00" > gate_notice.txt', 'git add gate_notice.txt', 'git commit -m "修正城門關閉時間"', 'git switch feat-new-map', 'git stash pop'],
+    quick: ['git stash', 'git switch main', 'echo "城門開放時間：06:00 - 23:00" > gate_notice.txt', 'git add .', 'git commit -m "修正城門關閉時間"', 'git switch feat-new-map', 'git stash pop'],
   },
 ];
