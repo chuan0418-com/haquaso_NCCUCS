@@ -2,6 +2,7 @@
 > 寫法見 [README.md](README.md)。新的寫在最上面。
 
 ### 12/05 22:55｜✅ 完成｜help 與 man 清單裡的指令也可以點，點了顯示 man 說明
+- 完成：commit `8849279`；tsc／vitest 1002 passed／build 全過，headless Chrome 實測 0 錯誤。
 - 會動：`src/engine/commands.ts`（man 抽成 `manLines()`）、`src/engine/types.ts`、`src/ui/terminal.ts`、`src/ui/app.ts`、`tests/tldr-link.test.ts`、README、WORKLOG。
 
 ### 12/05 22:50｜✅ 完成｜UI 動畫回饋：彈簧物理（按鈕按壓回彈、對話框彈入／彈出、提示訊息、點不可關的背景會搖一下）
