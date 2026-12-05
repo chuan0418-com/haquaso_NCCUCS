@@ -11,6 +11,9 @@
 - 尚未驗證：因 8% 額度立即收尾，尚未執行 Playwright 1440／390／320 離線雙語切換實測與截圖目視檢查，亦未執行 OpenCC 繁簡掃描。
 - 背景程序：無開啟中的 Playwright 或伺服器程序。
 - 接手第一步：基於本機 `main` 最新 commit 執行 Playwright 1440／390／320 離線 `file://` 實測（點擊首頁與頂欄 `中文 / EN` 切換首頁、關卡、沙盒、勳章殿堂並切回繁中，確認 0 console 錯誤、0 外部請求、0 橫向捲動）並確認截圖與 OpenCC 繁簡檢查。
+### 12/05 21:20｜🟡 進行中｜自由版面 v2：比照 VS Code（分頁群組、拖到中間＝合併成分頁、整個版面邊緣停靠、雙擊最大化、無死角放置判定）
+- 會動：`src/ui/dock.ts`、`src/ui/dock-tree.ts`、新增 `src/ui/dock.css`、`tests/dock.test.ts`。**不動 `app.ts`／`styles.css`**（21:10 快速鍵那筆正在改）。
+
 ### 12/05 21:10｜🟡 進行中｜鍵盤快速鍵（Esc 關視窗、點外面關 modal）＋ `sudo !!`／`!!` 歷史展開
 - 要做：① 所有 modal／彈窗按 Esc 關閉、點背景（modal 外面）關閉；② 補常用快速鍵並在 help 列出；③ 終端機支援 `!!`（上一條指令）與 `sudo !!`。
 - 會動：src/ui/app.ts、src/ui/terminal.ts、src/engine/bash.ts（只動歷史展開）、tests/ 新測試、README、WORKLOG。
