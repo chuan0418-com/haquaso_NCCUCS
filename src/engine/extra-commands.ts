@@ -836,6 +836,469 @@ export function validateYaml(text: string): YamlCheckResult {
   return { ok: errors.length === 0, errors, name: docName };
 }
 
+// ───────────────────────── 離線 yamllint 檢查器 ─────────────────────────
+
+export interface YamlLintIssue {
+  line: number;
+  column: number;
+  level: 'error' | 'warning';
+  rule: string;
+  message: string;
+}
+
+export interface YamlLintResult {
+  ok: boolean;
+  issues: YamlLintIssue[];
+}
+
+function findUnclosedQuote(str: string): { quote: '"' | "'"; offset: number } | null {
+  let inSingle = false;
+  let inDouble = false;
+  let quoteStart = -1;
+  for (let i = 0; i < str.length; i++) {
+    const ch = str[i];
+    if (inDouble) {
+      if (ch === '\\') {
+        i++;
+        continue;
+      }
+      if (ch === '"') {
+        inDouble = false;
+        quoteStart = -1;
+      }
+      continue;
+    }
+    if (inSingle) {
+      if (ch === "'") {
+        if (str[i + 1] === "'") {
+          i++;
+          continue;
+        }
+        inSingle = false;
+        quoteStart = -1;
+      }
+      continue;
+    }
+    if (ch === '#' && (i === 0 || /\s/.test(str[i - 1]))) break;
+    if (ch === '"') {
+      inDouble = true;
+      quoteStart = i;
+    } else if (ch === "'") {
+      inSingle = true;
+      quoteStart = i;
+    }
+  }
+  if (inDouble) return { quote: '"', offset: quoteStart };
+  if (inSingle) return { quote: "'", offset: quoteStart };
+  return null;
+}
+
+/** 找出引號與註解之外的第一個鍵值分隔冒號位置；找不到回傳 -1。 */
+function findKeyColonOutsideQuotes(str: string): number {
+  let inSingle = false;
+  let inDouble = false;
+  for (let i = 0; i < str.length; i++) {
+    const ch = str[i];
+    if (inDouble) {
+      if (ch === '\\') {
+        i++;
+        continue;
+      }
+      if (ch === '"') inDouble = false;
+      continue;
+    }
+    if (inSingle) {
+      if (ch === "'") {
+        if (str[i + 1] === "'") {
+          i++;
+          continue;
+        }
+        inSingle = false;
+      }
+      continue;
+    }
+    if (ch === '#' && (i === 0 || /\s/.test(str[i - 1]))) break;
+    if (ch === '"') {
+      inDouble = true;
+    } else if (ch === "'") {
+      inSingle = true;
+    } else if (ch === ':') {
+      return i;
+    }
+  }
+  return -1;
+}
+
+function stripInlineComment(str: string): string {
+  let inSingle = false;
+  let inDouble = false;
+  for (let i = 0; i < str.length; i++) {
+    const ch = str[i];
+    if (inDouble) {
+      if (ch === '\\') {
+        i++;
+        continue;
+      }
+      if (ch === '"') inDouble = false;
+      continue;
+    }
+    if (inSingle) {
+      if (ch === "'") {
+        if (str[i + 1] === "'") {
+          i++;
+          continue;
+        }
+        inSingle = false;
+      }
+      continue;
+    }
+    if (ch === '#' && (i === 0 || /\s/.test(str[i - 1]))) {
+      return str.slice(0, i).trim();
+    }
+    if (ch === '"') inDouble = true;
+    else if (ch === "'") inSingle = true;
+  }
+  return str.trim();
+}
+
+export function lintYaml(text: string): YamlLintResult {
+  const issues: YamlLintIssue[] = [];
+  const rawLines = text.replace(/\r\n/g, '\n').split('\n');
+
+  const hasContent = rawLines.some((l) => l.trim().length > 0 && !l.trim().startsWith('#'));
+  if (!hasContent) {
+    issues.push({
+      line: 1,
+      column: 1,
+      level: 'warning',
+      rule: 'empty-file',
+      message: engineText(
+        '空檔案警告：檔案沒有任何 YAML 內容（空檔案或僅含註解）',
+        'warning: file is empty or contains only comments',
+      ),
+    });
+    return { ok: true, issues };
+  }
+
+  interface LintScope {
+    indent: number;
+    parentIndent: number;
+    kind: 'map' | 'seq';
+    childIndent: number | null;
+    itemSubIndent: number | null;
+    keys: Set<string>;
+  }
+
+  let stack: LintScope[] = [
+    { indent: 0, parentIndent: -2, kind: 'map', childIndent: 0, itemSubIndent: null, keys: new Set() },
+  ];
+  let blockScalarParentIndent: number | null = null;
+
+  for (let idx = 0; idx < rawLines.length; idx++) {
+    const raw = rawLines[idx];
+    const ln = idx + 1;
+    const trimmed = raw.trim();
+
+    if (!trimmed) continue;
+
+    // 跳過多行純文字區塊（| 或 >）內的文字行
+    if (blockScalarParentIndent !== null) {
+      const leadSpaces = /^ */.exec(raw)![0].length;
+      if (leadSpaces > blockScalarParentIndent) continue;
+      blockScalarParentIndent = null;
+    }
+
+    if (trimmed.startsWith('#')) continue;
+
+    // 1. Tab 字元縮排偵測
+    const leadingWs = /^[ \t]*/.exec(raw)![0];
+    if (leadingWs.includes('\t')) {
+      const tabCol = raw.indexOf('\t') + 1;
+      issues.push({
+        line: ln,
+        column: tabCol,
+        level: 'error',
+        rule: 'syntax',
+        message: engineText(
+          "syntax error: found character '\\t'（YAML 不可使用 Tab 縮排，請改用空白格）",
+          "syntax error: found character '\\t' that cannot start any token (use spaces for indentation)",
+        ),
+      });
+      continue;
+    }
+
+    const indent = leadingWs.length;
+
+    // 多文件分隔標記（--- / ...）重置頂層作用域
+    if (indent === 0 && (trimmed === '---' || trimmed === '...')) {
+      stack = [{ indent: 0, parentIndent: -2, kind: 'map', childIndent: 0, itemSubIndent: null, keys: new Set() }];
+      continue;
+    }
+
+    // 2. 未閉合單／雙引號
+    const unclosed = findUnclosedQuote(trimmed);
+    if (unclosed) {
+      issues.push({
+        line: ln,
+        column: indent + unclosed.offset + 1,
+        level: 'error',
+        rule: 'quoted-strings',
+        message: engineText(
+          `未閉合的${unclosed.quote === '"' ? '雙' : '單'}引號（${unclosed.quote}）`,
+          `unclosed ${unclosed.quote === '"' ? 'double' : 'single'} quote (${unclosed.quote})`,
+        ),
+      });
+    }
+
+    // 3. 奇數縮排檢查
+    const isOddIndent = indent % 2 !== 0;
+    if (isOddIndent) {
+      issues.push({
+        line: ln,
+        column: 1,
+        level: 'error',
+        rule: 'indentation',
+        message: engineText(
+          `縮排為奇數（${indent} 格空白），YAML 須使用偶數（2 的倍數）空白縮排`,
+          `odd indentation (${indent} spaces); expected an even multiple of 2 spaces`,
+        ),
+      });
+    }
+
+    // 退回上層作用域
+    while (stack.length > 1 && indent < stack[stack.length - 1].indent) {
+      const cur = stack[stack.length - 1];
+      // 若尚未確定子層縮排，且這行是與父鍵同層的序列項目（- ...），先留在同一個作用域判斷
+      if (cur.childIndent === null && indent === cur.parentIndent && (trimmed === '-' || trimmed.startsWith('- '))) {
+        break;
+      }
+      stack.pop();
+    }
+    const top = stack[stack.length - 1];
+
+    // 4. 清單符號 '-' 後缺空白
+    if (/^-\S/.test(trimmed)) {
+      issues.push({
+        line: ln,
+        column: indent + 1,
+        level: 'error',
+        rule: 'hyphens',
+        message: engineText(
+          `清單符號「-」後面缺少空白（收到：${trimmed}）`,
+          `missing space after list hyphen '-' (got: ${trimmed})`,
+        ),
+      });
+      continue;
+    }
+
+    // 5. 清單項目處理
+    if (trimmed === '-' || trimmed.startsWith('- ')) {
+      if (top.kind === 'map' && top.childIndent === null) {
+        if (!isOddIndent && indent !== top.parentIndent && indent !== top.parentIndent + 2) {
+          issues.push({
+            line: ln,
+            column: 1,
+            level: 'error',
+            rule: 'indentation',
+            message: engineText(
+              `縮排層級錯亂（目前 ${indent} 格空白，預期應為 ${top.parentIndent + 2} 格空白）`,
+              `wrong indentation: got ${indent} spaces, expected ${top.parentIndent + 2}`,
+            ),
+          });
+        }
+        top.kind = 'seq';
+        top.childIndent = indent;
+        top.indent = indent;
+        top.keys = new Set();
+        top.itemSubIndent = null;
+      } else if (top.kind === 'seq') {
+        if (!isOddIndent && indent !== top.indent) {
+          issues.push({
+            line: ln,
+            column: 1,
+            level: 'error',
+            rule: 'indentation',
+            message: engineText(
+              `清單項目縮排不一致（目前 ${indent} 格空白，預期應對齊 ${top.indent} 格空白）`,
+              `wrong indentation for list item: got ${indent} spaces, expected ${top.indent}`,
+            ),
+          });
+        }
+        top.keys = new Set();
+        top.itemSubIndent = null;
+      } else if (!isOddIndent && indent !== top.indent) {
+        issues.push({
+          line: ln,
+          column: 1,
+          level: 'error',
+          rule: 'indentation',
+          message: engineText(
+            `清單項目縮排層級錯亂（目前 ${indent} 格空白，預期應對齊 ${top.indent} 格空白）`,
+            `wrong indentation for list entry: got ${indent} spaces, expected ${top.indent}`,
+          ),
+        });
+      }
+
+      const rest = trimmed.slice(2).trim();
+      if (rest) {
+        const restColon = findKeyColonOutsideQuotes(rest);
+        if (restColon > 0) {
+          const k = rest.slice(0, restColon).trim();
+          const after = rest.slice(restColon + 1);
+          if (after.length > 0 && !after.startsWith(' ')) {
+            issues.push({
+              line: ln,
+              column: indent + 2 + restColon + 2,
+              level: 'error',
+              rule: 'colons',
+              message: engineText(
+                `鍵值冒號「:」後面缺少空白（請改為「${k}: ${after.trim()}」）`,
+                `missing space after colon ':' (expected "${k}: ${after.trim()}")`,
+              ),
+            });
+          }
+          if (k) top.keys.add(k);
+          top.itemSubIndent = indent + 2;
+          const valClean = stripInlineComment(after);
+          if (/^[|>][+-]?$/.test(valClean)) {
+            blockScalarParentIndent = indent + 2;
+          } else if (valClean === '') {
+            stack.push({
+              indent: indent + 4,
+              parentIndent: indent + 2,
+              kind: 'map',
+              childIndent: null,
+              itemSubIndent: null,
+              keys: new Set(),
+            });
+          }
+        }
+      }
+      continue;
+    }
+
+    // 6. 鍵值對解析
+    const colon = findKeyColonOutsideQuotes(trimmed);
+    if (colon < 0) {
+      issues.push({
+        line: ln,
+        column: indent + 1,
+        level: 'error',
+        rule: 'syntax',
+        message: engineText(
+          `缺少鍵值分隔冒號「:」（收到：${trimmed}）`,
+          `syntax error: missing ':' between key and value (got: ${trimmed})`,
+        ),
+      });
+      continue;
+    }
+
+    const key = trimmed.slice(0, colon).trim();
+    const afterColon = trimmed.slice(colon + 1);
+
+    // 7. 鍵值冒號後缺空白（如 port:8080）
+    if (afterColon.length > 0 && !afterColon.startsWith(' ')) {
+      issues.push({
+        line: ln,
+        column: indent + colon + 2,
+        level: 'error',
+        rule: 'colons',
+        message: engineText(
+          `鍵值冒號「:」後面缺少空白（請改為「${key}: ${afterColon.trim()}」）`,
+          `missing space after colon ':' (expected "${key}: ${afterColon.trim()}")`,
+        ),
+      });
+    }
+
+    // 8. 縮排層級對齊檢查
+    let aligned = true;
+    if (top.kind === 'seq') {
+      if (top.itemSubIndent !== null && indent !== top.itemSubIndent) {
+        aligned = false;
+        if (!isOddIndent) {
+          issues.push({
+            line: ln,
+            column: 1,
+            level: 'error',
+            rule: 'indentation',
+            message: engineText(
+              `縮排層級錯亂（目前 ${indent} 格空白，預期應為 ${top.itemSubIndent} 格以對齊清單項目欄位）`,
+              `wrong indentation: got ${indent} spaces, expected ${top.itemSubIndent} to align with list item fields`,
+            ),
+          });
+        }
+      }
+    } else if (top.childIndent === null) {
+      if (indent <= top.parentIndent || indent > top.parentIndent + 2) {
+        aligned = false;
+        if (!isOddIndent) {
+          issues.push({
+            line: ln,
+            column: 1,
+            level: 'error',
+            rule: 'indentation',
+            message: engineText(
+              `縮排層級錯亂（目前 ${indent} 格空白，預期應為 ${top.parentIndent + 2} 格空白）`,
+              `wrong indentation: got ${indent} spaces, expected ${top.parentIndent + 2}`,
+            ),
+          });
+        }
+      }
+      top.childIndent = indent;
+      top.indent = indent;
+    } else if (indent !== top.indent) {
+      aligned = false;
+      if (!isOddIndent) {
+        issues.push({
+          line: ln,
+          column: 1,
+          level: 'error',
+          rule: 'indentation',
+          message: engineText(
+            `縮排層級錯亂（目前 ${indent} 格空白，預期應對齊同層的 ${top.indent} 格空白）`,
+            `wrong indentation: got ${indent} spaces, expected ${top.indent} to align with sibling keys`,
+          ),
+        });
+      }
+    }
+
+    // 9. 同層重複鍵檢查
+    if (aligned && key) {
+      if (top.keys.has(key)) {
+        issues.push({
+          line: ln,
+          column: indent + 1,
+          level: 'error',
+          rule: 'key-duplicates',
+          message: engineText(
+            `同層重複的鍵名「${key}」`,
+            `duplication of key "${key}" in mapping`,
+          ),
+        });
+      } else {
+        top.keys.add(key);
+      }
+    }
+
+    const valClean = stripInlineComment(afterColon);
+    if (/^[|>][+-]?$/.test(valClean)) {
+      blockScalarParentIndent = indent;
+    } else if (valClean === '') {
+      stack.push({
+        indent: indent + 2,
+        parentIndent: indent,
+        kind: 'map',
+        childIndent: null,
+        itemSubIndent: null,
+        keys: new Set(),
+      });
+    }
+  }
+
+  const hasError = issues.some((it) => it.level === 'error');
+  return { ok: !hasError, issues };
+}
+
 // ───────────────────────── 匯出指令集 ─────────────────────────
 
 export const EXTRA_COMMANDS: Record<string, Cmd> = {
@@ -1735,6 +2198,106 @@ export const EXTRA_COMMANDS: Record<string, Cmd> = {
     ctx.out.push(line((isEngineEnglish() ? `YAML validation passed. Automated ritual started: ${res.name ?? file}.` : `YAML 驗證通過！${res.name ?? file} 自動儀式已啟動。`), 'ok'));
     ctx.events.push({ type: 'extra', name: 'check_yaml', args: [file], ok: true });
     return 0;
+  },
+
+  yamllint(ctx, args) {
+    let strict = false;
+    const files: string[] = [];
+    for (const arg of args) {
+      if (arg === '-s' || arg === '--strict') {
+        strict = true;
+      } else if (arg.startsWith('-')) {
+        ctx.err.push(line(
+          isEngineEnglish()
+            ? `yamllint: unknown option '${arg}' (supported: -s, --strict)`
+            : `yamllint: 不認識的選項 '${arg}'（支援：-s、--strict）`,
+          'err',
+        ));
+        return 1;
+      } else {
+        files.push(arg);
+      }
+    }
+    if (files.length === 0) {
+      ctx.err.push(line(
+        engineText(
+          'yamllint: 用法：yamllint [-s|--strict] <檔案...>，例如：yamllint config.yml',
+          'yamllint: usage: yamllint [-s|--strict] <file...>, for example: yamllint config.yml',
+        ),
+        'err',
+      ));
+      return 1;
+    }
+
+    let failed = false;
+    for (const file of files) {
+      const p = resolvePath(ctx.world.cwd, file);
+      if (!ctx.world.fs.exists(p)) {
+        ctx.err.push(line(
+          isEngineEnglish() ? `yamllint: ${file}: No such file or directory` : `yamllint: ${file}：沒有這個檔案或目錄`,
+          'err',
+        ));
+        failed = true;
+        continue;
+      }
+      if (ctx.world.fs.isDir(p)) {
+        ctx.err.push(line(
+          isEngineEnglish() ? `yamllint: ${file}: Is a directory` : `yamllint: ${file}：是一個資料夾，請指定 YAML 檔案`,
+          'err',
+        ));
+        failed = true;
+        continue;
+      }
+      if (!ctx.world.fs.can(p, 'r', ctx.world.user)) {
+        ctx.err.push(line(
+          isEngineEnglish() ? `yamllint: ${file}: Permission denied` : `yamllint: ${file}：權限不足（Permission denied）`,
+          'err',
+        ));
+        failed = true;
+        continue;
+      }
+
+      const text = ctx.world.fs.read(p) ?? '';
+      const res = lintYaml(text);
+      const errors = res.issues.filter((it) => it.level === 'error');
+      const warnings = res.issues.filter((it) => it.level === 'warning');
+      const fileFailed = errors.length > 0 || (strict && warnings.length > 0);
+
+      if (res.issues.length > 0) {
+        const headerTarget = fileFailed ? ctx.err : ctx.out;
+        headerTarget.push(line(file, fileFailed ? 'err' : 'info'));
+        for (const issue of res.issues) {
+          const levelTag = issue.level === 'error' ? 'error' : 'warning';
+          const formatted = `  ${issue.line}:${issue.column}  ${levelTag}  ${issue.message}  (${issue.rule})`;
+          if (issue.level === 'error' || strict) {
+            ctx.err.push(line(formatted, 'err'));
+          } else {
+            ctx.out.push(line(formatted, 'info'));
+          }
+        }
+      }
+
+      if (fileFailed) {
+        failed = true;
+      } else if (warnings.length === 0) {
+        ctx.out.push(line(
+          isEngineEnglish()
+            ? `✓ ${file}: YAML syntax OK (0 errors)`
+            : `✓ ${file}：YAML 語法檢查通過（0 個錯誤）`,
+          'ok',
+        ));
+      } else {
+        ctx.out.push(line(
+          isEngineEnglish()
+            ? `✓ ${file}: 0 errors, ${warnings.length} warning(s)`
+            : `✓ ${file}：檢查完成（0 個錯誤，${warnings.length} 個警告）`,
+          'info',
+        ));
+      }
+    }
+
+    ctx.events.push({ type: 'extra', name: 'yamllint', args: files, ok: !failed });
+    return failed ? 1 : 0;
   },
 
   'ssh-keygen'(ctx, args) {

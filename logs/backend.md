@@ -1,6 +1,13 @@
 # 後端工程師｜即時進度紀錄
 > 寫法見 [README.md](README.md)。新的寫在最上面。
 
+### 12/06 01:31｜✅ 完成｜靜態 JSON 動態內容載入器＋離線 `yamllint` 指令
+- 程式在獨立工作區 `wt-dynamic-yaml`，分支 `backend/dynamic-yaml`，基底 `710f5fe`（未推遠端、未部署）。
+- **目標 1（動態內容載入器）**：新增 `src/game/content-loader.ts`（`DynamicSandboxSpec`／`DynamicPackJSON`、`parseDynamicPack` 防原型污染／64 檔／256 KB／路徑穿越阻擋與繁中／EN 雙語錯誤、`fetchDynamicPack` 支援 `http:`/`https:` 按需載入＋記憶體快取與 `file://`／無網路安全降級）與示範擴充包 `public/packs/extra-scenarios.json`（「CI 建置失敗排查」雙語場景）。
+- **目標 2（離線 `yamllint`）**：於 `src/engine/extra-commands.ts` 實作 `lintYaml` 與 `yamllint [-s|--strict] <file...>`（偵測 Tab 縮排 `syntax error: found character '\t'`、冒號後缺空白、未閉合單／雙引號、奇數／錯亂縮排、同層重複 key、空檔案警告；雙語輸出與退出碼 0/1），補齊 `src/engine/docs.ts`（`tldr`/`man`）與 `src/engine/complete.ts`（Tab 補完）。
+- **邊界說明**：為通過既有全套 EN 語系測試（`tests/i18n.test.ts`、`tests/devtools.test.ts`），另於 `src/i18n/sandbox-en.ts`、`src/i18n/command-reference.ts`、`src/i18n/devtools.ts` 各補上 1～4 行 `yamllint` 英文對照（未碰 `src/game/sandbox.ts`、`src/ui/`、`src/i18n/locale.ts`、`src/styles.css`）。
+- **驗證**：新增 `tests/content-loader.test.ts`（9 項）與 `tests/yamllint.test.ts`（8 項）；`npx tsc --noEmit`、`npx vitest run`（**38 檔、1158 passed / 16 skipped**）、`npm run build` 全數通過，OpenCC `s2tw` 0 簡體字。
+
 ### 12/05 23:31｜✅ 完成｜英語模式引擎診斷與 Vim
 - 程式在獨立工作區 `wt-engine-en`，分支 `backend/engine-en`，基底 `40e2ab4`，功能提交 `e60d2a8`。
 - Bash、Git、Docker、進階 UNIX 指令、離線資安與檔案保護提示依語系顯示。錯誤分析能辨識英繁診斷。Vim 開著時也能以目前語系提供狀態文字。保留玩家輸入、檔名、檔案內容、提交訊息及退出狀態。

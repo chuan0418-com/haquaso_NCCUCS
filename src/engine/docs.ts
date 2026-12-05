@@ -373,6 +373,16 @@ export const COMMAND_DOCS: CommandDoc[] = [
     desc: '檢查 YAML 設定檔是否混用 Tab、冒號漏空白或縮排不對齊', example: 'check_yaml ritual.yml',
     tldr: [{ desc: '驗證 YAML 法陣配置檔格式', cmd: 'check_yaml ritual.yml' }],
   },
+  {
+    group: 'unix', name: 'yamllint', spell: '設定檔語法診斷', usage: 'yamllint [-s|--strict] 檔案.yml [更多檔案...]',
+    desc: '離線檢查 YAML 設定檔的 Tab 縮排、冒號空白、未閉合引號、奇數／錯亂縮排、同層重複鍵與空檔案警告',
+    example: 'yamllint .github/workflows/ci.yml',
+    tldr: [
+      { desc: '檢查單一 YAML 檔案的語法與縮排錯誤', cmd: 'yamllint config.yml' },
+      { desc: '一次檢查多個 YAML 設定檔', cmd: 'yamllint docker-compose.yml .github/workflows/ci.yml' },
+      { desc: '嚴格模式：連空檔案警告也視為失敗（退出碼 1）', cmd: 'yamllint --strict empty.yml' },
+    ],
+  },
   // ── Bash 星符學院 ──
   {
     group: 'bash', name: '變數', spell: '符文匣', aliases: ['=', 'variable', 'var'],
@@ -661,7 +671,7 @@ export const UNIX_COMMANDS = [
   'grep', 'head', 'tail', 'wc', 'sort', 'uniq', 'tree', 'chmod', 'whoami',
   'id', 'sudo', 'su', 'chown', 'alias', 'unalias', 'source',
   'ps', 'top', 'kill', 'jobs', 'apt', 'tar', 'gzip', 'ln', 'df', 'du', 'uname', 'history',
-  'find', 'xargs', 'sed', 'awk', 'curl', 'jq', 'check_yaml',
+  'find', 'xargs', 'sed', 'awk', 'curl', 'jq', 'check_yaml', 'yamllint',
   'ssh-keygen', 'ssh', 'scp', 'rsync', 'docker', 'docker-compose',
   'git', 'tldr', 'edit', 'help', 'man', 'hint', 'clear',
 ];
