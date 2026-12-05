@@ -19,6 +19,8 @@ export interface CheckState {
 
 export interface Objective {
   text: string;
+  /** 給玩家看的劇情式子任務（不含指令，例如「找到王國的入學通知」）；沒有時畫面上只顯示進度點 */
+  clue?: string;
   check: (s: CheckState) => boolean;
   /** 狀態型目標：過關時必須仍然成立（預設是一旦完成就算數） */
   live?: boolean;
