@@ -1,9 +1,11 @@
 # 前端工程師｜即時進度紀錄
 > 寫法見 [README.md](README.md)。新的寫在最上面。
 
-### 12/06｜🟡 進行中｜按鈕回饋時介面元素不位移（尤其對話框分頁）
-- 範圍：`src/styles.css`（對話框高度）、`src/ui/app.ts` 的 `openOverlay`（同視窗重繪不重播動畫、保留捲動）、`src/ui/placement-view.ts`。
-- 做法：獨立 worktree，未動主工作目錄。
+### 12/06｜✅ 完成｜按鈕回饋時介面元素不位移（尤其對話框分頁）
+- 已做：有分頁／內容會變的對話框固定高度、框內捲動；同一對話框重畫改就地替換（`swapOverlay`：不重播動畫、保留捲動與焦點、換分頁時分頁列不動）；開發者工具換分頁同樣保留分頁列位置。
+- 改了：`src/styles.css`（`.sheet .modal`、`.rewards-modal`、`.linux-intro-modal`、`.placement-modal` 高度）、`src/ui/app.ts`、`src/ui/devtools-view.ts`、`src/ui/linux-intro.ts`、`src/ui/placement-view.ts`、README、WORKLOG。
+- 測試：tsc／vitest 1141 passed／build；headless Chrome 1280／390 量測分頁列、選項、頁尾 0 位移（修正前最多 164px），0 錯誤、0 溢位；金鑰掃描 src 等 0 命中（dist 唯一命中為既有 webp 圖檔二進位內容）。
+- 程式在哪：main @ 8e75a7c
 
 ### 12/06 01:04｜✅ 完成｜「Linux 環境介紹」收納進 UNIX 關卡選單 `0-0`＋精簡首頁按鈕
 - 分支：`frontend/unix-0-0-intro`（自 `main @ b1e6191` 獨立 worktree 開），未推遠端、未部署。
