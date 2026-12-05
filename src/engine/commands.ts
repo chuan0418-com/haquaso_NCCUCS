@@ -514,7 +514,7 @@ export const COMMANDS: Record<string, Cmd> = {
           pending.push({ label: t, path: p, isDir, childCount });
           continue;
         }
-        ctx.err.push(line(bilingual(`⚠ 風險提醒：'${t}' 內含 ${childCount} 個項目，真實系統中 rm -r 刪除後無法復原（建議加 -i 確認）`, `⚠ '${t}' contains ${childCount} entries. On a real system rm -r is irreversible. Use -i to review each deletion.`), 'warn'));
+        ctx.err.push(line(bilingual(`風險提醒：'${t}' 內含 ${childCount} 個項目，真實系統中 rm -r 刪除後無法復原（建議加 -i 確認）`, `Warning: '${t}' contains ${childCount} entries. On a real system rm -r is irreversible. Use -i to review each deletion.`), 'warn'));
       }
       if (isInside(ctx.world.cwd, p)) {
         ctx.world.cwd = dirname(p);

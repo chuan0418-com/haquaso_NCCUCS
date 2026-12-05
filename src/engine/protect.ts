@@ -57,7 +57,7 @@ export function countDescendants(fs: Vfs, dir: string): number {
 /** 產生 rm -i 或 rm -r 風險確認的詢問提示行。 */
 export function rmPromptText(item: PendingRmItem, reason: 'interactive' | 'dir'): string {
   if (reason === 'dir') {
-    return (isEngineEnglish() ? `⚠ '${item.label}' is a non-empty directory (${item.childCount} item(s)). On a real system, rm -r cannot be undone. Remove this directory and its contents? (y/n)` : `⚠ 風險提醒：'${item.label}' 是非空資料夾（內含 ${item.childCount} 個項目），真實系統中 rm -r 刪除後無法復原！確定要整個刪除嗎？(y/n)`);
+    return (isEngineEnglish() ? `Warning: '${item.label}' is a non-empty directory (${item.childCount} item(s)). On a real system, rm -r cannot be undone. Remove this directory and its contents? (y/n)` : `風險提醒：'${item.label}' 是非空資料夾（內含 ${item.childCount} 個項目），真實系統中 rm -r 刪除後無法復原！確定要整個刪除嗎？(y/n)`);
   }
   if (item.isDir) {
     const detail = item.childCount > 0 ? (isEngineEnglish() ? ` (${item.childCount} item(s))` : `（內含 ${item.childCount} 個項目）`) : engineText('（空資料夾）', " (empty directory)");

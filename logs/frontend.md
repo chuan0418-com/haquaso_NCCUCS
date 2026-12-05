@@ -1,6 +1,12 @@
 # 前端工程師｜即時進度紀錄
 > 寫法見 [README.md](README.md)。新的寫在最上面。
 
+### 12/06｜✅ 完成｜減少 emoji、改用實心圖示
+- 已做：介面 emoji 換成 `ICONS` 實心 SVG，文字按鈕補圖示，終端機訊息拿掉裝飾 emoji。
+- 改了：`src/ui/art.ts`、`src/ui/app.ts`、`src/ui/devtools-view.ts`、`src/ui/cloud-view.ts`、`src/game/devtools.ts`、`src/engine/{commands,protect,extra-commands}.ts`、`src/i18n/locale.ts`、`src/styles.css`、`tests/devtools.test.ts`、README、WORKLOG。
+- 測試：tsc／vitest 1175 passed／build；headless Chrome 首頁截圖。
+- 程式在哪：main（見本筆 commit）
+
 ### 12/06｜✅ 完成｜手機點擊整片藍色高亮
 - 已做：`src/styles.css` 的 `html` 加 `-webkit-tap-highlight-color: transparent`。
 - 改了：`src/styles.css`、README、WORKLOG。

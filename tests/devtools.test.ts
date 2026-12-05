@@ -142,7 +142,7 @@ describe('開發者工具語系', () => {
     expect(en).toContain('| Command | Usage | Description | Examples |');
     expect(en).toContain('`variable`');
     expect(en).toContain('grep 月光藥水 orders.txt');
-    expect(buildCheatsheet(learned, { learnedOnly: false })).toContain('✅ `variable`');
+    expect(buildCheatsheet(learned, { learnedOnly: false })).toContain('[x] `variable`');
     expect(buildCheatsheet({}, { learnedOnly: true })).toContain('No commands learned yet');
     setLocale('zh-TW');
     expect(buildCheatsheet(learned, { learnedOnly: true, date })).toContain('`變數`');
@@ -251,8 +251,8 @@ describe('指令總表與小抄', () => {
     expect(md).toContain('## UNIX');
     expect(md).not.toContain('## Bash');
     const all = buildCheatsheet(loadLearned(), { learnedOnly: false });
-    expect(all).toContain('✅ `ls`');
-    expect(all).toContain('⬜ `grep`');
+    expect(all).toContain('[x] `ls`');
+    expect(all).toContain('[ ] `grep`');
     // 表格裡的 | 要跳脫，不會把表格弄壞
     for (const row of all.split('\n').filter((l) => l.startsWith('| ') && !l.startsWith('| ---') && !l.startsWith('| 指令'))) {
       expect(row.replace(/\\\|/g, '').split('|').length, row).toBe(6);

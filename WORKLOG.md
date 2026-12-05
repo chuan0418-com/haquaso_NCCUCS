@@ -76,6 +76,11 @@
 直接推 `main`、不要 force push；推之前 `git pull --rebase`；每一版都要能 build；每加一個指令就加測試。
 
 ## 工作紀錄（新的在上面）
+### 12/06｜前端（Claude Code）｜emoji 改實心圖示
+- `src/ui/art.ts` 的 `ICONS` 新增 16 個實心圖示（tools、quiz、trophy、book、flask、search、sparkle、warning、grid、compass、terminal、play、medal、bag、upload、download），`map`／`box` 改成實心。
+- 取代 `app.ts`、`devtools-view.ts`、`cloud-view.ts` 的介面 emoji，並替原本只有文字的按鈕補圖示；終端機輸出拿掉 ✨⚡📖⚠ 等裝飾（保留 ✓／✔／✗ 這類模擬真實 CLI 的符號）；小抄匯出改 `[x]`／`[ ]`（`tests/devtools.test.ts` 同步）。尺寸與獎牌配色在 `styles.css` 最後一段。
+- tsc／vitest 1175 passed／build 通過；headless Chrome 首頁截圖確認圖示正常顯示。
+
 ### 12/06｜前端（Claude Code）｜手機點擊藍色高亮
 - `src/styles.css` 在 `html` 加 `-webkit-tap-highlight-color: transparent`（會繼承，涵蓋全站），手機點擊不再出現整片藍色框；`:focus-visible` 鍵盤焦點框不受影響。
 

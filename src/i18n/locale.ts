@@ -240,7 +240,7 @@ const ZH_TW = {
   'rewards.locked': '未解鎖',
   'rewards.shopTitle': '星露藥舖',
   'rewards.shopDesc': '首次過關 +30、三星 +20、每枚勳章 +50 星塵幣。永久外觀可隨時免費切換！',
-  'rewards.achKicker': '✦ 成就解鎖！',
+  'rewards.achKicker': '成就解鎖！',
   'rewards.achOpen': '前往殿堂',
   'rewards.achClose': '關閉成就通知',
 
@@ -582,7 +582,7 @@ const EN: Record<I18nKey, string> = {
   'rewards.locked': 'Locked',
   'rewards.shopTitle': 'Starlight Apothecary',
   'rewards.shopDesc': 'First clear +30, 3★ +20, each badge +50 Stardust. Permanent styles can be toggled anytime for free!',
-  'rewards.achKicker': '✦ Achievement Unlocked!',
+  'rewards.achKicker': 'Achievement Unlocked!',
   'rewards.achOpen': 'View Hall',
   'rewards.achClose': 'Dismiss notification',
 

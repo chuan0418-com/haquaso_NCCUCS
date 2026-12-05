@@ -1489,7 +1489,7 @@ export const EXTRA_COMMANDS: Record<string, Cmd> = {
       ctx.err.push(line(engineText('rune-radar: 尚未安裝這套法器。先用 sudo apt update && sudo apt install rune-radar 召喚它！', "rune-radar: This tool is not installed. Run sudo apt update && sudo apt install rune-radar."), 'err'));
       return 127;
     }
-    ctx.out.push(line(engineText('⚡ 地脈掃描完成：第三礦道發現古老晶石！', "⚡ Survey complete: an ancient crystal was found in the third mine tunnel."), 'ok'));
+    ctx.out.push(line(engineText('地脈掃描完成：第三礦道發現古老晶石！', "Survey complete: an ancient crystal was found in the third mine tunnel."), 'ok'));
     ctx.events.push({ type: 'extra', name: 'rune-radar', args: [], ok: true });
     return 0;
   },
@@ -2407,7 +2407,7 @@ export const EXTRA_COMMANDS: Record<string, Cmd> = {
     }
     // 互動式 SSH 會話
     ctx.world.sshHost = resolved.key;
-    ctx.out.push(line((isEngineEnglish() ? `✨ Connected to ${resolved.key} (${resolved.host.host}) with public-key authentication.` : `✨ 已透過星橋公私鑰免密碼連上 ${resolved.key}（${resolved.host.host}）！`), 'ok'));
+    ctx.out.push(line((isEngineEnglish() ? `Connected to ${resolved.key} (${resolved.host.host}) with public-key authentication.` : `已透過星橋公私鑰免密碼連上 ${resolved.key}（${resolved.host.host}）！`), 'ok'));
     ctx.out.push(line(engineText('（可輸入 ls /srv/beacon、cat /srv/beacon/repair_patch.txt 檢查檔案，輸入 exit 返回本地）', "(Use ls /srv/beacon or cat /srv/beacon/repair_patch.txt to inspect files. Type exit to return.)"), 'dim'));
     ctx.events.push({ type: 'extra', name: 'ssh', args: [target], ok: true });
     return 0;

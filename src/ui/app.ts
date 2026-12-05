@@ -329,12 +329,12 @@ export class App {
       },
       t('header.openRewards'),
     );
-    const layoutBtn = button('layout-reset', `<span aria-hidden="true">▦</span><span class="layout-reset-text">${esc(t('header.layoutReset'))}</span>`, () => {
+    const layoutBtn = button('layout-reset', `${ICONS.grid}<span class="layout-reset-text">${esc(t('header.layoutReset'))}</span>`, () => {
       this.dock.reset();
       this.toast(t('header.layoutResetToast'));
     }, t('header.layoutResetTitle'));
     layoutBtn.title = t('header.layoutResetTitle');
-    const devBtn = button('dev-btn', `<span aria-hidden="true">🛠</span><span class="dev-btn-text">${esc(devToolsLabel())}</span>`, () => this.showDevTools('dry', false), devToolsLabel());
+    const devBtn = button('dev-btn', `${ICONS.tools}<span class="dev-btn-text">${esc(devToolsLabel())}</span>`, () => this.showDevTools('dry', false), devToolsLabel());
     right.append(
       devBtn,
       layoutBtn,
@@ -622,8 +622,8 @@ export class App {
 
     const btnRow = el('div', 'sb-custom-actions');
     btnRow.append(
-      button('btn sm primary sb-import-btn', esc(t('sandbox.customImportBtn')), () => fileInput.click()),
-      button('btn sm sb-sample-btn', esc(t('sandbox.customSampleBtn')), () => handleImportText(SAMPLE_CUSTOM_PACK_JSON)),
+      button('btn sm primary sb-import-btn', `${ICONS.upload}<span>${esc(t('sandbox.customImportBtn'))}</span>`, () => fileInput.click()),
+      button('btn sm sb-sample-btn', `${ICONS.box}<span>${esc(t('sandbox.customSampleBtn'))}</span>`, () => handleImportText(SAMPLE_CUSTOM_PACK_JSON)),
     );
     const tpl = el(
       'details',
@@ -700,8 +700,8 @@ export class App {
     actions.append(
       this.hintBtn,
       button('btn ghost', `${ICONS.restart}<span>${esc(t('mission.restart'))}</span>`, () => this.restartLevel()),
-      button('btn ghost tour-replay-btn', esc(t('mission.tour')), () => this.tour.start(), t('mission.tourAria')),
-      button('btn ghost intro-replay-btn', esc(t('mission.linuxIntro')), () => this.showLinuxIntro('none', 0, false), t('mission.linuxIntroAria')),
+      button('btn ghost tour-replay-btn', `${ICONS.compass}<span>${esc(t('mission.tour'))}</span>`, () => this.tour.start(), t('mission.tourAria')),
+      button('btn ghost intro-replay-btn', `${ICONS.terminal}<span>${esc(t('mission.linuxIntro'))}</span>`, () => this.showLinuxIntro('none', 0, false), t('mission.linuxIntroAria')),
     );
     const hintBox = el('div', 'hint-box');
     hintBox.hidden = true;
@@ -902,7 +902,7 @@ export class App {
       for (const clue of clues) {
         this.term.printHtml(
           'goal-done',
-          `<span class="spark" aria-hidden="true">✦</span><span>${clue ? t('mission.clueDoneLine', { clue: rich(clue) }) : esc(t('mission.worldChanged'))} (${count}/${total})</span>`,
+          `<span class="spark" aria-hidden="true">${ICONS.sparkle}</span><span>${clue ? t('mission.clueDoneLine', { clue: rich(clue) }) : esc(t('mission.worldChanged'))} (${count}/${total})</span>`,
         );
       }
       this.pingTab('mission');
@@ -980,7 +980,7 @@ export class App {
   /** 點了 help／man／tldr 清單裡的指令名：直接在終端機顯示那個指令的說明。只顯示，不執行、不填入、不算嘗試。 */
   private showDocLink(name: string, via: 'tldr' | 'man'): void {
     const r = via === 'man' ? manLines(name) : tldrLines(name);
-    this.term.print([{ text: `📖 ${via} ${referenceName(name)}`, kind: 'info' }, ...r.out, ...r.err]);
+    this.term.print([{ text: `${via} ${referenceName(name)}`, kind: 'info' }, ...r.out, ...r.err]);
     this.term.focus();
   }
 
@@ -1278,7 +1278,7 @@ export class App {
     card.append(cards);
     const actions = el('div', 'title-actions');
     const resume = this.savedCampaignLevel ?? this.game.level;
-    const cont = button('btn primary', `${esc(t('app.continuePrefix'))}${esc(trackOf(resume).name)} ${esc(levelLabel(resume))} ${esc(tLevelTitle(resume))}`, () => {
+    const cont = button('btn primary', `${ICONS.play}<span>${esc(t('app.continuePrefix'))}${esc(trackOf(resume).name)} ${esc(levelLabel(resume))} ${esc(tLevelTitle(resume))}</span>`, () => {
       this.closeOverlay();
       if (this.game.sandbox) this.enterLevel(resume, false);
       else this.maybeStartTour();
@@ -1290,18 +1290,18 @@ export class App {
       button('btn', `${ICONS.map}<span>${esc(t('app.levelSelect'))}</span>`, () => {
         this.showLevelSelect(trackOf(resume).id);
       }),
-      button(`btn placement-entry${!loadPlacement() && !Object.keys(this.game.progress.completed).length ? ' suggested' : ''}`, `<span aria-hidden="true">📝</span><span>${esc(placementLabel())}</span>`, () => {
+      button(`btn placement-entry${!loadPlacement() && !Object.keys(this.game.progress.completed).length ? ' suggested' : ''}`, `${ICONS.quiz}<span>${esc(placementLabel())}</span>`, () => {
         this.showPlacement();
       }),
-      button('btn', `<span>${esc(t('app.sandboxEntry'))}</span>`, () => {
+      button('btn', `${ICONS.box}<span>${esc(t('app.sandboxEntry'))}</span>`, () => {
         this.showSandboxPicker();
       }),
-      button('btn dev-entry', `<span aria-hidden="true">🛠</span><span>${esc(devToolsLabel())}</span>`, () => {
+      button('btn dev-entry', `${ICONS.tools}<span>${esc(devToolsLabel())}</span>`, () => {
         this.showDevTools('dry', true);
       }),
       ...(cloudEnabled
         ? [
-            button('btn cloud-entry', `<span aria-hidden="true">🏆</span><span>${esc(cloudLabel())}</span>${cloud.signedIn ? `<span class="cloud-who">${esc(cloud.name)}</span>` : ''}`, () => {
+            button('btn cloud-entry', `${ICONS.trophy}<span>${esc(cloudLabel())}</span>${cloud.signedIn ? `<span class="cloud-who">${esc(cloud.name)}</span>` : ''}`, () => {
               this.showCloud();
             }),
           ]
@@ -1454,8 +1454,8 @@ export class App {
       : button('btn primary', esc(t('win.backMapBtn')), () => this.showLevelSelect(track.id));
     actions.append(
       primary,
-      ...(next ? [button('btn', esc(t('win.mapBtn')), () => this.showLevelSelect(track.id))] : []),
-      button('btn ghost', esc(t('win.replayBtn')), () => this.restartLevel()),
+      ...(next ? [button('btn', `${ICONS.map}<span>${esc(t('win.mapBtn'))}</span>`, () => this.showLevelSelect(track.id))] : []),
+      button('btn ghost', `${ICONS.restart}<span>${esc(t('win.replayBtn'))}</span>`, () => this.restartLevel()),
     );
     card.append(actions);
     return card;
@@ -1598,7 +1598,7 @@ export class App {
         const b = localReward(badge);
         const card = el('div', 'ach-toast');
         card.setAttribute('role', 'status');
-        card.innerHTML = `<div class="ach-glow" aria-hidden="true"></div><img class="pixel-art ach-icon" src="${b.img}" width="44" height="44" alt="" aria-hidden="true" /><div class="ach-body"><div class="ach-kicker">${esc(t('rewards.achKicker'))}<span class="ach-coin">+50 ${esc(t('rewards.coins'))}</span></div><div class="ach-name">${esc(b.name)}</div><div class="ach-desc">${esc(b.desc)}</div></div><div class="ach-actions"></div>`;
+        card.innerHTML = `<div class="ach-glow" aria-hidden="true"></div><img class="pixel-art ach-icon" src="${b.img}" width="44" height="44" alt="" aria-hidden="true" /><div class="ach-body"><div class="ach-kicker">${ICONS.sparkle}${esc(t('rewards.achKicker'))}<span class="ach-coin">+50 ${esc(t('rewards.coins'))}</span></div><div class="ach-name">${esc(b.name)}</div><div class="ach-desc">${esc(b.desc)}</div></div><div class="ach-actions"></div>`;
         let timer = 0;
         const dismiss = () => {
           window.clearTimeout(timer);
@@ -1610,7 +1610,7 @@ export class App {
           dismiss();
           this.showRewardsModal('badges');
         });
-        const closeBtn = button('ach-close', '✕', dismiss, t('rewards.achClose'));
+        const closeBtn = button('ach-close', ICONS.close, dismiss, t('rewards.achClose'));
         acts.append(hallBtn, closeBtn);
         this.achStack.append(card);
         void popIn(card, { x: 60, scale: 0.92, opacity: 0 });
@@ -1656,14 +1656,14 @@ export class App {
     tabs.setAttribute('role', 'tablist');
     const bTab = button(
       `track-tab${tab === 'badges' ? ' on' : ''}`,
-      esc(t('rewards.tabBadges', { got: this.rewards.state.unlocked.length, total: BADGES.length })),
+      `${ICONS.medal}<span>${esc(t('rewards.tabBadges', { got: this.rewards.state.unlocked.length, total: BADGES.length }))}</span>`,
       () => this.showRewardsModal('badges', fromTitle),
     );
     bTab.setAttribute('role', 'tab');
     bTab.setAttribute('aria-selected', String(tab === 'badges'));
     const sTab = button(
       `track-tab${tab === 'shop' ? ' on' : ''}`,
-      esc(t('rewards.tabShop')),
+      `${ICONS.bag}<span>${esc(t('rewards.tabShop'))}</span>`,
       () => this.showRewardsModal('shop', fromTitle),
     );
     sTab.setAttribute('role', 'tab');
@@ -1834,14 +1834,14 @@ export class App {
       this.game.freeHints += 1;
       const message = bilingual('澄澈思路藥水生效：下一次看完整提示不扣星。', 'Clarity Potion active. Your next full hint costs no stars.');
       this.toast(message);
-      this.term.print([{ text: `✨ ${message}`, kind: 'ok' }]);
+      this.term.print([{ text: message, kind: 'ok' }]);
       this.updateHintButton();
     } else if (it.id === 'potion_grace') {
       this.game.bonusPar += 3;
       const limit = this.game.level.par + this.game.bonusPar;
       const message = bilingual(`微風寬限藥水生效：本關三星步數門檻 +3（目前為 ${limit} 步）。`, `Breeze Potion active. The three-star limit increased by three to ${limit} commands.`);
       this.toast(message);
-      this.term.print([{ text: `✨ ${message}`, kind: 'ok' }]);
+      this.term.print([{ text: message, kind: 'ok' }]);
     } else if (it.id === 'potion_hourglass') {
       this.restartLevel();
       this.toast(bilingual('時光重整露生效：已還原本關初始狀態！', 'Hourglass Elixir restored the starting state.'));
@@ -1863,7 +1863,7 @@ export class App {
   }
 
   private toast(text: string, icon: 'check' | 'spark' = 'check'): void {
-    const mark = icon === 'spark' ? '<span class="toast-spark" aria-hidden="true">✦</span>' : ICONS.check;
+    const mark = icon === 'spark' ? `<span class="toast-spark" aria-hidden="true">${ICONS.sparkle}</span>` : ICONS.check;
     const t = el('div', `toast${icon === 'spark' ? ' clue-toast' : ''}`, `${mark}<span>${esc(text)}</span>`);
     this.toastHost.replaceChildren(t);
     void popIn(t, { scale: 0.85, y: -18, opacity: 0 });

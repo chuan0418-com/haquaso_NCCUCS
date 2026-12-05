@@ -204,7 +204,7 @@ export function learnedToastText(fresh: string[]): string {
   return L('newLearned', { list: fresh.slice(0, 4).map(devReferenceName).join(devText(['、', ', '])) + (fresh.length > 4 ? '…' : '') });
 }
 
-const RISK_ICON: Record<Risk, string> = { safe: '✓', caution: '!', danger: '⚠' };
+const RISK_ICON: Record<Risk, string> = { safe: ICONS.check, caution: ICONS.warning, danger: ICONS.warning };
 
 export class DevToolsView {
   readonly root: HTMLElement;
@@ -229,7 +229,7 @@ export class DevToolsView {
     this.dryBase = 'project';
     this.root = el('div', 'modal devtools');
     const head = el('div', 'modal-head');
-    head.append(el('h2', '', `<span aria-hidden="true">🛠</span> ${esc(L('title'))}`), button('icon-btn', ICONS.close, () => host.close(), L('close')));
+    head.append(el('h2', '', `${ICONS.tools} ${esc(L('title'))}`), button('icon-btn', ICONS.close, () => host.close(), L('close')));
     this.root.append(head, el('p', 'dt-sub', esc(L('sub'))));
     this.tabBar = el('div', 'dt-tabs');
     this.tabBar.setAttribute('role', 'tablist');
@@ -260,14 +260,14 @@ export class DevToolsView {
   private renderTabs(): void {
     this.tabBar.innerHTML = '';
     const tabs: DevTab[] = ['dry', 'catalog', 'explain', 'export'];
-    const icons: Record<DevTab, string> = { dry: '🧪', catalog: '📖', explain: '🔍', export: '📝' };
+    const icons: Record<DevTab, string> = { dry: ICONS.flask, catalog: ICONS.book, explain: ICONS.search, export: ICONS.download };
     for (const id of tabs) {
       let label = L(`tab.${id}` as keyof typeof ZH);
       if (id === 'catalog') {
         const s = learnedSummary();
         label += ` <small>${s.got}/${s.total}</small>`;
       }
-      const b = button(`dt-tab${id === this.tab ? ' on' : ''}`, `<span aria-hidden="true">${icons[id]}</span><span>${label}</span>`, () => this.show(id));
+      const b = button(`dt-tab${id === this.tab ? ' on' : ''}`, `${icons[id]}<span>${label}</span>`, () => this.show(id));
       b.setAttribute('role', 'tab');
       b.setAttribute('aria-selected', String(id === this.tab));
       b.dataset.tab = id;
@@ -507,7 +507,7 @@ export class DevToolsView {
         else if (c.kind === 'mode') tag = `<span class="dt-tag mode">${esc(L('fs.mode'))} ${esc(c.modeBefore ?? '')} → ${esc(c.modeAfter ?? '')}</span>`;
         else tag = `<span class="dt-tag ${c.kind}">${esc(L(`fs.${c.kind}` as keyof typeof ZH))}</span>`;
       }
-      const li = el('li', c ? `ch-${c.kind}` : 'ch-none', `<span class="dt-indent" style="width:${depth * 16}px"></span><span aria-hidden="true">${isDir ? '📁' : '📄'}</span><span class="dt-name">${esc(n.name)}${isDir && depth > 0 ? '/' : ''}</span>${tag}`);
+      const li = el('li', c ? `ch-${c.kind}` : 'ch-none', `<span class="dt-indent" style="width:${depth * 16}px"></span>${isDir ? ICONS.folder : ICONS.file}<span class="dt-name">${esc(n.name)}${isDir && depth > 0 ? '/' : ''}</span>${tag}`);
       ul.append(li);
       for (const k of [...n.kids.values()].sort((a, b) => (a.name < b.name ? -1 : 1))) draw(k, depth + 1);
     };
@@ -582,7 +582,7 @@ export class DevToolsView {
           const open = this.catOpen === c.key;
           const card = button(
             `dt-card${l ? ' lit' : ''}${open ? ' open' : ''}`,
-            `<span class="dt-card-top"><code>${esc(c.name)}</code>${l ? `<span class="dt-check" aria-hidden="true">✓</span>` : ''}</span>${c.spell ? `<span class="dt-spell">${esc(c.spell)}</span>` : ''}<span class="dt-card-desc">${esc(c.desc)}</span>${l ? `<span class="dt-count">${esc(L('times', { n: l.count }))}</span>` : ''}`,
+            `<span class="dt-card-top"><code>${esc(c.name)}</code>${l ? `<span class="dt-check" aria-hidden="true">${ICONS.check}</span>` : ''}</span>${c.spell ? `<span class="dt-spell">${esc(c.spell)}</span>` : ''}<span class="dt-card-desc">${esc(c.desc)}</span>${l ? `<span class="dt-count">${esc(L('times', { n: l.count }))}</span>` : ''}`,
             () => {
               this.catOpen = open ? null : c.key;
               this.fillCatalog(list, learned);

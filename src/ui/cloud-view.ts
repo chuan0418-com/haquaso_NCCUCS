@@ -345,7 +345,7 @@ export class CloudView {
     const rows = this.board
       .map((r, i) => {
         const rank = i + 1;
-        const medal = rank <= 3 ? ['🥇', '🥈', '🥉'][rank - 1] : String(rank);
+        const medal = rank <= 3 ? `<span class="rank-medal r${rank}" aria-label="${rank}">${ICONS.medal}</span>` : String(rank);
         return `<tr class="${r.uid === me ? 'me' : ''}"><td class="rank">${medal}</td><td class="name">${esc(r.name)}</td><td class="num">★ ${r.stars}</td><td class="num">${r.cleared}</td>${(['unix', 'bash', 'git'] as TrackId[]).map((t) => `<td class="num dim" title="${esc(trackName(t))}">${r[t]}/${totals[t]}</td>`).join('')}</tr>`;
       })
       .join('');

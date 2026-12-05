@@ -6943,3 +6943,69 @@ summary,
   height: 1px;
   background: var(--line);
 }
+
+/* ───────────── 實心圖示（取代 emoji）的尺寸與配色 ───────────── */
+.toast-spark svg,
+.goal-done .spark svg {
+  display: block;
+  width: 16px;
+  height: 16px;
+}
+.ach-kicker svg {
+  width: 13px;
+  height: 13px;
+  flex: none;
+}
+.ach-close svg {
+  display: block;
+  width: 14px;
+  height: 14px;
+}
+.dt-riskbar b svg {
+  width: 15px;
+  height: 15px;
+}
+.dt-check svg {
+  width: 13px;
+  height: 13px;
+}
+.dt-tab svg,
+.dev-btn svg,
+.layout-reset svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+.rewards-tabs .track-tab {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+.rewards-tabs .track-tab svg {
+  flex: none;
+}
+.rank-medal {
+  display: inline-grid;
+  place-items: center;
+  vertical-align: middle;
+}
+.rank-medal svg {
+  width: 20px;
+  height: 20px;
+}
+.rank-medal.r1 {
+  color: #ffc857;
+}
+.rank-medal.r2 {
+  color: #c9d3e3;
+}
+.rank-medal.r3 {
+  color: #e0955a;
+}
+.dt-tree li svg {
+  flex: none;
+  width: 15px;
+  height: 15px;
+  color: var(--muted);
+}

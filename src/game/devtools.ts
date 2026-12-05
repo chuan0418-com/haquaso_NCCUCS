@@ -250,7 +250,7 @@ function mdText(s: string): string {
   return s.replace(/\|/g, '\\|').replace(/\n/g, ' ');
 }
 
-/** 產生 Markdown 小抄（依路線、分類整理，已學會的標 ✅ 和次數）。 */
+/** 產生 Markdown 小抄（依路線、分類整理，已學會的打勾 [x] 和次數）。 */
 export function buildCheatsheet(learned: Learned, opts: CheatsheetOptions): string {
   const maxEx = opts.maxExamples ?? 2;
   const date = opts.date ?? new Date();
@@ -266,7 +266,7 @@ export function buildCheatsheet(learned: Learned, opts: CheatsheetOptions): stri
   ]));
   lines.push(opts.learnedOnly
     ? devText(['> 只列出你在遊戲裡成功執行過的指令。', '> Includes commands you have run successfully in the game.'])
-    : devText(['> 列出全部指令，✅ 是你在遊戲裡成功執行過的。', '> Includes all commands. ✅ marks commands you have run successfully.']));
+    : devText(['> 列出全部指令，[x] 是你在遊戲裡成功執行過的。', '> Includes all commands. [x] marks commands you have run successfully.']));
   let any = false;
   for (const g of CATALOG_GROUPS) {
     const entries = CATALOG.filter((c) => c.group === g.id && (!opts.learnedOnly || learned[c.key]));
@@ -279,7 +279,7 @@ export function buildCheatsheet(learned: Learned, opts: CheatsheetOptions): stri
       lines.push('', `### ${devCategory(cat)}`, '', devText(['| 指令 | 用法 | 說明 | 範例 |', '| Command | Usage | Description | Examples |']), '| --- | --- | --- | --- |');
       for (const c of inCat) {
         const l = learned[c.key];
-        const mark = opts.learnedOnly ? '' : l ? '✅ ' : '⬜ ';
+        const mark = opts.learnedOnly ? '' : l ? '[x] ' : '[ ] ';
         const copy = catalogCopy(c);
         const name = `${mark}${mdCode(mdText(copy.name))}${copy.spell ? `（${mdText(copy.spell)}）` : ''}`;
         const ex = copy.examples
