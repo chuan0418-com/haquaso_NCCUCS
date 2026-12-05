@@ -85,7 +85,19 @@ export class Game {
 
   private restore(s: Snapshot): void {
     this.level = levelById(s.levelId)!;
-    this.world = { fs: Vfs.from(s.world.fs), cwd: s.world.cwd, git: s.world.git, sh: s.world.sh };
+    this.world = {
+      fs: Vfs.from(s.world.fs),
+      cwd: s.world.cwd,
+      git: s.world.git,
+      sh: s.world.sh,
+      user: s.world.user,
+      userStack: s.world.userStack,
+      procs: s.world.procs,
+      aptUpdated: s.world.aptUpdated,
+      pkgs: s.world.pkgs,
+      remotes: s.world.remotes,
+      sshHost: s.world.sshHost,
+    };
     this.pending = [];
     this.events = s.events;
     this.history = s.history;
@@ -104,7 +116,19 @@ export class Game {
   persist(): void {
     const snap: Snapshot = {
       levelId: this.level.id,
-      world: { fs: this.world.fs.toJSON(), cwd: this.world.cwd, git: this.world.git, sh: this.world.sh },
+      world: {
+        fs: this.world.fs.toJSON(),
+        cwd: this.world.cwd,
+        git: this.world.git,
+        sh: this.world.sh,
+        user: this.world.user,
+        userStack: this.world.userStack,
+        procs: this.world.procs,
+        aptUpdated: this.world.aptUpdated,
+        pkgs: this.world.pkgs,
+        remotes: this.world.remotes,
+        sshHost: this.world.sshHost,
+      },
       events: this.events.slice(-400),
       history: this.history.slice(-100),
       done: this.done,
@@ -118,6 +142,7 @@ export class Game {
   run(input: string): TurnResult {
     const continuing = this.pending.length > 0;
     const text = continuing ? [...this.pending, input].join('\n') : input.trim();
+    this.world.history = [...this.history];
     const res = runLine(this.world, text);
     if (res.incomplete) {
       this.pending.push(continuing ? input : input.trim());
@@ -250,7 +275,7 @@ export class Game {
   }
 
   isKnown(path: string): boolean {
-    if (path === HOME || path === '/' || path === '/opt/staracademy' || path === '/srv/whitetower') return true;
+    if (path === HOME || path === '/' || path === '/opt/staracademy' || path === '/srv/whitetower' || path === '/mnt/echomine') return true;
     for (const k of this.known) if (isInside(k, path)) return true;
     return false;
   }

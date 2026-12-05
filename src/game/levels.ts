@@ -76,40 +76,43 @@ export const TRACKS: Track[] = [
     id: 'unix',
     name: 'UNIX',
     tagline: '探索霧語森林與王國地圖',
-    desc: '路徑、檔案、尋跡、權限、程序管理，到 find、sed、awk、jq。',
-    titles: ['見習學徒', '霧語巡林手', '守望文字偵探', '王國法典守衛', '指令大法師'],
+    desc: '路徑、檔案、尋跡、Linux 目錄、權限、程序管理，到 find、sed、awk、jq、SSH。',
+    titles: ['霧語旅人', '巡林學徒', '文字偵探', '疆域行者', '解封守護者', '魔像鎮壓官', '星銅大工匠', 'UNIX 宗師'],
   },
   {
     id: 'bash',
     name: 'Bash',
     tagline: '星符學院・自動化卷軸課',
-    desc: '符文變數、引號、條件結界、迴圈詠唱、函式與 .sh 封印卷軸。',
-    titles: ['卷軸新生', '符文見習生', '結界編織者', '星符導師', '大魔導師'],
+    desc: '符文變數、引號、條件結界、迴圈詠唱、函式與 .sh 封印卷軸、YAML 與 Dotfiles。',
+    titles: ['卷軸旁聽生', '符文學徒', '結界詠唱師', '卷軸工匠', '自動化大師'],
   },
   {
     id: 'git',
     name: 'Git',
     tagline: '白塔城堡・守護時之書',
-    desc: '封存時刻、平行時間線、融合衝突、密鑰搶救，到 rebase 與 reflog。',
-    titles: ['史館學徒', '見習抄寫官', '時間線守護者', '時光回溯者', '首席大史官'],
+    desc: '封存時刻、平行時間線、融合衝突、密鑰搶救，到 rebase、bisect 與 reflog。',
+    titles: ['史館見習生', '封存書記', '平行旅者', '救火隊長', 'Git 宗師'],
   },
 ];
 
 export const STAGES: Stage[] = [
   { id: 'unix-1', track: 'unix', no: 1, title: '霧語村的第一道咒語', subtitle: 'pwd、ls、cd、cat、mkdir、cp、mv、rm', rank: '新手' },
   { id: 'unix-2', track: 'unix', no: 2, title: '守望塔文字偵探', subtitle: 'grep、head、tail、wc、sort、uniq、|', rank: '入門' },
-  { id: 'unix-3', track: 'unix', no: 3, title: '法典迴廊與權限', subtitle: 'Linux 目錄、chmod、sudo、.bashrc', rank: '進階' },
-  { id: 'unix-4', track: 'unix', no: 4, title: '迴聲礦坑專家咒術', subtitle: 'find、sed、awk、curl | jq、ssh', rank: '專家' },
+  { id: 'unix-3', track: 'unix', no: 3, title: '王國地圖：Linux 目錄結構', subtitle: '/、/etc、/bin、/var/log、/tmp、/home', rank: '入門' },
+  { id: 'unix-4', track: 'unix', no: 4, title: '權限、王璽與法師環境', subtitle: 'ls -l、chmod、sudo、su、chown、.bashrc、PATH、alias', rank: '進階' },
+  { id: 'unix-5', track: 'unix', no: 5, title: '魔像鎮壓：程序管理', subtitle: 'ps、top、kill、kill -9、&、jobs', rank: '進階' },
+  { id: 'unix-6', track: 'unix', no: 6, title: '工匠工具箱', subtitle: 'apt、tar、gzip、ln -s、df、du、uname、history、man', rank: '進階' },
+  { id: 'unix-7', track: 'unix', no: 7, title: '大咒術師試煉：UNIX 專家', subtitle: 'find、xargs、sed、awk、curl | jq、ssh、scp', rank: '專家' },
 
   { id: 'bash-1', track: 'bash', no: 1, title: '符文匣與魔法引號', subtitle: '變數、單雙引號、$?、&& ||、$()、$(())', rank: '新手' },
   { id: 'bash-2', track: 'bash', no: 2, title: '條件結界與迴圈詠唱', subtitle: 'if、test、[ ]、for、while', rank: '入門' },
-  { id: 'bash-3', track: 'bash', no: 3, title: '自創咒語與封印卷軸', subtitle: '函式、$1、.sh、chmod +x、./run.sh', rank: '進階' },
-  { id: 'bash-4', track: 'bash', no: 4, title: '自動化塔與法陣設定', subtitle: 'set -e、YAML、Dotfiles 備份', rank: '專家' },
+  { id: 'bash-3', track: 'bash', no: 3, title: '自創咒語與封印卷軸', subtitle: '函式、$1、.sh、chmod +x、./run.sh、exit', rank: '進階' },
+  { id: 'bash-4', track: 'bash', no: 4, title: '自動化塔與法陣設定', subtitle: 'set -e、YAML 除錯、巡檢卷軸、Dotfiles 一鍵還原', rank: '專家' },
 
   { id: 'git-1', track: 'git', no: 1, title: '開啟時之書', subtitle: 'init、status、add、commit、diff、.gitignore', rank: '新手' },
   { id: 'git-2', track: 'git', no: 2, title: '平行時間線與衝突', subtitle: 'branch、switch、merge、解衝突、stash', rank: '入門' },
-  { id: 'git-3', track: 'git', no: 3, title: '時光補救術', subtitle: 'restore、reset、revert、密鑰搶救', rank: '進階' },
-  { id: 'git-4', track: 'git', no: 4, title: '時光編織大師', subtitle: 'rebase、cherry-pick、bisect、reflog', rank: '專家' },
+  { id: 'git-3', track: 'git', no: 3, title: '時光修補術', subtitle: 'restore、reset、revert、密鑰搶救', rank: '進階' },
+  { id: 'git-4', track: 'git', no: 4, title: '大史官秘技', subtitle: 'rebase、cherry-pick、bisect、reflog', rank: '專家' },
 ];
 
 export const LEVELS: Level[] = [...UNIX_LEVELS, ...BASH_LEVELS, ...GIT_LEVELS];

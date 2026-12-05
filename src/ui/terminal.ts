@@ -7,6 +7,8 @@ const MAX_LINES = 600;
 export interface PromptInfo {
   path: string;
   branch: string | null;
+  user?: string;
+  host?: string;
 }
 
 export class Terminal {
@@ -161,8 +163,11 @@ export class Terminal {
 
   private promptHtml(info: PromptInfo): string {
     if (this.continuing) return '<span class="p-cont" title="指令還沒打完，繼續輸入下一行">&gt;</span>';
+    const user = info.user ?? 'apprentice';
+    const host = info.host ?? 'shellandia';
+    const sigil = user === 'root' ? '#' : '$';
     const branch = info.branch ? ` <span class="p-branch">(${esc(info.branch)})</span>` : '';
-    return `<span class="p-user">apprentice@shellandia</span><span class="p-sep">:</span><span class="p-path">${esc(info.path)}</span>${branch}<span class="p-dollar">$</span>`;
+    return `<span class="p-user">${esc(user)}@${esc(host)}</span><span class="p-sep">:</span><span class="p-path">${esc(info.path)}</span>${branch}<span class="p-dollar">${sigil}</span>`;
   }
 
   /** 把輸入的指令連同提示字元印出來。 */

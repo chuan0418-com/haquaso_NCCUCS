@@ -17,13 +17,32 @@ export interface OutLine {
   nl?: false;
 }
 
-/** Bash 的狀態：變數、哪些變數有 export、函式、上一個指令的結束狀態。 */
+/** Bash 的狀態：變數、哪些變數有 export、函式、別名、上一個指令的結束狀態。 */
 export interface ShellState {
   vars: Record<string, string>;
   exported: string[];
   funcs: Record<string, FuncDef>;
+  aliases?: Record<string, string>;
   status: number;
   opts: { e?: boolean; x?: boolean; u?: boolean };
+}
+
+/** 模擬系統程序（供 ps、top、kill、jobs、& 使用）。 */
+export interface SimProc {
+  pid: number;
+  user: string;
+  cpu: number;
+  mem: number;
+  cmd: string;
+  state: 'running' | 'stopped' | 'stubborn';
+  job?: number;
+}
+
+/** 模擬遠端主機（供離線 ssh、scp、rsync 使用）。 */
+export interface RemoteHost {
+  host: string;
+  user: string;
+  files: Record<string, string>;
 }
 
 /** 指令執行時發生的事，關卡目標靠這些事件判斷。 */
@@ -50,7 +69,8 @@ export type GameEvent =
   | { type: 'call'; name: string; args: string[] }
   | { type: 'script'; path: string; code: number; via: 'exec' | 'bash' | 'source' }
   | { type: 'chmod'; path: string; mode: number }
-  | { type: 'cmd'; name: string; code: number };
+  | { type: 'cmd'; name: string; code: number }
+  | { type: 'extra'; name: string; args: string[]; ok: boolean };
 
 export interface World {
   fs: Vfs;
@@ -58,6 +78,19 @@ export interface World {
   git: GitData | null;
   /** 第一次執行指令時才建立 */
   sh?: ShellState;
+  /** 目前使用者身分（預設 apprentice，sudo 暫升 root，su 可切換） */
+  user?: string;
+  userStack?: string[];
+  /** 模擬程序與背景工作清單 */
+  procs?: SimProc[];
+  /** 模擬 apt 套件管理狀態 */
+  aptUpdated?: boolean;
+  pkgs?: string[];
+  /** 模擬離線遠端主機（供 ssh / scp / rsync） */
+  remotes?: Record<string, RemoteHost>;
+  sshHost?: string | null;
+  /** 同步自 Game.history 供 history 指令回放 */
+  history?: string[];
 }
 
 export interface WorldJSON {
@@ -65,6 +98,13 @@ export interface WorldJSON {
   cwd: string;
   git: GitData | null;
   sh?: ShellState;
+  user?: string;
+  userStack?: string[];
+  procs?: SimProc[];
+  aptUpdated?: boolean;
+  pkgs?: string[];
+  remotes?: Record<string, RemoteHost>;
+  sshHost?: string | null;
 }
 
 export interface Effects {

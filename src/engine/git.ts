@@ -172,13 +172,18 @@ export function mergeBase(g: GitData, a: string, b: string): string | null {
   return best ? best.id : null;
 }
 
-/** 解析 HEAD、分支名稱、提交編號（至少 4 碼），以及 ~N、^N 後綴。 */
+/** 解析 HEAD、HEAD@{N}、分支名稱、提交編號（至少 4 碼），以及 ~N、^N 後綴。 */
 export function resolveRef(g: GitData, ref: string): string | null {
   const m = /^(.*?)((?:[~^]\d*)*)$/.exec(ref);
   if (!m || !m[1]) return null;
   const name = m[1];
   let id: string | null = null;
-  if (name === 'HEAD' || name === '@') id = headId(g);
+  const reflogMatch = /^(?:HEAD|@)@\{(\d+)\}$/.exec(name);
+  if (reflogMatch) {
+    const idx = Number(reflogMatch[1]);
+    const entry = g.reflog[g.reflog.length - 1 - idx];
+    id = entry ? entry.id : null;
+  } else if (name === 'HEAD' || name === '@') id = headId(g);
   else if (g.branches[name]) id = g.branches[name];
   else if (/^[0-9a-f]{4,40}$/i.test(name)) {
     const hits = Object.keys(g.commits).filter((c) => c.startsWith(name.toLowerCase()));

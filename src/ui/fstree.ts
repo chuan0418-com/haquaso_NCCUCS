@@ -113,7 +113,9 @@ export class FsTreeView {
         ? '/opt/staracademy'
         : isInside(cwd, '/srv/whitetower')
           ? '/srv/whitetower'
-          : '/';
+          : isInside(cwd, '/mnt/echomine')
+            ? '/mnt/echomine'
+            : '/';
     const rootLabel = treeRoot === HOME ? '~' : treeRoot;
     visit(treeRoot, 1);
 

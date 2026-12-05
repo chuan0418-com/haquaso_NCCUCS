@@ -185,6 +185,186 @@ export const COMMAND_DOCS: CommandDoc[] = [
     desc: '顯示目前登入的使用者名稱', example: 'whoami',
     tldr: [{ desc: '查看目前身分', cmd: 'whoami' }],
   },
+  {
+    group: 'unix', name: 'id', spell: '驗印術', usage: 'id',
+    desc: '顯示目前使用者編號（UID）與所屬公會群組（GID）', example: 'id',
+    tldr: [{ desc: '查看使用者與群組編號', cmd: 'id' }],
+  },
+  {
+    group: 'unix', name: 'sudo', spell: '借璽術', usage: 'sudo 指令…',
+    desc: '以最高管理者 root 權限暫時執行一道指令', example: 'sudo cat /root/royal_edict.txt',
+    tldr: [
+      { desc: '讀取國王寶庫裡的機密檔案', cmd: 'sudo cat /root/royal_edict.txt' },
+      { desc: '變更檔案擁有者', cmd: 'sudo chown apprentice tower_key.txt' },
+      { desc: '更新並安裝系統套件', cmd: 'sudo apt update && sudo apt install rune-radar' },
+    ],
+  },
+  {
+    group: 'unix', name: 'su', spell: '化身術', usage: 'su [-] [使用者]',
+    desc: '切換目前終端機的操作使用者身分（用 exit 切回）', example: 'su guard',
+    tldr: [
+      { desc: '切換為守望衛兵身分', cmd: 'su guard' },
+      { desc: '離開目前身分回到原本帳號', cmd: 'exit' },
+    ],
+  },
+  {
+    group: 'unix', name: 'chown', spell: '易主術', usage: 'chown [-R] 擁有者 檔案…',
+    desc: '變更檔案或資料夾的擁有者（通常需搭配 sudo）', example: 'sudo chown apprentice tower_key.txt',
+    tldr: [{ desc: '把檔案所有權交給 apprentice', cmd: 'sudo chown apprentice tower_key.txt' }],
+  },
+  {
+    group: 'unix', name: 'alias', spell: '咒語捷徑', usage: "alias 名稱='指令'",
+    desc: '替常用長指令建立簡短別名，常寫在 ~/.bashrc 裡', example: "alias ll='ls -la'",
+    tldr: [
+      { desc: '建立簡短別名 ll', cmd: "alias ll='ls -la'" },
+      { desc: '列出目前所有別名', cmd: 'alias' },
+    ],
+  },
+  {
+    group: 'unix', name: 'ps', spell: '靈視術', usage: 'ps [aux]',
+    desc: '列出系統中正在執行的程序（Process）與 PID', example: 'ps aux',
+    tldr: [{ desc: '列出所有運作中的程序與 CPU／記憶體占用', cmd: 'ps aux' }],
+  },
+  {
+    group: 'unix', name: 'top', spell: '全景靈視', usage: 'top',
+    desc: '依魔力（CPU）消耗由高到低即時檢視程序負載', example: 'top',
+    tldr: [{ desc: '檢視吃掉最多 CPU 的暴走程序', cmd: 'top' }],
+  },
+  {
+    group: 'unix', name: 'kill', spell: '停機印／強制封印', usage: 'kill [-9] PID…',
+    desc: '終止指定 PID 的程序；-9 為強制封印（SIGKILL）', example: 'kill -9 666',
+    tldr: [
+      { desc: '溫和送出停機訊號（SIGTERM）', cmd: 'kill 418' },
+      { desc: '強制終止卡死的程序（SIGKILL）', cmd: 'kill -9 666' },
+    ],
+  },
+  {
+    group: 'unix', name: 'jobs', spell: '分身名冊', usage: 'jobs',
+    desc: '列出目前在背景（&）執行的分身工作', example: 'jobs',
+    tldr: [
+      { desc: '在背景執行工作並查看清單', cmd: 'mist_scan & ; jobs' },
+    ],
+  },
+  {
+    group: 'unix', name: 'apt', spell: '工坊召喚', usage: 'sudo apt update | install 套件',
+    desc: 'Debian／Ubuntu 系統套件管理工具（更新目錄與安裝軟體）', example: 'sudo apt install rune-radar',
+    tldr: [
+      { desc: '更新套件型錄清單', cmd: 'sudo apt update' },
+      { desc: '安裝指定套件', cmd: 'sudo apt install rune-radar' },
+    ],
+  },
+  {
+    group: 'unix', name: 'tar', spell: '行囊封箱術', usage: 'tar -czf|-xzf 檔名.tar.gz [目標]',
+    desc: '把檔案與資料夾打包壓縮成 .tar.gz（-czf）或解包還原（-xzf）', example: 'tar -czf supply.tar.gz supply_pack',
+    tldr: [
+      { desc: '打包並壓縮整個資料夾', cmd: 'tar -czf supply.tar.gz supply_pack' },
+      { desc: '解壓縮 .tar.gz 檔案', cmd: 'tar -xzf supply.tar.gz' },
+    ],
+  },
+  {
+    group: 'unix', name: 'ln', spell: '傳送門咒', usage: 'ln -s [-f] 真實目標 連結名',
+    desc: '建立符號連結（Symbolic Link），讓新路徑直接指向原本檔案', example: 'ln -s /mnt/echomine/level3/deep_shaft/ore_config.txt quick_ore.txt',
+    tldr: [
+      { desc: '建立符號連結', cmd: 'ln -s /path/to/target quick_link.txt' },
+      { desc: '強制覆蓋建立符號連結（常用於 Dotfiles）', cmd: 'ln -sf "$HOME/dotfiles/.bashrc" "$TARGET/.bashrc"' },
+    ],
+  },
+  {
+    group: 'unix', name: 'df', spell: '倉儲量測', usage: 'df [-h]',
+    desc: '查看系統各磁碟分區總容量與剩餘空間（-h 易讀單位）', example: 'df -h',
+    tldr: [{ desc: '以 GB／MB 易讀格式看磁碟空間', cmd: 'df -h' }],
+  },
+  {
+    group: 'unix', name: 'du', spell: '重量秤', usage: 'du [-sh] [路徑…]',
+    desc: '估算資料夾或檔案占用的磁碟空間大小', example: 'du -sh *',
+    tldr: [{ desc: '查看目前目錄下每個子項各自多大', cmd: 'du -sh *' }],
+  },
+  {
+    group: 'unix', name: 'uname', spell: '王國銘牌', usage: 'uname [-a]',
+    desc: '查看作業系統名稱、核心版本與硬體架構', example: 'uname -a',
+    tldr: [{ desc: '印出完整系統核心資訊', cmd: 'uname -a' }],
+  },
+  {
+    group: 'unix', name: 'history', spell: '記憶回放', usage: 'history',
+    desc: '列出你在終端機輸入過的歷史指令', example: 'history',
+    tldr: [{ desc: '查看最近輸入過的指令清單', cmd: 'history' }],
+  },
+  {
+    group: 'unix', name: 'find', spell: '千里尋蹤', usage: 'find 路徑 -name "樣式" [-exec …]',
+    desc: '遞迴搜尋目錄底下符合檔名或型別條件的所有檔案', example: 'find . -name "*.rune"',
+    tldr: [
+      { desc: '找出所有副檔名為 .rune 的檔案', cmd: 'find . -name "*.rune"' },
+      { desc: '找到後直接交給 cat 批次讀取', cmd: 'find . -name "*.rune" -exec cat {} +' },
+    ],
+  },
+  {
+    group: 'unix', name: 'xargs', spell: '連鎖投遞術', usage: '指令 | xargs 目標指令',
+    desc: '把管線傳來的清單拆成參數，批次送給下一個指令執行', example: 'find . -name "*.rune" | xargs cat',
+    tldr: [
+      { desc: '把 find 找到的檔案全部交給 cat 印出', cmd: 'find . -name "*.rune" | xargs cat' },
+    ],
+  },
+  {
+    group: 'unix', name: 'sed', spell: '流光改字術', usage: "sed 's/舊字/新字/g' [檔案]",
+    desc: '串流文字編輯器，可批次替換或刪除符合規則的文字', example: "sed 's/shade/shadow/g' ancient_spells.txt",
+    tldr: [
+      { desc: '把整份檔案的舊字全部替換成新字', cmd: "sed 's/shade/shadow/g' ancient_spells.txt" },
+      { desc: '直接覆寫修改原檔案（-i）', cmd: "sed -i 's/shade/shadow/g' ancient_spells.txt" },
+    ],
+  },
+  {
+    group: 'unix', name: 'awk', spell: '分欄煉金術', usage: "awk '{動作}' [檔案]",
+    desc: '按欄位切割文字並進行篩選、格式輸出與數值統計', example: "awk '{print $1, $3}' ore_ledger.txt",
+    tldr: [
+      { desc: '印出第 1 欄與第 3 欄', cmd: "awk '{print $1, $3}' ore_ledger.txt" },
+      { desc: '篩選第 3 欄大於等於 100 的行', cmd: "awk '$3 >= 100 {print $1}' ore_ledger.txt" },
+      { desc: '加總第 3 欄並在最後印出總和', cmd: "awk '{sum += $3} END {print sum}' ore_ledger.txt" },
+    ],
+  },
+  {
+    group: 'unix', name: 'curl', spell: '信鴿傳訊術', usage: 'curl [-s] 網址',
+    desc: '向伺服器端點發送請求並取得回應內容（本遊戲採純離線虛擬法塔模擬）', example: 'curl -s http://beacon.shellandia/api/status',
+    tldr: [
+      { desc: '靜音模式取得 JSON 回報', cmd: 'curl -s http://beacon.shellandia/api/status' },
+      { desc: '搭配 jq 管線美化 JSON', cmd: "curl -s http://beacon.shellandia/api/status | jq '.'" },
+    ],
+  },
+  {
+    group: 'unix', name: 'jq', spell: '晶石解析術', usage: "jq [-r] '篩選式' [檔案]",
+    desc: '專門美化、查詢與過濾 JSON 資料的神器（-r 去除字串雙引號）', example: "jq -r '.beacons[] | select(.status == \"warning\") | .name' beacons.json",
+    tldr: [
+      { desc: '美化縮排顯示整個 JSON', cmd: "jq '.' beacons.json" },
+      { desc: '展開陣列並篩選出警告燈塔名稱', cmd: "jq -r '.beacons[] | select(.status == \"warning\") | .name' beacons.json" },
+    ],
+  },
+  {
+    group: 'unix', name: 'ssh-keygen', spell: '雙鑰鍛造', usage: 'ssh-keygen -t ed25519',
+    desc: '產生 SSH 公私鑰對（.pub 公鑰交給遠端，私鑰妥善自留）', example: 'ssh-keygen -t ed25519',
+    tldr: [{ desc: '生成現代 ed25519 公私鑰對', cmd: 'ssh-keygen -t ed25519' }],
+  },
+  {
+    group: 'unix', name: 'ssh', spell: '星橋遠聯', usage: 'ssh 別名或主機 [指令]',
+    desc: '透過加密通道免密碼登入遠端主機或執行遠端指令', example: 'ssh star',
+    tldr: [
+      { desc: '使用 ~/.ssh/config 別名連入遠端終端機', cmd: 'ssh star' },
+      { desc: '直接在遠端執行單一指令', cmd: 'ssh star "cat /srv/beacon/repair_patch.txt"' },
+    ],
+  },
+  {
+    group: 'unix', name: 'scp', spell: '星橋傳卷', usage: 'scp 本地檔案 別名:遠端路徑',
+    desc: '透過 SSH 加密通道在本地與遠端主機之間複製檔案', example: 'scp repair_patch.txt star:/srv/beacon/',
+    tldr: [{ desc: '把本地卷軸傳送到遠端城堡', cmd: 'scp repair_patch.txt star:/srv/beacon/' }],
+  },
+  {
+    group: 'unix', name: 'rsync', spell: '增量同步術', usage: 'rsync -av 來源 目的地',
+    desc: '只傳輸變動差異的高效檔案同步工具', example: 'rsync -av repair_patch.txt star:/srv/beacon/',
+    tldr: [{ desc: '同步檔案至遠端主機', cmd: 'rsync -av repair_patch.txt star:/srv/beacon/' }],
+  },
+  {
+    group: 'bash', name: 'check_yaml', spell: '法陣格式校驗', usage: 'check_yaml 檔案.yml',
+    desc: '檢查 YAML 設定檔是否混用 Tab、冒號漏空白或縮排不對齊', example: 'check_yaml ritual.yml',
+    tldr: [{ desc: '驗證 YAML 法陣配置檔格式', cmd: 'check_yaml ritual.yml' }],
+  },
   // ── Bash 星符學院 ──
   {
     group: 'bash', name: '變數', spell: '符文匣', aliases: ['=', 'variable', 'var'],
@@ -444,7 +624,11 @@ export const GIT_SUBCOMMANDS = [
 
 export const UNIX_COMMANDS = [
   'pwd', 'ls', 'cd', 'cat', 'mkdir', 'touch', 'echo', 'rm', 'mv', 'cp',
-  'grep', 'head', 'tail', 'wc', 'tree', 'chmod', 'whoami',
+  'grep', 'head', 'tail', 'wc', 'sort', 'uniq', 'tree', 'chmod', 'whoami',
+  'id', 'sudo', 'su', 'chown', 'alias', 'unalias', 'source',
+  'ps', 'top', 'kill', 'jobs', 'apt', 'tar', 'gzip', 'ln', 'df', 'du', 'uname', 'history',
+  'find', 'xargs', 'sed', 'awk', 'curl', 'jq', 'check_yaml',
+  'ssh-keygen', 'ssh', 'scp', 'rsync',
   'git', 'tldr', 'edit', 'help', 'man', 'hint', 'clear',
 ];
 

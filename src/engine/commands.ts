@@ -1,5 +1,6 @@
 /** UNIX 指令（外部程式）：ls、cd、cat、grep…每個指令都是 (ctx, args) => 結束狀態。解析與流程控制交給 bash.ts。 */
 import { COMMAND_DOCS, suggest } from './docs';
+import { EXTRA_COMMANDS } from './extra-commands';
 import { runGit } from './gitcmd';
 import { HOME, basename, dirname, displayPath, isInside, join, relativePath, relativeTo, resolvePath } from './path';
 import type { Ctx, OutLine, Seg } from './types';
@@ -103,16 +104,21 @@ export const COMMANDS: Record<string, Cmd> = {
       if (!fs.exists(p)) {
         ctx.err.push(line(`ls: 無法存取 '${t}'：沒有這個檔案或資料夾`, 'err'));
         code = 2;
-      } else if (fs.isFile(p)) fileHits.push({ name: t, path: p });
+      } else if (fs.isSymlink(p) || fs.isFile(p)) fileHits.push({ name: t, path: p });
       else dirHits.push({ label: t, path: p });
     }
-    const cls = (e: { name: string; path: string; dir: boolean }) => (e.dir ? 'dir' : e.name.startsWith('.') ? 'hidden' : fs.can(e.path, 'x') ? 'exec' : 'file');
-    const render = (entries: Array<{ name: string; path: string; dir: boolean }>) => {
+    const cls = (e: { name: string; path: string; dir: boolean; symlink?: string }) =>
+      e.symlink ? 'info' : e.dir ? 'dir' : e.name.startsWith('.') ? 'hidden' : fs.can(e.path, 'x', ctx.world.user) ? 'exec' : 'file';
+    const render = (entries: Array<{ name: string; path: string; dir: boolean; symlink?: string }>) => {
       if (long) {
         for (const e of entries) {
-          const size = e.dir ? '-' : String(byteSize(fs.read(e.path) ?? ''));
-          const perm = permString(fs.mode(e.path), e.dir);
-          ctx.out.push(segs({ text: `${perm}  ${size.padStart(4)}  `, cls: 'dim' }, { text: e.dir ? e.name + '/' : e.name, cls: cls(e) }));
+          const sym = e.symlink ?? fs.readlink(e.path);
+          const size = e.dir ? '-' : sym ? String(sym.length) : String(byteSize(fs.read(e.path) ?? ''));
+          const perm = sym ? 'lrwxrwxrwx' : permString(fs.mode(e.path), e.dir);
+          const owner = fs.owner(e.path);
+          const ownerCol = owner !== 'apprentice' ? `${owner}  ` : '';
+          const label = sym ? `${e.name} -> ${sym}` : e.dir ? e.name + '/' : e.name;
+          ctx.out.push(segs({ text: `${perm}  ${ownerCol}${size.padStart(4)}  `, cls: 'dim' }, { text: label, cls: cls({ ...e, symlink: sym }) }));
         }
         return;
       }
@@ -128,7 +134,10 @@ export const COMMANDS: Record<string, Cmd> = {
       });
       ctx.out.push(segs(...parts));
     };
-    if (fileHits.length) render(fileHits.map((f) => ({ ...f, dir: false })));
+    if (fileHits.length) {
+      for (const f of fileHits) ctx.events.push({ type: 'ls', path: f.path, all, long });
+      render(fileHits.map((f) => ({ ...f, dir: false, symlink: fs.readlink(f.path) })));
+    }
     dirHits.forEach((d, i) => {
       ctx.events.push({ type: 'ls', path: d.path, all, long });
       if (targets.length > 1) {
@@ -195,8 +204,9 @@ export const COMMANDS: Record<string, Cmd> = {
       } else if (!fs.isFile(p)) {
         ctx.err.push(line(`cat: ${t}：沒有這個檔案或資料夾`, 'err'));
         code = 1;
-      } else if (!fs.can(p, 'r')) {
-        ctx.err.push(line(`cat: ${t}：權限不足（這個檔案不能讀取，用 ls -l 看看權限）`, 'err'));
+      } else if (!fs.can(p, 'r', ctx.world.user)) {
+        ctx.err.push(line(`cat: ${t}：Permission denied（權限不足，用 ls -l 查看權限或改用 sudo）`, 'err'));
+        ctx.events.push({ type: 'extra', name: 'perm-denied', args: [p], ok: false });
         code = 1;
       } else {
         for (const l of contentLines(fs.read(p)!)) ctx.out.push(conflictLine(l));
@@ -360,7 +370,7 @@ export const COMMANDS: Record<string, Cmd> = {
   },
 
   grep(ctx, args) {
-    const { flags, rest, bad } = parseFlags(args, 'inrRvc');
+    const { flags, rest, bad } = parseFlags(args, 'inrRvcE');
     if (bad) return badFlag(ctx, 'grep', bad);
     const pattern = rest[0];
     if (pattern === undefined) {
@@ -369,7 +379,17 @@ export const COMMANDS: Record<string, Cmd> = {
     }
     const { fs, cwd } = ctx.world;
     const ignore = flags.has('i');
-    const matches = (s: string) => (ignore ? s.toLowerCase().includes(pattern.toLowerCase()) : s.includes(pattern));
+    let regex: RegExp | null = null;
+    if (flags.has('E')) {
+      try {
+        regex = new RegExp(pattern, ignore ? 'i' : '');
+      } catch {
+        ctx.err.push(line(`grep: 無效的正規表示式 '${pattern}'`, 'err'));
+        return 2;
+      }
+    }
+    const matches = (s: string) =>
+      regex ? regex.test(s) : ignore ? s.toLowerCase().includes(pattern.toLowerCase()) : s.includes(pattern);
     let files = rest.slice(1);
     const sources: Array<{ name: string | null; text: string }> = [];
     let code = 0;
@@ -613,6 +633,7 @@ export const COMMANDS: Record<string, Cmd> = {
     ctx.out.push(segs({ text: '用法　', cls: 'dim' }, { text: doc.usage }));
     ctx.out.push(segs({ text: '說明　', cls: 'dim' }, { text: doc.desc }));
     if (doc.example) ctx.out.push(segs({ text: '範例　', cls: 'dim' }, { text: doc.example, cls: 'ok' }));
+    ctx.events.push({ type: 'extra', name: 'man', args: [name], ok: true });
     return 0;
   },
 
@@ -684,15 +705,27 @@ export const COMMANDS: Record<string, Cmd> = {
   },
 
   whoami(ctx) {
-    ctx.out.push(line('apprentice'));
-    ctx.out.push(line('（指令王國 Shellandia 的見習咒語學徒）', 'dim'));
+    const u = ctx.world.user ?? 'apprentice';
+    ctx.out.push(line(u));
+    const desc =
+      u === 'root'
+        ? '（阿爾文國王最高權限身分）'
+        : u === 'guard'
+          ? '（守望塔衛兵身分）'
+          : '（指令王國 Shellandia 的見習咒語學徒）';
+    ctx.out.push(line(desc, 'dim'));
     return 0;
   },
 
   git(ctx, args) {
     return runGit(ctx, args);
   },
+
+  ...EXTRA_COMMANDS,
 };
+
+COMMANDS['apt-get'] = EXTRA_COMMANDS.apt;
+COMMANDS.gunzip = (ctx, args) => EXTRA_COMMANDS.gzip(ctx, ['-d', ...args]);
 
 for (const editor of ['nano', 'vim', 'vi', 'code', 'emacs', 'notepad']) {
   COMMANDS[editor] = (ctx, args) => {

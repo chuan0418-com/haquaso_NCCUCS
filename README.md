@@ -39,7 +39,7 @@ npm run build    # 型別檢查並輸出到 dist/
 - Vite 8 + TypeScript，沒有使用前端框架，執行期沒有任何外部依賴。
 - `src/engine/`：指令模擬器
   - `vfs.ts` 記憶體裡的檔案系統；`path.ts` 路徑處理
-  - `bash.ts`、`commands.ts`、`shell.ts` Bash 直譯器（變數、引號、`$()`、`$(())`、`if`／`for`／`while`／`case`、函式、腳本、多行續行）與 UNIX 指令
+  - `bash.ts`、`commands.ts`、`extra-commands.ts`、`shell.ts` Bash 直譯器（變數、引號、Heredoc `<<`、`$()`、`$(())`、`if`／`for`／`while`／`case`、函式、腳本、背景 `&`、`alias`、`$PATH`）與 UNIX／Linux 專家指令（`find`、`xargs`、`sed`、`awk`、離線 `curl`/`jq`、`sudo`/`su`/`chown`、`ps`/`top`/`kill`/`jobs`、`apt`/`tar`/`ln -s`、`check_yaml`、`ssh`/`scp`/`rsync`）
   - `git.ts`、`gitcmd.ts` 用 JS 模擬的 Git（不呼叫真的 git）
   - `diff.ts` 逐行比對與三方合併
   - `complete.ts` Tab 補完
@@ -55,6 +55,7 @@ npm run build    # 型別檢查並輸出到 dist/
 | --- | --- |
 | Claude Code／Gemini，以 OpenBot Agent「前端工程師」的身分執行 | 撰寫遊戲程式（指令模擬器、Bash 直譯器、Git 模擬、介面、樣式）、關卡內容與劇情文字、單元測試、自動化瀏覽器測試與截圖、這份 README |
 | OpenBot Agent「專案管理員」 | 整理隊伍的決定、拆分工作、安排時程與驗收 |
+| Antigravity（Gemini） | 實作中後段與專家離線指令引擎（`extra-commands.ts`、Heredoc、背景工作、符號連結／權限、YAML 校驗與 SSH 模擬）、補齊三路線剩餘 34 關至全 15 章 58 關與單元測試 |
 | Higgsfield Plus（`gpt_image_2_6`），由 OpenBot Agent「遊戲美術總監」操作 | 生成 16-bit 像素復古 RPG 風格原創美術（主視覺、三路線卡片、過關橫幅、小火精「游標」4 表情與王國 NPC 立繪） |
 | Higgsfield Plus（`ElevenLabs Music v2.5` 與 `Mirelo Text to Audio`），由 OpenBot Agent「遊戲敘事與音訊設計師」操作並以本機 FFmpeg 處理 | 撰寫奇幻王國劇本，生成 3 首無縫循環 16-bit 配樂與 10 項互動音效（純本機離線 MP3） |
 
@@ -63,3 +64,5 @@ npm run build    # 型別檢查並輸出到 dist/
 - 12/5：建立專案骨架（Vite + TypeScript），完成虛擬檔案系統、指令列解析與 UNIX 基本指令、終端機介面、資料夾樹（含探索迷霧）、標題畫面與三條路線的選單、UNIX 第 1 關。（AI：前端工程師）
 - 12/5：完成 Git 模擬引擎（add、commit、status、log、diff、branch、switch、checkout、merge 與衝突、stash、reset、revert、cherry-pick、rebase、reflog、bisect、.gitignore）、分支圖（珍珠節點、分支標籤、HEAD、合併線、等待中的提交）、資料夾樹的 Git 狀態標記，以及 Git 第 1 章四關。（AI：前端工程師）
 - 12/5：完成 Bash 直譯器（變數與展開、單雙引號、命令與算術代換、`&&`／`||`、流程控制、函式、腳本執行、多行續行）、變數盒子面板與 Bash 第 1 章四關，並修補 QA 回報（`--help`、`git-1-4` 誤提交 `.env` 提示、過關視窗重複按鈕與長指令換行）。（AI：前端工程師）
+- 12/5：全站換裝奇幻王國 Shellandia，接入 67 件 16-bit 美術與 13 檔離線配樂音效，完成全域 `tldr`、24 枚勳章殿堂與星露藥舖兌換，以及三路線第 1～2 章 24 關。（AI：前端工程師／遊戲美術總監／遊戲敘事與音訊設計師）
+- 12/5：完成中後段與專家離線指令引擎（`extra-commands.ts`、VFS 符號連結／擁有者、Bash Heredoc／背景 `&`／`alias`／`$PATH`、Git `HEAD@{N}` 與 `show --stat`）並補齊三路線全 15 章 58 關（UNIX 27 關、Bash 15 關、Git 16 關）與單元測試。（AI：Antigravity / Gemini）

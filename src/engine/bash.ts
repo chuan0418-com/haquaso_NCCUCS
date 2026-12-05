@@ -26,7 +26,10 @@ export interface Word {
   raw: string;
 }
 
-type Tok = { t: 'w'; w: Word; line: number } | { t: 'op'; v: string; line: number } | { t: 'arith'; src: string; line: number };
+type Tok =
+  | { t: 'w'; w: Word; line: number }
+  | { t: 'op'; v: string; line: number; hd?: { body: string; expand: boolean } }
+  | { t: 'arith'; src: string; line: number };
 
 export class BashSyntaxError extends Error {
   constructor(
@@ -43,9 +46,9 @@ class BashError extends Error {}
 
 const DOUBLE_QUOTES = new Set(['"', '“', '”', '„']);
 const SINGLE_QUOTES = new Set(["'", '‘', '’']);
-const OPS = ['2>&1', '1>&2', '&>>', '2>>', '1>>', '>&2', '<<<', '&&', '||', ';;', '>>', '&>', '2>', '1>', '<<', '|', '&', ';', '(', ')', '<', '>'];
+const OPS = ['2>&1', '1>&2', '&>>', '2>>', '1>>', '>&2', '<<<', '<<-', '&&', '||', ';;', '>>', '&>', '2>', '1>', '<<', '|', '&', ';', '(', ')', '<', '>'];
 const OP_ALIAS: Record<string, string> = { '1>&2': '>&2', '1>>': '>>', '1>': '>' };
-const REDIR_OPS = new Set(['<', '>', '>>', '2>', '2>>', '&>', '&>>', '2>&1', '>&2']);
+const REDIR_OPS = new Set(['<', '>', '>>', '2>', '2>>', '&>', '&>>', '2>&1', '>&2', '<<', '<<-']);
 const CMD_START_WORDS = new Set(['if', 'then', 'else', 'elif', 'do', 'while', 'until', 'for', '{', '!']);
 const KEYWORDS = new Set(['if', 'then', 'else', 'elif', 'fi', 'for', 'in', 'do', 'done', 'while', 'until', 'case', 'esac', 'function', '{', '}', '!', '[[', ']]']);
 const NAME_RE = /^[A-Za-z_][A-Za-z0-9_]*$/;
@@ -107,6 +110,28 @@ class Lexer {
   tokens(): Tok[] {
     const { src } = this;
     const toks: Tok[] = [];
+    const pendingHd: Array<{ delim: string; stripTabs: boolean; hd: { body: string; expand: boolean } }> = [];
+    const readPendingHeredocs = () => {
+      while (pendingHd.length) {
+        const cur = pendingHd.shift()!;
+        const lines: string[] = [];
+        let found = false;
+        while (this.i < src.length) {
+          const nl = src.indexOf('\n', this.i);
+          const rawLine = nl < 0 ? src.slice(this.i) : src.slice(this.i, nl);
+          this.i = nl < 0 ? src.length : nl + 1;
+          if (nl >= 0) this.line++;
+          const check = cur.stripTabs ? rawLine.replace(/^\t+/, '') : rawLine;
+          if (check === cur.delim) {
+            found = true;
+            break;
+          }
+          lines.push(cur.stripTabs ? rawLine.replace(/^\t+/, '') : rawLine);
+        }
+        if (!found) throw new BashSyntaxError(`這裡文件（<<）還沒遇到結束標記 ${cur.delim}`, true, this.line);
+        cur.hd.body = lines.length ? lines.join('\n') + '\n' : '';
+      }
+    };
     let cmdStart = true;
     while (this.i < src.length) {
       const c = src[this.i];
@@ -127,6 +152,7 @@ class Lexer {
         toks.push({ t: 'op', v: '\n', line: this.line });
         this.line++;
         this.i++;
+        if (pendingHd.length) readPendingHeredocs();
         cmdStart = true;
         continue;
       }
@@ -142,8 +168,21 @@ class Lexer {
       }
       const op = this.readOp();
       if (op) {
-        if (op === '&') throw new BashSyntaxError('這個遊戲不支援背景執行（&）', false, this.line);
-        if (op === '<<' || op === '<<<') throw new BashSyntaxError('這個遊戲不支援 << 和 <<<，可以用 echo "內容" > 檔案，或用 edit 檔案 編輯', false, this.line);
+        if (op === '<<<') throw new BashSyntaxError('這個遊戲不支援 <<<，可以用 echo "內容" | 指令 或 << \'EOF\'', false, this.line);
+        if (op === '<<' || op === '<<-') {
+          const hd = { body: '', expand: true };
+          toks.push({ t: 'op', v: op, line: this.line, hd });
+          while (this.i < src.length && isSpace(src[this.i])) this.i++;
+          if (this.i >= src.length || src[this.i] === '\n') throw new BashSyntaxError(`${op} 後面要給結束標記，例如：cat << 'EOF'`, false, this.line);
+          const w = this.readWord(true);
+          const quoted = w.parts.some((p) => p.q !== 0);
+          const delim = w.parts.map((p) => (p.k === 'lit' ? p.v : '')).join('') || w.raw.replace(/^['"]|['"]$/g, '');
+          hd.expand = !quoted;
+          toks.push({ t: 'w', w, line: this.line });
+          pendingHd.push({ delim, stripTabs: op === '<<-', hd });
+          cmdStart = false;
+          continue;
+        }
         toks.push({ t: 'op', v: op, line: this.line });
         cmdStart = !REDIR_OPS.has(op);
         continue;
@@ -153,6 +192,7 @@ class Lexer {
       const plain = plainText(w);
       cmdStart = plain !== null && CMD_START_WORDS.has(plain);
     }
+    if (pendingHd.length) throw new BashSyntaxError(`這裡文件（<<）還沒遇到結束標記 ${pendingHd[0].delim}`, true, this.line);
     return toks;
   }
 
@@ -379,6 +419,7 @@ export interface Assign {
 export interface Redir {
   op: string;
   target: Word | null;
+  hd?: { body: string; expand: boolean };
 }
 
 export interface List {
@@ -388,6 +429,7 @@ export interface List {
 export interface AndOr {
   first: Pipeline;
   rest: Array<{ op: '&&' | '||'; p: Pipeline }>;
+  bg?: boolean;
 }
 
 export interface Pipeline {
@@ -471,7 +513,14 @@ class Parser {
       }
       if (t.t === 'op' && (t.v === ')' || t.v === ';;')) break;
       if (t.t === 'op' && t.v === ';') throw this.error('; 前面少了指令');
-      items.push(this.andOr());
+      const item = this.andOr();
+      if (this.isOp('&')) {
+        item.bg = true;
+        this.pos++;
+        items.push(item);
+        continue;
+      }
+      items.push(item);
       if (this.isOp(';') || this.isOp('\n')) {
         this.pos++;
         continue;
@@ -594,13 +643,13 @@ class Parser {
   }
 
   private redir(): Redir {
-    const t = this.peek() as { v: string };
+    const t = this.peek() as { v: string; hd?: { body: string; expand: boolean } };
     this.pos++;
     if (t.v === '2>&1' || t.v === '>&2') return { op: t.v, target: null };
     const target = this.peek();
     if (!target || target.t !== 'w') throw this.error(`${t.v} 後面要接檔名，例如：echo 你好 ${t.v === '<' ? '>' : t.v} hello.txt`);
     this.pos++;
-    return { op: t.v, target: target.w };
+    return { op: t.v, target: target.w, hd: t.hd };
   }
 
   private redirs(node: Compound): Node {
@@ -1528,6 +1577,7 @@ class Interp {
   curLine = 0;
   substStatus = 0;
   private seen = new Set<string>();
+  private aliasStack = new Set<string>();
 
   constructor(
     readonly world: World,
@@ -1856,6 +1906,24 @@ class Interp {
   }
 
   private runAndOr(n: AndOr, io: IO): { code: number; errExit: boolean } {
+    if (n.bg) {
+      const first = n.first.cmds[0];
+      const cmdWords = first && first.t === 'simple' ? first.words.flatMap((w) => this.expand(w, io)) : ['job'];
+      const cmdLabel = cmdWords.join(' ') || 'job';
+      const procs = (this.world.procs ??= []);
+      const maxPid = procs.reduce((m, p) => Math.max(m, p.pid), 704);
+      const pid = maxPid + 1;
+      const job = procs.filter((p) => p.job !== undefined).length + 1;
+      procs.push({ pid, user: this.world.user ?? 'apprentice', cpu: 3.2, mem: 1.1, cmd: cmdLabel, state: 'running', job });
+      pushLine(io.out, line(`[${job}] ${pid}`));
+      if (cmdWords[0] === 'mist_scan') {
+        this.world.fs.write(join(this.world.cwd, 'scan_done.txt'), '霧語森林背景掃描完成：異常區域已標記！\n');
+        this.emit({ type: 'cmd', name: 'mist_scan', code: 0 });
+      }
+      this.emit({ type: 'extra', name: 'bg', args: cmdWords, ok: true });
+      this.sh.status = 0;
+      return { code: 0, errExit: false };
+    }
     const all = [n.first, ...n.rest.map((r) => r.p)];
     let code = 0;
     let errExit = false;
@@ -2090,8 +2158,16 @@ class Interp {
     if (fs.isDir(p)) return `bash: ${label}：是資料夾，不能寫入`;
     if (!fs.isDir(dirname(p))) return `bash: ${label}：沒有這個檔案或資料夾（上層資料夾不存在）`;
     if (git && isInside(p, join(git.root, '.git'))) return `bash: ${label}：.git 裡的檔案由 Git 管理，這個遊戲不讓你直接改`;
-    if (fs.isFile(p) && !fs.can(p, 'w')) return `bash: ${label}：權限不足（這個檔案現在是唯讀的）`;
+    if (fs.isFile(p) && !fs.can(p, 'w', this.world.user)) return `bash: ${label}：權限不足（這個檔案現在是唯讀的）`;
     return null;
+  }
+
+  private expandHeredoc(body: string): string {
+    if (!body.includes('$')) return body;
+    return body.replace(/\$(?:\{([^}]+)\}|([A-Za-z_][A-Za-z0-9_]*|[?#@*$0-9]))/g, (_m, braced: string | undefined, plain: string | undefined) => {
+      const name = braced ?? plain ?? '';
+      return this.getVar(name) ?? '';
+    });
   }
 
   withRedirs(redirs: Redir[], io: IO, fn: (io: IO) => number): number {
@@ -2106,6 +2182,12 @@ class Interp {
       }
       if (r.op === '>&2') {
         cur.out = cur.err;
+        continue;
+      }
+      if (r.op === '<<' || r.op === '<<-') {
+        const raw = r.hd?.body ?? '';
+        const text = r.hd?.expand ? this.expandHeredoc(raw) : raw;
+        cur.stdin = { buf: text, pos: 0 };
         continue;
       }
       const targets = this.expand(r.target!, io);
@@ -2128,7 +2210,7 @@ class Interp {
           this.fail(io, `bash: ${target}：${fs.isDir(p) ? '是資料夾' : '沒有這個檔案或資料夾'}`);
           return 1;
         }
-        if (!fs.can(p, 'r')) {
+        if (!fs.can(p, 'r', this.world.user)) {
           this.fail(io, `bash: ${target}：權限不足（不能讀取）`);
           return 1;
         }
@@ -2170,21 +2252,85 @@ class Interp {
     }
   }
 
+  private resolveInPath(name: string): string | null {
+    if (name.includes('/')) return null;
+    const pathVar = this.sh.vars.PATH ?? '';
+    for (const rawDir of pathVar.split(':')) {
+      if (!rawDir) continue;
+      const dir = rawDir.startsWith('~/') ? HOME + rawDir.slice(1) : rawDir === '~' ? HOME : rawDir;
+      const candidate = join(dir, name);
+      if (this.world.fs.isFile(candidate) && this.world.fs.can(candidate, 'x', this.world.user)) return candidate;
+    }
+    return null;
+  }
+
   invoke(argv: string[], io: IO): number {
     const [name, ...args] = argv;
+    // 若已透過互動式 ssh 連上遠端主機，由遠端模擬處理一般指令直到 exit
+    if (this.world.sshHost && name !== 'exit') {
+      const host = this.world.remotes?.[this.world.sshHost];
+      if (host) {
+        if (name === 'pwd') {
+          pushLine(io.out, line('/srv/beacon'));
+          return 0;
+        }
+        if (name === 'ls') {
+          const dir = args[0] ? args[0].replace(/\/+$/, '') : '/srv/beacon';
+          const prefix = dir === '/' ? '/' : dir + '/';
+          const items = Object.keys(host.files)
+            .filter((k) => k.startsWith(prefix))
+            .map((k) => k.slice(prefix.length).split('/')[0]);
+          const uniq = [...new Set(items)].sort();
+          if (uniq.length) pushLine(io.out, line(uniq.join('  ')));
+          return 0;
+        }
+        if (name === 'cat') {
+          const t = args[0];
+          const p = t ? (t.startsWith('/') ? t : `/srv/beacon/${t}`) : '';
+          if (p && has(host.files, p)) {
+            for (const l of host.files[p].replace(/\n$/, '').split('\n')) pushLine(io.out, line(l));
+            this.emit({ type: 'read', path: `remote:${this.world.sshHost}:${p}` });
+            return 0;
+          }
+          this.fail(io, `cat: ${t ?? ''}：沒有這個遠端檔案`);
+          return 1;
+        }
+      }
+    }
+    const aliases = this.sh.aliases;
+    if (aliases && has(aliases, name) && !this.aliasStack.has(name)) {
+      this.aliasStack.add(name);
+      try {
+        const expanded = `${aliases[name]}${args.length ? ' ' + args.map(quoteIfNeeded).join(' ') : ''}`;
+        const code = runSource(this, expanded, io);
+        this.emit({ type: 'extra', name: 'alias-run', args: [name], ok: code === 0 });
+        return code;
+      } finally {
+        this.aliasStack.delete(name);
+      }
+    }
     if (has(this.sh.funcs, name)) return this.callFunc(name, args, io);
     const helpTarget = wantsHelp(name, args);
     if (helpTarget) return this.done(name, this.external(COMMANDS.man, helpTarget, io));
     if (has(BUILTINS, name)) return this.done(name, BUILTINS[name](this, args, io));
     if (has(COMMANDS, name)) return this.done(name, this.external(COMMANDS[name], args, io));
     if (name.includes('/')) return this.runFile(name, args, io, 'exec');
+    const inPath = this.resolveInPath(name);
+    if (inPath) return this.done(name, this.runFile(inPath, args, io, 'exec'));
     return this.notFound(name, args, io);
   }
 
-  /** 這個名字找得到可以執行的東西嗎（函式、內建指令、UNIX 指令、路徑） */
+  /** 這個名字找得到可以執行的東西嗎（函式、別名、內建指令、UNIX 指令、PATH 腳本、路徑） */
   resolvable(name: string): boolean {
     const lower = name.toLowerCase();
-    return has(this.sh.funcs, name) || has(BUILTINS, lower) || has(COMMANDS, lower) || name.includes('/');
+    return (
+      has(this.sh.funcs, name) ||
+      !!(this.sh.aliases && has(this.sh.aliases, name)) ||
+      has(BUILTINS, lower) ||
+      has(COMMANDS, lower) ||
+      name.includes('/') ||
+      this.resolveInPath(name) !== null
+    );
   }
 
   private done(name: string, code: number): number {
@@ -2245,11 +2391,11 @@ class Interp {
         this.fail(io, `${this.where()}${path}：是資料夾`);
         return 126;
       }
-      if (!fs.can(p, 'r')) {
+      if (!fs.can(p, 'r', this.world.user)) {
         this.fail(io, `${this.where()}${path}：權限不足（不能讀取）`);
         return 126;
       }
-      if (via === 'exec' && !fs.can(p, 'x')) {
+      if (via === 'exec' && !fs.can(p, 'x', this.world.user)) {
         this.fail(io, `bash: ${path}：權限不足（Permission denied）`);
         this.fail(io, `提示：這個檔案還不能執行。先用 chmod +x ${basename(p)} 加上執行權限，或改用 bash ${path}`, 'hint');
         this.emit({ type: 'script', path: p, code: 126, via });
@@ -2661,6 +2807,21 @@ const BUILTINS: Record<string, Builtin> = {
     const { code, bad } = parseStatusArg(args[0], it.sh.status);
     if (bad) it.fail(io, `${it.where()}exit: ${args[0]}：需要數字參數`);
     if (it.scriptDepth > 0 || it.subDepth > 0) throw new Signal('exit', code);
+    if (it.world.sshHost) {
+      const h = it.world.sshHost;
+      it.world.sshHost = null;
+      pushLine(io.out, line(`Connection to ${h} closed.`, 'dim'));
+      it.emit({ type: 'extra', name: 'ssh-exit', args: [h], ok: true });
+      return 0;
+    }
+    if (it.world.userStack && it.world.userStack.length > 0) {
+      const prev = it.world.userStack.pop()!;
+      it.world.user = prev;
+      it.sh.vars.USER = prev;
+      pushLine(io.out, line(`exit（已切回 ${prev}）`, 'dim'));
+      it.emit({ type: 'extra', name: 'su-exit', args: [prev], ok: true });
+      return 0;
+    }
     if (!bad) pushLine(io.out, line('（這是遊戲裡的終端機，關不掉喔！想換關卡請按上方的關卡選單）', 'dim'));
     return code;
   },
@@ -2885,6 +3046,176 @@ const BUILTINS: Record<string, Builtin> = {
     const s = args[0].replace(/\/+$/, '');
     const k = s.lastIndexOf('/');
     pushLine(io.out, line(k < 0 ? '.' : k === 0 ? '/' : s.slice(0, k)));
+    return 0;
+  },
+
+  alias(it, args, io) {
+    const aliases = (it.sh.aliases ??= {});
+    if (!args.length) {
+      for (const [k, v] of Object.entries(aliases).sort(([a], [b]) => (a < b ? -1 : 1))) {
+        pushLine(io.out, line(`alias ${k}='${v}'`));
+      }
+      return 0;
+    }
+    for (const a of args) {
+      const eq = a.indexOf('=');
+      if (eq < 0) {
+        if (has(aliases, a)) pushLine(io.out, line(`alias ${a}='${aliases[a]}'`));
+        else {
+          it.fail(io, `alias: ${a}：找不到這個別名`);
+          return 1;
+        }
+      } else {
+        const k = a.slice(0, eq);
+        const v = a.slice(eq + 1);
+        aliases[k] = v;
+        it.emit({ type: 'extra', name: 'alias', args: [k, v], ok: true });
+      }
+    }
+    return 0;
+  },
+
+  unalias(it, args, io) {
+    const aliases = (it.sh.aliases ??= {});
+    if (args.includes('-a')) {
+      it.sh.aliases = {};
+      return 0;
+    }
+    for (const a of args) {
+      if (!has(aliases, a)) {
+        it.fail(io, `unalias: ${a}：找不到這個別名`);
+        return 1;
+      }
+      delete aliases[a];
+    }
+    return 0;
+  },
+
+  sudo(it, args, io) {
+    const clean = args[0] === '-u' ? args.slice(2) : args;
+    const targetUser = args[0] === '-u' && args[1] ? args[1] : 'root';
+    if (!clean.length) {
+      it.fail(io, 'sudo: 要接要執行的指令，例如：sudo cat /root/royal_edict.txt');
+      return 1;
+    }
+    const prevUser = it.world.user;
+    it.world.user = targetUser;
+    try {
+      const code = it.invoke(clean, io);
+      it.emit({ type: 'extra', name: 'sudo', args: clean, ok: code === 0 });
+      return code;
+    } finally {
+      it.world.user = prevUser;
+    }
+  },
+
+  xargs(it, args, io) {
+    const s = io.stdin;
+    const raw = s ? s.buf.slice(s.pos) : '';
+    if (s) s.pos = s.buf.length;
+    const tokens = raw.trim() ? raw.trim().split(/\s+/) : [];
+    const cmd = args.length ? args : ['echo'];
+    if (!tokens.length) {
+      it.emit({ type: 'extra', name: 'xargs', args: cmd, ok: true });
+      return 0;
+    }
+    const code = it.invoke([...cmd, ...tokens], io);
+    it.emit({ type: 'extra', name: 'xargs', args: [...cmd, ...tokens], ok: code === 0 });
+    return code;
+  },
+
+  find(it, args, io) {
+    const { fs, cwd } = it.world;
+    const roots: string[] = [];
+    let i = 0;
+    while (i < args.length && !args[i].startsWith('-') && args[i] !== '!' && args[i] !== '(') {
+      roots.push(args[i++]);
+    }
+    if (!roots.length) roots.push('.');
+    let namePat: string | null = null;
+    let iname = false;
+    let typeFilter: 'f' | 'd' | null = null;
+    let execCmd: string[] | null = null;
+    let execBatch = false;
+    while (i < args.length) {
+      const a = args[i++];
+      if (a === '-name' && i < args.length) {
+        namePat = args[i++];
+        iname = false;
+      } else if (a === '-iname' && i < args.length) {
+        namePat = args[i++];
+        iname = true;
+      } else if (a === '-type' && i < args.length) {
+        const t = args[i++];
+        if (t === 'f' || t === 'd') typeFilter = t;
+      } else if (a === '-exec') {
+        execCmd = [];
+        while (i < args.length && args[i] !== ';' && args[i] !== '+') execCmd.push(args[i++]);
+        execBatch = args[i] === '+';
+        i++;
+      } else {
+        it.fail(io, `find: 不支援的選項 '${a}'`);
+        return 1;
+      }
+    }
+    const hits: string[] = [];
+    const matchName = (n: string): boolean => {
+      if (!namePat) return true;
+      const a = iname ? n.toLowerCase() : n;
+      const b = iname ? namePat.toLowerCase() : namePat;
+      return globMatch(b, a);
+    };
+    const walk = (abs: string, disp: string) => {
+      const isDir = fs.isDir(abs);
+      const isFile = fs.isFile(abs);
+      const bname = abs === '/' ? '/' : basename(abs);
+      const typeOk = !typeFilter || (typeFilter === 'd' ? isDir : isFile);
+      if (typeOk && matchName(bname)) hits.push(disp);
+      if (isDir) {
+        for (const e of fs.children(abs)) {
+          if (e.name === '.git') continue;
+          const nextDisp = disp === '.' ? `./${e.name}` : disp === '/' ? `/${e.name}` : `${disp}/${e.name}`;
+          walk(e.path, nextDisp);
+        }
+      }
+    };
+    for (const r of roots) {
+      const abs = resolvePath(cwd, r);
+      if (!fs.exists(abs)) {
+        it.fail(io, `find: '${r}'：沒有這個檔案或資料夾`);
+        return 1;
+      }
+      walk(abs, r.replace(/\/+$/, '') || '/');
+    }
+    let code = 0;
+    if (execCmd) {
+      if (execBatch) {
+        if (hits.length) {
+          const argv = execCmd.flatMap((t) => (t === '{}' ? hits : [t]));
+          code = it.invoke(argv, io);
+        }
+      } else {
+        for (const h of hits) {
+          const argv = execCmd.map((t) => (t === '{}' ? h : t));
+          const c = it.invoke(argv, io);
+          if (c !== 0) code = c;
+        }
+      }
+    } else {
+      for (const h of hits) pushLine(io.out, line(h));
+    }
+    it.emit({ type: 'extra', name: 'find', args, ok: code === 0 });
+    return code;
+  },
+
+  history(it, _args, io) {
+    const hist = it.world.history ?? [];
+    if (!hist.length) {
+      pushLine(io.out, line('  1  history', 'dim'));
+    } else {
+      hist.forEach((h, idx) => pushLine(io.out, line(`${String(idx + 1).padStart(4)}  ${h}`)));
+    }
+    it.emit({ type: 'extra', name: 'history', args: [], ok: true });
     return 0;
   },
 };

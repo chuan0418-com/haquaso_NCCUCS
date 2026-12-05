@@ -33,8 +33,8 @@ export function basename(path: string): string {
   return n.slice(n.lastIndexOf('/') + 1);
 }
 
-export function join(a: string, b: string): string {
-  return normalize(a + '/' + b);
+export function join(...parts: string[]): string {
+  return normalize(parts.join('/'));
 }
 
 export function isInside(child: string, parent: string): boolean {

@@ -219,11 +219,11 @@ export class RewardStore {
 
     // 特殊勳章
     if (completed['git-1-4']) this.unlock('badge_secret_guard', newBadges);
-    if (completed['unix-4-2']) this.unlock('badge_four_relics', newBadges);
-    if (completed['bash-4-1'] || completed['bash-4-2']) this.unlock('badge_yaml_perfection', newBadges);
+    if (completed['unix-7-4']) this.unlock('badge_four_relics', newBadges);
+    if (completed['bash-4-2']) this.unlock('badge_yaml_perfection', newBadges);
     if (completed['bash-4-4']) this.unlock('badge_dotfiles_nomad', newBadges);
-    if (completed['unix-4-3'] || completed['unix-7-5']) this.unlock('badge_star_bridge', newBadges);
-    if (completed['git-4-1'] || completed['git-4-4']) this.unlock('badge_reflog_hero', newBadges);
+    if (completed['unix-7-5']) this.unlock('badge_star_bridge', newBadges);
+    if (completed['git-4-4']) this.unlock('badge_reflog_hero', newBadges);
     if (LEVELS.length > 0 && LEVELS.every((l) => completed[l.id])) {
       this.unlock('badge_grand_sage', newBadges);
     }

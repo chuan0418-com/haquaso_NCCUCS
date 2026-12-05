@@ -1,6 +1,7 @@
 /** Bash 路線：星符學院・卷軸課（符文匣與引號 → 條件與迴圈 → 函式與腳本 → 自動化塔）。 */
-import { join } from '../engine/path';
-import { ev, evSeq, fileNamed, readNamed, shVar, typed, typedAll, varSet, wroteNamed } from './checks';
+import { validateYaml } from '../engine/extra-commands';
+import { HOME, join } from '../engine/path';
+import { ev, evSeq, fileNamed, headFile, readNamed, repo, shVar, typed, typedAll, varSet, wroteNamed } from './checks';
 import type { Level } from './levels';
 import { STAR_ACADEMY, shellandiaWorld } from './world';
 
@@ -403,5 +404,378 @@ export const BASH_LEVELS: Level[] = [
       'echo "點火成功！" >> countdown.txt',
       'while read name; do echo "報到：$name"; done < mancers.txt',
     ],
+  },
+  // ───── 第 3 章：自創咒語與封印卷軸 ─────
+  {
+    id: 'bash-3-1',
+    stage: 'bash-3',
+    title: '發明你的第一道自創咒語',
+    scene: 'staracademy',
+    story: [
+      { who: 'elin', text: '如果同一段檢查咒語要在不同地方反覆呼叫，只是每次換不同藥草名稱，那我們就把它打包成一道**自創咒語（函式 Function）**！' },
+      { who: 'cursor', text: '寫法超直覺：`brew() { echo "正在調配 $2 瓶 $1"; }`！裡面那個 **`$1`** 是你傳進來的第一個材料、**`$2`** 是第二個材料，而 **`$#`** 會告訴你一共傳了幾個！' },
+      { who: 'elin', text: '來替學院設計一道 `brew` 配藥函式，傳進「藥水名稱」跟「數量」就能自動產出配方標語！' },
+    ],
+    objectives: [
+      { text: '定義函式 `brew`，印出 `正在調配 $2 瓶 $1`', check: (s) => !!s.world.sh?.funcs.brew },
+      { text: '以兩個參數呼叫 `brew`（例如 `brew 月光藥水 3`）', check: (s) => ev(s, 'call', (e) => e.name === 'brew' && e.args.length >= 2) },
+      { text: '呼叫 `brew 星露草茶 5 > brew_log.txt`，把結果存進紀錄檔', check: (s) => !!fileNamed(s, 'brew_log.txt', (c) => c.includes('5') && c.includes('星露草茶')) },
+    ],
+    hints: [
+      '注意花括號內側要留空白、結尾指令要加分號：brew() { echo "正在調配 $2 瓶 $1"; }',
+      '定義好後直接輸入 brew 月光藥水 3 試跑看看！',
+      '再輸入 brew 星露草茶 5 > brew_log.txt 把輸出寫進紀錄檔。',
+    ],
+    setup: () =>
+      academyWorld(
+        {
+          'scrollroom/func_guide.txt': '函式範例：greet() { echo "早安，$1！"; }\n',
+        },
+        join(STAR_ACADEMY, 'scrollroom'),
+      ),
+    fog: true,
+    reveal: [STAR_ACADEMY, join(STAR_ACADEMY, 'scrollroom')],
+    vars: true,
+    par: 3,
+    learned: ['func() { ... }', '$1', '$2'],
+    outro: '太俐落了！以後長長的腳本只要拆成幾個語意清楚的函式，讀起來就像看食譜一樣輕鬆！',
+    solution: ['brew() { echo "正在調配 $2 瓶 $1"; }', 'brew 月光藥水 3', 'brew 星露草茶 5 > brew_log.txt'],
+    quick: ['brew() { echo "正在調配 $2 瓶 $1"; }', 'brew 月光藥水 3', 'brew 星露草茶 5 > brew_log.txt'],
+  },
+  {
+    id: 'bash-3-2',
+    stage: 'bash-3',
+    title: '封裝第一份 .sh 卷軸',
+    scene: 'staracademy',
+    story: [
+      { who: 'elin', text: '在終端機直接打的函式，一關掉視窗就散了。想讓咒語永久保存、還能隨時一鍵施放，就要寫進 **`.sh` 魔法卷軸**！' },
+      { who: 'cursor', text: '每份正規卷軸的第一行都要刻上啟動印 **`#!/bin/bash`**（叫 Shebang），告訴王國「請用 Bash 來詠讀我」！可以用 `cat << \'EOF\' > summon.sh` 一次寫多行，或用 `edit summon.sh` 編輯！' },
+      { who: 'cursor', text: '寫好卷軸後別忘了兩步：先用解封術 **`chmod +x summon.sh`** 賦予執行權限，再用 **`./summon.sh <名字>`** 正式啟動它！' },
+    ],
+    objectives: [
+      {
+        text: '建立 `summon.sh`，首行為 `#!/bin/bash` 並使用 `$1` 印出 `歡迎 $1 踏入星符學院！`',
+        check: (s) => !!fileNamed(s, 'summon.sh', (c) => c.trimStart().startsWith('#!/bin/bash') && c.includes('$1')),
+        live: true,
+      },
+      { text: '用 `chmod +x summon.sh` 解開執行封印', check: (s) => s.world.fs.can(join(STAR_ACADEMY, 'scrollroom/summon.sh'), 'x') },
+      { text: '用 `./summon.sh` 執行卷軸，並把 `./summon.sh 冒險者 > welcome.txt` 存成歡迎卷', check: (s) => ev(s, 'script', (e) => e.via === 'exec' && e.code === 0 && e.path.endsWith('/summon.sh')) && !!fileNamed(s, 'welcome.txt', (c) => c.includes('歡迎 冒險者 踏入星符學院')) },
+    ],
+    hints: [
+      "用單引號 'EOF' 才不會讓 $1 在寫檔時提前被展開：cat << 'EOF' > summon.sh，接著輸入 #!/bin/bash 與 echo \"歡迎 $1 踏入星符學院！\"，最後一行打 EOF。",
+      '輸入 chmod +x summon.sh 加上執行權限。',
+      '輸入 ./summon.sh 游標 測試，再輸入 ./summon.sh 冒險者 > welcome.txt！',
+    ],
+    setup: () => academyWorld({ 'scrollroom/': null }, join(STAR_ACADEMY, 'scrollroom')),
+    fog: true,
+    reveal: [STAR_ACADEMY, join(STAR_ACADEMY, 'scrollroom')],
+    vars: true,
+    par: 4,
+    learned: ['#!/bin/bash', 'chmod +x', './script.sh'],
+    outro: '恭喜誕生你的第一支可執行 Bash 腳本！從此刻起，你不再只是打指令的使用者，而是會打造工具的「卷軸工匠」！',
+    solution: [
+      "cat << 'EOF' > summon.sh\n#!/bin/bash\necho \"歡迎 $1 踏入星符學院！\"\nEOF",
+      'chmod +x summon.sh',
+      './summon.sh 游標',
+      './summon.sh 冒險者 > welcome.txt',
+    ],
+    quick: ['chmod +x summon.sh', './summon.sh 游標', './summon.sh 冒險者 > welcome.txt', 'edit summon.sh'],
+  },
+  {
+    id: 'bash-3-3',
+    stage: 'bash-3',
+    title: '有禮貌的錯誤回報：防呆與 exit',
+    scene: 'staracademy',
+    story: [
+      { who: 'elin', text: '剛剛有位新生呼叫 `./summon.sh` 卻忘記填名字，結果卷軸傻傻印出「歡迎  踏入星符學院！」，看起來超尷尬！' },
+      { who: 'cursor', text: '成熟的卷軸都會在開頭做防呆檢查：`if [ -z "$1" ]`（`-z` 代表字串是空的），發現漏填參數就印出用法提示並用 **`exit 1`** 提前帶著失敗暗號退場！' },
+      { who: 'elin', text: '正常跑完則是 **`exit 0`**。這樣別的卷軸用 `&&` 或 `||` 呼叫你時，才能準確知道它有沒有成功！' },
+    ],
+    objectives: [
+      {
+        text: '撰寫 `safe_summon.sh`（檢查 `[ -z "$1" ]`，漏填回傳 `exit 1`，有填印出 `召喚成功：$1` 並 `exit 0`）並 `chmod +x`',
+        check: (s) => {
+          const p = join(STAR_ACADEMY, 'scrollroom/safe_summon.sh');
+          const c = s.world.fs.read(p) ?? '';
+          return s.world.fs.can(p, 'x') && c.includes('-z') && c.includes('exit 1');
+        },
+        live: true,
+      },
+      { text: '不帶參數執行 `./safe_summon.sh`（取得非 0 狀態碼）並用 `echo $?` 檢查', check: (s) => evSeq(s, (e) => e.type === 'script' && e.path.endsWith('/safe_summon.sh') && e.code !== 0, (e) => e.type === 'expand' && e.name === '?') },
+      { text: '帶參數執行 `./safe_summon.sh 艾琳`（回傳 0）並用 `echo $?` 檢查', check: (s) => evSeq(s, (e) => e.type === 'script' && e.path.endsWith('/safe_summon.sh') && e.code === 0, (e) => e.type === 'expand' && e.name === '?') },
+    ],
+    hints: [
+      "用 cat << 'EOF' > safe_summon.sh 寫入：開頭 #!/bin/bash，接 if [ -z \"$1\" ]; then echo \"用法：./safe_summon.sh <名字>\"; exit 1; fi，再 echo \"召喚成功：$1\" 與 exit 0，最後別忘了 chmod +x safe_summon.sh。",
+      '先不帶參數打 ./safe_summon.sh，再打 echo $? 會看到 1。',
+      '接著打 ./safe_summon.sh 艾琳，再打 echo $? 會看到 0！',
+    ],
+    setup: () => academyWorld({ 'scrollroom/': null }, join(STAR_ACADEMY, 'scrollroom')),
+    fog: true,
+    reveal: [STAR_ACADEMY, join(STAR_ACADEMY, 'scrollroom')],
+    vars: true,
+    par: 6,
+    learned: ['[ -z "$1" ]', 'exit 0', 'exit 1'],
+    outro: '漏填立刻友善提醒加 `exit 1`，填對順順跑完回傳 `0`——你的卷軸已經很有專業工具的架式囉！',
+    solution: [
+      "cat << 'EOF' > safe_summon.sh\n#!/bin/bash\nif [ -z \"$1\" ]; then\n  echo \"用法：./safe_summon.sh <名字>\"\n  exit 1\nfi\necho \"召喚成功：$1\"\nexit 0\nEOF",
+      'chmod +x safe_summon.sh',
+      './safe_summon.sh',
+      'echo $?',
+      './safe_summon.sh 艾琳',
+      'echo $?',
+    ],
+    quick: ['chmod +x safe_summon.sh', './safe_summon.sh', 'echo $?', './safe_summon.sh 艾琳', 'edit safe_summon.sh'],
+  },
+  // ───── 第 4 章：自動化塔與法陣設定 ─────
+  {
+    id: 'bash-4-1',
+    stage: 'bash-4',
+    title: '安全護盾與一鍵備份卷軸',
+    scene: 'staracademy',
+    story: [
+      { who: 'elin', text: '真實的自動化卷軸最怕「中間某一步壞掉，後面還硬著頭皮繼續跑，最後把資料夾搞砸」！' },
+      { who: 'cursor', text: '所以在正式腳本開頭常加上護盾 **`set -e`**（只要有任何一行失敗，整張卷軸立刻停住！），再搭配預設值寫法 **`${1:-backup}`**（沒傳備份目錄名，就自動用 `backup`）！' },
+      { who: 'elin', text: '替自動化高塔寫一支 `backup_scrolls.sh`：建立目標資料夾 `mkdir -p "$DEST"`，再用 `for` 把所有 `*.conf` 設定檔通通拓印進去！' },
+    ],
+    objectives: [
+      {
+        text: '建立可執行的 `backup_scrolls.sh`，包含 `set -e` 與預設值 `${1:-backup}`',
+        check: (s) => {
+          const p = join(STAR_ACADEMY, 'spire/backup_scrolls.sh');
+          const c = s.world.fs.read(p) ?? '';
+          return s.world.fs.can(p, 'x') && c.includes('set -e') && c.includes(':-backup');
+        },
+        live: true,
+      },
+      {
+        text: '不傳參數執行 `./backup_scrolls.sh`，將三份 `.conf` 備份至預設的 `backup/`',
+        check: (s) => ['tower.conf', 'gate.conf', 'bell.conf'].every((f) => s.world.fs.isFile(join(STAR_ACADEMY, 'spire/backup', f))),
+        live: true,
+      },
+      {
+        text: '傳入參數執行 `./backup_scrolls.sh safe_copy`，將三份 `.conf` 備份至 `safe_copy/`',
+        check: (s) => ['tower.conf', 'gate.conf', 'bell.conf'].every((f) => s.world.fs.isFile(join(STAR_ACADEMY, 'spire/safe_copy', f))),
+        live: true,
+      },
+    ],
+    hints: [
+      '寫腳本時開頭加 #!/bin/bash 與 set -e，設定 DEST=${1:-backup}，接著 mkdir -p "$DEST" 與 for f in *.conf; do cp "$f" "$DEST/"; done。',
+      '別忘了 chmod +x backup_scrolls.sh，然後先不傳參數執行 ./backup_scrolls.sh。',
+      '最後再執行 ./backup_scrolls.sh safe_copy 驗證自訂目錄參數！',
+    ],
+    setup: () =>
+      academyWorld(
+        {
+          'spire/tower.conf': 'LIGHT=ON\n',
+          'spire/gate.conf': 'SHIELD=HIGH\n',
+          'spire/bell.conf': 'CHIME=HOURLY\n',
+        },
+        join(STAR_ACADEMY, 'spire'),
+      ),
+    fog: true,
+    reveal: [STAR_ACADEMY, join(STAR_ACADEMY, 'spire')],
+    vars: true,
+    par: 4,
+    learned: ['set -e', '${1:-default}', 'mkdir -p'],
+    outro: '`set -e` 加上 `${1:-backup}`，這是工程師寫日常維護腳本的起手式。安全、簡潔、絕不胡來！',
+    solution: [
+      "cat << 'EOF' > backup_scrolls.sh\n#!/bin/bash\nset -e\nDEST=${1:-backup}\nmkdir -p \"$DEST\"\nfor f in *.conf; do\n  cp \"$f\" \"$DEST/\"\ndone\necho \"備份完成至 $DEST\"\nEOF",
+      'chmod +x backup_scrolls.sh',
+      './backup_scrolls.sh',
+      './backup_scrolls.sh safe_copy',
+    ],
+    quick: ['chmod +x backup_scrolls.sh', './backup_scrolls.sh', './backup_scrolls.sh safe_copy', 'edit backup_scrolls.sh'],
+  },
+  {
+    id: 'bash-4-2',
+    stage: 'bash-4',
+    title: '修復歪掉的法陣配置：YAML 縮排除錯',
+    scene: 'staracademy',
+    story: [
+      { who: 'elin', text: '自動化高塔的定時儀式啟動失敗了！原因是負責描述整個法陣流程的 **YAML 設定卷軸 `ritual.yml`** 寫歪了——這跟 GitHub Actions、Docker Compose 設定檔格式一模一樣！' },
+      { who: 'cursor', text: 'YAML 最講究三條鐵律：**① 只能用空白縮排（每層 2 格），絕對不能用 Tab！② 冒號後面一定要空一格（`key: value`）！③ 清單項目 `- ` 要對齊同一層！**' },
+      { who: 'elin', text: '快用 `cat ritual.yml` 與 `check_yaml ritual.yml` 揪出裡面的縮排與格式錯誤，修好再驗收吧！' },
+    ],
+    objectives: [
+      { text: '用 `cat ritual.yml` 檢視歪掉的法陣設定檔', check: (s) => ev(s, 'read', (e) => e.path.endsWith('/ritual.yml')) },
+      {
+        text: '修正 `ritual.yml`：統一 2 格空白縮排、`enabled: true` 補空白、對齊 `steps` 兩個清單項目',
+        check: (s) => {
+          const c = s.world.fs.read(join(STAR_ACADEMY, 'spire/ritual.yml')) ?? '';
+          return validateYaml(c).ok && c.includes('dawn_patrol') && c.includes('enabled: true') && c.includes('check_gates') && c.includes('send_report');
+        },
+        live: true,
+      },
+      { text: '執行 `check_yaml ritual.yml` 通過驗證並啟動儀式', check: (s) => ev(s, 'extra', (e) => e.name === 'check_yaml' && e.ok) },
+    ],
+    hints: [
+      '先輸入 cat ritual.yml 與 check_yaml ritual.yml，看校驗器標出哪幾行有錯。',
+      '三個錯誤：enabled:true 缺空白、schedule 底下縮排不齊、第二個 - name: send_report 與 run: 縮排跑掉。可用 edit ritual.yml 或 cat << \'EOF\' > ritual.yml 整份覆寫乾淨的 2 格縮排版本！',
+      '修完後再執行一次 check_yaml ritual.yml 通過驗證！',
+    ],
+    setup: () =>
+      academyWorld(
+        {
+          'spire/ritual.yml':
+            'name: dawn_patrol\nschedule:\n  cron: "0 6 * * *"\n    enabled:true\nsteps:\n- name: check_gates\n  run: ./check_gates.sh\n - name: send_report\n    run: echo "All clear"\n',
+        },
+        join(STAR_ACADEMY, 'spire'),
+      ),
+    fog: true,
+    reveal: [STAR_ACADEMY, join(STAR_ACADEMY, 'spire')],
+    vars: true,
+    par: 4,
+    learned: ['YAML 縮排', 'check_yaml'],
+    outro: '法陣一次點亮！以後寫 CI/CD、Docker Compose 或任何 `.yml` 設定檔時，遇到報錯先檢查：有沒有混到 Tab、冒號後有沒有空白、縮排格數有沒有對齊——九成問題秒解！',
+    solution: [
+      'cat ritual.yml',
+      'check_yaml ritual.yml',
+      "cat << 'EOF' > ritual.yml\nname: dawn_patrol\nschedule:\n  cron: \"0 6 * * *\"\n  enabled: true\nsteps:\n  - name: check_gates\n    run: ./check_gates.sh\n  - name: send_report\n    run: echo \"All clear\"\nEOF",
+      'check_yaml ritual.yml',
+    ],
+    quick: ['cat ritual.yml', 'check_yaml ritual.yml', 'edit ritual.yml'],
+  },
+  {
+    id: 'bash-4-3',
+    stage: 'bash-4',
+    title: '全自動哨站巡檢卷軸',
+    scene: 'staracademy',
+    story: [
+      { who: 'bran', text: '每天早上要檢查北門、霧林、礦坑三份日誌 `north.log`、`mist.log`、`mine.log`，看看哪邊出現 `FAIL`，一個一個看太花時間啦！' },
+      { who: 'elin', text: '這正是檢驗你星符學院全部功力的畢業考！把**變數、`for` 迴圈、`if` 判斷、`grep -c`** 通通融進一支 `patrol_check.sh`！' },
+      { who: 'cursor', text: '把每份 `.log` 裡出現 `FAIL` 的次數算出來：大於 0 就寫「`[警報] 檔名：N 筆異常`」進 `alert_summary.txt`，等於 0 就寫「`[正常] 檔名`」！（小撇步：`grep -c` 找 0 筆時會回傳狀態碼 1，搭 `set -e` 記得加 `|| true`！）' },
+    ],
+    objectives: [
+      {
+        text: '建立具執行權限的 `patrol_check.sh`（使用 `for` 迴圈與 `if` 判斷巡檢 `*.log`）',
+        check: (s) => {
+          const p = join(STAR_ACADEMY, 'spire/logs/patrol_check.sh');
+          const c = s.world.fs.read(p) ?? '';
+          return s.world.fs.can(p, 'x') && /\bfor\b/.test(c) && /\bif\b/.test(c);
+        },
+        live: true,
+      },
+      {
+        text: '執行 `./patrol_check.sh`，在 `alert_summary.txt` 正確標記 `north.log` 正常、`mist.log` 2 筆異常、`mine.log` 1 筆異常',
+        check: (s) => {
+          const c = s.world.fs.read(join(STAR_ACADEMY, 'spire/logs/alert_summary.txt')) ?? '';
+          const lines = c.split('\n');
+          return (
+            ev(s, 'script', (e) => e.path.endsWith('/patrol_check.sh') && e.code === 0) &&
+            lines.some((l) => l.includes('north.log') && l.includes('正常')) &&
+            lines.some((l) => l.includes('mist.log') && l.includes('2') && l.includes('警報')) &&
+            lines.some((l) => l.includes('mine.log') && l.includes('1') && l.includes('警報'))
+          );
+        },
+        live: true,
+      },
+      { text: '用 `cat alert_summary.txt` 驗收巡檢戰報', check: (s) => evSeq(s, (e) => e.type === 'script' && e.path.endsWith('/patrol_check.sh'), readNamed('alert_summary.txt')) },
+    ],
+    hints: [
+      '在腳本中先用 > alert_summary.txt 清空舊報表，再用 for f in *.log; do ... done 逐檔統計 ERR=$(grep -c FAIL "$f" || true)。',
+      '用 if [ "$ERR" -gt 0 ]; then echo "[警報] $f：$ERR 筆異常" >> alert_summary.txt; else echo "[正常] $f" >> alert_summary.txt; fi。',
+      '記得 chmod +x patrol_check.sh、執行 ./patrol_check.sh，最後 cat alert_summary.txt 驗收！',
+    ],
+    setup: () =>
+      academyWorld(
+        {
+          'spire/logs/north.log': 'OK gate\nOK wall\nOK lamp\n',
+          'spire/logs/mist.log': 'OK path\nFAIL fog_sensor\nFAIL lantern_02\n',
+          'spire/logs/mine.log': 'OK lift\nFAIL echo_pillar\n',
+        },
+        join(STAR_ACADEMY, 'spire/logs'),
+      ),
+    fog: true,
+    reveal: [STAR_ACADEMY, join(STAR_ACADEMY, 'spire/logs')],
+    vars: true,
+    par: 4,
+    learned: ['for + if + grep -c', '|| true', '自動化巡檢'],
+    outro: '一秒掃完三座哨站，異常次數清清楚楚！以後就算王國蓋到一百座塔，也只要點一下 `./patrol_check.sh`！',
+    solution: [
+      "cat << 'EOF' > patrol_check.sh\n#!/bin/bash\nset -e\n> alert_summary.txt\nfor f in *.log; do\n  ERR=$(grep -c FAIL \"$f\" || true)\n  if [ \"$ERR\" -gt 0 ]; then\n    echo \"[警報] $f：$ERR 筆異常\" >> alert_summary.txt\n  else\n    echo \"[正常] $f\" >> alert_summary.txt\n  fi\ndone\nEOF",
+      'chmod +x patrol_check.sh',
+      './patrol_check.sh',
+      'cat alert_summary.txt',
+    ],
+    quick: ['chmod +x patrol_check.sh', './patrol_check.sh', 'cat alert_summary.txt', 'edit patrol_check.sh'],
+  },
+  {
+    id: 'bash-4-4',
+    stage: 'bash-4',
+    title: '法袍隨身帶：Git 備份 Dotfiles 一鍵還原',
+    scene: 'home_mistwood',
+    story: [
+      { who: 'elin', text: '畢業前最後一課，也是所有資深工程師最愛的壓箱絕活：**Dotfiles（個人設定檔）管理**！辛苦調校好的 `.bashrc`、`.gitconfig`，換一台全新符文石板難道要重寫嗎？' },
+      { who: 'cursor', text: '才不用！把設定檔收進 `~/dotfiles` 用 **Git 時之書**封存，再寫一支 **`install.sh`** 用傳送門咒 **`ln -sf`** 把設定檔一鍵連結回新家目錄！' },
+      { who: 'elin', text: '今天模擬你拿到全新空白石板 `/home/new_tablet`——先用 Git 備份 `~/dotfiles`，再用你寫的 `install.sh` 一鍵還原全部個人環境！' },
+    ],
+    objectives: [
+      {
+        text: '建立 `~/dotfiles` 並初始化 Git，將 `.bashrc` 與 `.gitconfig` 複製進去並封存（commit）',
+        check: (s) => !!repo(s) && repo(s)!.root === join(HOME, 'dotfiles') && (headFile(s, '.bashrc') !== undefined || headFile(s, 'bashrc') !== undefined) && (headFile(s, '.gitconfig') !== undefined || headFile(s, 'gitconfig') !== undefined),
+        live: true,
+      },
+      {
+        text: '撰寫具執行權限的 `~/dotfiles/install.sh`（用 `ln -sf` 連結至 `TARGET=${1:-$HOME}`）並一起封存進 Git',
+        check: (s) => {
+          const p = join(HOME, 'dotfiles/install.sh');
+          return s.world.fs.can(p, 'x') && headFile(s, 'install.sh') !== undefined && (s.world.fs.read(p) ?? '').includes('ln -sf');
+        },
+        live: true,
+      },
+      {
+        text: '執行 `./install.sh /home/new_tablet`，成功在新石板建立指向 `~/dotfiles` 的符號連結',
+        check: (s) => {
+          const b = '/home/new_tablet/.bashrc';
+          const g = '/home/new_tablet/.gitconfig';
+          return (
+            s.world.fs.isSymlink(b) &&
+            s.world.fs.isSymlink(g) &&
+            (s.world.fs.read(b) ?? '').includes('alias ll') &&
+            (s.world.fs.read(g) ?? '').includes('Apprentice')
+          );
+        },
+        live: true,
+      },
+      { text: '用 `ls -la /home/new_tablet` 確認兩個傳送門皆正確指向 `~/dotfiles`', check: (s) => ev(s, 'ls', (e) => e.path === '/home/new_tablet' && e.all && e.long) },
+    ],
+    hints: [
+      '先執行 mkdir -p ~/dotfiles、cp ~/.bashrc ~/.gitconfig ~/dotfiles/、cd ~/dotfiles，接著 git init、git add .bashrc .gitconfig、git commit -m "備份個人 dotfiles"。',
+      "在 ~/dotfiles 撰寫 install.sh：TARGET=${1:-$HOME}，接著 ln -sf \"$HOME/dotfiles/.bashrc\" \"$TARGET/.bashrc\" 與 ln -sf \"$HOME/dotfiles/.gitconfig\" \"$TARGET/.gitconfig\"。",
+      '記得 chmod +x install.sh、git add install.sh、git commit -m "新增一鍵還原腳本"，再執行 ./install.sh /home/new_tablet！',
+      '最後輸入 ls -la /home/new_tablet 確認出現 -> 傳送門符號連結！',
+    ],
+    setup: () => {
+      const w = shellandiaWorld(
+        {
+          '.bashrc': 'export PATH="$HOME/my_tools:$PATH"\nalias ll=\'ls -la\'\nalias gs=\'git status\'\n',
+          '.gitconfig': '[user]\n  name = Apprentice\n  email = apprentice@shellandia.dev\n',
+        },
+        HOME,
+      );
+      w.fs.mkdirp('/home/new_tablet');
+      return w;
+    },
+    fog: true,
+    reveal: [HOME, '/home/new_tablet'],
+    vars: true,
+    par: 12,
+    learned: ['~/dotfiles + Git', 'ln -sf', './install.sh'],
+    outro: '一秒把整套個人環境搬進全新石板！恭喜你從星符學院滿分畢業，獲頒「**自動化大師**」稱號——以後無論換幾台電腦，一個 `git clone` 配 `./install.sh`，你的魔法工作台永遠立刻就位！',
+    solution: [
+      'mkdir -p ~/dotfiles',
+      'cp ~/.bashrc ~/.gitconfig ~/dotfiles/',
+      'cd ~/dotfiles',
+      'git init',
+      'git add .bashrc .gitconfig',
+      'git commit -m "備份個人 dotfiles"',
+      "cat << 'EOF' > install.sh\n#!/bin/bash\nset -e\nTARGET=${1:-$HOME}\nln -sf \"$HOME/dotfiles/.bashrc\" \"$TARGET/.bashrc\"\nln -sf \"$HOME/dotfiles/.gitconfig\" \"$TARGET/.gitconfig\"\necho \"已將法袍設定一鍵還原至 $TARGET！\"\nEOF",
+      'chmod +x install.sh',
+      'git add install.sh',
+      'git commit -m "新增一鍵還原腳本 install.sh"',
+      './install.sh /home/new_tablet',
+      'ls -la /home/new_tablet',
+    ],
+    quick: ['mkdir -p ~/dotfiles', 'cp ~/.bashrc ~/.gitconfig ~/dotfiles/', 'cd ~/dotfiles', 'git init', 'chmod +x install.sh', './install.sh /home/new_tablet', 'ls -la /home/new_tablet'],
   },
 ];

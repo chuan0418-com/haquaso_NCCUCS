@@ -2,6 +2,7 @@
 import { HOME } from '../engine/path';
 import { H, ev, exists, fileHas, isDir, isFile, typed } from './checks';
 import type { Level } from './levels';
+import { UNIX_ADV_LEVELS } from './levels-unix-adv';
 import { shellandiaWorld } from './world';
 
 const WAREHOUSE_MAP = '霧語村 → 守望塔 → 法典迴廊 → 白塔城堡\n';
@@ -335,4 +336,5 @@ export const UNIX_LEVELS: Level[] = [
     solution: ['grep ALERT patrol.log > report.txt', 'echo "--- 異常刷卡嫌疑人：shadow_cloak ---" >> report.txt', 'cat report.txt'],
     quick: ['grep ALERT patrol.log > report.txt', 'echo "--- 異常刷卡嫌疑人：shadow_cloak ---" >> report.txt', 'cat report.txt'],
   },
+  ...UNIX_ADV_LEVELS,
 ];

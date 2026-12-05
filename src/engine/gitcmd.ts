@@ -541,8 +541,10 @@ const SUBS: Record<string, Sub> = {
   },
 
   show(g, ctx, args) {
-    const id = resolveRef(g, args[0] ?? 'HEAD');
-    if (!id) return fail(ctx, `fatal: 不認得的參考 '${args[0] ?? 'HEAD'}'`);
+    const statOnly = args.includes('--stat');
+    const target = args.find((a) => !a.startsWith('-')) ?? 'HEAD';
+    const id = resolveRef(g, target);
+    if (!id) return fail(ctx, `fatal: 不認得的參考 '${target}'`);
     const c = g.commits[id];
     const deco = decorations(g, id);
     ctx.out.push(segs({ text: `commit ${c.id}`, cls: 'hash' }, ...(deco ? [{ text: ` (${deco})`, cls: 'deco' }] : [])));
@@ -550,6 +552,10 @@ const SUBS: Record<string, Sub> = {
     out(ctx, '');
     for (const l of c.message.split('\n')) out(ctx, `    ${l}`);
     out(ctx, '');
+    if (statOnly) {
+      diffStat(treeOf(g, c.parents[0] ?? null), c.tree, ctx, g);
+      return 0;
+    }
     if (c.parents.length === 1) {
       const sub = { ...ctx, out: [] as OutLine[], err: [] as OutLine[] };
       SUBS.diff(g, sub, [c.parents[0], c.id]);
@@ -1329,6 +1335,7 @@ function bisectStep(g: GitData, ctx: Ctx): number {
     ctx.out.push(segs({ text: short(id), cls: 'hash' }, { text: ' 是第一個壞掉的提交', cls: 'warn' }));
     out(ctx, `    ${firstLine(g.commits[id].message)}`);
     ctx.err.push(line('（找到了！用 git bisect reset 結束搜尋、回到原本的分支）', 'dim'));
+    ctx.events.push({ type: 'extra', name: 'bisect-found', args: [id, firstLine(g.commits[id].message)], ok: true });
     return 0;
   }
   const mid = candidates[Math.floor((candidates.length - 1) / 2)];

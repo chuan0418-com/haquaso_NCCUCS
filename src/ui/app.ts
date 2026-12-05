@@ -244,7 +244,12 @@ export class App {
   private refresh(): void {
     const { world } = this.game;
     const branch = world.git ? (currentBranch(world.git) ?? (headId(world.git) ?? '').slice(0, 7)) : null;
-    this.term.setPrompt({ path: displayPath(world.cwd), branch });
+    this.term.setPrompt({
+      path: world.sshHost ? '/srv/beacon' : displayPath(world.cwd),
+      branch: world.sshHost ? null : branch,
+      user: world.user ?? 'apprentice',
+      host: world.sshHost ?? 'shellandia',
+    });
     this.tree.render(this.game, gitBadges(world));
     if (this.shell.dataset.vars === 'on') this.vars.render(world);
     this.graph.render(this.game);

@@ -224,8 +224,14 @@ describe('重新導向', () => {
     expect(run('wc -l < a.txt')).toBe('3');
   });
 
-  it('<< 不支援時說明替代做法', () => {
-    expect(run('cat << EOF')).toContain('不支援');
+  it('<< 這裡文件（Heredoc）支援單引號原樣、變數展開與多行續打；<<< 提醒替代做法', () => {
+    const w = world();
+    expect(runLine(w, 'cat << EOF').incomplete).toBe(true);
+    runLine(w, "cat << 'EOF' > script.sh\n#!/bin/bash\necho \"$1\"\nEOF");
+    expect(w.fs.read(HOME + '/script.sh')).toBe('#!/bin/bash\necho "$1"\n');
+    runLine(w, 'NAME=游標');
+    expect(out(w, 'cat << EOF\n嗨 $NAME\nEOF')).toBe('嗨 游標');
+    expect(run('cat <<< hi')).toContain('不支援');
   });
 });
 
