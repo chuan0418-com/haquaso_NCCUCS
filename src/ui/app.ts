@@ -39,7 +39,7 @@ import { buildLinuxIntroModal, hasSeenLinuxIntro, markLinuxIntroSeen } from './l
 import { VimView } from './vim-view';
 import { buildWhyCardHtml } from './why';
 import { DockLayout } from './dock';
-import { DevToolsView, devToolsLabel, learnedToastText, type DevTab } from './devtools-view';
+import { DevToolsView, devGroupLabel, devGroupOf, learnedToastText, type DevGroup, type DevTab } from './devtools-view';
 import { recordLearned, seedLearnedFromLevels } from '../game/devtools';
 import { PlacementView, placementLabel } from './placement-view';
 import { loadPlacement } from '../game/placement';
@@ -85,6 +85,9 @@ export class App {
   private readonly tour: OnboardingTour;
   private readonly dock: DockLayout;
   private overlay: HTMLElement | null = null;
+  /** 從首頁開對話框時，首頁留在底下：記住它和開對話框的那顆按鈕（關掉後焦點回到那裡） */
+  private home: { ov: HTMLElement; openerIdx: number } | null = null;
+  private accountKey = '';
   private overlayKind:
     | null
     | { kind: 'title' }
@@ -125,6 +128,8 @@ export class App {
       Object.assign(this.game.progress.completed, merged.completed);
       if (this.overlayKind?.kind === 'title') this.showTitle();
     });
+    cloud.subscribe(() => this.refreshAccountBtns());
+    this.accountKey = `${cloud.signedIn}|${cloud.name}`;
     // 指令總表：這個功能上線前就過關的關卡，把關卡教的指令補記成已學會
     seedLearnedFromLevels(Object.keys(this.game.progress.completed).map((id) => LEVELS.find((l) => l.id === id)?.learned ?? []));
     this.shell = el('div', 'app');
@@ -337,15 +342,49 @@ export class App {
       this.toast(t('header.layoutResetToast'));
     }, t('header.layoutResetTitle'));
     layoutBtn.title = t('header.layoutResetTitle');
-    const devBtn = button('dev-btn', `${ICONS.tools}<span class="dev-btn-text">${esc(devToolsLabel())}</span>`, () => this.showDevTools('dry', false), devToolsLabel());
+    // RPG 式選單：咒語書（圖鑑、小抄）、試煉工坊（試施法、鑑定）；帳號固定在最右邊
+    const menuBtn = (group: DevGroup) =>
+      button(`dev-btn ${group}-btn`, `${group === 'spellbook' ? ICONS.book : ICONS.flask}<span class="dev-btn-text">${esc(devGroupLabel(group))}</span>`, () => this.showDevTools(group === 'spellbook' ? 'catalog' : 'dry', false), devGroupLabel(group));
+    const account = this.makeAccountBtn('top-account');
     right.append(
-      devBtn,
+      menuBtn('spellbook'),
+      menuBtn('workshop'),
       layoutBtn,
       this.makeLangBtn('top-lang'),
       coinBtn,
       el('span', 'player-title', `<small>${esc(t('header.trackTitle', { track: track.name }))}</small><b>${esc(tPlayerTitle(this.game.titleFor(track.id)))}</b>`),
+      ...(account ? [account] : []),
     );
     this.header.append(brand, pill, right);
+  }
+
+  /** 右上角帳號按鈕：登入後顯示頭像字母與名稱，沒登入顯示「登入」。沒設定雲端就不顯示。 */
+  private makeAccountBtn(extraClass: string): HTMLButtonElement | null {
+    if (!cloudEnabled) return null;
+    const name = cloud.signedIn ? cloud.name || '?' : '';
+    const initial = name ? [...name][0].toUpperCase() : '';
+    const b = button(
+      `account-btn ${extraClass}${cloud.signedIn ? ' signed-in' : ''}`,
+      cloud.signedIn
+        ? `<span class="account-avatar" aria-hidden="true">${esc(initial)}</span><span class="account-name">${esc(name)}</span>`
+        : `${ICONS.user}<span class="account-name">${esc(t('account.signIn'))}</span>`,
+      () => this.showCloud('account'),
+      cloud.signedIn ? t('account.openAria', { name }) : t('account.signIn'),
+    );
+    b.title = cloud.signedIn ? t('account.openAria', { name }) : t('account.signInTitle');
+    return b;
+  }
+
+  /** 登入狀態變了：換掉畫面上所有帳號按鈕（頂欄、首頁） */
+  private refreshAccountBtns(): void {
+    const key = `${cloud.signedIn}|${cloud.name}`;
+    if (key === this.accountKey) return;
+    this.accountKey = key;
+    for (const old of this.shell.querySelectorAll<HTMLButtonElement>('.account-btn')) {
+      const cls = old.classList.contains('top-account') ? 'top-account' : 'hud-account';
+      const fresh = this.makeAccountBtn(cls);
+      if (fresh) old.replaceWith(fresh);
+    }
   }
 
   private buildTabs(): void {
@@ -561,7 +600,7 @@ export class App {
   private showSandboxPicker(importStatus?: { ok: boolean; text: string }): void {
     const box = el('div', 'modal sb-picker');
     const head = el('div', 'modal-head', `<h2>${esc(t('sandbox.modalTitle'))}</h2>`);
-    head.append(button('icon-btn', ICONS.close, () => this.closeOverlay(true), t('levels.close')));
+    head.append(button('icon-btn', ICONS.close, () => this.dismiss(), t('levels.close')));
     const desc = el('p', 'sb-picker-desc', esc(t('sandbox.modalDesc')));
 
     const baseHead = el('h3', 'sb-picker-sub', esc(t('sandbox.baseHeading')));
@@ -992,7 +1031,7 @@ export class App {
   private showLinuxIntro(returnTo: 'none' | 'title' | 'unix-levels' = 'none', initialStep = 0, isFirstStart = false): void {
     const close = () => {
       markLinuxIntroSeen();
-      if (returnTo === 'title') this.showTitle();
+      if (returnTo === 'title') this.backToTitle();
       else if (returnTo === 'unix-levels') this.showLevelSelect('unix');
       else {
         this.closeOverlay(true);
@@ -1117,7 +1156,7 @@ export class App {
   private showShortcuts(fromTitle = false): void {
     const box = el('div', 'modal shortcuts-modal');
     const close = () => {
-      if (fromTitle) this.showTitle();
+      if (fromTitle) this.backToTitle();
       else this.closeOverlay(true);
     };
     const head = el('div', 'modal-head', `<h2>${esc(t('shortcuts.title'))}</h2>`);
@@ -1162,14 +1201,25 @@ export class App {
    */
   private openOverlay(node: HTMLElement, className: string, label: string, closable = true, onClose?: () => void): void {
     if (this.swapOverlay(node, className, label, closable, onClose)) return;
-    this.closeOverlay(false, false);
+    // 從首頁開的對話框：首頁留在底下當底圖（不拆掉、不捲回頂端），關掉時回到首頁原位
+    if (this.overlay && this.overlayKind?.kind === 'title' && className !== 'title-screen') {
+      const home = this.overlay;
+      const opener = document.activeElement instanceof HTMLElement && home.contains(document.activeElement) ? document.activeElement : null;
+      home.inert = true;
+      home.setAttribute('aria-hidden', 'true');
+      home.classList.add('home-under');
+      this.home = { ov: home, openerIdx: opener ? focusablesIn(home).indexOf(opener) : -1 };
+      this.overlay = null;
+      this.overlayKind = null;
+    }
+    this.closeOverlay(false, false, true);
     this.tour.close(false);
     const ov = el('div', `overlay ${className}`);
     ov.setAttribute('role', 'dialog');
     ov.setAttribute('aria-modal', 'true');
     ov.setAttribute('aria-label', label);
     ov.append(node);
-    this.overlayClose = closable ? (onClose ?? (() => this.closeOverlay(true))) : null;
+    this.overlayClose = closable ? (onClose ?? (() => this.dismiss())) : null;
     if (closable) {
       ov.classList.add('closable');
       ov.title = t('shortcuts.backdropTitle');
@@ -1209,7 +1259,10 @@ export class App {
   private swapOverlay(node: HTMLElement, className: string, label: string, closable: boolean, onClose?: () => void): boolean {
     const ov = this.overlay;
     const old = ov?.firstElementChild as HTMLElement | null | undefined;
-    if (!ov || !old || !ov.isConnected || ov.className !== `overlay ${className}${closable ? ' closable' : ''}` || old.className !== node.className) return false;
+    // 比對時忽略動畫留下的 mo-* class（彈入動畫播完會加上 mo-idle，否則同一個對話框會被當成不同的而整個重建）
+    const baseClass = (x: HTMLElement) => [...x.classList].filter((c) => !c.startsWith('mo-')).join(' ');
+    if (!ov || !old || !ov.isConnected || ov.className !== `overlay ${className}${closable ? ' closable' : ''}` || baseClass(old) !== baseClass(node)) return false;
+    if (old.classList.contains('mo-idle')) node.classList.add('mo-idle');
     const scrollers = (root: HTMLElement): HTMLElement[] => [root, ...root.querySelectorAll<HTMLElement>('*')].filter((x) => x.scrollTop > 0);
     const saved = [ov, ...scrollers(old)].map((x) => ({ path: x === ov ? null : pathOf(old, x), top: x.scrollTop }));
     const selected = (root: HTMLElement) => root.querySelector('[role="tab"][aria-selected="true"]')?.textContent ?? '';
@@ -1222,7 +1275,7 @@ export class App {
     node.style.animation = 'none';
     ov.replaceChildren(node);
     ov.setAttribute('aria-label', label);
-    this.overlayClose = closable ? (onClose ?? (() => this.closeOverlay(true))) : null;
+    this.overlayClose = closable ? (onClose ?? (() => this.dismiss())) : null;
     if (closable) node.title = '';
     for (const s of saved) {
       const target = s.path === null ? ov : nodeAt(node, s.path);
@@ -1246,8 +1299,16 @@ export class App {
     return true;
   }
 
-  /** animate 為 false：馬上換成下一個對話框，不播離場動畫（避免兩層暗色背景疊在一起）。 */
-  private closeOverlay(focusTerm = false, animate = true): void {
+  /**
+   * animate 為 false：馬上換成下一個對話框，不播離場動畫（避免兩層暗色背景疊在一起）。
+   * keepHome 為 true：只關最上層，底下的首頁保留（換到另一個對話框、或回首頁時用）；
+   * 其他情況（開始關卡、進沙盒）連首頁一起收掉。
+   */
+  private closeOverlay(focusTerm = false, animate = true, keepHome = false): void {
+    if (!keepHome && this.home) {
+      this.home.ov.remove();
+      this.home = null;
+    }
     const old = this.overlay;
     if (old) {
       const inner = old.firstElementChild as HTMLElement | null;
@@ -1268,10 +1329,40 @@ export class App {
     if (focusTerm) this.focusActiveInput();
   }
 
+  /** 關掉目前的對話框：從首頁開的回首頁，從工作區開的回終端機。 */
+  private dismiss(): void {
+    if (this.home) this.returnHome();
+    else this.closeOverlay(true);
+  }
+
+  /** 回首頁：首頁還在底下就直接露出來（保留捲動位置、焦點回到開對話框的按鈕），否則重新打開首頁。 */
+  private backToTitle(): void {
+    if (this.home) this.returnHome();
+    else this.showTitle();
+  }
+
+  private returnHome(): void {
+    const home = this.home;
+    if (!home) return;
+    this.home = null;
+    this.closeOverlay(false, true, true);
+    home.ov.inert = false;
+    home.ov.removeAttribute('aria-hidden');
+    home.ov.classList.remove('home-under');
+    this.overlay = home.ov;
+    this.overlayKind = { kind: 'title' };
+    this.overlayClose = null;
+    this.shell.classList.add('has-overlay');
+    // 就地更新首頁內容（勳章數、登入名稱等可能變了），不重播動畫、不捲回頂端
+    this.showTitle();
+    const target = home.openerIdx >= 0 ? focusablesIn(home.ov)[home.openerIdx] : null;
+    target?.focus({ preventScroll: true });
+  }
+
   /** 開發者工具（預演室、指令總表、拆解器、匯出小抄）。從首頁開的，關掉回首頁。 */
   private showDevTools(tab: DevTab = 'dry', fromTitle = false): void {
     const close = () => {
-      if (fromTitle) this.showTitle();
+      if (fromTitle) this.backToTitle();
       else this.closeOverlay(true);
     };
     const view = new DevToolsView(
@@ -1283,8 +1374,43 @@ export class App {
       },
       tab,
     );
-    this.openOverlay(view.root, 'sheet devtools-sheet', devToolsLabel(), true, close);
+    this.openOverlay(view.root, 'sheet devtools-sheet', devGroupLabel(devGroupOf(tab)), true, close);
     this.overlayKind = { kind: 'devtools', tab, fromTitle };
+  }
+
+  /**
+   * 首頁最上面的 RPG 狀態列：左邊角色（稱號、星數、星塵幣，點了看勳章），
+   * 中間功能選單（咒語書、試煉工坊、藥舖、排行榜、班級），右邊語言與帳號。
+   */
+  private buildHud(resume: Level): HTMLElement {
+    const hud = el('nav', 'title-hud');
+    hud.setAttribute('aria-label', t('hud.aria'));
+    const trackId = trackOf(resume).id;
+    const stars = TRACKS.reduce((n, tr) => n + this.game.trackProgress(tr.id).stars, 0);
+    const char = button(
+      'hud-char',
+      `<span class="hud-avatar">${cursorImg(30, 'normal')}</span><span class="hud-char-text"><small>${esc(t('header.trackTitle', { track: trackOf(resume).name }))}</small><b>${esc(tPlayerTitle(this.game.titleFor(trackId)))}</b></span><span class="hud-stats"><span>${ICONS.star}${stars}</span><span><img class="pixel-art coin-icon" src="${STARDUST_COIN}" width="16" height="16" alt="" aria-hidden="true" />${this.rewards.state.coins}</span><span>${ICONS.medal}${this.rewards.state.unlocked.length}/${BADGES.length}</span></span>`,
+      () => this.showRewardsModal('badges', true),
+      t('hud.charAria'),
+    );
+    const menu = el('div', 'hud-menu');
+    const item = (icon: string, label: string, fn: () => void, cls = '') => button(`hud-item ${cls}`.trim(), `${icon}<span>${esc(label)}</span>`, fn, label);
+    menu.append(
+      item(ICONS.book, devGroupLabel('spellbook'), () => this.showDevTools('catalog', true), 'spellbook-btn'),
+      item(ICONS.flask, devGroupLabel('workshop'), () => this.showDevTools('dry', true), 'workshop-btn'),
+      item(ICONS.bag, t('hud.shop'), () => this.showRewardsModal('shop', true), 'shop-btn'),
+      ...(cloudEnabled
+        ? [
+            item(ICONS.trophy, cloudLabel('board'), () => this.showCloud('board'), 'board-btn'),
+            item(ICONS.users, cloudLabel('class'), () => this.showCloud('class'), 'class-btn'),
+          ]
+        : []),
+    );
+    const right = el('div', 'hud-right');
+    const account = this.makeAccountBtn('hud-account');
+    right.append(this.makeLangBtn('title-lang'), ...(account ? [account] : []));
+    hud.append(char, menu, right);
+    return hud;
   }
 
   private showTitle(): void {
@@ -1298,7 +1424,6 @@ export class App {
         <h1 class="logo"><span class="logo-en">Shell Quest</span><span class="logo-zh">${esc(t('app.subtitle'))}</span></h1>
         <p class="tagline">${esc(t('app.tagline'))}</p>
       </div>`;
-    hero.append(this.makeLangBtn('title-lang'));
     card.append(hero);
     // 首頁閱讀順序：標題 → 最主要的一步（開始／繼續）→ 選路線 → 其他功能。手機一打開就看得到開始按鈕
     const resume = this.savedCampaignLevel ?? this.game.level;
@@ -1307,6 +1432,7 @@ export class App {
     const upNext = !this.game.sandbox && this.game.completed ? nextLevel(resume.id) : undefined;
     const goTo = upNext ?? resume;
     const goName = `${trackOf(goTo).name} ${levelLabel(goTo)} ${tLevelTitle(goTo)}`;
+    card.prepend(this.buildHud(resume));
     const start = el('div', 'title-start');
     const cont = button(
       'btn primary title-go',
@@ -1352,7 +1478,7 @@ export class App {
       cards.append(b);
     }
     card.append(cards);
-    // 其他功能依「練習 → 收藏 → 帳號」排成一列次要按鈕
+    // 其他練習方式；角色、咒語書、商店、排行榜、班級、帳號都在最上面的狀態列
     const actions = el('div', 'title-actions');
     actions.append(
       button('btn', `${ICONS.map}<span>${esc(t('app.levelSelect'))}</span>`, () => {
@@ -1362,23 +1488,6 @@ export class App {
       button('btn', `${ICONS.box}<span>${esc(t('app.sandboxEntry'))}</span>`, () => {
         this.showSandboxPicker();
       }),
-      button('btn dev-entry', `${ICONS.tools}<span>${esc(devToolsLabel())}</span>`, () => {
-        this.showDevTools('dry', true);
-      }),
-      button(
-        'btn',
-        `<img class="pixel-art coin-icon" src="${STARDUST_COIN}" width="18" height="18" alt="" aria-hidden="true" /><span>${esc(t('app.rewardsEntry', { got: this.rewards.state.unlocked.length, total: BADGES.length }))}</span>`,
-        () => {
-          this.showRewardsModal('badges', true);
-        },
-      ),
-      ...(cloudEnabled
-        ? [
-            button('btn cloud-entry', `${ICONS.trophy}<span>${esc(cloudLabel())}</span>${cloud.signedIn ? `<span class="cloud-who">${esc(cloud.name)}</span>` : ''}`, () => {
-              this.showCloud();
-            }),
-          ]
-        : []),
     );
     card.append(el('p', 'title-section', esc(t('app.moreLabel'))), actions);
     const wrap = el('div', 'title-wrap');
@@ -1392,11 +1501,11 @@ export class App {
     const close = () => {
       this.cloudView?.dispose();
       this.cloudView = null;
-      this.showTitle();
+      this.dismiss();
     };
     this.cloudView?.dispose();
     this.cloudView = new CloudView(close, tab);
-    this.openOverlay(this.cloudView.root, 'center', cloudLabel(), true, close);
+    this.openOverlay(this.cloudView.root, 'center', cloudLabel(tab ?? 'account'), true, close);
     this.overlayKind = { kind: 'cloud' };
   }
 
@@ -1404,7 +1513,7 @@ export class App {
   private showPlacement(): void {
     const close = () => {
       this.placement = null;
-      this.showTitle();
+      this.backToTitle();
     };
     this.placement = new PlacementView(close, (level) => {
       this.placement = null;
@@ -1417,7 +1526,7 @@ export class App {
   private showLevelSelect(trackId: TrackId): void {
     const box = el('div', 'modal level-select');
     const head = el('div', 'modal-head');
-    head.append(el('h2', '', esc(t('levels.title'))), button('icon-btn', ICONS.close, () => this.closeOverlay(true), t('levels.close')));
+    head.append(el('h2', '', esc(t('levels.title'))), button('icon-btn', ICONS.close, () => this.dismiss(), t('levels.close')));
     box.append(head);
     const tabs = el('div', 'track-tabs');
     tabs.setAttribute('role', 'tablist');
@@ -1703,7 +1812,7 @@ export class App {
   private showRewardsModal(tab: 'badges' | 'shop', fromTitle = false): void {
     const box = el('div', 'modal rewards-modal');
     const close = () => {
-      if (fromTitle) this.showTitle();
+      if (fromTitle) this.backToTitle();
       else this.closeOverlay(true);
     };
     const head = el('div', 'modal-head');
@@ -1941,6 +2050,11 @@ export class App {
 }
 
 /** 節點在 root 底下的子元素索引路徑（重畫後用同一條路徑找回對應的捲動容器） */
+/** 對話框裡可以拿到焦點的元素（依畫面順序） */
+function focusablesIn(root: HTMLElement): HTMLElement[] {
+  return [...root.querySelectorAll<HTMLElement>('button, input, textarea, select, [tabindex]')].filter((x) => !(x as HTMLButtonElement).disabled);
+}
+
 function pathOf(root: Element, node: Element): number[] {
   const path: number[] = [];
   for (let n: Element | null = node; n && n !== root; n = n.parentElement) {

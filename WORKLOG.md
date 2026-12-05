@@ -76,6 +76,14 @@
 直接推 `main`、不要 force push；推之前 `git pull --rebase`；每一版都要能 build；每加一個指令就加測試。
 
 ## 工作紀錄（新的在上面）
+### 12/06｜前端（Claude Code）｜RPG 狀態列、帳號移到右上角、排行榜／班級／帳號拆開、首頁當底圖
+- 首頁最上面新增 RPG 狀態列（`buildHud`）：角色（稱號、★、星塵幣、勳章，點了看勳章）｜咒語書、試煉工坊、藥舖、排行榜、班級｜語言、帳號。「更多」那列只剩練習方式（關卡選單、程度測驗、自由沙盒）。
+- 「開發者工具」拆成兩個入口：咒語書（圖鑑＋抄寫小抄）、試煉工坊（安全試施法＋咒語鑑定）；`DevToolsView` 依分頁決定標題與顯示哪幾個分頁（`devGroupOf`），從圖鑑範例點「鑑定／試施法」會換成試煉工坊。工作區頂欄同樣兩顆。
+- 雲端對話框拆成帳號、排行榜、班級三個獨立入口（`CloudView` 不再有分頁）；在排行榜／班級按「登入或註冊」會在同一個對話框登入，有返回鍵，登入成功回原頁。帳號按鈕（`makeAccountBtn`）在首頁與工作區頂欄最右邊，登入後顯示頭像字母與名稱，登入狀態變了自動更新。
+- 首頁當底圖：從首頁開的對話框不再把首頁拆掉（`home` 疊層），關掉回首頁、保留捲動位置、焦點回到剛才按的按鈕；開始關卡／進沙盒才把首頁收掉。
+- 修 `swapOverlay`：彈入動畫播完會加 `mo-idle`，原本比對 class 失敗，所有對話框切分頁／切語系其實都被整個重建；現在忽略 `mo-*` 比對。
+- 改了：`src/ui/app.ts`、`src/ui/cloud-view.ts`、`src/ui/devtools-view.ts`、`src/ui/art.ts`（user、users 圖示）、`src/engine/dryrun.ts`（一句改名）、`src/i18n/locale.ts`、`src/styles.css`。
+- tsc／vitest 1175 passed／build；headless Chrome 1440、390、320 寬，中英文，用假的雲端設定建置測過每個入口的開關、Esc、焦點與捲動。
 ### 12/06｜前端（Claude Code）｜PWA 補 512×512 PNG 圖示
 - `public/icons/`：`icon-512.png`（app_icon.webp 最近鄰 2 倍放大）、`icon-192.png`、`icon-maskable-512.png`（#14112b 底、圖示 384px 置中，落在 maskable 安全區內）。
 - `manifest.webmanifest` 換成這三張 PNG（保留 favicon.svg）；`index.html` 的 apple-touch-icon 改用 maskable 版（不透明底，iOS 不會把透明角變黑）。sw.js 預先快取清單自動包含。

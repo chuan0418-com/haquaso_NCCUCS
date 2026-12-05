@@ -6,6 +6,12 @@
 - 會動：`src/pwa.ts`、新檔 `src/pwa.css`、`scripts/sw-template.js`，可能加 `tests/pwa.test.ts`。**不動** `app.ts`／`styles.css`／`locale.ts`（帳號拆分進行中）。
 - 程式在哪：獨立 worktree（origin/main @ 11f9ad2），完成後推 main。
 
+### 12/06 03:30｜✅ 完成｜RPG 狀態列、帳號移到右上角、排行榜／班級／帳號拆開、首頁當底圖
+- 已做：首頁 RPG 狀態列（角色、咒語書、試煉工坊、藥舖、排行榜、班級、語言、帳號）；開發者工具拆成咒語書＋試煉工坊；雲端拆三個入口；從首頁開的對話框以首頁當底圖、關掉焦點回原按鈕；修 swapOverlay 被 mo-idle 擋掉。細節見 WORKLOG。
+- 改了：`src/ui/{app,cloud-view,devtools-view,art}.ts`、`src/engine/dryrun.ts`、`src/i18n/locale.ts`、`src/styles.css`、README、WORKLOG。
+- 測試：tsc／vitest 1175 passed／build；headless Chrome 桌機＋手機、中英文。
+- 程式在哪：main（見本筆 commit）
+
 ### 12/06｜✅ 完成｜PWA 補 512×512 PNG 圖示
 - 已做：`public/icons/` 192／512／maskable 512 三張 PNG，manifest 與 apple-touch-icon 改用；細節見 WORKLOG。
 - 改了：`public/icons/`（新）、`public/manifest.webmanifest`、`index.html`、README、WORKLOG。
@@ -18,10 +24,6 @@
 - 測試：tsc／vitest 1175 passed／build；headless Chrome 關掉伺服器後重新整理仍可玩。
 - 程式在哪：main（見本筆 commit）
 
-### 12/06 02:50｜🟡 進行中｜帳號、排行榜、班級拆成三個獨立入口；帳號移到右上角
-- 要做：雲端對話框拆開：右上角帳號按鈕（登入／登出、雲端存檔）、首頁「排行榜」與「班級」各自獨立。
-- 會動：`src/ui/cloud-view.ts`、`src/ui/app.ts`、`src/styles.css`、`src/i18n/locale.ts`。請先避開。
-- 程式在哪：獨立 worktree（origin/main @ d7a12a8），完成後推 main。
 
 ### 12/06 02:45｜✅ 完成｜介面動線與功能位置人性化
 - 已做：首頁主按鈕移到標題下（新玩家「開始冒險」＋程度測驗、過關後「下一關」），其他功能收進「更多」；任務區加固定「目前目標」列；導覽／Linux 簡介移到玩法導引框；終端機首次輸入提示。細節見 WORKLOG。

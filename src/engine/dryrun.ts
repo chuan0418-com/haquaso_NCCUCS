@@ -271,7 +271,7 @@ export function dryRun(base: World, script: string): DryRunResult {
       const r = runLine(after, 'n');
       lines.push(...r.lines);
       if (!notes.length) notes.push(devText([
-        'rm 詢問「要刪除嗎？」時，預演室一律當作回答 n（不刪）',
+        'rm 詢問「要刪除嗎？」時，試施法時一律當作回答 n（不刪）',
         'The dry run answers n to every rm confirmation prompt and keeps those files.',
       ]));
     }

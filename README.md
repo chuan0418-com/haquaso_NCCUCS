@@ -148,7 +148,7 @@
   - 修復壞掉的伺服器與維運：`webapp`（修復 `nginx.conf` 反向代理錯埠與健康檢查）、`incident`（線上事故排障）、`docker-deploy`（離線 `docker build`/`run`/`compose`＋`curl localhost` 驗證）、`log-forensics`（40 行真實伺服器 `access.log`/`error.log` 事故鑑識）
   - 工程實務與自動化：`yaml-repair`（修復 3 份損壞 CI/部署 YAML 並以 `yamllint` 驗證）、`git-team`（團隊協作真實 Git 合併衝突演練）、`shell-auto`（24 檔批次分類自動化腳本）
 - **進階指令模擬**：支援 `curl`（`-v` 延遲拆解、`-m` 逾時、`--retry` 自動重試、`/health`／`/slow`／`/unstable`／`/metrics`）、`docker`／`docker compose`、`yamllint`、互動式 `vim`（含中文注音組字預覽）、`grep -E`／`sed`／`awk`／`jq`／`ssh`，並內建防誤輸真實金鑰 `[REDACTED]` 遮罩。
-- **開發者工具 4 件套**：危險指令預演室（沙盒試跑看影響）、88 指令總表（已用自動亮起）、指令拆解器、Markdown 小抄匯出。
+- **開發者工具 4 件套，用 RPG 方式收成兩個入口**：「咒語書」＝咒語圖鑑（88 指令總表，用過自動亮起）＋抄寫小抄（Markdown 匯出）；「試煉工坊」＝安全試施法（危險指令在複本世界預演、看影響）＋咒語鑑定（指令拆解器）。
 - **視覺化與動態擴充**：支援可點擊執行真實 `cd` 的「王國地圖」、全站繁體中文／English 即時切換，以及 **JSON 動態場景載入器**（支援 `public/packs/extra-scenarios.json` 與自訂 `.json` 場景包匯入，免重編譯即可擴展新關卡與沙盒）。
 ## 怎麼玩
 
@@ -238,6 +238,7 @@ npm run build    # 型別檢查並輸出到 dist/
 | OpenBot Agent「遊戲敘事與音訊設計師」 | 撰寫奇幻王國劇本與關卡劇情（最終版已依需求移除全部背景音樂與音效） |
 
 ### 開發紀錄
+- 12/6：首頁改成 RPG 式狀態列：左邊角色（稱號、星數、星塵幣、勳章），中間咒語書、試煉工坊（原「開發者工具」拆成兩個入口並改名）、藥舖、排行榜、班級，右上角帳號（跟一般 App 一樣顯示頭像與名稱）；排行榜、班級、帳號拆成三個獨立對話框。從首頁打開的對話框以首頁當底圖，關掉回到首頁原本的捲動位置，焦點回到剛才按的按鈕；順便修好對話框就地重畫在彈入動畫播完後失效的問題。（AI：Claude Code，用 headless Chrome 走完各入口截圖檢查）
 - 12/6：PWA 補 PNG 圖示：由原本 256×256 像素風 App 圖示用最近鄰放大成 512×512（保持像素銳利）、縮成 192×192，另做一張深色底留安全邊距的 maskable 圖示給 Android 自適應圖示與 iOS 主畫面（`public/icons/`）。（AI：Claude Code，用 headless Chrome canvas 產生）
 - 12/6：改成 PWA：加 `manifest.webmanifest` 與 service worker，建置時自動列出所有檔案預先快取，第一次連線開啟後離線也能玩、可安裝到桌面或手機主畫面；導覽用「先連網、離線用快取」拿最新版，圖片與程式用快取優先；雲端 API 與登入頁不經過快取。（AI：Claude Code，用 headless Chrome 實測：載入一次後關掉伺服器重新整理，遊戲、圖片與擴充關卡包都正常）
 - 12/6：介面動線人性化：首頁先給「開始／繼續」再選路線，其他功能收進「更多」；過關後首頁主按鈕直接帶到下一關；關卡任務區加固定的「目前目標」列；終端機第一次輸入時顯示操作提示。（AI：Claude Code，用 headless Chrome 走完流程截圖檢查）

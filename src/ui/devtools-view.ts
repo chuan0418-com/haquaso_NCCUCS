@@ -26,6 +26,12 @@ import { ICONS } from './art';
 import { button, el, esc } from './dom';
 
 export type DevTab = 'dry' | 'catalog' | 'explain' | 'export';
+/** 兩個入口：咒語書（圖鑑、小抄）與試煉工坊（試施法、鑑定） */
+export type DevGroup = 'spellbook' | 'workshop';
+const GROUP_TABS: Record<DevGroup, DevTab[]> = { spellbook: ['catalog', 'export'], workshop: ['dry', 'explain'] };
+export function devGroupOf(tab: DevTab): DevGroup {
+  return tab === 'catalog' || tab === 'export' ? 'spellbook' : 'workshop';
+}
 
 export interface DevToolsHost {
   /** 目前遊戲裡的世界（預演會先複製一份，不會改到它）；null 代表沒有 */
@@ -38,12 +44,14 @@ export interface DevToolsHost {
 }
 
 const ZH = {
-  title: '開發者工具',
-  sub: '把遊戲裡的終端機變成你的工具：危險指令先預演、看不懂的指令拆開讀、學過的整理成小抄。',
-  'tab.dry': '危險指令預演室',
-  'tab.catalog': '指令總表',
-  'tab.explain': '指令拆解器',
-  'tab.export': '匯出小抄',
+  'spellbook.title': '咒語書',
+  'spellbook.sub': '你施展過的每道咒語都會記在圖鑑裡，也能抄成小抄帶走。',
+  'workshop.title': '試煉工坊',
+  'workshop.sub': '危險咒語先在複本世界試施法、看清後果；看不懂的咒語拿來鑑定，逐段拆開說明。',
+  'tab.dry': '安全試施法',
+  'tab.catalog': '咒語圖鑑',
+  'tab.explain': '咒語鑑定',
+  'tab.export': '抄寫小抄',
   close: '關閉',
   dryIntro: '貼上你不確定的指令或腳本，在「複本」裡先跑一次。原本的世界完全不會變，看清楚後果再到真的機器上執行。',
   base: '起始世界',
@@ -76,7 +84,7 @@ const ZH = {
   incomplete: '指令還沒打完（例如 if 少了 fi、for 少了 done），所以沒有執行。',
   explainIt: '拆解這行',
   dryIt: '預演這行',
-  catIntro: '遊戲裡（關卡、沙盒、預演室）成功執行過的指令會亮起來，代表你已經學會了。點一下看用法和範例。',
+  catIntro: '遊戲裡（關卡、沙盒、試煉工坊）成功施展過的咒語會亮起來，代表你已經學會了。點一下看用法和範例。',
   search: '搜尋指令或說明…',
   'filter.all': '全部',
   'filter.learned': '已學會',
@@ -111,16 +119,17 @@ const ZH = {
   copyFail: '瀏覽器不允許複製，請手動全選複製',
   newLearned: '學會新指令：{list}',
   total: '總計',
-  entry: '開發者工具',
 };
 
 const EN: Record<keyof typeof ZH, string> = {
-  title: 'Developer Tools',
-  sub: 'Turn the in-game terminal into your own tool: rehearse risky commands, break down confusing ones, export what you learned.',
-  'tab.dry': 'Dry-Run Room',
-  'tab.catalog': 'Command Index',
-  'tab.explain': 'Command Explainer',
-  'tab.export': 'Export Cheatsheet',
+  'spellbook.title': 'Spellbook',
+  'spellbook.sub': 'Every spell you cast is recorded in the index. Copy them into a cheatsheet to take with you.',
+  'workshop.title': 'Trial Workshop',
+  'workshop.sub': 'Rehearse risky spells in a copy of the world first, or appraise a confusing spell piece by piece.',
+  'tab.dry': 'Safe Rehearsal',
+  'tab.catalog': 'Spell Index',
+  'tab.explain': 'Spell Appraisal',
+  'tab.export': 'Cheatsheet',
   close: 'Close',
   dryIntro: 'Paste a command or script you are unsure about and run it on a copy first. The original world never changes — see the consequences before running it for real.',
   base: 'Start from',
@@ -153,7 +162,7 @@ const EN: Record<keyof typeof ZH, string> = {
   incomplete: 'The command is unfinished (e.g. if without fi, for without done), so nothing ran.',
   explainIt: 'Explain',
   dryIt: 'Dry run',
-  catIntro: 'Commands you have run successfully (levels, sandbox, dry-run room) light up — that means you learned them. Click one for usage and examples.',
+  catIntro: 'Spells you have cast successfully (levels, sandbox, Trial Workshop) light up — that means you learned them. Click one for usage and examples.',
   search: 'Search commands…',
   'filter.all': 'All',
   'filter.learned': 'Learned',
@@ -188,7 +197,6 @@ const EN: Record<keyof typeof ZH, string> = {
   copyFail: 'Clipboard blocked — please select and copy manually',
   newLearned: 'New command learned: {list}',
   total: 'Total',
-  entry: 'Dev Tools',
 };
 
 function L(key: keyof typeof ZH, params?: Record<string, string | number>): string {
@@ -196,8 +204,8 @@ function L(key: keyof typeof ZH, params?: Record<string, string | number>): stri
   return params ? s.replace(/\{(\w+)\}/g, (_, k: string) => String(params[k] ?? '')) : s;
 }
 
-export function devToolsLabel(): string {
-  return L('entry');
+export function devGroupLabel(group: DevGroup): string {
+  return L(`${group}.title`);
 }
 
 export function learnedToastText(fresh: string[]): string {
@@ -211,6 +219,8 @@ export class DevToolsView {
   private tab: DevTab;
   private readonly body: HTMLElement;
   private readonly tabBar: HTMLElement;
+  private readonly heading: HTMLElement;
+  private readonly subLine: HTMLElement;
   private dryBase: DryBaseId;
   private dryText = DRY_EXAMPLES[1].cmd;
   private dryResult: DryRunResult | null = null;
@@ -229,14 +239,28 @@ export class DevToolsView {
     this.dryBase = 'project';
     this.root = el('div', 'modal devtools');
     const head = el('div', 'modal-head');
-    head.append(el('h2', '', `${ICONS.tools} ${esc(L('title'))}`), button('icon-btn', ICONS.close, () => host.close(), L('close')));
-    this.root.append(head, el('p', 'dt-sub', esc(L('sub'))));
+    this.heading = el('h2');
+    this.subLine = el('p', 'dt-sub');
+    head.append(this.heading, button('icon-btn', ICONS.close, () => host.close(), L('close')));
+    this.root.append(head, this.subLine);
     this.tabBar = el('div', 'dt-tabs');
     this.tabBar.setAttribute('role', 'tablist');
     this.body = el('div', 'dt-body');
     this.root.append(this.tabBar, this.body);
     this.renderTabs();
     this.render();
+  }
+
+  /** 目前分頁屬於哪個入口；從圖鑑的範例點「鑑定／試施法」會換到試煉工坊 */
+  get group(): DevGroup {
+    return devGroupOf(this.tab);
+  }
+
+  private renderHead(): void {
+    const g = this.group;
+    this.heading.innerHTML = `${g === 'spellbook' ? ICONS.book : ICONS.flask} ${esc(L(`${g}.title`))}`;
+    this.subLine.textContent = L(`${g}.sub`);
+    this.root.dataset.group = g;
   }
 
   show(tab: DevTab, preset?: string): void {
@@ -259,7 +283,8 @@ export class DevToolsView {
 
   private renderTabs(): void {
     this.tabBar.innerHTML = '';
-    const tabs: DevTab[] = ['dry', 'catalog', 'explain', 'export'];
+    this.renderHead();
+    const tabs = GROUP_TABS[this.group];
     const icons: Record<DevTab, string> = { dry: ICONS.flask, catalog: ICONS.book, explain: ICONS.search, export: ICONS.download };
     for (const id of tabs) {
       let label = L(`tab.${id}` as keyof typeof ZH);

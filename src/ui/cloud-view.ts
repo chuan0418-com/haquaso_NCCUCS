@@ -1,4 +1,4 @@
-/** 雲端對話框：帳號（登入／註冊／同步）、排行榜、班級（學生加入、導師看全班進度）。 */
+/** 雲端對話框，三個獨立入口：帳號（右上角，登入／註冊／同步）、排行榜、班級（學生加入、導師看全班進度）。 */
 import { bilingual } from '../i18n/copy';
 import { tLevelTitle } from '../i18n/levels-en';
 import { levelById, levelLabel, trackOf, TRACKS, type TrackId } from '../game/levels';
@@ -13,8 +13,10 @@ export type CloudTab = 'account' | 'board' | 'class';
 /** 多久沒動靜就提醒導師關心（毫秒） */
 const IDLE_MS = 3 * 24 * 3600 * 1000;
 
-export function cloudLabel(): string {
-  return bilingual('排行榜與班級', 'Leaderboard & Classes');
+export function cloudLabel(tab: CloudTab): string {
+  if (tab === 'board') return bilingual('排行榜', 'Leaderboard');
+  if (tab === 'class') return bilingual('班級', 'Classes');
+  return cloud.signedIn ? bilingual('我的帳號', 'My account') : bilingual('登入', 'Sign in');
 }
 
 export function errorText(e: unknown): string {
@@ -82,6 +84,8 @@ interface Field {
 export class CloudView {
   readonly root = el('div', 'modal cloud-modal');
   private tab: CloudTab;
+  /** 從排行榜／班級點「登入」時記住原本的頁面，登入成功後回去 */
+  private returnTab: CloudTab | null = null;
   private busy = false;
   private msg: { text: string; kind: 'ok' | 'err' } | null = null;
   private authMode: 'login' | 'register' = 'login';
@@ -96,7 +100,7 @@ export class CloudView {
 
   constructor(
     private readonly onClose: () => void,
-    tab: CloudTab = cloud.signedIn ? 'board' : 'account',
+    tab: CloudTab = 'account',
   ) {
     this.tab = tab;
     this.unsubscribe = cloud.subscribe(() => {
@@ -116,24 +120,16 @@ export class CloudView {
     const top = this.root.scrollTop;
     const focusName = (document.activeElement as HTMLInputElement | null)?.name;
     this.root.replaceChildren();
-    const head = el('div', 'modal-head', `<h2>${esc(cloudLabel())}</h2>`);
+    const icon = this.tab === 'board' ? ICONS.trophy : this.tab === 'class' ? ICONS.users : ICONS.user;
+    const head = el('div', 'modal-head', `<h2>${icon} ${esc(cloudLabel(this.tab))}</h2>`);
+    if (this.returnTab) {
+      // 登入是從排行榜／班級過來的：可以直接回去
+      const back = this.returnTab;
+      head.prepend(button('icon-btn cloud-back', ICONS.chevron, () => { this.returnTab = null; this.switchTab(back); }, bilingual('返回', 'Back')));
+    }
     head.append(button('icon-btn', ICONS.close, this.onClose, bilingual('關閉', 'Close')));
     this.root.append(head);
-
-    const tabs = el('div', 'cloud-tabs');
-    tabs.setAttribute('role', 'tablist');
-    const items: [CloudTab, string][] = [
-      ['account', cloud.signedIn ? bilingual('我的帳號', 'Account') : bilingual('登入', 'Sign in')],
-      ['board', bilingual('排行榜', 'Leaderboard')],
-      ['class', bilingual('班級', 'Classes')],
-    ];
-    for (const [id, label] of items) {
-      const b = button(`cloud-tab${this.tab === id ? ' on' : ''}`, esc(label), () => this.switchTab(id));
-      b.setAttribute('role', 'tab');
-      b.setAttribute('aria-selected', String(this.tab === id));
-      tabs.append(b);
-    }
-    this.root.append(tabs);
+    this.root.dataset.tab = this.tab;
 
     if (this.msg) this.root.append(el('p', `cloud-msg ${this.msg.kind}`, esc(this.msg.text)));
     const body = el('div', 'cloud-body');
@@ -217,7 +213,25 @@ export class CloudView {
   }
 
   private needSignIn(box: HTMLElement, why: string): void {
-    box.append(el('p', 'cloud-note', esc(why)), this.act(bilingual('登入或註冊', 'Sign in or register'), () => this.switchTab('account'), 'btn primary'));
+    box.append(
+      el('p', 'cloud-note', esc(why)),
+      this.act(bilingual('登入或註冊', 'Sign in or register'), () => {
+        this.returnTab = this.tab;
+        this.switchTab('account');
+      }, 'btn primary'),
+    );
+  }
+
+  /** 登入成功：如果是從排行榜／班級過來的，回到原本那一頁 */
+  private afterSignIn(): void {
+    const back = this.returnTab;
+    this.returnTab = null;
+    if (back) {
+      this.tab = back;
+      this.joined = this.mine = this.students = null;
+      this.board = null;
+      window.setTimeout(() => this.loadTab(), 0);
+    }
   }
 
   // ---- 帳號 ----
@@ -279,6 +293,7 @@ export class CloudView {
         void this.run(async () => {
           await cloud.loginWithGoogle();
           this.form.rename = cloud.name;
+          this.afterSignIn();
           return bilingual(`歡迎，${cloud.name}！進度已同步。`, `Welcome, ${cloud.name}! Progress synced.`);
         }),
       'btn google-btn',
@@ -300,6 +315,7 @@ export class CloudView {
             else await cloud.login(this.form.email, this.form.password);
             this.form.password = '';
             this.form.rename = cloud.name;
+            this.afterSignIn();
             return bilingual(`歡迎，${cloud.name}！進度已同步。`, `Welcome, ${cloud.name}! Progress synced.`);
           }),
         ...fields,
