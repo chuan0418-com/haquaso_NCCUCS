@@ -6,14 +6,14 @@ import { runLine } from '../engine/shell';
 import type { World } from '../engine/types';
 import { anyCommitHas, commitCount, ev, evSeq, gitOk, headFile, indexFile, readNamed, repo } from './checks';
 import type { CheckState, Level } from './levels';
-import { WHITE_TOWER, shellandiaWorld } from './world';
+import { WHITE_TOWER, bilingualDocument, shellandiaWorld } from './world';
 
 const CHRONICLE = join(WHITE_TOWER, 'chronicle');
 
-const EDICT_V1 = '雪蘭迪亞法典第一條：凡施放消散術者，須先確認目標名稱。\n';
-const ROSTER = '值班名單：布蘭、艾琳、巴爾多\n';
-const FESTIVAL = '星光祭典流程：19:00 點燈、20:00 煙火咒語表演\n';
-const DOODLE = '下午茶點心草稿：蜂蜜鬆餅？還是蘋果派？\n';
+const EDICT_V1 = '雪蘭迪亞法典第一條：凡施放消散術者，須先確認目標名稱。 / Article One: Check the target name before casting the removal spell.\n';
+const ROSTER = '值班名單：布蘭、艾琳、巴爾多 / Watch roster: Bran, Elin, and Baldo.\n';
+const FESTIVAL = bilingualDocument('星光祭典流程：19:00 點燈、20:00 煙火咒語表演\n', 'Starlight Festival schedule: light the lanterns at 19:00 and cast the fireworks spell at 20:00.');
+const DOODLE = bilingualDocument('下午茶點心草稿：蜂蜜鬆餅？還是蘋果派？\n', 'Afternoon tea doodle: honey pancakes or apple pie?');
 
 function chronicleWorld(extra: Record<string, string | null> = {}): World {
   return shellandiaWorld(
@@ -56,8 +56,8 @@ function branchFile(s: CheckState, branch: string, name: string): string | undef
 const FIRST: Step[] = ['git init', 'git add edict.txt', 'git commit -m "封存第一條法典"'];
 const SECOND: Step[] = [...FIRST, 'echo "第二條：每日黎明清掃晨露營地。" >> edict.txt', 'git add edict.txt', 'git commit -m "新增晨露營地清掃條文"'];
 
-const LANTERN_OLD = '城牆燈火：夜間全亮\n';
-const LANTERN_NEW = '城牆燈火：午夜後改為節能微光\n';
+const LANTERN_OLD = '城牆燈火：夜間全亮 / Wall lanterns: Keep them fully lit at night.\n';
+const LANTERN_NEW = '城牆燈火：午夜後改為節能微光 / Wall lanterns: Dim them after midnight to save energy.\n';
 const THIRD: Step[] = [...SECOND, put('lantern_rule.txt', LANTERN_OLD), 'git add lantern_rule.txt', 'git commit -m "封存城牆燈火條文"'];
 
 
@@ -248,7 +248,7 @@ export const GIT_LEVELS: Level[] = [
       scripted([
         ...SECOND,
         put('.env', '# 遊戲模擬用假密鑰，切勿提交真實金鑰\nROYAL_VAULT_KEY=demo-shellandia-0000\n'),
-        put('guild_log.txt', '今日王國和平無事，霧語森林通行正常。\n'),
+        put('guild_log.txt', bilingualDocument('今日王國和平無事，霧語森林通行正常。\n', 'The kingdom is quiet today, and the roads through Mistwood are open.')),
       ]),
     fog: true,
     reveal: [WHITE_TOWER, CHRONICLE],
@@ -628,7 +628,7 @@ export const GIT_LEVELS: Level[] = [
     setup: () =>
       scripted([
         ...FIRST,
-        put('guild_note.txt', '公會晨會紀錄：守望塔巡邏排班表\n'),
+        put('guild_note.txt', bilingualDocument('公會晨會紀錄：守望塔巡邏排班表\n', 'Guild morning meeting: patrol roster for the Watchtower.')),
         put('.env', '# 遊戲模擬機密（假資料）\nROYAL_SECRET=demo-leaked-key-777\n'),
         'git add guild_note.txt .env',
         'git commit -m "誤把 .env 一起封存進來了"',
@@ -862,7 +862,7 @@ export const GIT_LEVELS: Level[] = [
     setup: () =>
       scripted([
         ...FIRST,
-        put('peace_treaty.txt', '【雪蘭迪亞和平條約】\n雪蘭迪亞與霧語森林締結永久和平！\n'),
+        put('peace_treaty.txt', bilingualDocument('【雪蘭迪亞和平條約】\n雪蘭迪亞與霧語森林締結永久和平！\n', 'Shellandia Peace Treaty\nShellandia and Mistwood have agreed to lasting peace.')),
         'git add peace_treaty.txt',
         'git commit -m "封存王國和平條約"',
         'git reset --hard HEAD~1',

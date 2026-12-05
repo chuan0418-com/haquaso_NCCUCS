@@ -5,7 +5,7 @@ import { parse, runLine, type RunResult } from '../engine/shell';
 import type { GameEvent, World, WorldJSON } from '../engine/types';
 import { Vfs } from '../engine/vfs';
 import { bilingual } from '../i18n/copy';
-import { directionHint } from './hints';
+import { directionHint, fullHint, rescueHint } from './hints';
 import { LEVELS, STAGES, TRACKS, levelById, levelsOfStage, levelsOfTrack, type Level, type TrackId } from './levels';
 import { buildLevelProtect, defaultStuckHint } from './protect-rules';
 import { sandboxLevelFor, type SandboxId } from './sandbox';
@@ -377,12 +377,12 @@ export class Game {
       defaultStuckHint(this.level, this.world);
     if (stuck) {
       this.lastHintLayer = 1;
-      return stuck;
+      return rescueHint(this.level, stuck);
     }
     const cur = this.currentObjective();
     if (cur < 0) {
       this.lastHintLayer = 1;
-      return '所有線索都達成了！';
+      return fullHint(this.level, -1);
     }
     if (this.hintDirFor !== cur) {
       this.hintDirFor = cur;
@@ -398,7 +398,7 @@ export class Game {
     this.hintIndex = idx + 1;
     this.lastHintLayer = 2;
     this.persist();
-    return hints[idx] ?? '所有線索都達成了！';
+    return fullHint(this.level, idx);
   }
 
   /** 星數：指令數在目標內 3 星、兩倍內 2 星，其餘 1 星；看過完整提示再少 1 星（最低 1 星）。 */

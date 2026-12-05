@@ -4,7 +4,7 @@ import { runLine } from '../engine/shell';
 import type { World } from '../engine/types';
 import { buildVfs } from '../engine/vfs';
 import type { Level, TrackId } from './levels';
-import { STAR_ACADEMY, WHITE_TOWER, shellandiaWorld } from './world';
+import { STAR_ACADEMY, WHITE_TOWER, bilingualDocument, shellandiaWorld } from './world';
 
 export type SandboxScenarioId = 'webapp' | 'docker-deploy' | 'shell-auto' | 'incident' | 'git-team';
 export type SandboxId = TrackId | SandboxScenarioId;
@@ -38,8 +38,10 @@ export const SANDBOX_SCENARIO_IDS: SandboxScenarioId[] = ['webapp', 'docker-depl
 
 function unixSandboxWorld(): World {
   const fs = buildVfs('/', {
-    'home/apprentice/README.txt':
+    'home/apprentice/README.txt': bilingualDocument(
       '歡迎來到 UNIX／Linux 自由沙盒！\n這裡可以盡情練習所有指令（含管道、grep、sed、awk、jq、tar、ln -s、ps、kill、chmod、sudo、vim）。\n弄亂了隨時按左側「重置沙盒世界」即可還原！\n',
+      "Welcome to the UNIX/Linux sandbox!\nPractice pipes, text tools, archives, symbolic links, processes, permissions, and Vim. Use Reset Sandbox to start fresh.",
+    ),
     'home/apprentice/notes/spells.txt': 'SPELL-104 cast shade barrier\nSPELL-208 dispel shade mist\nNOTE: sandbox draft\n',
     'home/apprentice/notes/ore.txt': 'star_copper shaft_a 120\nmoon_silver shaft_b 85\nrune_quartz shaft_a 195\n',
     'home/apprentice/notes/.secret_hint': '你用 ls -a 找到這張隱藏小紙條了！\n',
@@ -75,8 +77,10 @@ function unixSandboxWorld(): World {
 function bashSandboxWorld(): World {
   return shellandiaWorld(
     {
-      'sandbox/README.txt':
+      'sandbox/README.txt': bilingualDocument(
         '歡迎來到 Bash 星符學院沙盒！\n自由練習變數、引號、if／for／while、函式、Heredoc、.sh 腳本與 check_yaml。\n',
+        "Welcome to the Bash sandbox at Star Sigil Academy!\nPractice variables, quotes, conditionals, loops, functions, here-documents, shell scripts, and check_yaml.",
+      ),
       'sandbox/orders.txt': '月光藥水\n星露草茶\n月光藥水\n微風糖漿\n月光藥水\n',
       'sandbox/north.log': 'OK gate\nOK lamp\n',
       'sandbox/mist.log': 'OK path\nFAIL fog_sensor\n',
@@ -92,8 +96,10 @@ function gitSandboxWorld(): World {
   const dir = join(WHITE_TOWER, 'sandbox');
   const w = shellandiaWorld(
     {
-      'sandbox/README.txt':
+      'sandbox/README.txt': bilingualDocument(
         '歡迎來到 Git 白塔沙盒！\n這個資料夾已經初始化好 Git 儲存庫，你可以自由練習 branch、switch、merge、stash、reset、revert、rebase、reflog！\n',
+        "Welcome to the White Tower Git sandbox!\nThis directory already contains a Git repository. Practice branches, switching, merging, stashing, undoing changes, rebasing, and recovering commits with the reflog.",
+      ),
       'sandbox/chronicle.txt': '第一頁：星光祭典籌備開始\n',
       'sandbox/menu.txt': '星露茶 40\n月光蜜釀 60\n',
     },
@@ -116,8 +122,11 @@ function gitSandboxWorld(): World {
 /** 實戰場景 1（升級版）：複雜反向代理＋多檔 Web 伺服器部署 */
 function webappSandboxWorld(): World {
   const fs = buildVfs('/', {
-    'home/apprentice/README.txt': '實戰演練：請在 /srv/webapp 檢查反向代理設定、後端設定、啟動／健康檢查腳本與伺服器日誌。\n',
-    'srv/webapp/README.md': [
+    'home/apprentice/README.txt': bilingualDocument(
+      '實戰演練：請在 /srv/webapp 檢查反向代理設定、後端設定、啟動／健康檢查腳本與伺服器日誌。\n',
+      "Reverse proxy exercise: Go to /srv/webapp to inspect the proxy and backend configurations, maintenance scripts, and server logs.",
+    ),
+    'srv/webapp/README.md': bilingualDocument([
       '# 反向代理與 Web 伺服器部署＋網路延遲演練',
       '',
       '本機已準備好反向代理設定（nginx.conf）、後端設定（api/app.conf）與維運腳本。',
@@ -127,7 +136,7 @@ function webappSandboxWorld(): World {
       '- 延遲與逾時保護：使用詳細模式觀察 /slow 端點的回應延遲，並加上最大逾時上限測試保護行為',
       '- 瞬斷與重試：針對會偶發失敗的 /unstable 端點練習自動重試策略',
       '- 監控指標：檢視 /metrics 端點回傳的即時統計資訊',
-    ].join('\n') + '\n',
+    ].join('\n') + '\n', "## Reverse proxy and web server lab\n\nCompare nginx.conf with api/app.conf. Use the maintenance scripts to verify the repair.\n\n- Check the response and service status at /health.\n- Use verbose output and a maximum request time to inspect /slow.\n- Try automatic retries for the intermittent failure at /unstable.\n- Read /metrics for simulated service statistics."),
     'srv/webapp/nginx.conf': [
       '# Shellandia 反向代理設定檔',
       'worker_processes auto;',
@@ -224,7 +233,10 @@ function webappSandboxWorld(): World {
 /** 實戰場景 2：Docker 容器化部署 */
 function dockerDeploySandboxWorld(): World {
   const fs = buildVfs('/', {
-    'home/apprentice/README.txt': '實戰演練：請在 /srv/docker-app 演練容器映像建置、背景執行、日誌查詢與多服務編排。\n',
+    'home/apprentice/README.txt': bilingualDocument(
+      '實戰演練：請在 /srv/docker-app 演練容器映像建置、背景執行、日誌查詢與多服務編排。\n',
+      "Docker exercise: Go to /srv/docker-app to practice building an image, running containers, reading logs, and managing multiple services with Compose.",
+    ),
     'srv/docker-app/Dockerfile': [
       'FROM python:3.12-slim',
       'WORKDIR /app',
@@ -260,7 +272,7 @@ function dockerDeploySandboxWorld(): World {
       'if __name__ == "__main__":',
       '    HTTPServer(("0.0.0.0", 8000), Handler).serve_forever()',
     ].join('\n') + '\n',
-    'srv/docker-app/README.md': [
+    'srv/docker-app/README.md': bilingualDocument([
       '# Shellandia 容器化應用部署＋網路延遲演練',
       '',
       '這個專案包含單容器建置檔（Dockerfile）與雙服務編排檔（docker-compose.yml：web + redis）。',
@@ -271,7 +283,7 @@ function dockerDeploySandboxWorld(): World {
       '- 以詳細輸出模式請求 /slow 端點觀察延遲，並演練設定請求逾時上限',
       '- 對容易瞬斷的 /unstable 端點測試重試機制，確認失敗恢復流程',
       '- 讀取 /metrics 端點觀察容器服務的執行指標',
-    ].join('\n') + '\n',
+    ].join('\n') + '\n', "## Shellandia container deployment lab\n\nThe Dockerfile builds one application. The Compose file defines two services: the website and Redis.\n\n1. Build an image, run it in the background with a published port, and inspect its status and logs.\n2. Start and stop both services with Compose.\n3. Check /health and /metrics. Use /slow to practice timeouts and /unstable to practice retries. All endpoints are simulated offline."),
   });
   return {
     fs,
@@ -290,8 +302,11 @@ function dockerDeploySandboxWorld(): World {
 /** 實戰場景 3：Shell Script 檔案自動化挑戰（/workspace/inbox 含 24 個混合檔案） */
 function shellAutoSandboxWorld(): World {
   const files: Record<string, string> = {
-    'home/apprentice/README.txt': '實戰演練：請在 /workspace 撰寫自動化腳本整理 inbox 裡的 24 個檔案。\n',
-    'workspace/README.txt': [
+    'home/apprentice/README.txt': bilingualDocument(
+      '實戰演練：請在 /workspace 撰寫自動化腳本整理 inbox 裡的 24 個檔案。\n',
+      "Shell scripting exercise: Write a script in /workspace to organize the 24 files in inbox.",
+    ),
+    'workspace/README.txt': bilingualDocument([
       '=== Shell Script 檔案自動化挑戰 ===',
       'inbox/ 資料夾目前混雜了 24 個檔案（.log、.csv、.txt、.tmp）。',
       '建議挑戰流程：',
@@ -300,7 +315,7 @@ function shellAutoSandboxWorld(): World {
       '3. 統計所有 .log 檔內的 ERROR 筆數，把結果輸出成 summary.txt',
       '4. 將整理完的歸檔資料夾封箱成 .tar.gz 備份檔',
       '執行腳本後，右側資料夾樹會即時呈現整理成果！',
-    ].join('\n') + '\n',
+    ].join('\n') + '\n', "Shell Script File Automation Challenge\n\nThe inbox/ folder has 24 unsorted .log, .csv, .txt, and .tmp files.\n1. Write a shell script to create folders and file the inputs by extension.\n2. Remove the .tmp files.\n3. Count lines containing ERROR in the logs and save the counts to summary.txt.\n4. Pack the organized folders into a .tar.gz backup.\nCheck the File Tree after you run the script."),
     // 8 個 .log（不同日期與錯誤紀錄）
     'workspace/inbox/2026-12-01_api.log': '[08:10] INFO boot ok\n[08:42] ERROR db timeout\n[09:05] WARN slow query\n',
     'workspace/inbox/2026-12-01_auth.log': '[09:11] INFO login apprentice\n[10:03] ERROR invalid token\n',
@@ -341,7 +356,10 @@ function shellAutoSandboxWorld(): World {
 /** 實戰場景 4：線上事故排障救火 */
 function incidentSandboxWorld(): World {
   const fs = buildVfs('/', {
-    'home/apprentice/README.txt': '實戰演練：線上服務告警大響，請排查 /var/log 日誌、/etc/beacon 設定與異常行程。\n',
+    'home/apprentice/README.txt': bilingualDocument(
+      '實戰演練：線上服務告警大響，請排查 /var/log 日誌、/etc/beacon 設定與異常行程。\n',
+      "Incident response exercise: Inspect the logs in /var/log, investigate the configuration in /etc/beacon, and look for runaway processes.",
+    ),
     'etc/beacon/v2_valid.conf': 'BEACON_HOST=10.0.0.8\nRETRY_LIMIT=3\nMODE=production\n',
     'etc/beacon/secret.key': 'DEMO-KEY-PLACEHOLDER-NOT-REAL-9912\n',
     'var/log/app/worker.log': [
@@ -379,7 +397,10 @@ function gitTeamSandboxWorld(): World {
   const dir = join(WHITE_TOWER, 'team-repo');
   const w = shellandiaWorld(
     {
-      'team-repo/README.md': '# Shellandia 團隊專案\n自由演練分支合併、解衝突、revert 與 reflog！\n',
+      'team-repo/README.md': bilingualDocument(
+        '# Shellandia 團隊專案\n自由演練分支合併、解衝突、revert 與 reflog！\n',
+        "## Shellandia team repository\n\nPractice merging two branches, resolving conflicts, undoing a commit with revert, and recovering a commit with reflog.",
+      ),
       'team-repo/config.txt': 'PORT=3000\nTHEME=dark\nTIMEOUT=30\n',
       'team-repo/CHANGELOG.md': '- v1.0 初始版本\n',
     },
