@@ -10,6 +10,7 @@ import { button, el, esc, rich } from './dom';
 import { FsTreeView, gitBadges } from './fstree';
 import { GraphView } from './graph';
 import { Terminal } from './terminal';
+import { VarsView } from './vars';
 
 type Tab = 'mission' | 'tree' | 'graph';
 
@@ -26,6 +27,7 @@ export class App {
   private readonly term = new Terminal();
   private readonly tree = new FsTreeView();
   private readonly graph = new GraphView();
+  private readonly vars = new VarsView();
   private readonly shell: HTMLElement;
   private readonly header: HTMLElement;
   private readonly stage: HTMLElement;
@@ -48,13 +50,14 @@ export class App {
     this.toastHost.setAttribute('aria-live', 'polite');
 
     const viz = el('div', 'viz');
-    viz.append(this.tree.root, this.graph.root);
+    viz.append(this.tree.root, this.vars.root, this.graph.root);
     this.stage.append(this.mission, this.term.root, viz);
     this.shell.append(this.header, this.tabs, this.stage, this.toastHost);
     this.root.append(this.shell);
 
     this.buildTabs();
     this.term.onSubmit = (cmd) => this.submit(cmd);
+    this.term.onCancel = () => this.game.cancelPending();
     this.term.onTab = (value) => complete(this.game.world, value);
 
     this.enterLevel(this.game.level, false);
@@ -118,9 +121,12 @@ export class App {
     if (fresh || this.game.level.id !== level.id) this.game.start(level);
     save('lastLevel', level.id);
     this.shell.dataset.track = trackOf(level).id;
+    this.shell.dataset.vars = trackOf(level).id === 'bash' || level.vars ? 'on' : 'off';
+    this.vars.reset();
     this.buildHeader();
     this.renderMission();
     this.term.clear();
+    this.term.setContinuation(false);
     const stage = stageOf(level);
     const track = trackOf(level);
     this.term.printHtml(
@@ -186,17 +192,20 @@ export class App {
     const branch = world.git ? (currentBranch(world.git) ?? (headId(world.git) ?? '').slice(0, 7)) : null;
     this.term.setPrompt({ path: displayPath(world.cwd), branch });
     this.tree.render(this.game, gitBadges(world));
+    if (this.shell.dataset.vars === 'on') this.vars.render(world);
     this.graph.render(this.game);
     this.renderGoals();
   }
 
   private submit(cmd: string): void {
     this.term.echo(cmd);
-    if (this.game.completed && cmd.trim() === 'next') {
+    if (this.game.completed && !this.game.pending.length && cmd.trim() === 'next') {
       this.goNext();
       return;
     }
     const res = this.game.run(cmd);
+    this.term.setContinuation(!!res.incomplete);
+    if (res.incomplete) return;
     if (res.effects.clear) this.term.clear();
     this.term.print(res.lines);
     if (res.effects.hint) this.showHint();
@@ -395,7 +404,7 @@ export class App {
     primary.dataset.autofocus = '';
     actions.append(
       primary,
-      button('btn', '關卡選單', () => this.showLevelSelect(track.id)),
+      ...(next ? [button('btn', '關卡選單', () => this.showLevelSelect(track.id))] : []),
       button('btn ghost', '再玩一次', () => {
         this.closeOverlay();
         this.restartLevel();

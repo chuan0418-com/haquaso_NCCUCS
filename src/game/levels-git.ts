@@ -157,6 +157,10 @@ export const GIT_LEVELS: Level[] = [
       '輸入 git status。.env 不在「未追蹤的檔案」裡了，表示 Git 已經忽略它。',
       '輸入 git add .gitignore notes.txt，再 git commit -m "加入忽略清單和進貨筆記"。就算用 git add .，被忽略的 .env 也不會被加進去。',
     ],
+    stuckHint: (s) =>
+      anyCommitHas(s, '.env')
+        ? '你已經不小心把 .env 存進 Git 的存檔裡了！金鑰一旦提交就會留在歷史紀錄裡，請按「重新開始」，先建立 .gitignore 再 git add 和 git commit。'
+        : null,
     setup: () =>
       scripted([
         ...SECOND,

@@ -98,6 +98,14 @@ export class FsTreeView {
     };
     visit(HOME, 1);
 
+    // chmod +x 過的檔案標上 x（Git 標記優先）
+    badges = { ...badges };
+    for (const r of rows) {
+      if (!r.fog && !r.entry.dir && !badges[r.entry.path] && fs.isFile(r.entry.path) && fs.can(r.entry.path, 'x')) {
+        badges[r.entry.path] = { text: 'x', cls: 'b-exec', title: '可以執行（有執行權限 x），用 ./檔名 執行' };
+      }
+    }
+
     const visible = new Set<string>();
     const frag = document.createDocumentFragment();
     frag.append(this.row({ entry: { name: '~', path: HOME, dir: true }, depth: 0, last: true }, cwd === HOME, false, badges));

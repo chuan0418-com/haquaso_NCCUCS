@@ -1,0 +1,670 @@
+/** UNIX 指令（外部程式）：ls、cd、cat、grep…每個指令都是 (ctx, args) => 結束狀態。解析與流程控制交給 bash.ts。 */
+import { COMMAND_DOCS } from './docs';
+import { runGit } from './gitcmd';
+import { HOME, basename, dirname, displayPath, isInside, join, relativePath, relativeTo, resolvePath } from './path';
+import type { Ctx, OutLine, Seg } from './types';
+import { line, segs } from './types';
+export type Cmd = (ctx: Ctx & { tty: boolean }, args: string[]) => number;
+
+interface Flags {
+  flags: Set<string>;
+  rest: string[];
+  bad: string | null;
+}
+
+export function parseFlags(args: string[], allowed: string): Flags {
+  const flags = new Set<string>();
+  const rest: string[] = [];
+  let bad: string | null = null;
+  let done = false;
+  for (const a of args) {
+    if (!done && a === '--') {
+      done = true;
+      continue;
+    }
+    if (!done && a.startsWith('-') && a.length > 1 && !/^-\d+$/.test(a)) {
+      for (const f of a.slice(1)) {
+        if (allowed.includes(f)) flags.add(f.toLowerCase() === 'r' ? 'r' : f);
+        else bad ??= f;
+      }
+      continue;
+    }
+    rest.push(a);
+  }
+  return { flags, rest, bad };
+}
+
+export function badFlag(ctx: Ctx, cmd: string, f: string): number {
+  ctx.err.push(line(`${cmd}: 不支援的選項 -- '${f}'（輸入 man ${cmd} 看用法）`, 'err'));
+  return 2;
+}
+
+export function contentLines(text: string): string[] {
+  if (text === '') return [];
+  return (text.endsWith('\n') ? text.slice(0, -1) : text).split('\n');
+}
+
+function byteSize(text: string): number {
+  return new TextEncoder().encode(text).length;
+}
+
+/** 0o755 → drwxr-xr-x */
+export function permString(mode: number, dir: boolean): string {
+  const chars = 'rwxrwxrwx';
+  let s = dir ? 'd' : '-';
+  for (let i = 0; i < 9; i++) s += mode & (1 << (8 - i)) ? chars[i] : '-';
+  return s;
+}
+
+/** chmod 的權限寫法：755、+x、u+x、go-w、a=r、u+x,g-w；看不懂回傳 null */
+export function applyMode(mode: number, spec: string, dir: boolean): number | null {
+  if (/^[0-7]{3,4}$/.test(spec)) return parseInt(spec, 8) & 0o777;
+  let m = mode;
+  for (const clause of spec.split(',')) {
+    const c = /^([ugoa]*)([-+=])([rwxX]*)$/.exec(clause);
+    if (!c) return null;
+    const who = c[1] && !c[1].includes('a') ? c[1] : 'ugo';
+    let bits = 0;
+    for (const p of c[3]) bits |= p === 'r' ? 4 : p === 'w' ? 2 : p === 'x' || (p === 'X' && (dir || (m & 0o111) !== 0)) ? 1 : 0;
+    for (const w of new Set(who)) {
+      const shift = w === 'u' ? 6 : w === 'g' ? 3 : 0;
+      if (c[2] === '+') m |= bits << shift;
+      else if (c[2] === '-') m &= ~(bits << shift);
+      else m = (m & ~(7 << shift)) | (bits << shift);
+    }
+  }
+  return m;
+}
+
+export const COMMANDS: Record<string, Cmd> = {
+  pwd(ctx) {
+    ctx.out.push(line(ctx.world.cwd));
+    ctx.events.push({ type: 'pwd' });
+    return 0;
+  },
+
+  ls(ctx, args) {
+    const { flags, rest, bad } = parseFlags(args, 'alh1');
+    if (bad) return badFlag(ctx, 'ls', bad);
+    const { fs, cwd } = ctx.world;
+    const all = flags.has('a');
+    const long = flags.has('l');
+    const targets = rest.length ? rest : ['.'];
+    let code = 0;
+    const fileHits: Array<{ name: string; path: string }> = [];
+    const dirHits: Array<{ label: string; path: string }> = [];
+    for (const t of targets) {
+      const p = resolvePath(cwd, t);
+      if (!fs.exists(p)) {
+        ctx.err.push(line(`ls: 無法存取 '${t}'：沒有這個檔案或資料夾`, 'err'));
+        code = 2;
+      } else if (fs.isFile(p)) fileHits.push({ name: t, path: p });
+      else dirHits.push({ label: t, path: p });
+    }
+    const cls = (e: { name: string; path: string; dir: boolean }) => (e.dir ? 'dir' : e.name.startsWith('.') ? 'hidden' : fs.can(e.path, 'x') ? 'exec' : 'file');
+    const render = (entries: Array<{ name: string; path: string; dir: boolean }>) => {
+      if (long) {
+        for (const e of entries) {
+          const size = e.dir ? '-' : String(byteSize(fs.read(e.path) ?? ''));
+          const perm = permString(fs.mode(e.path), e.dir);
+          ctx.out.push(segs({ text: `${perm}  ${size.padStart(4)}  `, cls: 'dim' }, { text: e.dir ? e.name + '/' : e.name, cls: cls(e) }));
+        }
+        return;
+      }
+      if (!ctx.tty) {
+        for (const e of entries) ctx.out.push(line(e.name));
+        return;
+      }
+      if (!entries.length) return;
+      const parts: Seg[] = [];
+      entries.forEach((e, i) => {
+        if (i) parts.push({ text: '  ' });
+        parts.push({ text: e.dir ? e.name + '/' : e.name, cls: cls(e) });
+      });
+      ctx.out.push(segs(...parts));
+    };
+    if (fileHits.length) render(fileHits.map((f) => ({ ...f, dir: false })));
+    dirHits.forEach((d, i) => {
+      ctx.events.push({ type: 'ls', path: d.path, all, long });
+      if (targets.length > 1) {
+        if (i || fileHits.length) ctx.out.push(line(''));
+        ctx.out.push(line(`${d.label}:`));
+      }
+      let entries = fs.children(d.path).filter((e) => all || !e.name.startsWith('.'));
+      if (all) entries = [{ name: '.', path: d.path, dir: true }, { name: '..', path: dirname(d.path), dir: true }, ...entries];
+      if (!entries.length && ctx.tty) ctx.out.push(line('（這個資料夾是空的）', 'dim'));
+      render(entries);
+    });
+    return code;
+  },
+
+  cd(ctx, args) {
+    if (args.length > 1) {
+      ctx.err.push(line('cd: 參數太多，一次只能去一個地方', 'err'));
+      return 1;
+    }
+    const t = args[0] ?? '~';
+    if (t === '-') {
+      ctx.err.push(line('cd: 這個遊戲不支援 cd -，請直接寫出要去的資料夾', 'err'));
+      return 1;
+    }
+    const p = resolvePath(ctx.world.cwd, t);
+    if (!ctx.world.fs.exists(p)) {
+      ctx.err.push(line(`cd: ${t}：沒有這個檔案或資料夾`, 'err'));
+      return 1;
+    }
+    if (!ctx.world.fs.isDir(p)) {
+      ctx.err.push(line(`cd: ${t}：不是資料夾（想看內容請用 cat）`, 'err'));
+      return 1;
+    }
+    ctx.world.cwd = p;
+    ctx.events.push({ type: 'cd', path: p });
+    return 0;
+  },
+
+  cat(ctx, args) {
+    const { fs, cwd } = ctx.world;
+    if (!args.length) {
+      if (ctx.stdin !== null) {
+        for (const l of contentLines(ctx.stdin)) ctx.out.push(line(l));
+        return 0;
+      }
+      ctx.err.push(line('cat: 要告訴我看哪個檔案，例如：cat note.txt', 'err'));
+      return 1;
+    }
+    let code = 0;
+    for (const t of args) {
+      const p = resolvePath(cwd, t);
+      if (fs.isDir(p)) {
+        ctx.err.push(line(`cat: ${t}：是資料夾（用 ls ${t} 看裡面有什麼）`, 'err'));
+        code = 1;
+      } else if (!fs.isFile(p)) {
+        ctx.err.push(line(`cat: ${t}：沒有這個檔案或資料夾`, 'err'));
+        code = 1;
+      } else if (!fs.can(p, 'r')) {
+        ctx.err.push(line(`cat: ${t}：權限不足（這個檔案不能讀取，用 ls -l 看看權限）`, 'err'));
+        code = 1;
+      } else {
+        for (const l of contentLines(fs.read(p)!)) ctx.out.push(conflictLine(l));
+        ctx.events.push({ type: 'read', path: p });
+      }
+    }
+    return code;
+  },
+
+  mkdir(ctx, args) {
+    const { flags, rest, bad } = parseFlags(args, 'p');
+    if (bad) return badFlag(ctx, 'mkdir', bad);
+    if (!rest.length) {
+      ctx.err.push(line('mkdir: 要給資料夾名稱，例如：mkdir recipes', 'err'));
+      return 1;
+    }
+    const { fs, cwd } = ctx.world;
+    let code = 0;
+    for (const t of rest) {
+      const p = resolvePath(cwd, t);
+      if (fs.exists(p)) {
+        if (flags.has('p') && fs.isDir(p)) continue;
+        ctx.err.push(line(`mkdir: 無法建立資料夾 '${t}'：已經有同名的${fs.isDir(p) ? '資料夾' : '檔案'}`, 'err'));
+        code = 1;
+        continue;
+      }
+      if (!flags.has('p') && !fs.isDir(dirname(p))) {
+        ctx.err.push(line(`mkdir: 無法建立資料夾 '${t}'：上層資料夾不存在（可以加 -p 一起建立）`, 'err'));
+        code = 1;
+        continue;
+      }
+      fs.mkdirp(p);
+      ctx.events.push({ type: 'mkdir', path: p });
+    }
+    return code;
+  },
+
+  touch(ctx, args) {
+    if (!args.length) {
+      ctx.err.push(line('touch: 要給檔名，例如：touch menu.txt', 'err'));
+      return 1;
+    }
+    const { fs, cwd } = ctx.world;
+    let code = 0;
+    for (const t of args) {
+      const p = resolvePath(cwd, t);
+      if (fs.exists(p)) continue;
+      if (!fs.isDir(dirname(p))) {
+        ctx.err.push(line(`touch: 無法建立 '${t}'：上層資料夾不存在`, 'err'));
+        code = 1;
+        continue;
+      }
+      fs.write(p, '');
+      ctx.events.push({ type: 'touch', path: p });
+    }
+    return code;
+  },
+
+  chmod(ctx, args) {
+    const { fs, cwd } = ctx.world;
+    const rest = args.filter((a) => !['-R', '-v', '-c', '-f', '--'].includes(a));
+    if (rest.length < 2) {
+      ctx.err.push(line('chmod: 用法：chmod 權限 檔案，例如：chmod +x run.sh（加上執行權限）、chmod 600 .env', 'err'));
+      return 1;
+    }
+    const [spec, ...targets] = rest;
+    let code = 0;
+    for (const t of targets) {
+      const p = resolvePath(cwd, t);
+      if (!fs.exists(p)) {
+        ctx.err.push(line(`chmod: 無法存取 '${t}'：沒有這個檔案或資料夾`, 'err'));
+        code = 1;
+        continue;
+      }
+      const m = applyMode(fs.mode(p), spec, fs.isDir(p));
+      if (m === null) {
+        ctx.err.push(line(`chmod: 看不懂權限 '${spec}'。可以寫 +x、u+x、go-w、a=r，或三個數字像 755、644`, 'err'));
+        return 1;
+      }
+      fs.setMode(p, m);
+      ctx.events.push({ type: 'chmod', path: p, mode: m });
+    }
+    return code;
+  },
+
+  rm(ctx, args) {
+    const { flags, rest, bad } = parseFlags(args, 'rRfi');
+    if (bad) return badFlag(ctx, 'rm', bad);
+    if (!rest.length) {
+      ctx.err.push(line('rm: 要給要刪除的檔案，例如：rm old.txt', 'err'));
+      return 1;
+    }
+    const { fs } = ctx.world;
+    let code = 0;
+    for (const t of rest) {
+      const p = resolvePath(ctx.world.cwd, t);
+      if (isInside(HOME, p)) {
+        ctx.err.push(line(`rm: 為了安全，遊戲不讓你刪除 '${t}'（那可是整個家目錄！）`, 'err'));
+        code = 1;
+        continue;
+      }
+      if (!fs.exists(p)) {
+        if (!flags.has('f')) {
+          ctx.err.push(line(`rm: 無法刪除 '${t}'：沒有這個檔案或資料夾`, 'err'));
+          code = 1;
+        }
+        continue;
+      }
+      if (fs.isDir(p) && !flags.has('r')) {
+        ctx.err.push(line(`rm: 無法刪除 '${t}'：是資料夾（刪資料夾要用 rm -r）`, 'err'));
+        code = 1;
+        continue;
+      }
+      if (isInside(ctx.world.cwd, p)) {
+        ctx.world.cwd = dirname(p);
+        ctx.err.push(line(`（你原本所在的資料夾被刪掉了，已經退回 ${displayPath(ctx.world.cwd)}）`, 'dim'));
+      }
+      fs.remove(p);
+      ctx.events.push({ type: 'rm', path: p });
+    }
+    return code;
+  },
+
+  mv(ctx, args) {
+    const { rest, bad } = parseFlags(args, 'fiv');
+    if (bad) return badFlag(ctx, 'mv', bad);
+    return moveOrCopy(ctx, rest, 'mv', false);
+  },
+
+  cp(ctx, args) {
+    const { flags, rest, bad } = parseFlags(args, 'rRfiv');
+    if (bad) return badFlag(ctx, 'cp', bad);
+    return moveOrCopy(ctx, rest, 'cp', flags.has('r'));
+  },
+
+  grep(ctx, args) {
+    const { flags, rest, bad } = parseFlags(args, 'inrRvc');
+    if (bad) return badFlag(ctx, 'grep', bad);
+    const pattern = rest[0];
+    if (pattern === undefined) {
+      ctx.err.push(line('grep: 要給關鍵字，例如：grep 珍珠 orders.txt', 'err'));
+      return 2;
+    }
+    const { fs, cwd } = ctx.world;
+    const ignore = flags.has('i');
+    const matches = (s: string) => (ignore ? s.toLowerCase().includes(pattern.toLowerCase()) : s.includes(pattern));
+    let files = rest.slice(1);
+    const sources: Array<{ name: string | null; text: string }> = [];
+    let code = 0;
+    const piped = !files.length && ctx.stdin !== null;
+    if (piped) sources.push({ name: null, text: ctx.stdin! });
+    else {
+      if (!files.length) {
+        if (!flags.has('r')) {
+          ctx.err.push(line('grep: 要指定在哪裡找，例如：grep 珍珠 orders.txt，或 grep -r 珍珠 .', 'err'));
+          return 2;
+        }
+        files = ['.'];
+      }
+      const list: string[] = [];
+      for (const f of files) {
+        const p = resolvePath(cwd, f);
+        if (fs.isDir(p)) {
+          if (!flags.has('r')) {
+            ctx.err.push(line(`grep: ${f}：是資料夾（要搜尋整個資料夾請加 -r）`, 'err'));
+            code = 2;
+            continue;
+          }
+          for (const file of [...fs.files.keys()].filter((x) => isInside(x, p) && !x.includes('/.git/')).sort()) list.push(file);
+        } else if (fs.isFile(p)) list.push(p);
+        else {
+          ctx.err.push(line(`grep: ${f}：沒有這個檔案或資料夾`, 'err'));
+          code = 2;
+        }
+      }
+      const showName = list.length > 1 || flags.has('r');
+      for (const p of list) sources.push({ name: showName ? relativePath(cwd, p) : null, text: fs.read(p) ?? '' });
+    }
+    let hits = 0;
+    for (const src of sources) {
+      let count = 0;
+      contentLines(src.text).forEach((l, idx) => {
+        if (matches(l) === flags.has('v')) return;
+        count++;
+        hits++;
+        if (flags.has('c')) return;
+        const parts: Seg[] = [];
+        if (src.name) parts.push({ text: src.name, cls: 'grep-file' }, { text: ':', cls: 'dim' });
+        if (flags.has('n')) parts.push({ text: String(idx + 1), cls: 'grep-num' }, { text: ':', cls: 'dim' });
+        parts.push(...highlight(l, flags.has('v') ? '' : pattern, ignore));
+        ctx.out.push(segs(...parts));
+      });
+      if (flags.has('c')) ctx.out.push(line(src.name ? `${src.name}:${count}` : String(count)));
+    }
+    ctx.events.push({ type: 'grep', pattern, piped, hits });
+    if (code) return code;
+    return hits ? 0 : 1;
+  },
+
+  head(ctx, args) {
+    return headTail(ctx, args, 'head');
+  },
+
+  tail(ctx, args) {
+    return headTail(ctx, args, 'tail');
+  },
+
+  wc(ctx, args) {
+    const { flags, rest, bad } = parseFlags(args, 'lwc');
+    if (bad) return badFlag(ctx, 'wc', bad);
+    const sources: Array<{ name: string | null; text: string }> = [];
+    if (!rest.length) {
+      if (ctx.stdin === null) {
+        ctx.err.push(line('wc: 要給檔案，或接在 | 後面，例如：cat orders.txt | wc -l', 'err'));
+        return 1;
+      }
+      sources.push({ name: null, text: ctx.stdin });
+    }
+    let code = 0;
+    for (const f of rest) {
+      const p = resolvePath(ctx.world.cwd, f);
+      if (!ctx.world.fs.isFile(p)) {
+        ctx.err.push(line(`wc: ${f}：${ctx.world.fs.isDir(p) ? '是資料夾' : '沒有這個檔案或資料夾'}`, 'err'));
+        code = 1;
+        continue;
+      }
+      sources.push({ name: f, text: ctx.world.fs.read(p)! });
+    }
+    for (const s of sources) {
+      const nl = (s.text.match(/\n/g) ?? []).length;
+      const words = s.text.split(/\s+/).filter(Boolean).length;
+      const chars = [...s.text].length;
+      const nums: number[] = [];
+      const any = flags.size > 0;
+      if (!any || flags.has('l')) nums.push(nl);
+      if (!any || flags.has('w')) nums.push(words);
+      if (!any || flags.has('c')) nums.push(chars);
+      ctx.out.push(line(nums.join(' ') + (s.name ? ` ${s.name}` : '')));
+    }
+    return code;
+  },
+
+  tree(ctx, args) {
+    const { flags, rest, bad } = parseFlags(args, 'a');
+    if (bad) return badFlag(ctx, 'tree', bad);
+    const { fs, cwd } = ctx.world;
+    const t = rest[0] ?? '.';
+    const p = resolvePath(cwd, t);
+    if (!fs.isDir(p)) {
+      ctx.err.push(line(`tree: ${t}：${fs.isFile(p) ? '不是資料夾' : '沒有這個資料夾'}`, 'err'));
+      return 1;
+    }
+    let dirs = 0;
+    let files = 0;
+    ctx.out.push(segs({ text: t, cls: 'dir' }));
+    const walk = (dir: string, prefix: string) => {
+      const entries = fs.children(dir).filter((e) => flags.has('a') || !e.name.startsWith('.'));
+      entries.forEach((e, i) => {
+        const last = i === entries.length - 1;
+        ctx.out.push(segs({ text: prefix + (last ? '└── ' : '├── '), cls: 'dim' }, { text: e.dir ? e.name + '/' : e.name, cls: e.dir ? 'dir' : 'file' }));
+        if (e.dir) {
+          dirs++;
+          if (e.name !== '.git') walk(e.path, prefix + (last ? '    ' : '│   '));
+        } else files++;
+      });
+    };
+    walk(p, '');
+    ctx.out.push(line(''));
+    ctx.out.push(line(`${dirs} 個資料夾，${files} 個檔案`, 'dim'));
+    ctx.events.push({ type: 'tree', path: p });
+    return 0;
+  },
+
+  clear(ctx) {
+    ctx.effects.clear = true;
+    return 0;
+  },
+
+  help(ctx, args) {
+    const group = args[0] === 'git' || args[0] === 'bash' || args[0] === 'unix' ? args[0] : null;
+    const titles: Record<string, string> = { unix: 'UNIX 指令', bash: 'Bash 語法', git: 'Git 指令', game: '遊戲指令' };
+    if (!group) ctx.out.push(line('只看一類可以輸入 help unix、help bash 或 help git', 'dim'));
+    for (const g of ['unix', 'bash', 'git', 'game'] as const) {
+      if (group && g !== group) continue;
+      ctx.out.push(line(`【${titles[g]}】`, 'info'));
+      for (const d of COMMAND_DOCS.filter((x) => x.group === g)) {
+        ctx.out.push(segs({ text: '  ' + d.usage.padEnd(26), cls: 'cmd-name' }, { text: d.desc, cls: 'dim' }));
+      }
+    }
+    ctx.out.push(line('想看單一指令的說明，輸入 man 指令，例如：man ls', 'hint'));
+    ctx.effects.help = true;
+    return 0;
+  },
+
+  man(ctx, args) {
+    const name = args.join(' ').trim();
+    if (!name) {
+      ctx.err.push(line('man: 要查哪個指令？例如：man ls', 'err'));
+      return 1;
+    }
+    const doc = COMMAND_DOCS.find((d) => d.name === name || d.aliases?.includes(name) || (d.name === `git ${name.replace(/^git\s+/, '')}` && name.startsWith('git')));
+    if (name === 'git' || name === 'bash') {
+      ctx.out.push(line(name === 'git' ? 'git：版本控制工具。這個遊戲支援：' : 'bash：你正在用的 shell。這個遊戲支援這些語法：', 'info'));
+      for (const d of COMMAND_DOCS.filter((x) => x.group === name)) ctx.out.push(segs({ text: '  ' + d.usage.padEnd(30), cls: 'cmd-name' }, { text: d.desc, cls: 'dim' }));
+      return 0;
+    }
+    if (!doc) {
+      ctx.err.push(line(`man: 找不到 ${name} 的說明（輸入 help 看所有指令）`, 'err'));
+      return 1;
+    }
+    ctx.out.push(segs({ text: '名稱　', cls: 'dim' }, { text: doc.name, cls: 'cmd-name' }));
+    ctx.out.push(segs({ text: '用法　', cls: 'dim' }, { text: doc.usage }));
+    ctx.out.push(segs({ text: '說明　', cls: 'dim' }, { text: doc.desc }));
+    if (doc.example) ctx.out.push(segs({ text: '範例　', cls: 'dim' }, { text: doc.example, cls: 'ok' }));
+    return 0;
+  },
+
+  hint(ctx) {
+    ctx.effects.hint = true;
+    return 0;
+  },
+
+  edit(ctx, args) {
+    const t = args[0];
+    if (!t) {
+      ctx.err.push(line('edit: 要編輯哪個檔案？例如：edit menu.txt', 'err'));
+      return 1;
+    }
+    const p = resolvePath(ctx.world.cwd, t);
+    if (ctx.world.fs.isDir(p)) {
+      ctx.err.push(line(`edit: ${t}：是資料夾`, 'err'));
+      return 1;
+    }
+    if (!ctx.world.fs.isDir(dirname(p))) {
+      ctx.err.push(line(`edit: ${t}：上層資料夾不存在`, 'err'));
+      return 1;
+    }
+    ctx.effects.edit = p;
+    ctx.events.push({ type: 'edit', path: p });
+    return 0;
+  },
+
+  whoami(ctx) {
+    ctx.out.push(line('you'));
+    ctx.out.push(line('（阿嬤的孫子，夜市攤第三代接班人）', 'dim'));
+    return 0;
+  },
+
+  git(ctx, args) {
+    return runGit(ctx, args);
+  },
+};
+
+for (const editor of ['nano', 'vim', 'vi', 'code', 'emacs', 'notepad']) {
+  COMMANDS[editor] = (ctx, args) => {
+    ctx.err.push(line(`這個遊戲用 edit 開啟編輯視窗${args[0] ? `，已經幫你改成 edit ${args[0]}` : '，例如：edit menu.txt'}`, 'hint'));
+    return args[0] ? COMMANDS.edit(ctx, args) : 1;
+  };
+}
+
+function headTail(ctx: Ctx, args: string[], name: 'head' | 'tail'): number {
+  let n = 10;
+  const rest: string[] = [];
+  for (let i = 0; i < args.length; i++) {
+    const a = args[i];
+    if (a === '-n') n = Number(args[++i]);
+    else if (/^-\d+$/.test(a)) n = Number(a.slice(1));
+    else if (/^-n\d+$/.test(a)) n = Number(a.slice(2));
+    else rest.push(a);
+  }
+  if (!Number.isFinite(n) || n < 0) {
+    ctx.err.push(line(`${name}: 行數要是正整數，例如：${name} -n 3 orders.txt`, 'err'));
+    return 1;
+  }
+  let text: string | null = null;
+  if (rest.length) {
+    const p = resolvePath(ctx.world.cwd, rest[0]);
+    if (!ctx.world.fs.isFile(p)) {
+      ctx.err.push(line(`${name}: ${rest[0]}：${ctx.world.fs.isDir(p) ? '是資料夾' : '沒有這個檔案或資料夾'}`, 'err'));
+      return 1;
+    }
+    text = ctx.world.fs.read(p)!;
+    ctx.events.push({ type: 'read', path: p });
+  } else text = ctx.stdin;
+  if (text === null) {
+    ctx.err.push(line(`${name}: 要給檔案，例如：${name} -n 3 orders.txt`, 'err'));
+    return 1;
+  }
+  const all = contentLines(text);
+  const pick = name === 'head' ? all.slice(0, n) : all.slice(Math.max(0, all.length - n));
+  for (const l of pick) ctx.out.push(line(l));
+  return 0;
+}
+
+function moveOrCopy(ctx: Ctx, rest: string[], name: 'mv' | 'cp', recursive: boolean): number {
+  const verb = name === 'mv' ? '搬移' : '複製';
+  if (rest.length < 2) {
+    ctx.err.push(line(`${name}: 要給來源和目的地，例如：${name} tea.txt recipes/`, 'err'));
+    return 1;
+  }
+  const { fs } = ctx.world;
+  const dst = rest[rest.length - 1];
+  const dstPath = resolvePath(ctx.world.cwd, dst);
+  const srcs = rest.slice(0, -1);
+  if (srcs.length > 1 && !fs.isDir(dstPath)) {
+    ctx.err.push(line(`${name}: 一次${verb}好幾個時，目的地 '${dst}' 必須是已經存在的資料夾`, 'err'));
+    return 1;
+  }
+  let code = 0;
+  for (const src of srcs) {
+    const sp = resolvePath(ctx.world.cwd, src);
+    if (!fs.exists(sp)) {
+      ctx.err.push(line(`${name}: 無法${verb} '${src}'：沒有這個檔案或資料夾`, 'err'));
+      code = 1;
+      continue;
+    }
+    if (name === 'cp' && fs.isDir(sp) && !recursive) {
+      ctx.err.push(line(`cp: 略過資料夾 '${src}'（複製資料夾要加 -r）`, 'err'));
+      code = 1;
+      continue;
+    }
+    if (isInside(HOME, sp)) {
+      ctx.err.push(line(`${name}: 為了安全，遊戲不讓你${verb}整個家目錄`, 'err'));
+      code = 1;
+      continue;
+    }
+    const target = fs.isDir(dstPath) ? join(dstPath, basename(sp)) : dstPath;
+    if (target === sp) {
+      ctx.err.push(line(`${name}: '${src}' 和 '${dst}' 是同一個檔案`, 'err'));
+      code = 1;
+      continue;
+    }
+    if (fs.isDir(sp) && isInside(target, sp)) {
+      ctx.err.push(line(`${name}: 不能把 '${src}' ${verb}到它自己裡面`, 'err'));
+      code = 1;
+      continue;
+    }
+    if (!fs.isDir(dirname(target))) {
+      ctx.err.push(line(`${name}: 無法${verb}到 '${dst}'：上層資料夾不存在`, 'err'));
+      code = 1;
+      continue;
+    }
+    if (fs.exists(target)) {
+      if (fs.isDir(target) || fs.isDir(sp)) {
+        ctx.err.push(line(`${name}: 無法${verb}：'${displayPath(target)}' 已經存在`, 'err'));
+        code = 1;
+        continue;
+      }
+      fs.remove(target);
+    }
+    if (name === 'mv') {
+      fs.move(sp, target);
+      if (isInside(ctx.world.cwd, sp)) ctx.world.cwd = join(target, relativeTo(sp, ctx.world.cwd));
+      const git = ctx.world.git;
+      if (git && isInside(git.root, sp)) git.root = join(target, relativeTo(sp, git.root));
+      ctx.events.push({ type: 'mv', from: sp, to: target });
+    } else {
+      fs.copy(sp, target);
+      ctx.events.push({ type: 'cp', from: sp, to: target });
+    }
+  }
+  return code;
+}
+
+function highlight(text: string, pattern: string, ignore: boolean): Seg[] {
+  if (!pattern) return [{ text }];
+  const parts: Seg[] = [];
+  const hay = ignore ? text.toLowerCase() : text;
+  const needle = ignore ? pattern.toLowerCase() : pattern;
+  let i = 0;
+  while (i <= text.length) {
+    const j = hay.indexOf(needle, i);
+    if (j < 0) break;
+    if (j > i) parts.push({ text: text.slice(i, j) });
+    parts.push({ text: text.slice(j, j + pattern.length), cls: 'match' });
+    i = j + pattern.length;
+  }
+  if (i < text.length) parts.push({ text: text.slice(i) });
+  return parts;
+}
+
+function conflictLine(l: string): OutLine {
+  if (/^(<<<<<<< |=======$|>>>>>>> )/.test(l)) return line(l, 'warn');
+  return line(l);
+}

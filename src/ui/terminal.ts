@@ -19,7 +19,13 @@ export class Terminal {
   private histIdx = -1;
   private draft = '';
   private promptInfo: PromptInfo = { path: '~', branch: null };
+  private readonly form: HTMLElement;
+  private readonly cancelBtn: HTMLButtonElement;
+  /** 多行指令還沒打完：提示字元變成 > */
+  private continuing = false;
   onSubmit: (cmd: string) => void = () => {};
+  /** Ctrl+C 或按「取消」時呼叫；回傳 true 代表真的有東西被取消 */
+  onCancel: () => boolean = () => false;
   onTab: (value: string) => { value: string; options: string[] } = (v) => ({ value: v, options: [] });
 
   constructor() {
@@ -32,6 +38,7 @@ export class Terminal {
     this.output.tabIndex = -1;
     // 不用 <form>：平台的沙箱 iframe 可能不允許送出表單，改成自己處理 Enter 和按鈕
     const form = el('div', 'term-form');
+    this.form = form;
     this.prompt = el('label', 'prompt');
     this.prompt.htmlFor = 'term-input';
     this.input = el('input', 'term-input');
@@ -46,7 +53,15 @@ export class Terminal {
     this.input.placeholder = '在這裡輸入指令，按 Enter 執行';
     const run = el('button', 'run-btn', '執行');
     run.type = 'button';
-    form.append(this.prompt, this.input, run);
+    this.cancelBtn = el('button', 'cancel-btn', '取消');
+    this.cancelBtn.type = 'button';
+    this.cancelBtn.hidden = true;
+    this.cancelBtn.setAttribute('aria-label', '取消還沒打完的多行指令');
+    this.cancelBtn.addEventListener('click', () => {
+      this.cancel();
+      this.focus();
+    });
+    form.append(this.prompt, this.input, this.cancelBtn, run);
     this.chips = el('div', 'chips');
     this.chips.setAttribute('aria-label', '常用指令');
     this.root.append(bar, this.output, form, this.chips);
@@ -106,9 +121,27 @@ export class Terminal {
       this.clear();
     } else if (e.key === 'c' && e.ctrlKey && this.input.selectionStart === this.input.selectionEnd) {
       e.preventDefault();
-      this.echo(this.input.value + '^C');
-      this.input.value = '';
+      this.cancel();
     }
+  }
+
+  /** 放棄目前這一行（和還沒打完的多行指令） */
+  private cancel(): void {
+    this.echo(this.input.value + '^C');
+    this.input.value = '';
+    this.histIdx = -1;
+    if (this.onCancel()) this.print([{ text: '（已取消還沒打完的指令）', kind: 'dim' }]);
+    this.setContinuation(false);
+  }
+
+  /** 切換「繼續輸入」模式：提示字元變成 >，顯示取消按鈕 */
+  setContinuation(on: boolean): void {
+    if (this.continuing === on) return;
+    this.continuing = on;
+    this.form.classList.toggle('continuing', on);
+    this.cancelBtn.hidden = !on;
+    this.input.placeholder = on ? '繼續輸入下一行（例如 done、fi、}）' : '在這裡輸入指令，按 Enter 執行';
+    this.prompt.innerHTML = this.promptHtml(this.promptInfo);
   }
 
   setValue(v: string): void {
@@ -127,6 +160,7 @@ export class Terminal {
   }
 
   private promptHtml(info: PromptInfo): string {
+    if (this.continuing) return '<span class="p-cont" title="指令還沒打完，繼續輸入下一行">&gt;</span>';
     const branch = info.branch ? ` <span class="p-branch">(${esc(info.branch)})</span>` : '';
     return `<span class="p-user">you@ama-pc</span><span class="p-sep">:</span><span class="p-path">${esc(info.path)}</span>${branch}<span class="p-dollar">$</span>`;
   }

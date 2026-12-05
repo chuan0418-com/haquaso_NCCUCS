@@ -3,7 +3,12 @@ import { dirname, isInside, join, normalize, relativeTo } from './path';
 export interface VfsJSON {
   dirs: string[];
   files: Record<string, string>;
+  /** 和預設值（檔案 644、資料夾 755）不同的權限 */
+  modes?: Record<string, number>;
 }
+
+export const FILE_MODE = 0o644;
+export const DIR_MODE = 0o755;
 
 export interface Entry {
   name: string;
@@ -15,6 +20,7 @@ export interface Entry {
 export class Vfs {
   dirs = new Set<string>(['/']);
   files = new Map<string, string>();
+  modes = new Map<string, number>();
 
   static from(json: VfsJSON): Vfs {
     const fs = new Vfs();
@@ -23,14 +29,40 @@ export class Vfs {
       fs.mkdirp(dirname(p));
       fs.files.set(normalize(p), c);
     }
+    for (const [p, m] of Object.entries(json.modes ?? {})) fs.modes.set(normalize(p), m);
     return fs;
   }
 
   toJSON(): VfsJSON {
-    return {
+    const json: VfsJSON = {
       dirs: [...this.dirs].sort(),
       files: Object.fromEntries([...this.files.entries()].sort(([a], [b]) => (a < b ? -1 : 1))),
     };
+    if (this.modes.size) json.modes = Object.fromEntries(this.modes);
+    return json;
+  }
+
+  mode(p: string): number {
+    return this.modes.get(p) ?? (this.isDir(p) ? DIR_MODE : FILE_MODE);
+  }
+
+  setMode(p: string, mode: number): void {
+    if (mode === (this.isDir(p) ? DIR_MODE : FILE_MODE)) this.modes.delete(p);
+    else this.modes.set(p, mode);
+  }
+
+  /** 擁有者（就是你）能不能讀、寫、執行 */
+  can(p: string, what: 'r' | 'w' | 'x'): boolean {
+    const bit = what === 'r' ? 0o400 : what === 'w' ? 0o200 : 0o100;
+    return (this.mode(p) & bit) !== 0;
+  }
+
+  private moveModes(src: string, dst: string, keepOld: boolean): void {
+    for (const [p, m] of [...this.modes]) {
+      if (!isInside(p, src)) continue;
+      if (!keepOld) this.modes.delete(p);
+      this.modes.set(p === src ? dst : join(dst, relativeTo(src, p)), m);
+    }
   }
 
   clone(): Vfs {
@@ -87,30 +119,34 @@ export class Vfs {
 
   /** 刪除檔案，或刪除整個資料夾和裡面所有東西。 */
   remove(p: string): void {
+    for (const m of [...this.modes.keys()]) if (isInside(m, p)) this.modes.delete(m);
     if (this.files.delete(p)) return;
     for (const d of [...this.dirs]) if (isInside(d, p) && d !== '/') this.dirs.delete(d);
     for (const f of [...this.files.keys()]) if (isInside(f, p)) this.files.delete(f);
   }
 
-  /** 把整個項目（檔案或資料夾）從 src 搬到 dst；dst 不能已存在。 */
+  /** 把整個項目（檔案或資料夾）從 src 搬到 dst；dst 不能已存在。權限跟著走。 */
   move(src: string, dst: string): void {
+    const modes = new Map([...this.modes].filter(([p]) => isInside(p, src)));
     if (this.isFile(src)) {
       const c = this.files.get(src)!;
-      this.files.delete(src);
+      this.remove(src);
       this.write(dst, c);
-      return;
+    } else {
+      const dirs = [...this.dirs].filter((d) => isInside(d, src));
+      const files = [...this.files.entries()].filter(([f]) => isInside(f, src));
+      this.remove(src);
+      for (const d of dirs) this.dirs.add(join(dst, relativeTo(src, d)));
+      for (const [f, c] of files) this.files.set(join(dst, relativeTo(src, f)), c);
+      this.mkdirp(dirname(dst));
     }
-    const dirs = [...this.dirs].filter((d) => isInside(d, src));
-    const files = [...this.files.entries()].filter(([f]) => isInside(f, src));
-    this.remove(src);
-    for (const d of dirs) this.dirs.add(join(dst, relativeTo(src, d)));
-    for (const [f, c] of files) this.files.set(join(dst, relativeTo(src, f)), c);
-    this.mkdirp(dirname(dst));
+    for (const [p, m] of modes) this.modes.set(p === src ? dst : join(dst, relativeTo(src, p)), m);
   }
 
   copy(src: string, dst: string): void {
     if (this.isFile(src)) {
       this.write(dst, this.files.get(src)!);
+      this.moveModes(src, dst, true);
       return;
     }
     const dirs = [...this.dirs].filter((d) => isInside(d, src));
@@ -118,6 +154,7 @@ export class Vfs {
     this.mkdirp(dst);
     for (const d of dirs) this.dirs.add(join(dst, relativeTo(src, d)));
     for (const [f, c] of files) this.files.set(join(dst, relativeTo(src, f)), c);
+    this.moveModes(src, dst, true);
   }
 
   /** root 底下所有檔案（略過 .git），路徑相對於 root。 */

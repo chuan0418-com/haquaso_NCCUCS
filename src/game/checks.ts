@@ -54,6 +54,40 @@ export function typed(s: CheckState, re: RegExp): boolean {
   return s.history.some((h) => re.test(h));
 }
 
+/** 同一個指令（同一筆歷史紀錄）同時符合所有條件。 */
+export function typedAll(s: CheckState, ...res: RegExp[]): boolean {
+  return s.history.some((h) => res.every((re) => re.test(h)));
+}
+
+// ───── Bash ─────
+
+/** 目前 shell 裡變數的值（沒設定是 undefined）。 */
+export function shVar(s: CheckState, name: string): string | undefined {
+  const vars = s.world.sh?.vars;
+  return vars && Object.prototype.hasOwnProperty.call(vars, name) ? vars[name] : undefined;
+}
+
+/** 變數有設定，而且不是空字串。 */
+export function varSet(s: CheckState, name: string): boolean {
+  return (shVar(s, name) ?? '').trim() !== '';
+}
+
+/** 找出某個檔名的檔案內容（不管玩家把它建在哪個資料夾）；有好幾個時取第一個符合 pred 的。 */
+export function fileNamed(s: CheckState, name: string, pred: (text: string) => boolean = () => true): string | undefined {
+  for (const [p, c] of s.world.fs.files) if ((p.endsWith('/' + name) || p === name) && pred(c)) return c;
+  return undefined;
+}
+
+export const wroteNamed =
+  (name: string) =>
+  (e: GameEvent): boolean =>
+    e.type === 'write' && e.path.endsWith('/' + name);
+
+export const readNamed =
+  (name: string) =>
+  (e: GameEvent): boolean =>
+    e.type === 'read' && e.path.endsWith('/' + name);
+
 // ───── Git ─────
 
 export function repo(s: CheckState): GitData | null {

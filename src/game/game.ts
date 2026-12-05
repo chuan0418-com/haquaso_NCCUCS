@@ -45,6 +45,8 @@ export class Game {
   revealDirs = new Set<string>();
   revealHidden = new Set<string>();
   known = new Set<string>();
+  /** 還沒打完的多行指令（例如 for 還沒有 done），等下一行再一起執行 */
+  pending: string[] = [];
   progress: Progress = load<Progress>('progress', { completed: {} });
 
   constructor(levelId?: string) {
@@ -63,6 +65,7 @@ export class Game {
     this.hintIndex = 0;
     this.commandCount = 0;
     this.completed = false;
+    this.pending = [];
     this.revealDirs = new Set();
     this.revealHidden = new Set();
     this.known = new Set([this.world.cwd]);
@@ -76,7 +79,8 @@ export class Game {
 
   private restore(s: Snapshot): void {
     this.level = levelById(s.levelId)!;
-    this.world = { fs: Vfs.from(s.world.fs), cwd: s.world.cwd, git: s.world.git };
+    this.world = { fs: Vfs.from(s.world.fs), cwd: s.world.cwd, git: s.world.git, sh: s.world.sh };
+    this.pending = [];
     this.events = s.events;
     this.history = s.history;
     this.done = this.level.objectives.map((_, i) => s.done[i] ?? false);
@@ -91,7 +95,7 @@ export class Game {
   persist(): void {
     const snap: Snapshot = {
       levelId: this.level.id,
-      world: { fs: this.world.fs.toJSON(), cwd: this.world.cwd, git: this.world.git },
+      world: { fs: this.world.fs.toJSON(), cwd: this.world.cwd, git: this.world.git, sh: this.world.sh },
       events: this.events.slice(-400),
       history: this.history.slice(-100),
       done: this.done,
@@ -103,14 +107,28 @@ export class Game {
   }
 
   run(input: string): TurnResult {
-    const trimmed = input.trim();
-    const res = runLine(this.world, trimmed);
-    if (trimmed) {
-      this.history.push(trimmed);
-      const first = trimmed.split(/\s+/)[0];
+    const continuing = this.pending.length > 0;
+    const text = continuing ? [...this.pending, input].join('\n') : input.trim();
+    const res = runLine(this.world, text);
+    if (res.incomplete) {
+      this.pending.push(continuing ? input : input.trim());
+      return { ...res, newlyDone: [], completed: false };
+    }
+    this.pending = [];
+    const full = text.trim();
+    if (full) {
+      this.history.push(full);
+      const first = full.split(/\s+/)[0];
       if (!META_COMMANDS.has(first)) this.commandCount++;
     }
     return { ...res, ...this.afterEvents(res.events) };
+  }
+
+  /** Ctrl+C：放棄還沒打完的多行指令，回傳原本有沒有東西 */
+  cancelPending(): boolean {
+    const had = this.pending.length > 0;
+    this.pending = [];
+    return had;
   }
 
   /** 遊戲內建編輯器存檔。 */
@@ -156,6 +174,8 @@ export class Game {
   }
 
   nextHint(): string {
+    const stuck = this.level.stuckHint?.({ world: this.world, events: this.events, history: this.history });
+    if (stuck) return stuck;
     const hints = this.level.hints;
     const cur = this.currentObjective();
     // 優先給目前目標對應的提示，再往後給更多

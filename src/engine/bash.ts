@@ -1,0 +1,2873 @@
+/**
+ * Bash 直譯器：把指令文字切成詞（Lexer）、組成語法樹（Parser），再展開變數並執行（Interp）。
+ * 支援：變數與引號、$( )、$(( ))、${ } 的常用變化、{a,b} 與 {1..5}、萬用字元、管線、重新導向、
+ * && ||、if／for／while／until／case、函式、local、腳本（./run.sh 需要執行權限、bash、source）。
+ * 每個 UNIX 指令放在 commands.ts，這裡負責流程控制和內建指令。
+ */
+import { COMMANDS, type Cmd } from './commands';
+import { COMMAND_DOCS, UNIX_COMMANDS, WINDOWS_ALIASES, suggest } from './docs';
+import { syncGitDir } from './gitcmd';
+import { HOME, basename, dirname, isInside, join, resolvePath } from './path';
+import type { Ctx, Effects, GameEvent, OutLine, ShellState, World } from './types';
+import { line, pushLine, toText } from './types';
+
+// ───────────────────────── 詞法分析 ─────────────────────────
+
+type Q = 0 | 1 | 2; // 0 沒有引號、1 單引號（或跳脫字元）、2 雙引號
+
+export type Part =
+  | { k: 'lit'; v: string; q: Q }
+  | { k: 'var'; name: string; q: Q; op?: string; arg?: string }
+  | { k: 'cmd'; src: string; q: Q }
+  | { k: 'arith'; src: string; q: Q };
+
+export interface Word {
+  parts: Part[];
+  raw: string;
+}
+
+type Tok = { t: 'w'; w: Word; line: number } | { t: 'op'; v: string; line: number } | { t: 'arith'; src: string; line: number };
+
+export class BashSyntaxError extends Error {
+  constructor(
+    message: string,
+    readonly incomplete = false,
+    readonly line = 0,
+  ) {
+    super(message);
+  }
+}
+
+/** 執行時的錯誤（算式、變數展開），印出來之後這個指令的結束狀態是 1 */
+class BashError extends Error {}
+
+const DOUBLE_QUOTES = new Set(['"', '“', '”', '„']);
+const SINGLE_QUOTES = new Set(["'", '‘', '’']);
+const OPS = ['2>&1', '1>&2', '&>>', '2>>', '1>>', '>&2', '<<<', '&&', '||', ';;', '>>', '&>', '2>', '1>', '<<', '|', '&', ';', '(', ')', '<', '>'];
+const OP_ALIAS: Record<string, string> = { '1>&2': '>&2', '1>>': '>>', '1>': '>' };
+const REDIR_OPS = new Set(['<', '>', '>>', '2>', '2>>', '&>', '&>>', '2>&1', '>&2']);
+const CMD_START_WORDS = new Set(['if', 'then', 'else', 'elif', 'do', 'while', 'until', 'for', '{', '!']);
+const KEYWORDS = new Set(['if', 'then', 'else', 'elif', 'fi', 'for', 'in', 'do', 'done', 'while', 'until', 'case', 'esac', 'function', '{', '}', '!', '[[', ']]']);
+const NAME_RE = /^[A-Za-z_][A-Za-z0-9_]*$/;
+const FUNC_NAME_RE = /^[A-Za-z_][A-Za-z0-9_-]*$/;
+const isSpace = (c: string) => c === ' ' || c === '\t' || c === '\r' || c === '　';
+
+/** 找到對應的右括號（略過引號裡的內容），回傳位置；找不到回傳 -1。 */
+function findClose(src: string, from: number, open: string, close: string): number {
+  let depth = 1;
+  for (let j = from; j < src.length; j++) {
+    const c = src[j];
+    if (c === '\\') {
+      j++;
+      continue;
+    }
+    if (c === "'" && open === '(') {
+      const e = src.indexOf("'", j + 1);
+      if (e < 0) return -1;
+      j = e;
+      continue;
+    }
+    if (c === '"') {
+      let e = j + 1;
+      while (e < src.length && src[e] !== '"') e += src[e] === '\\' ? 2 : 1;
+      if (e >= src.length) return -1;
+      j = e;
+      continue;
+    }
+    if (c === open) depth++;
+    else if (c === close && --depth === 0) return j;
+  }
+  return -1;
+}
+
+/** $(( 或 (( 之後，找到結尾 )) 的位置。 */
+function findArithEnd(src: string, from: number): number {
+  let depth = 0;
+  for (let j = from; j < src.length; j++) {
+    if (src[j] === '(') depth++;
+    else if (src[j] === ')') {
+      if (depth === 0) return src[j + 1] === ')' ? j : -1;
+      depth--;
+    }
+  }
+  return -1;
+}
+
+class Lexer {
+  i = 0;
+  line = 1;
+  constructor(readonly src: string) {}
+
+  /** 把一段文字當成一個詞來讀（空白和運算子都算普通文字），用在 ${x:-預設值} 和 $(( )) 裡。 */
+  static inlineWord(src: string): Word {
+    const lx = new Lexer(src);
+    return lx.readWord(false);
+  }
+
+  tokens(): Tok[] {
+    const { src } = this;
+    const toks: Tok[] = [];
+    let cmdStart = true;
+    while (this.i < src.length) {
+      const c = src[this.i];
+      if (isSpace(c)) {
+        this.i++;
+        continue;
+      }
+      if (c === '\\' && src[this.i + 1] === '\n') {
+        this.i += 2;
+        this.line++;
+        continue;
+      }
+      if (c === '#') {
+        while (this.i < src.length && src[this.i] !== '\n') this.i++;
+        continue;
+      }
+      if (c === '\n') {
+        toks.push({ t: 'op', v: '\n', line: this.line });
+        this.line++;
+        this.i++;
+        cmdStart = true;
+        continue;
+      }
+      if (cmdStart && c === '(' && src[this.i + 1] === '(') {
+        const end = findArithEnd(src, this.i + 2);
+        if (end < 0) throw new BashSyntaxError('(( 沒有對應的 ))', true, this.line);
+        const body = src.slice(this.i + 2, end);
+        toks.push({ t: 'arith', src: body, line: this.line });
+        this.countLines(body);
+        this.i = end + 2;
+        cmdStart = false;
+        continue;
+      }
+      const op = this.readOp();
+      if (op) {
+        if (op === '&') throw new BashSyntaxError('這個遊戲不支援背景執行（&）', false, this.line);
+        if (op === '<<' || op === '<<<') throw new BashSyntaxError('這個遊戲不支援 << 和 <<<，可以用 echo "內容" > 檔案，或用 edit 檔案 編輯', false, this.line);
+        toks.push({ t: 'op', v: op, line: this.line });
+        cmdStart = !REDIR_OPS.has(op);
+        continue;
+      }
+      const w = this.readWord(true);
+      toks.push({ t: 'w', w, line: this.line });
+      const plain = plainText(w);
+      cmdStart = plain !== null && CMD_START_WORDS.has(plain);
+    }
+    return toks;
+  }
+
+  private countLines(s: string): void {
+    for (const ch of s) if (ch === '\n') this.line++;
+  }
+
+  private readOp(): string | null {
+    const s = this.src.slice(this.i, this.i + 4);
+    for (const op of OPS) {
+      if (s.startsWith(op)) {
+        this.i += op.length;
+        return OP_ALIAS[op] ?? op;
+      }
+    }
+    return null;
+  }
+
+  readWord(stopAtSpace: boolean): Word {
+    const { src } = this;
+    const start = this.i;
+    const parts: Part[] = [];
+    let lit = '';
+    const flush = () => {
+      if (lit) parts.push({ k: 'lit', v: lit, q: 0 });
+      lit = '';
+    };
+    while (this.i < src.length) {
+      const c = src[this.i];
+      if (stopAtSpace && (isSpace(c) || c === '\n' || '|&;()<>'.includes(c))) break;
+      if (c === '\\') {
+        const nx = src[this.i + 1];
+        if (nx === '\n') {
+          this.i += 2;
+          this.line++;
+          continue;
+        }
+        if (nx !== undefined) {
+          flush();
+          parts.push({ k: 'lit', v: nx, q: 1 });
+          this.i += 2;
+          continue;
+        }
+        lit += c;
+        this.i++;
+        continue;
+      }
+      if (DOUBLE_QUOTES.has(c)) {
+        flush();
+        this.i++;
+        this.readDouble(parts);
+        continue;
+      }
+      if (SINGLE_QUOTES.has(c)) {
+        flush();
+        this.i++;
+        this.readSingle(parts);
+        continue;
+      }
+      if (c === '$') {
+        const p = this.readDollar(0);
+        if (p) {
+          flush();
+          parts.push(p);
+          continue;
+        }
+      }
+      if (c === '`') {
+        flush();
+        parts.push(this.readBacktick(0));
+        continue;
+      }
+      if (c === '\n') this.line++;
+      lit += c;
+      this.i++;
+    }
+    flush();
+    return { parts, raw: src.slice(start, this.i) };
+  }
+
+  private readDouble(parts: Part[]): void {
+    const { src } = this;
+    const before = parts.length;
+    let buf = '';
+    const flush = () => {
+      if (buf) parts.push({ k: 'lit', v: buf, q: 2 });
+      buf = '';
+    };
+    for (;;) {
+      if (this.i >= src.length) throw new BashSyntaxError('引號沒有成對：少了結尾的 "', false, this.line);
+      const c = src[this.i];
+      if (DOUBLE_QUOTES.has(c)) {
+        this.i++;
+        break;
+      }
+      if (c === '\\' && this.i + 1 < src.length && '$`"\\\n'.includes(src[this.i + 1])) {
+        const nx = src[this.i + 1];
+        if (nx === '\n') this.line++;
+        else buf += nx;
+        this.i += 2;
+        continue;
+      }
+      if (c === '$') {
+        const p = this.readDollar(2);
+        if (p) {
+          flush();
+          parts.push(p);
+          continue;
+        }
+      }
+      if (c === '`') {
+        flush();
+        parts.push(this.readBacktick(2));
+        continue;
+      }
+      if (c === '\n') this.line++;
+      buf += c;
+      this.i++;
+    }
+    flush();
+    if (parts.length === before) parts.push({ k: 'lit', v: '', q: 2 });
+  }
+
+  private readSingle(parts: Part[]): void {
+    const { src } = this;
+    let buf = '';
+    for (;;) {
+      if (this.i >= src.length) throw new BashSyntaxError("引號沒有成對：少了結尾的 '", false, this.line);
+      const c = src[this.i];
+      if (SINGLE_QUOTES.has(c)) {
+        this.i++;
+        break;
+      }
+      if (c === '\n') this.line++;
+      buf += c;
+      this.i++;
+    }
+    parts.push({ k: 'lit', v: buf, q: 1 });
+  }
+
+  private readBacktick(q: Q): Part {
+    const end = this.src.indexOf('`', this.i + 1);
+    if (end < 0) throw new BashSyntaxError('反引號 ` 沒有成對', false, this.line);
+    const body = this.src.slice(this.i + 1, end);
+    this.countLines(body);
+    this.i = end + 1;
+    return { k: 'cmd', src: body, q };
+  }
+
+  private readDollar(q: Q): Part | null {
+    const { src } = this;
+    const c = src[this.i + 1];
+    if (c === '(' && src[this.i + 2] === '(') {
+      const end = findArithEnd(src, this.i + 3);
+      if (end >= 0) {
+        const body = src.slice(this.i + 3, end);
+        this.countLines(body);
+        this.i = end + 2;
+        return { k: 'arith', src: body, q };
+      }
+    }
+    if (c === '(') {
+      const end = findClose(src, this.i + 2, '(', ')');
+      if (end < 0) throw new BashSyntaxError('$( 沒有對應的 )', false, this.line);
+      const body = src.slice(this.i + 2, end);
+      this.countLines(body);
+      this.i = end + 1;
+      return { k: 'cmd', src: body, q };
+    }
+    if (c === '{') {
+      const end = findClose(src, this.i + 2, '{', '}');
+      if (end < 0) throw new BashSyntaxError('${ 沒有對應的 }', false, this.line);
+      const inner = src.slice(this.i + 2, end);
+      this.i = end + 1;
+      return braceParam(inner, q, this.line);
+    }
+    if (c !== undefined && /[A-Za-z_]/.test(c)) {
+      let j = this.i + 1;
+      while (j < src.length && /[A-Za-z0-9_]/.test(src[j])) j++;
+      const name = src.slice(this.i + 1, j);
+      this.i = j;
+      return { k: 'var', name, q };
+    }
+    if (c !== undefined && /[0-9?#@*$!]/.test(c)) {
+      this.i += 2;
+      return { k: 'var', name: c, q };
+    }
+    return null;
+  }
+}
+
+const PARAM_OPS = [':-', ':=', ':+', ':?', '##', '%%', '//', '^^', ',,', '-', '=', '+', '?', '#', '%', '/', ':', '^', ','];
+
+function braceParam(inner: string, q: Q, ln: number): Part {
+  let m = /^#([A-Za-z_][A-Za-z0-9_]*|[0-9]+|[@*])$/.exec(inner);
+  if (m) return { k: 'var', name: m[1], q, op: 'len' };
+  m = /^([A-Za-z_][A-Za-z0-9_]*|[0-9]+|[?#@*$!])([\s\S]*)$/.exec(inner);
+  if (!m) throw new BashSyntaxError(`\${${inner}}：看不懂的變數寫法`, false, ln);
+  const [, name, rest] = m;
+  if (!rest) return { k: 'var', name, q };
+  for (const op of PARAM_OPS) if (rest.startsWith(op)) return { k: 'var', name, q, op, arg: rest.slice(op.length) };
+  throw new BashSyntaxError(`\${${inner}}：看不懂的變數寫法`, false, ln);
+}
+
+/** 沒有引號、也沒有任何展開的純文字詞；保留字（if、do…）一定是這種。 */
+function plainText(w: Word): string | null {
+  if (w.parts.length !== 1) return null;
+  const p = w.parts[0];
+  return p.k === 'lit' && p.q === 0 ? p.v : null;
+}
+
+function wordText(w: Word): string {
+  return w.parts.map((p) => (p.k === 'lit' ? p.v : p.k === 'var' ? `$${p.name}` : p.k === 'cmd' ? `$(${p.src})` : `$((${p.src}))`)).join('');
+}
+
+// ───────────────────────── 語法分析 ─────────────────────────
+
+export interface Assign {
+  name: string;
+  value: Word;
+  append: boolean;
+}
+
+export interface Redir {
+  op: string;
+  target: Word | null;
+}
+
+export interface List {
+  items: AndOr[];
+}
+
+export interface AndOr {
+  first: Pipeline;
+  rest: Array<{ op: '&&' | '||'; p: Pipeline }>;
+}
+
+export interface Pipeline {
+  neg: boolean;
+  cmds: Node[];
+}
+
+export type Node =
+  | { t: 'simple'; assigns: Assign[]; words: Word[]; redirs: Redir[]; line: number }
+  | { t: 'if'; clauses: Array<{ cond: List; body: List }>; else: List | null; redirs: Redir[] }
+  | { t: 'for'; name: string; items: Word[] | null; body: List; redirs: Redir[] }
+  | { t: 'cfor'; init: string; cond: string; step: string; body: List; redirs: Redir[] }
+  | { t: 'while'; until: boolean; cond: List; body: List; redirs: Redir[] }
+  | { t: 'case'; word: Word; arms: Array<{ pats: Word[]; body: List }>; redirs: Redir[] }
+  | { t: 'group'; body: List; redirs: Redir[] }
+  | { t: 'sub'; body: List; redirs: Redir[] }
+  | { t: 'func'; name: string; body: Node }
+  | { t: 'arith'; src: string; redirs: Redir[]; line: number }
+  | { t: 'cond'; items: Array<Word | string>; redirs: Redir[]; line: number };
+
+export type FuncDef = Extract<Node, { t: 'func' }>;
+type Compound = Exclude<Node, { t: 'simple' } | { t: 'func' }>;
+
+function toAssign(w: Word): Assign | null {
+  const first = w.parts[0];
+  if (!first || first.k !== 'lit' || first.q !== 0) return null;
+  const m = /^([A-Za-z_][A-Za-z0-9_]*)(\+?)=/.exec(first.v);
+  if (!m) return null;
+  const rest = first.v.slice(m[0].length);
+  const parts: Part[] = rest ? [{ k: 'lit', v: rest, q: 0 }, ...w.parts.slice(1)] : w.parts.slice(1);
+  return { name: m[1], append: m[2] === '+', value: { parts, raw: w.raw.slice(m[0].length) } };
+}
+
+class Parser {
+  pos = 0;
+  constructor(readonly toks: Tok[]) {}
+
+  private peek(o = 0): Tok | undefined {
+    return this.toks[this.pos + o];
+  }
+
+  private line(): number {
+    return (this.peek() ?? this.toks[this.toks.length - 1])?.line ?? 1;
+  }
+
+  private isOp(v: string, o = 0): boolean {
+    const t = this.peek(o);
+    return !!t && t.t === 'op' && t.v === v;
+  }
+
+  private isWord(text: string): boolean {
+    const t = this.peek();
+    return !!t && t.t === 'w' && plainText(t.w) === text;
+  }
+
+  /** maybeIncomplete：如果是因為輸入結束才出錯，就當成「還沒打完」，讓玩家繼續輸入下一行 */
+  private error(msg: string, maybeIncomplete = false): BashSyntaxError {
+    return new BashSyntaxError(msg, maybeIncomplete && this.pos >= this.toks.length, this.line());
+  }
+
+  private skipNewlines(): void {
+    while (this.isOp('\n')) this.pos++;
+  }
+
+  program(): List {
+    const list = this.list(new Set());
+    const t = this.peek();
+    if (t) throw this.error(`語法錯誤：這裡不應該出現 ${t.t === 'op' ? (t.v === '\n' ? '換行' : t.v) : t.t === 'w' ? t.w.raw : '(('}`);
+    return list;
+  }
+
+  private list(stops: Set<string>): List {
+    const items: AndOr[] = [];
+    for (;;) {
+      this.skipNewlines();
+      const t = this.peek();
+      if (!t) break;
+      if (t.t === 'w') {
+        const p = plainText(t.w);
+        if (p !== null && stops.has(p)) break;
+      }
+      if (t.t === 'op' && (t.v === ')' || t.v === ';;')) break;
+      if (t.t === 'op' && t.v === ';') throw this.error('; 前面少了指令');
+      items.push(this.andOr());
+      if (this.isOp(';') || this.isOp('\n')) {
+        this.pos++;
+        continue;
+      }
+      break;
+    }
+    return { items };
+  }
+
+  private andOr(): AndOr {
+    const first = this.pipeline();
+    const rest: AndOr['rest'] = [];
+    for (;;) {
+      const t = this.peek();
+      if (!t || t.t !== 'op' || (t.v !== '&&' && t.v !== '||')) break;
+      this.pos++;
+      this.skipNewlines();
+      if (!this.peek()) throw this.error(`${t.v} 後面少了指令`);
+      rest.push({ op: t.v, p: this.pipeline() });
+    }
+    return { first, rest };
+  }
+
+  private pipeline(): Pipeline {
+    let neg = false;
+    if (this.isWord('!')) {
+      neg = true;
+      this.pos++;
+    }
+    const cmds = [this.command()];
+    while (this.isOp('|')) {
+      this.pos++;
+      this.skipNewlines();
+      if (!this.peek()) throw this.error('| 後面少了指令');
+      cmds.push(this.command());
+    }
+    return { neg, cmds };
+  }
+
+  private command(): Node {
+    const t = this.peek();
+    if (!t) throw this.error('少了指令', true);
+    if (t.t === 'arith') {
+      this.pos++;
+      return this.redirs({ t: 'arith', src: t.src, redirs: [], line: t.line });
+    }
+    if (t.t === 'op') {
+      if (t.v === '(') {
+        this.pos++;
+        const body = this.nonEmpty(this.list(new Set()), '( 裡面要有指令');
+        this.expectOp(')', '( 沒有對應的 )');
+        return this.redirs({ t: 'sub', body, redirs: [] });
+      }
+      if (REDIR_OPS.has(t.v)) return this.simple();
+      throw this.error(`${t.v === '\n' ? '換行' : t.v} 前面少了指令`);
+    }
+    const w = plainText(t.w);
+    switch (w) {
+      case 'if':
+        return this.ifCmd();
+      case 'for':
+        return this.forCmd();
+      case 'while':
+      case 'until':
+        return this.whileCmd(w === 'until');
+      case 'case':
+        return this.caseCmd();
+      case '{':
+        return this.group();
+      case 'function':
+        return this.funcDef(true);
+      case '[[':
+        return this.condCmd();
+      case 'then':
+      case 'else':
+      case 'elif':
+      case 'fi':
+      case 'do':
+      case 'done':
+      case 'esac':
+      case '}':
+      case 'in':
+      case ']]':
+        throw this.error(`語法錯誤：這裡不應該出現 ${w}`);
+    }
+    if (w !== null && FUNC_NAME_RE.test(w) && this.isOp('(', 1) && this.isOp(')', 2)) return this.funcDef(false);
+    return this.simple();
+  }
+
+  private simple(): Node {
+    const assigns: Assign[] = [];
+    const words: Word[] = [];
+    const redirs: Redir[] = [];
+    const line = this.line();
+    for (;;) {
+      const t = this.peek();
+      if (!t) break;
+      if (t.t === 'op') {
+        if (REDIR_OPS.has(t.v)) {
+          redirs.push(this.redir());
+          continue;
+        }
+        if (t.v === '(' && !words.length && assigns.length) throw this.error('這個遊戲不支援陣列，可以改用空白分隔的字串，例如：list="a b c"');
+        break;
+      }
+      if (t.t === 'arith') throw this.error('(( )) 要放在指令的開頭');
+      if (!words.length) {
+        const a = toAssign(t.w);
+        if (a) {
+          assigns.push(a);
+          this.pos++;
+          continue;
+        }
+      }
+      words.push(t.w);
+      this.pos++;
+    }
+    if (!words.length && !assigns.length && !redirs.length) throw this.error('少了指令');
+    return { t: 'simple', assigns, words, redirs, line };
+  }
+
+  private redir(): Redir {
+    const t = this.peek() as { v: string };
+    this.pos++;
+    if (t.v === '2>&1' || t.v === '>&2') return { op: t.v, target: null };
+    const target = this.peek();
+    if (!target || target.t !== 'w') throw this.error(`${t.v} 後面要接檔名，例如：echo 你好 ${t.v === '<' ? '>' : t.v} hello.txt`);
+    this.pos++;
+    return { op: t.v, target: target.w };
+  }
+
+  private redirs(node: Compound): Node {
+    for (;;) {
+      const t = this.peek();
+      if (!t || t.t !== 'op' || !REDIR_OPS.has(t.v)) return node;
+      node.redirs.push(this.redir());
+    }
+  }
+
+  private nonEmpty(l: List, msg: string): List {
+    if (!l.items.length) throw this.error(msg, true);
+    return l;
+  }
+
+  private expectWord(w: string, msg: string): void {
+    if (!this.isWord(w)) throw this.error(msg, true);
+    this.pos++;
+  }
+
+  private expectOp(v: string, msg: string): void {
+    if (!this.isOp(v)) throw this.error(msg, true);
+    this.pos++;
+  }
+
+  private ifCmd(): Node {
+    this.pos++;
+    const clauses: Array<{ cond: List; body: List }> = [];
+    let elseBody: List | null = null;
+    let cond = this.nonEmpty(this.list(new Set(['then'])), 'if 後面要接條件，例如：if [ -f menu.txt ]; then');
+    this.expectWord('then', 'if 的條件後面要有 then，例如：if [ -f menu.txt ]; then echo 有; fi');
+    let body = this.nonEmpty(this.list(new Set(['elif', 'else', 'fi'])), 'then 後面要有指令');
+    clauses.push({ cond, body });
+    for (;;) {
+      if (this.isWord('elif')) {
+        this.pos++;
+        cond = this.nonEmpty(this.list(new Set(['then'])), 'elif 後面要接條件');
+        this.expectWord('then', 'elif 的條件後面要有 then');
+        body = this.nonEmpty(this.list(new Set(['elif', 'else', 'fi'])), 'then 後面要有指令');
+        clauses.push({ cond, body });
+        continue;
+      }
+      if (this.isWord('else')) {
+        this.pos++;
+        elseBody = this.nonEmpty(this.list(new Set(['fi'])), 'else 後面要有指令');
+      }
+      this.expectWord('fi', 'if 要用 fi 結尾（fi 就是 if 倒過來寫）');
+      break;
+    }
+    return this.redirs({ t: 'if', clauses, else: elseBody, redirs: [] });
+  }
+
+  private forCmd(): Node {
+    this.pos++;
+    const t = this.peek();
+    if (t && t.t === 'arith') {
+      this.pos++;
+      const parts = t.src.split(';');
+      if (parts.length !== 3) throw this.error('for (( 初始值; 條件; 每次怎麼變 )) 裡要有兩個分號');
+      if (this.isOp(';')) this.pos++;
+      this.skipNewlines();
+      this.expectWord('do', 'for (( ... )) 後面要有 do');
+      const body = this.nonEmpty(this.list(new Set(['done'])), 'do 後面要有指令');
+      this.expectWord('done', 'for 迴圈要用 done 結尾');
+      return this.redirs({ t: 'cfor', init: parts[0], cond: parts[1], step: parts[2], body, redirs: [] });
+    }
+    const name = t && t.t === 'w' ? plainText(t.w) : null;
+    if (name === null || !NAME_RE.test(name)) throw this.error('for 後面要接變數名稱，例如：for i in 1 2 3; do echo $i; done', !t);
+    this.pos++;
+    let items: Word[] | null = null;
+    this.skipNewlines();
+    if (this.isWord('in')) {
+      this.pos++;
+      items = [];
+      for (;;) {
+        const x = this.peek();
+        if (!x || x.t !== 'w') break;
+        items.push(x.w);
+        this.pos++;
+      }
+      if (items.some((w) => plainText(w) === 'do')) throw this.error('清單和 do 中間要有分號或換行，例如：for i in 1 2 3; do echo $i; done');
+    }
+    if (this.isOp(';')) this.pos++;
+    this.skipNewlines();
+    this.expectWord('do', 'for 迴圈的清單後面要有 do，例如：for i in 1 2 3; do echo $i; done');
+    const body = this.nonEmpty(this.list(new Set(['done'])), 'do 後面要有指令');
+    this.expectWord('done', 'for 迴圈要用 done 結尾');
+    return this.redirs({ t: 'for', name, items, body, redirs: [] });
+  }
+
+  private whileCmd(until: boolean): Node {
+    const kw = until ? 'until' : 'while';
+    this.pos++;
+    const cond = this.nonEmpty(this.list(new Set(['do'])), `${kw} 後面要接條件，例如：${kw} [ $n -lt 3 ]; do …; done`);
+    this.expectWord('do', `${kw} 的條件後面要有 do`);
+    const body = this.nonEmpty(this.list(new Set(['done'])), 'do 後面要有指令');
+    this.expectWord('done', `${kw} 迴圈要用 done 結尾`);
+    return this.redirs({ t: 'while', until, cond, body, redirs: [] });
+  }
+
+  private caseCmd(): Node {
+    this.pos++;
+    const t = this.peek();
+    if (!t || t.t !== 'w') throw this.error('case 後面要接要比對的值，例如：case $1 in', !t);
+    this.pos++;
+    this.skipNewlines();
+    this.expectWord('in', 'case 的值後面要有 in，例如：case $1 in');
+    const arms: Array<{ pats: Word[]; body: List }> = [];
+    for (;;) {
+      this.skipNewlines();
+      if (this.isWord('esac')) {
+        this.pos++;
+        break;
+      }
+      if (!this.peek()) throw this.error('case 要用 esac 結尾', true);
+      if (this.isOp('(')) this.pos++;
+      const pats: Word[] = [];
+      for (;;) {
+        const p = this.peek();
+        if (!p || p.t !== 'w') throw this.error('case 的每一項要寫成：模式) 指令 ;;', !p);
+        pats.push(p.w);
+        this.pos++;
+        if (this.isOp('|')) {
+          this.pos++;
+          continue;
+        }
+        break;
+      }
+      this.expectOp(')', 'case 的模式後面要有 )，例如：start) echo 開始 ;;');
+      const body = this.list(new Set(['esac']));
+      arms.push({ pats, body });
+      if (this.isOp(';;')) {
+        this.pos++;
+        continue;
+      }
+      this.skipNewlines();
+      if (this.isWord('esac')) {
+        this.pos++;
+        break;
+      }
+      throw this.error('case 的每一項要用 ;; 結尾', !this.peek());
+    }
+    return this.redirs({ t: 'case', word: t.w, arms, redirs: [] });
+  }
+
+  private group(): Node {
+    this.pos++;
+    const body = this.nonEmpty(this.list(new Set(['}'])), '{ 後面要有指令');
+    this.expectWord('}', '{ 要用 } 結尾（} 的前面要有分號或換行）');
+    return this.redirs({ t: 'group', body, redirs: [] });
+  }
+
+  private funcDef(keyword: boolean): Node {
+    if (keyword) this.pos++;
+    const t = this.peek();
+    const name = t && t.t === 'w' ? plainText(t.w) : null;
+    if (name === null || !FUNC_NAME_RE.test(name)) throw this.error('函式名稱只能用英文字母、數字和底線', !t);
+    this.pos++;
+    if (this.isOp('(')) {
+      this.pos++;
+      this.expectOp(')', '函式名稱後面要寫 ()');
+    }
+    this.skipNewlines();
+    if (!this.peek()) throw this.error('函式要有內容，例如：hello() { echo 你好; }', true);
+    const body = this.command();
+    if (body.t === 'simple') throw this.error('函式的內容要用 { } 包起來，例如：hello() { echo 你好; }');
+    return { t: 'func', name, body };
+  }
+
+  private condCmd(): Node {
+    const line = this.line();
+    this.pos++;
+    const items: Array<Word | string> = [];
+    for (;;) {
+      const t = this.peek();
+      if (!t) throw this.error('[[ 要用 ]] 結尾', true);
+      if (t.t === 'w' && plainText(t.w) === ']]') {
+        this.pos++;
+        break;
+      }
+      if (t.t === 'op') {
+        if (['&&', '||', '(', ')', '<', '>'].includes(t.v)) {
+          items.push(t.v);
+          this.pos++;
+          continue;
+        }
+        throw this.error('[[ 要用 ]] 結尾');
+      }
+      if (t.t === 'arith') throw this.error('[[ ]] 裡面不能放 (( ))');
+      items.push(t.w);
+      this.pos++;
+    }
+    return this.redirs({ t: 'cond', items, redirs: [], line });
+  }
+}
+
+export function parse(src: string): List {
+  return new Parser(new Lexer(src).tokens()).program();
+}
+
+/** 給測試和舊程式用：把一行切成詞和運算子（引號已經拿掉）。 */
+export function tokenize(input: string): Array<{ text: string }> | { error: string } {
+  try {
+    return new Lexer(input).tokens().map((t) => ({ text: t.t === 'op' ? t.v : t.t === 'arith' ? `((${t.src}))` : wordText(t.w) }));
+  } catch (e) {
+    if (e instanceof BashSyntaxError) return { error: e.message };
+    throw e;
+  }
+}
+
+// ───────────────────────── 萬用字元與大括號 ─────────────────────────
+
+const escapeGlob = (s: string) => s.replace(/[\\*?[\]]/g, '\\$&');
+
+function hasGlob(pat: string): boolean {
+  for (let i = 0; i < pat.length; i++) {
+    const c = pat[i];
+    if (c === '\\') i++;
+    else if (c === '*' || c === '?') return true;
+    else if (c === '[' && pat.indexOf(']', i + 2) > 0) return true;
+  }
+  return false;
+}
+
+function unescapeGlob(pat: string): string {
+  return pat.replace(/\\(.)/g, '$1');
+}
+
+/** 萬用字元轉成正規表示式；anyChar：* 也比對 /（case、[[ ]]、${x%…} 用） */
+function globRegex(pat: string, anyChar: boolean): RegExp {
+  let re = '';
+  for (let i = 0; i < pat.length; i++) {
+    const c = pat[i];
+    if (c === '\\' && i + 1 < pat.length) {
+      re += pat[++i].replace(/[.*+?^${}()|[\]\\/-]/g, '\\$&');
+    } else if (c === '*') re += anyChar ? '[\\s\\S]*' : '[^/]*';
+    else if (c === '?') re += anyChar ? '[\\s\\S]' : '[^/]';
+    else if (c === '[') {
+      const end = pat.indexOf(']', i + 2);
+      if (end < 0) re += '\\[';
+      else {
+        let cls = pat.slice(i + 1, end);
+        if (cls.startsWith('!')) cls = '^' + cls.slice(1);
+        re += `[${cls.replace(/\\/g, '\\\\')}]`;
+        i = end;
+      }
+    } else re += c.replace(/[.*+?^${}()|[\]\\/-]/g, '\\$&');
+  }
+  try {
+    return new RegExp(`^${re}$`, 'u');
+  } catch {
+    return new RegExp(`^${unescapeGlob(pat).replace(/[.*+?^${}()|[\]\\/-]/g, '\\$&')}$`);
+  }
+}
+
+function globMatch(pat: string, s: string): boolean {
+  return globRegex(pat, true).test(s);
+}
+
+function splitTopLevel(s: string, sep: string): string[] {
+  const out: string[] = [];
+  let depth = 0;
+  let cur = '';
+  for (const c of s) {
+    if (c === '{') depth++;
+    if (c === '}') depth--;
+    if (c === sep && depth === 0) {
+      out.push(cur);
+      cur = '';
+    } else cur += c;
+  }
+  out.push(cur);
+  return out;
+}
+
+function rangeItems(a: string, b: string, stepStr?: string): string[] | null {
+  const num = /^-?\d+$/;
+  if (num.test(a) && num.test(b)) {
+    const x = Number(a);
+    const y = Number(b);
+    const step = Math.abs(Number(stepStr ?? 1)) || 1;
+    const width = /^-?0\d/.test(a) || /^-?0\d/.test(b) ? Math.max(a.length, b.length) : 0;
+    const out: string[] = [];
+    for (let v = x; x <= y ? v <= y : v >= y; v += x <= y ? step : -step) {
+      out.push(width ? String(v).padStart(width, '0') : String(v));
+      if (out.length > 10000) break;
+    }
+    return out;
+  }
+  if (/^[a-zA-Z]$/.test(a) && /^[a-zA-Z]$/.test(b)) {
+    const x = a.charCodeAt(0);
+    const y = b.charCodeAt(0);
+    const out: string[] = [];
+    for (let v = x; x <= y ? v <= y : v >= y; v += x <= y ? 1 : -1) out.push(String.fromCharCode(v));
+    return out;
+  }
+  return null;
+}
+
+/** {a,b,c} 和 {1..5} 展開成好幾個字串 */
+function expandBraces(s: string): string[] {
+  for (let i = 0; i < s.length; i++) {
+    if (s[i] !== '{') continue;
+    let depth = 0;
+    let j = i;
+    for (; j < s.length; j++) {
+      if (s[j] === '{') depth++;
+      else if (s[j] === '}' && --depth === 0) break;
+    }
+    if (j >= s.length) return [s];
+    const inner = s.slice(i + 1, j);
+    let items: string[] | null = null;
+    const r = /^(-?\w+)\.\.(-?\w+)(?:\.\.(-?\d+))?$/.exec(inner);
+    if (r) items = rangeItems(r[1], r[2], r[3]);
+    else {
+      const parts = splitTopLevel(inner, ',');
+      if (parts.length > 1) items = parts;
+    }
+    if (!items) continue;
+    const pre = s.slice(0, i);
+    const tails = expandBraces(s.slice(j + 1));
+    const out: string[] = [];
+    for (const it of items) for (const mid of expandBraces(it)) for (const tail of tails) out.push(pre + mid + tail);
+    return out;
+  }
+  return [s];
+}
+
+function braceExpand(w: Word): Word[] {
+  const idx = w.parts.findIndex((p) => p.k === 'lit' && p.q === 0 && p.v.includes('{') && p.v.includes('}'));
+  if (idx < 0) return [w];
+  const p = w.parts[idx] as { v: string };
+  const variants = expandBraces(p.v);
+  if (variants.length <= 1) return [w];
+  return variants.map((v) => ({ parts: [...w.parts.slice(0, idx), { k: 'lit', v, q: 0 } as Part, ...w.parts.slice(idx + 1)], raw: w.raw }));
+}
+
+// ───────────────────────── 算式 $(( )) ─────────────────────────
+
+const ARITH_TOKEN = /\s*(0[xX][0-9a-fA-F]+|\d+|[A-Za-z_][A-Za-z0-9_]*|\*\*=|<<=|>>=|\*\*|\+\+|--|<<|>>|<=|>=|==|!=|&&|\|\||[-+*/%&|^]=|[-+*/%<>=!~&|^?:,()])/y;
+const PREC: Record<string, number> = { '||': 1, '&&': 2, '|': 3, '^': 4, '&': 5, '==': 6, '!=': 6, '<': 7, '>': 7, '<=': 7, '>=': 7, '<<': 8, '>>': 8, '+': 9, '-': 9, '*': 10, '/': 10, '%': 10, '**': 11 };
+const ASSIGN_OPS = new Set(['=', '+=', '-=', '*=', '/=', '%=', '**=', '<<=', '>>=', '&=', '|=', '^=']);
+
+interface VarAccess {
+  get(name: string): string | undefined;
+  set(name: string, value: string): void;
+}
+
+function binop(op: string, a: number, b: number): number {
+  switch (op) {
+    case '+':
+      return a + b;
+    case '-':
+      return a - b;
+    case '*':
+      return a * b;
+    case '/':
+      if (b === 0) throw new BashError('算式錯誤：不能除以 0');
+      return Math.trunc(a / b);
+    case '%':
+      if (b === 0) throw new BashError('算式錯誤：不能除以 0');
+      return a % b;
+    case '**':
+      if (b < 0) throw new BashError('算式錯誤：次方不能是負數');
+      return a ** b;
+    case '<<':
+      return a << b;
+    case '>>':
+      return a >> b;
+    case '&':
+      return a & b;
+    case '|':
+      return a | b;
+    case '^':
+      return a ^ b;
+    case '==':
+      return a === b ? 1 : 0;
+    case '!=':
+      return a !== b ? 1 : 0;
+    case '<':
+      return a < b ? 1 : 0;
+    case '>':
+      return a > b ? 1 : 0;
+    case '<=':
+      return a <= b ? 1 : 0;
+    case '>=':
+      return a >= b ? 1 : 0;
+    case '&&':
+      return a && b ? 1 : 0;
+    case '||':
+      return a || b ? 1 : 0;
+  }
+  throw new BashError(`算式錯誤：看不懂 ${op}`);
+}
+
+class Arith {
+  toks: string[] = [];
+  i = 0;
+  constructor(
+    src: string,
+    readonly vars: VarAccess,
+    readonly depth = 0,
+  ) {
+    ARITH_TOKEN.lastIndex = 0;
+    let pos = 0;
+    const s = src.trim();
+    while (pos < s.length) {
+      ARITH_TOKEN.lastIndex = pos;
+      const m = ARITH_TOKEN.exec(s);
+      if (!m) throw new BashError(`算式錯誤：看不懂「${s.slice(pos).trim()}」（只能用整數和 + - * / % 這些符號）`);
+      this.toks.push(m[1]);
+      pos = ARITH_TOKEN.lastIndex;
+    }
+  }
+
+  run(): number {
+    if (!this.toks.length) return 0;
+    const v = this.expr();
+    if (this.i < this.toks.length) throw new BashError(`算式錯誤：「${this.toks.slice(this.i).join(' ')}」多出來了`);
+    return v;
+  }
+
+  private peek(o = 0): string | undefined {
+    return this.toks[this.i + o];
+  }
+
+  private num(name: string): number {
+    const v = (this.vars.get(name) ?? '').trim();
+    if (v === '') return 0;
+    if (/^-?\d+$/.test(v)) return Number(v);
+    if (this.depth < 5) return new Arith(v, this.vars, this.depth + 1).run();
+    throw new BashError(`算式錯誤：${name} 的值不是數字`);
+  }
+
+  private expr(): number {
+    let v = this.assign();
+    while (this.peek() === ',') {
+      this.i++;
+      v = this.assign();
+    }
+    return v;
+  }
+
+  private assign(): number {
+    const name = this.peek();
+    const op = this.peek(1);
+    if (name && NAME_RE.test(name) && op && ASSIGN_OPS.has(op)) {
+      this.i += 2;
+      const rhs = this.assign();
+      const v = op === '=' ? rhs : binop(op.slice(0, -1), this.num(name), rhs);
+      this.vars.set(name, String(v));
+      return v;
+    }
+    const c = this.binary(1);
+    if (this.peek() === '?') {
+      this.i++;
+      const a = this.assign();
+      if (this.peek() !== ':') throw new BashError('算式錯誤：? 後面要有 :');
+      this.i++;
+      const b = this.assign();
+      return c ? a : b;
+    }
+    return c;
+  }
+
+  private binary(min: number): number {
+    let left = this.unary();
+    for (;;) {
+      const op = this.peek();
+      const p = op === undefined ? undefined : PREC[op];
+      if (p === undefined || p < min) return left;
+      this.i++;
+      const right = op === '**' ? this.binary(p) : this.binary(p + 1);
+      left = binop(op!, left, right);
+    }
+  }
+
+  private unary(): number {
+    const t = this.peek();
+    if (t === '!') {
+      this.i++;
+      return this.unary() ? 0 : 1;
+    }
+    if (t === '-') {
+      this.i++;
+      return -this.unary();
+    }
+    if (t === '+') {
+      this.i++;
+      return this.unary();
+    }
+    if (t === '~') {
+      this.i++;
+      return ~this.unary();
+    }
+    if (t === '++' || t === '--') {
+      this.i++;
+      const name = this.peek();
+      if (!name || !NAME_RE.test(name)) throw new BashError(`算式錯誤：${t} 後面要接變數名稱`);
+      this.i++;
+      const v = this.num(name) + (t === '++' ? 1 : -1);
+      this.vars.set(name, String(v));
+      return v;
+    }
+    const name = this.peek();
+    const post = this.peek(1);
+    if (name && NAME_RE.test(name) && (post === '++' || post === '--')) {
+      this.i += 2;
+      const old = this.num(name);
+      this.vars.set(name, String(old + (post === '++' ? 1 : -1)));
+      return old;
+    }
+    return this.primary();
+  }
+
+  private primary(): number {
+    const t = this.toks[this.i++];
+    if (t === undefined) throw new BashError('算式錯誤：算式不完整');
+    if (t === '(') {
+      const v = this.expr();
+      if (this.toks[this.i++] !== ')') throw new BashError('算式錯誤：少了 )');
+      return v;
+    }
+    if (/^0[xX]/.test(t)) return parseInt(t, 16);
+    if (/^\d+$/.test(t)) return Number(t);
+    if (NAME_RE.test(t)) return this.num(t);
+    throw new BashError(`算式錯誤：這裡不應該出現 ${t}`);
+  }
+}
+
+// ───────────────────────── test、[、[[ ]] ─────────────────────────
+
+const UNARY_TESTS = new Set(['-e', '-f', '-d', '-s', '-r', '-w', '-x', '-z', '-n', '-L', '-h']);
+const BINARY_TESTS = new Set(['=', '==', '!=', '<', '>', '-eq', '-ne', '-lt', '-le', '-gt', '-ge']);
+
+function toInt(s: string): number {
+  if (!/^\s*[-+]?\d+\s*$/.test(s)) throw new BashError(`${s === '' ? '（空字串）' : s}：需要整數（比較文字請用 = 或 !=）`);
+  return Number(s);
+}
+
+function unaryTest(world: World, op: string, arg: string): boolean {
+  const { fs } = world;
+  const p = resolvePath(world.cwd, arg || '.');
+  switch (op) {
+    case '-z':
+      return arg === '';
+    case '-n':
+      return arg !== '';
+    case '-e':
+      return arg !== '' && fs.exists(p);
+    case '-f':
+      return arg !== '' && fs.isFile(p);
+    case '-d':
+      return arg !== '' && fs.isDir(p);
+    case '-s':
+      return arg !== '' && fs.isFile(p) && (fs.read(p) ?? '').length > 0;
+    case '-r':
+      return arg !== '' && fs.exists(p) && fs.can(p, 'r');
+    case '-w':
+      return arg !== '' && fs.exists(p) && fs.can(p, 'w');
+    case '-x':
+      return arg !== '' && fs.exists(p) && fs.can(p, 'x');
+    default:
+      return false;
+  }
+}
+
+function binaryTest(a: string, op: string, b: string): boolean {
+  switch (op) {
+    case '=':
+    case '==':
+      return a === b;
+    case '!=':
+      return a !== b;
+    case '<':
+      return a < b;
+    case '>':
+      return a > b;
+    case '-eq':
+      return toInt(a) === toInt(b);
+    case '-ne':
+      return toInt(a) !== toInt(b);
+    case '-lt':
+      return toInt(a) < toInt(b);
+    case '-le':
+      return toInt(a) <= toInt(b);
+    case '-gt':
+      return toInt(a) > toInt(b);
+    case '-ge':
+      return toInt(a) >= toInt(b);
+  }
+  return false;
+}
+
+/** test 和 [ 的判斷，參數少時照 POSIX 的規則，多時用 -a、-o、! 和括號組合 */
+function testArgs(a: string[], world: World): boolean {
+  const n = a.length;
+  if (n === 0) return false;
+  if (n === 1) return a[0] !== '';
+  if (n === 2) {
+    if (a[0] === '!') return a[1] === '';
+    if (UNARY_TESTS.has(a[0])) return unaryTest(world, a[0], a[1]);
+    throw new BashError(`${a[0]}：需要一元運算子（變數是空的嗎？記得用雙引號包起來，例如 "$name"）`);
+  }
+  if (n === 3) {
+    if (BINARY_TESTS.has(a[1])) return binaryTest(a[0], a[1], a[2]);
+    if (a[0] === '!') return !testArgs(a.slice(1), world);
+    if (a[0] === '(' && a[2] === ')') return a[1] !== '';
+    if (a[1] === '-a' || a[1] === '-o') return a[1] === '-a' ? a[0] !== '' && a[2] !== '' : a[0] !== '' || a[2] !== '';
+    throw new BashError(`${a[1]}：看不懂的比較方式（數字用 -eq -lt -gt，文字用 = !=）`);
+  }
+  if (n === 4 && a[0] === '!') return !testArgs(a.slice(1), world);
+  if (n === 4 && a[0] === '(' && a[3] === ')') return testArgs(a.slice(1, 3), world);
+  let i = 0;
+  const or = (): boolean => {
+    let v = and();
+    while (a[i] === '-o') {
+      i++;
+      const r = and();
+      v = v || r;
+    }
+    return v;
+  };
+  const and = (): boolean => {
+    let v = not();
+    while (a[i] === '-a') {
+      i++;
+      const r = not();
+      v = v && r;
+    }
+    return v;
+  };
+  const not = (): boolean => {
+    if (a[i] === '!') {
+      i++;
+      return !not();
+    }
+    return primary();
+  };
+  const primary = (): boolean => {
+    if (a[i] === '(') {
+      i++;
+      const v = or();
+      if (a[i++] !== ')') throw new BashError('少了 )');
+      return v;
+    }
+    if (UNARY_TESTS.has(a[i]) && i + 1 < n) {
+      const op = a[i];
+      i += 2;
+      return unaryTest(world, op, a[i - 1]);
+    }
+    if (i + 2 < n + 1 && BINARY_TESTS.has(a[i + 1])) {
+      const v = binaryTest(a[i], a[i + 1], a[i + 2] ?? '');
+      i += 3;
+      return v;
+    }
+    return (a[i++] ?? '') !== '';
+  };
+  const v = or();
+  if (i < n) throw new BashError(`看不懂「${a.slice(i).join(' ')}」`);
+  return v;
+}
+
+// ───────────────────────── 執行 ─────────────────────────
+
+class Signal {
+  constructor(
+    readonly kind: 'break' | 'continue' | 'return' | 'exit',
+    readonly n: number,
+  ) {}
+}
+
+class StepLimit extends Error {}
+
+interface Stream {
+  buf: string;
+  pos: number;
+}
+
+interface IO {
+  stdin: Stream | null;
+  out: OutLine[];
+  err: OutLine[];
+  tty: boolean;
+}
+
+interface Frame {
+  kind: 'top' | 'func' | 'script' | 'source';
+  name: string;
+  args: string[];
+  /** local 變數在離開函式時要還原的舊值 */
+  saved: Map<string, string | undefined>;
+}
+
+interface Field {
+  text: string;
+  pat: string;
+  glob: boolean;
+  keep: boolean;
+}
+
+interface SavedState {
+  vars: Record<string, string>;
+  exported: string[];
+  funcs: Record<string, FuncDef>;
+  opts: ShellState['opts'];
+  cwd: string;
+}
+
+export interface RunResult {
+  lines: OutLine[];
+  events: GameEvent[];
+  effects: Effects;
+  ok: boolean;
+  /** 還沒打完（例如 for 還沒有 done），要繼續輸入下一行 */
+  incomplete?: boolean;
+}
+
+export const MAX_STEPS = 5000;
+
+export function defaultShell(): ShellState {
+  return {
+    vars: { HOME, USER: 'you', LOGNAME: 'you', SHELL: '/bin/bash', PATH: '/usr/local/bin:/usr/bin:/bin', HOSTNAME: 'ama-pc', LANG: 'zh_TW.UTF-8', TERM: 'xterm-256color', EDITOR: 'edit' },
+    exported: ['HOME', 'USER', 'LOGNAME', 'SHELL', 'PATH', 'HOSTNAME', 'LANG', 'TERM', 'EDITOR'],
+    funcs: {},
+    status: 0,
+    opts: {},
+  };
+}
+
+const has = (o: object, k: string) => Object.prototype.hasOwnProperty.call(o, k);
+
+function writeText(sink: OutLine[], text: string, nl: boolean): void {
+  if (!nl && text === '') return;
+  const parts = text.split('\n');
+  parts.forEach((t, k) => pushLine(sink, k === parts.length - 1 && !nl ? { text: t, nl: false } : line(t)));
+}
+
+/** printf 這類「自己決定換行」的輸出 */
+function writeRaw(sink: OutLine[], text: string): void {
+  if (!text) return;
+  const parts = text.split('\n');
+  const trailing = parts[parts.length - 1] === '';
+  if (trailing) parts.pop();
+  parts.forEach((t, k) => pushLine(sink, k === parts.length - 1 && !trailing ? { text: t, nl: false } : line(t)));
+}
+
+function cEscape(s: string, i: number): { ch: string; end: number; stop?: boolean } {
+  const n = s[i + 1];
+  const map: Record<string, string> = { n: '\n', t: '\t', '\\': '\\', a: '', b: '', e: '', r: '', '"': '"', "'": "'", '0': '' };
+  if (n === 'c') return { ch: '', end: i + 1, stop: true };
+  if (n !== undefined && n in map) return { ch: map[n], end: i + 1 };
+  return { ch: '\\', end: i };
+}
+
+function unescapeC(s: string): { text: string; stop: boolean } {
+  let out = '';
+  for (let i = 0; i < s.length; i++) {
+    if (s[i] === '\\') {
+      const r = cEscape(s, i);
+      if (r.stop) return { text: out, stop: true };
+      out += r.ch;
+      i = r.end;
+    } else out += s[i];
+  }
+  return { text: out, stop: false };
+}
+
+function formatPrintf(fmt: string, args: string[]): string {
+  let out = '';
+  let ai = 0;
+  let pass = 0;
+  do {
+    const startAi = ai;
+    for (let i = 0; i < fmt.length; i++) {
+      const c = fmt[i];
+      if (c === '\\') {
+        const r = cEscape(fmt, i);
+        if (r.stop) return out;
+        out += r.ch;
+        i = r.end;
+        continue;
+      }
+      if (c !== '%') {
+        out += c;
+        continue;
+      }
+      if (fmt[i + 1] === '%') {
+        out += '%';
+        i++;
+        continue;
+      }
+      const m = /^%([-+ 0#]*)(\d+)?(?:\.(\d+))?([sdifxXocbu])/.exec(fmt.slice(i));
+      if (!m) {
+        out += c;
+        continue;
+      }
+      i += m[0].length - 1;
+      const [, flags, widthStr, precStr, conv] = m;
+      const arg = args[ai++] ?? '';
+      let s: string;
+      const intOf = (x: string) => {
+        if (x === '') return 0;
+        const v = Number(x.trim());
+        if (!Number.isFinite(v)) throw new BashError(`printf: ${x}：不是數字`);
+        return Math.trunc(v);
+      };
+      switch (conv) {
+        case 'd':
+        case 'i':
+        case 'u':
+          s = String(intOf(arg));
+          if (flags.includes('+') && !s.startsWith('-')) s = '+' + s;
+          break;
+        case 'f': {
+          const v = arg === '' ? 0 : Number(arg);
+          if (!Number.isFinite(v)) throw new BashError(`printf: ${arg}：不是數字`);
+          s = v.toFixed(precStr ? Number(precStr) : 6);
+          break;
+        }
+        case 'x':
+          s = intOf(arg).toString(16);
+          break;
+        case 'X':
+          s = intOf(arg).toString(16).toUpperCase();
+          break;
+        case 'o':
+          s = intOf(arg).toString(8);
+          break;
+        case 'c':
+          s = [...arg][0] ?? '';
+          break;
+        case 'b':
+          s = unescapeC(arg).text;
+          break;
+        default:
+          s = precStr ? [...arg].slice(0, Number(precStr)).join('') : arg;
+      }
+      const width = widthStr ? Number(widthStr) : 0;
+      const len = [...s].length;
+      if (len < width) {
+        if (flags.includes('-')) s = s + ' '.repeat(width - len);
+        else if (flags.includes('0') && /[diufxXo]/.test(conv)) s = s.startsWith('-') ? '-' + s.slice(1).padStart(width - 1, '0') : s.padStart(width, '0');
+        else s = ' '.repeat(width - len) + s;
+      }
+      out += s;
+    }
+    pass++;
+    if (ai === startAi) break;
+  } while (ai < args.length && pass < 1000);
+  return out;
+}
+
+function trimPattern(val: string, pat: string, op: string): string {
+  const re = globRegex(pat, true);
+  const ch = [...val];
+  const n = ch.length;
+  const prefix = (i: number) => ch.slice(0, i).join('');
+  const suffix = (i: number) => ch.slice(i).join('');
+  if (op === '#') {
+    for (let i = 0; i <= n; i++) if (re.test(prefix(i))) return suffix(i);
+  } else if (op === '##') {
+    for (let i = n; i >= 0; i--) if (re.test(prefix(i))) return suffix(i);
+  } else if (op === '%') {
+    for (let i = n; i >= 0; i--) if (re.test(suffix(i))) return prefix(i);
+  } else if (op === '%%') {
+    for (let i = 0; i <= n; i++) if (re.test(suffix(i))) return prefix(i);
+  }
+  return val;
+}
+
+function replacePattern(val: string, pat: string, rep: string, all: boolean): string {
+  if (!pat) return val;
+  const re = globRegex(pat, true);
+  const ch = [...val];
+  let out = '';
+  let i = 0;
+  let done = false;
+  while (i < ch.length) {
+    let hit = -1;
+    if (!done) {
+      for (let j = ch.length; j > i; j--) {
+        if (re.test(ch.slice(i, j).join(''))) {
+          hit = j;
+          break;
+        }
+      }
+    }
+    if (hit > 0) {
+      out += rep;
+      i = hit;
+      if (!all) done = true;
+    } else out += ch[i++];
+  }
+  return out;
+}
+
+function quoteIfNeeded(s: string): string {
+  return s === '' || /[\s'"$`\\|&;<>()*?]/.test(s) ? `'${s.replace(/'/g, `'\\''`)}'` : s;
+}
+
+type Builtin = (it: Interp, args: string[], io: IO) => number;
+
+class Interp {
+  steps = 0;
+  frames: Frame[] = [{ kind: 'top', name: 'bash', args: [], saved: new Map() }];
+  loopDepth = 0;
+  condDepth = 0;
+  subDepth = 0;
+  scriptDepth = 0;
+  curLine = 0;
+  substStatus = 0;
+  private seen = new Set<string>();
+
+  constructor(
+    readonly world: World,
+    readonly res: RunResult,
+  ) {}
+
+  get sh(): ShellState {
+    return this.world.sh!;
+  }
+
+  get frame(): Frame {
+    return this.frames[this.frames.length - 1];
+  }
+
+  emit(e: GameEvent, key?: string): void {
+    if (key) {
+      if (this.seen.has(key)) return;
+      this.seen.add(key);
+    }
+    this.res.events.push(e);
+  }
+
+  tick(): void {
+    if (++this.steps > MAX_STEPS) throw new StepLimit();
+  }
+
+  fail(io: IO, msg: string, kind: 'err' | 'hint' = 'err'): void {
+    pushLine(io.err, line(msg, kind));
+  }
+
+  /** 在腳本裡出錯時，前面加上「檔名：第幾行：」 */
+  where(): string {
+    for (let i = this.frames.length - 1; i >= 0; i--) {
+      const f = this.frames[i];
+      if (f.kind === 'script' || f.kind === 'source') return `${f.name}：第 ${this.curLine} 行：`;
+    }
+    return 'bash: ';
+  }
+
+  // ── 變數 ──
+
+  getVar(name: string): string | undefined {
+    switch (name) {
+      case '?':
+        return String(this.sh.status);
+      case '#':
+        return String(this.frame.args.length);
+      case '@':
+      case '*':
+        return this.frame.args.join(' ');
+      case '$':
+        return '4242';
+      case '!':
+        return '';
+      case '0':
+        return [...this.frames].reverse().find((f) => f.kind === 'script' || f.kind === 'source')?.name ?? 'bash';
+      case 'PWD':
+        return this.world.cwd;
+      case 'RANDOM':
+        return String(Math.floor(Math.random() * 32768));
+    }
+    if (/^\d+$/.test(name)) return this.frame.args[Number(name) - 1];
+    return has(this.sh.vars, name) ? this.sh.vars[name] : undefined;
+  }
+
+  setVar(name: string, value: string): void {
+    this.sh.vars[name] = value;
+    this.emit({ type: 'var', name, value }, `var:${name}`);
+  }
+
+  saveState(): SavedState {
+    return { vars: { ...this.sh.vars }, exported: [...this.sh.exported], funcs: { ...this.sh.funcs }, opts: { ...this.sh.opts }, cwd: this.world.cwd };
+  }
+
+  restoreState(s: SavedState): void {
+    this.sh.vars = s.vars;
+    this.sh.exported = s.exported;
+    this.sh.funcs = s.funcs;
+    this.sh.opts = s.opts;
+    let cwd = s.cwd;
+    while (cwd !== '/' && !this.world.fs.isDir(cwd)) cwd = dirname(cwd);
+    this.world.cwd = cwd;
+  }
+
+  // ── 展開 ──
+
+  private fields(w: Word, io: IO, split: boolean): Field[] {
+    const fields: Field[] = [];
+    let cur: Field | null = null;
+    const get = (): Field => (cur ??= { text: '', pat: '', glob: false, keep: false });
+    const end = () => {
+      if (cur) fields.push(cur);
+      cur = null;
+    };
+    w.parts.forEach((p, idx) => {
+      if (p.k === 'lit') {
+        let v = p.v;
+        if (p.q === 0 && idx === 0 && (v === '~' || v.startsWith('~/'))) v = HOME + v.slice(1);
+        const f = get();
+        f.text += v;
+        if (p.q === 0) {
+          f.pat += v;
+          if (hasGlob(v)) f.glob = true;
+        } else {
+          f.pat += escapeGlob(v);
+          f.keep = true;
+        }
+        return;
+      }
+      if (p.k === 'var' && p.name === '@' && !p.op && p.q === 2) {
+        this.emit({ type: 'expand', name: '@', value: this.frame.args.join(' ') }, 'expand:@');
+        this.frame.args.forEach((a, k) => {
+          if (k > 0) end();
+          const f = get();
+          f.text += a;
+          f.pat += escapeGlob(a);
+          f.keep = true;
+        });
+        return;
+      }
+      const val = this.expandPart(p, io);
+      if (p.q !== 0 || !split) {
+        const f = get();
+        f.text += val;
+        f.pat += escapeGlob(val);
+        if (p.q !== 0) f.keep = true;
+        return;
+      }
+      val.split(/[ \t\n]+/).forEach((piece, k) => {
+        if (k > 0) end();
+        if (!piece) return;
+        const f = get();
+        f.text += piece;
+        f.pat += piece;
+        if (hasGlob(piece)) f.glob = true;
+      });
+    });
+    end();
+    return fields;
+  }
+
+  /** 一般的展開：大括號、變數、指令替換、算式、分詞、萬用字元 */
+  expand(w: Word, io: IO): string[] {
+    const out: string[] = [];
+    for (const word of braceExpand(w)) {
+      for (const f of this.fields(word, io, true)) {
+        if (f.glob) {
+          const hits = this.glob(f.pat);
+          if (hits.length) {
+            out.push(...hits);
+            continue;
+          }
+        }
+        if (f.text !== '' || f.keep) out.push(f.text);
+      }
+    }
+    return out;
+  }
+
+  /** 不分詞、不展開萬用字元（變數設定、case 的值、[[ ]]） */
+  expandNoSplit(w: Word, io: IO): string {
+    return this.fields(w, io, false)
+      .map((f) => f.text)
+      .join(' ');
+  }
+
+  /** 當成比對模式：有引號的部分照字面比對 */
+  expandPattern(w: Word, io: IO): string {
+    return this.fields(w, io, false)
+      .map((f) => f.pat)
+      .join(' ');
+  }
+
+  private expandPart(p: Exclude<Part, { k: 'lit' }>, io: IO): string {
+    if (p.k === 'cmd') return this.substitute(p.src, io);
+    if (p.k === 'arith') return String(this.arithText(p.src, io));
+    return this.param(p, io);
+  }
+
+  private param(p: { name: string; op?: string; arg?: string }, io: IO): string {
+    const val = this.getVar(p.name);
+    this.emit({ type: 'expand', name: p.name, value: val ?? '' }, `expand:${p.name}`);
+    if (this.sh.opts.u && val === undefined && !p.op) throw new BashError(`${p.name}：變數沒有設定（set -u）`);
+    const op = p.op;
+    if (!op) return val ?? '';
+    if (op === 'len') return String([...(val ?? '')].length);
+    const arg = () => this.expandNoSplit(Lexer.inlineWord(p.arg ?? ''), io);
+    const argPat = () => this.expandPattern(Lexer.inlineWord(p.arg ?? ''), io);
+    switch (op) {
+      case ':-':
+        return val ? val : arg();
+      case '-':
+        return val !== undefined ? val : arg();
+      case ':=':
+      case '=':
+        if (op === ':=' ? !val : val === undefined) {
+          const v = arg();
+          this.setVar(p.name, v);
+          return v;
+        }
+        return val ?? '';
+      case ':+':
+        return val ? arg() : '';
+      case '+':
+        return val !== undefined ? arg() : '';
+      case ':?':
+      case '?':
+        if (op === ':?' ? !val : val === undefined) throw new BashError(`${p.name}：${arg() || '變數沒有設定'}`);
+        return val ?? '';
+      case '#':
+      case '##':
+      case '%':
+      case '%%':
+        return trimPattern(val ?? '', argPat(), op);
+      case '/':
+      case '//': {
+        const raw = p.arg ?? '';
+        let k = 0;
+        while (k < raw.length && raw[k] !== '/') k += raw[k] === '\\' ? 2 : 1;
+        const pat = this.expandPattern(Lexer.inlineWord(raw.slice(0, k)), io);
+        const rep = this.expandNoSplit(Lexer.inlineWord(raw.slice(k + 1)), io);
+        return replacePattern(val ?? '', pat, rep, op === '//');
+      }
+      case ':': {
+        const [offS, lenS] = (p.arg ?? '').split(':');
+        const ch = [...(val ?? '')];
+        let off = this.arithText(offS, io);
+        if (off < 0) off = Math.max(0, ch.length + off);
+        let endIdx = ch.length;
+        if (lenS !== undefined) {
+          const l = this.arithText(lenS, io);
+          endIdx = l < 0 ? ch.length + l : off + l;
+        }
+        return ch.slice(off, Math.max(off, endIdx)).join('');
+      }
+      case '^^':
+        return (val ?? '').toUpperCase();
+      case ',,':
+        return (val ?? '').toLowerCase();
+      case '^':
+        return (val ?? '').charAt(0).toUpperCase() + (val ?? '').slice(1);
+      case ',':
+        return (val ?? '').charAt(0).toLowerCase() + (val ?? '').slice(1);
+    }
+    return val ?? '';
+  }
+
+  /** $( 指令 )：在子 shell 執行，拿它的輸出（去掉結尾的換行） */
+  substitute(src: string, io: IO): string {
+    this.emit({ type: 'syntax', kind: 'subst' }, 'syntax:subst');
+    let ast: List;
+    try {
+      ast = parse(src);
+    } catch (e) {
+      if (e instanceof BashSyntaxError) {
+        this.fail(io, `${this.where()}$(${src})：${e.message}`);
+        this.substStatus = 2;
+        return '';
+      }
+      throw e;
+    }
+    const out: OutLine[] = [];
+    const state = this.saveState();
+    let code = 0;
+    this.subDepth++;
+    try {
+      code = this.runList(ast, { stdin: io.stdin, out, err: io.err, tty: false });
+    } catch (e) {
+      if (e instanceof Signal && e.kind === 'exit') code = e.n;
+      else throw e;
+    } finally {
+      this.subDepth--;
+      this.restoreState(state);
+    }
+    this.substStatus = code;
+    this.sh.status = code;
+    return toText(out).replace(/\n+$/, '');
+  }
+
+  arithText(src: string, io: IO): number {
+    this.emit({ type: 'syntax', kind: 'arith' }, 'syntax:arith');
+    const text = this.expandNoSplit(Lexer.inlineWord(src), io);
+    return new Arith(text, { get: (n) => this.getVar(n), set: (n, v) => this.setVar(n, v) }).run();
+  }
+
+  glob(pat: string): string[] {
+    const { fs, cwd } = this.world;
+    const absolute = pat.startsWith('/');
+    const segs = pat.split('/').filter(Boolean);
+    let partials: Array<{ disp: string; abs: string }> = [{ disp: absolute ? '/' : '', abs: absolute ? '/' : cwd }];
+    const joinDisp = (a: string, b: string) => (a === '' ? b : a === '/' ? '/' + b : `${a}/${b}`);
+    for (const seg of segs) {
+      const next: typeof partials = [];
+      for (const p of partials) {
+        if (hasGlob(seg)) {
+          if (!fs.isDir(p.abs)) continue;
+          const re = globRegex(seg, false);
+          for (const e of fs.children(p.abs)) {
+            if (e.name.startsWith('.') && !seg.startsWith('.') && !seg.startsWith('\\.')) continue;
+            if (re.test(e.name)) next.push({ disp: joinDisp(p.disp, e.name), abs: e.path });
+          }
+        } else {
+          const name = unescapeGlob(seg);
+          next.push({ disp: joinDisp(p.disp, name), abs: join(p.abs, name) });
+        }
+      }
+      partials = next;
+    }
+    let hits = partials.filter((p) => fs.exists(p.abs));
+    if (pat.endsWith('/')) hits = hits.filter((p) => fs.isDir(p.abs)).map((p) => ({ ...p, disp: p.disp + '/' }));
+    return hits.map((p) => p.disp).sort();
+  }
+
+  // ── 執行 ──
+
+  runList(list: List, io: IO): number {
+    let code = 0;
+    for (const item of list.items) {
+      code = this.runAndOr(item, io);
+      if (this.sh.opts.e && code !== 0 && this.condDepth === 0 && this.scriptDepth > 0) throw new Signal('exit', code);
+    }
+    return code;
+  }
+
+  private runAndOr(n: AndOr, io: IO): number {
+    const all = [n.first, ...n.rest.map((r) => r.p)];
+    let code = 0;
+    for (let i = 0; i < all.length; i++) {
+      if (i > 0) {
+        const op = n.rest[i - 1].op;
+        if ((op === '&&' && code !== 0) || (op === '||' && code === 0)) continue;
+      }
+      const last = i === all.length - 1;
+      if (!last) this.condDepth++;
+      try {
+        code = this.runPipe(all[i], io);
+      } finally {
+        if (!last) this.condDepth--;
+      }
+    }
+    return code;
+  }
+
+  private runPipe(p: Pipeline, io: IO): number {
+    let code = 0;
+    if (p.cmds.length === 1) code = this.runNode(p.cmds[0], io);
+    else {
+      this.emit({ type: 'pipe', commands: p.cmds.map((c) => (c.t === 'simple' && c.words[0] ? (plainText(c.words[0]) ?? c.words[0].raw) : c.t)) });
+      let stdin = io.stdin;
+      p.cmds.forEach((c, i) => {
+        const last = i === p.cmds.length - 1;
+        const out: OutLine[] = last ? io.out : [];
+        code = this.runNode(c, { stdin, out, err: io.err, tty: last && io.tty });
+        if (!last) stdin = { buf: toText(out), pos: 0 };
+      });
+    }
+    if (p.neg) code = code === 0 ? 1 : 0;
+    this.sh.status = code;
+    return code;
+  }
+
+  runNode(node: Node, io: IO): number {
+    try {
+      if (node.t === 'simple') return this.runSimple(node, io);
+      if (node.t === 'func') {
+        this.sh.funcs[node.name] = node;
+        this.emit({ type: 'syntax', kind: 'function' }, 'syntax:function');
+        return 0;
+      }
+      return this.withRedirs(node.redirs, io, (io2) => this.runCompound(node, io2));
+    } catch (e) {
+      if (e instanceof BashError) {
+        this.fail(io, this.where() + e.message);
+        return 1;
+      }
+      throw e;
+    }
+  }
+
+  private iterate(body: List, io: IO): { code: number; stop: boolean } {
+    try {
+      return { code: this.runList(body, io), stop: false };
+    } catch (e) {
+      if (e instanceof Signal && (e.kind === 'break' || e.kind === 'continue')) {
+        if (e.n > 1) throw new Signal(e.kind, e.n - 1);
+        return { code: 0, stop: e.kind === 'break' };
+      }
+      throw e;
+    }
+  }
+
+  private cond(list: List, io: IO): number {
+    this.condDepth++;
+    try {
+      return this.runList(list, io);
+    } finally {
+      this.condDepth--;
+    }
+  }
+
+  private runCompound(node: Compound, io: IO): number {
+    switch (node.t) {
+      case 'if': {
+        this.emit({ type: 'syntax', kind: 'if' }, 'syntax:if');
+        for (const c of node.clauses) if (this.cond(c.cond, io) === 0) return this.runList(c.body, io);
+        return node.else ? this.runList(node.else, io) : 0;
+      }
+      case 'for': {
+        this.emit({ type: 'syntax', kind: 'for' }, 'syntax:for');
+        const items = node.items ? node.items.flatMap((w) => this.expand(w, io)) : [...this.frame.args];
+        let code = 0;
+        this.loopDepth++;
+        try {
+          for (const v of items) {
+            this.tick();
+            this.setVar(node.name, v);
+            const r = this.iterate(node.body, io);
+            code = r.code;
+            if (r.stop) break;
+          }
+        } finally {
+          this.loopDepth--;
+        }
+        return code;
+      }
+      case 'cfor': {
+        this.emit({ type: 'syntax', kind: 'for' }, 'syntax:for');
+        let code = 0;
+        this.loopDepth++;
+        try {
+          if (node.init.trim()) this.arithText(node.init, io);
+          for (;;) {
+            this.tick();
+            if (node.cond.trim() && this.arithText(node.cond, io) === 0) break;
+            const r = this.iterate(node.body, io);
+            code = r.code;
+            if (r.stop) break;
+            if (node.step.trim()) this.arithText(node.step, io);
+          }
+        } finally {
+          this.loopDepth--;
+        }
+        return code;
+      }
+      case 'while': {
+        this.emit({ type: 'syntax', kind: node.until ? 'until' : 'while' }, `syntax:${node.until ? 'until' : 'while'}`);
+        let code = 0;
+        this.loopDepth++;
+        try {
+          for (;;) {
+            this.tick();
+            const c = this.cond(node.cond, io);
+            if (node.until ? c === 0 : c !== 0) break;
+            const r = this.iterate(node.body, io);
+            code = r.code;
+            if (r.stop) break;
+          }
+        } finally {
+          this.loopDepth--;
+        }
+        return code;
+      }
+      case 'case': {
+        this.emit({ type: 'syntax', kind: 'case' }, 'syntax:case');
+        const value = this.expandNoSplit(node.word, io);
+        for (const arm of node.arms) {
+          for (const pat of arm.pats) if (globMatch(this.expandPattern(pat, io), value)) return this.runList(arm.body, io);
+        }
+        return 0;
+      }
+      case 'group':
+        return this.runList(node.body, io);
+      case 'sub': {
+        const state = this.saveState();
+        this.subDepth++;
+        try {
+          return this.runList(node.body, io);
+        } catch (e) {
+          if (e instanceof Signal && e.kind === 'exit') return e.n;
+          throw e;
+        } finally {
+          this.subDepth--;
+          this.restoreState(state);
+        }
+      }
+      case 'arith':
+        this.curLine = node.line;
+        this.tick();
+        return this.arithText(node.src, io) !== 0 ? 0 : 1;
+      case 'cond':
+        this.curLine = node.line;
+        this.tick();
+        return this.evalCond(node.items, io) ? 0 : 1;
+    }
+  }
+
+  private runSimple(node: Extract<Node, { t: 'simple' }>, io: IO): number {
+    this.tick();
+    this.curLine = node.line;
+    this.substStatus = 0;
+    const argv: string[] = [];
+    for (const w of node.words) argv.push(...this.expand(w, io));
+    if (!argv.length) {
+      for (const a of node.assigns) {
+        const v = this.expandNoSplit(a.value, io);
+        this.setVar(a.name, a.append ? (this.sh.vars[a.name] ?? '') + v : v);
+      }
+      if (node.redirs.length) return this.withRedirs(node.redirs, io, () => this.substStatus);
+      return this.substStatus;
+    }
+    const restore: Array<[string, string | undefined, boolean]> = [];
+    let lastValue = '';
+    for (const a of node.assigns) {
+      const v = this.expandNoSplit(a.value, io);
+      lastValue = v;
+      restore.push([a.name, this.sh.vars[a.name], this.sh.exported.includes(a.name)]);
+      this.sh.vars[a.name] = v;
+      if (!this.sh.exported.includes(a.name)) this.sh.exported.push(a.name);
+    }
+    if (this.sh.opts.x) pushLine(io.err, line('+ ' + argv.map(quoteIfNeeded).join(' '), 'dim'));
+    try {
+      const code = this.withRedirs(node.redirs, io, (io2) => this.invoke(argv, io2));
+      // DRINK=珍珠 奶茶：少了引號，Bash 把「奶茶」當成指令
+      if (code === 127 && node.assigns.length && !this.resolvable(argv[0])) {
+        const a = node.assigns[node.assigns.length - 1];
+        this.fail(io, `提示：值裡面有空白時，要用引號把整個值包起來，例如：${a.name}="${lastValue} ${argv.join(' ')}"`, 'hint');
+      }
+      return code;
+    } finally {
+      for (const [k, v, wasExported] of restore) {
+        if (v === undefined) delete this.sh.vars[k];
+        else this.sh.vars[k] = v;
+        if (!wasExported) this.sh.exported = this.sh.exported.filter((x) => x !== k);
+      }
+    }
+  }
+
+  private writeProblem(p: string, label: string): string | null {
+    const { fs, git } = this.world;
+    if (fs.isDir(p)) return `bash: ${label}：是資料夾，不能寫入`;
+    if (!fs.isDir(dirname(p))) return `bash: ${label}：沒有這個檔案或資料夾（上層資料夾不存在）`;
+    if (git && isInside(p, join(git.root, '.git'))) return `bash: ${label}：.git 裡的檔案由 Git 管理，這個遊戲不讓你直接改`;
+    if (fs.isFile(p) && !fs.can(p, 'w')) return `bash: ${label}：權限不足（這個檔案現在是唯讀的）`;
+    return null;
+  }
+
+  withRedirs(redirs: Redir[], io: IO, fn: (io: IO) => number): number {
+    if (!redirs.length) return fn(io);
+    const { fs } = this.world;
+    const pending: Array<{ path: string; sink: OutLine[]; append: boolean }> = [];
+    const cur: IO = { ...io };
+    for (const r of redirs) {
+      if (r.op === '2>&1') {
+        cur.err = cur.out;
+        continue;
+      }
+      if (r.op === '>&2') {
+        cur.out = cur.err;
+        continue;
+      }
+      const targets = this.expand(r.target!, io);
+      if (targets.length !== 1) {
+        this.fail(io, `bash: ${r.target!.raw}：重新導向的目標不明確（變數是空的，或展開成好幾個字？試試加上雙引號）`);
+        return 1;
+      }
+      const target = targets[0];
+      if (r.op === '<') {
+        const p = resolvePath(this.world.cwd, target);
+        if (!fs.isFile(p)) {
+          this.fail(io, `bash: ${target}：${fs.isDir(p) ? '是資料夾' : '沒有這個檔案或資料夾'}`);
+          return 1;
+        }
+        if (!fs.can(p, 'r')) {
+          this.fail(io, `bash: ${target}：權限不足（不能讀取）`);
+          return 1;
+        }
+        cur.stdin = { buf: fs.read(p)!, pos: 0 };
+        this.emit({ type: 'read', path: p });
+        continue;
+      }
+      const sink: OutLine[] = [];
+      if (target !== '/dev/null') {
+        const p = resolvePath(this.world.cwd, target);
+        const problem = this.writeProblem(p, target);
+        if (problem) {
+          this.fail(io, problem);
+          return 1;
+        }
+        const append = r.op.endsWith('>>');
+        if (!append) fs.write(p, '');
+        pending.push({ path: p, sink, append });
+      }
+      if (r.op === '>' || r.op === '>>') cur.out = sink;
+      else if (r.op === '2>' || r.op === '2>>') cur.err = sink;
+      else {
+        cur.out = sink;
+        cur.err = sink;
+      }
+    }
+    cur.tty = io.tty && cur.out === io.out;
+    try {
+      return fn(cur);
+    } finally {
+      for (const p of pending) {
+        const text = toText(p.sink);
+        const before = p.append ? (fs.read(p.path) ?? '') : '';
+        if (fs.isDir(dirname(p.path))) {
+          fs.write(p.path, before + text);
+          this.emit({ type: 'write', path: p.path, append: p.append });
+        }
+      }
+    }
+  }
+
+  invoke(argv: string[], io: IO): number {
+    const [name, ...args] = argv;
+    if (has(this.sh.funcs, name)) return this.callFunc(name, args, io);
+    const helpTarget = wantsHelp(name, args);
+    if (helpTarget) return this.done(name, this.external(COMMANDS.man, helpTarget, io));
+    if (has(BUILTINS, name)) return this.done(name, BUILTINS[name](this, args, io));
+    if (has(COMMANDS, name)) return this.done(name, this.external(COMMANDS[name], args, io));
+    if (name.includes('/')) return this.runFile(name, args, io, 'exec');
+    return this.notFound(name, args, io);
+  }
+
+  /** 這個名字找得到可以執行的東西嗎（函式、內建指令、UNIX 指令、路徑） */
+  resolvable(name: string): boolean {
+    const lower = name.toLowerCase();
+    return has(this.sh.funcs, name) || has(BUILTINS, lower) || has(COMMANDS, lower) || name.includes('/');
+  }
+
+  private done(name: string, code: number): number {
+    this.emit({ type: 'cmd', name, code }, `cmd:${name}:${code}`);
+    return code;
+  }
+
+  external(cmd: Cmd, args: string[], io: IO): number {
+    const s = io.stdin;
+    let cached: string | null | undefined;
+    const ctx = { world: this.world, out: [] as OutLine[], err: [] as OutLine[], events: this.res.events, effects: this.res.effects, tty: io.tty } as unknown as Ctx & { tty: boolean };
+    Object.defineProperty(ctx, 'stdin', {
+      enumerable: true,
+      get: () => {
+        if (cached === undefined) {
+          cached = s ? s.buf.slice(s.pos) : null;
+          if (s) s.pos = s.buf.length;
+        }
+        return cached;
+      },
+    });
+    const code = cmd(ctx, args);
+    for (const l of ctx.err) pushLine(io.err, l);
+    for (const l of ctx.out) pushLine(io.out, l);
+    return code;
+  }
+
+  callFunc(name: string, args: string[], io: IO): number {
+    const fn = this.sh.funcs[name];
+    this.emit({ type: 'call', name, args }, `call:${name}`);
+    if (this.frames.length > 60) throw new BashError(`${name}：函式呼叫太多層了（是不是自己呼叫自己停不下來？）`);
+    const frame: Frame = { kind: 'func', name, args, saved: new Map() };
+    this.frames.push(frame);
+    try {
+      return this.runNode(fn.body, io);
+    } catch (e) {
+      if (e instanceof Signal && e.kind === 'return') return e.n;
+      throw e;
+    } finally {
+      this.frames.pop();
+      for (const [k, v] of frame.saved) {
+        if (v === undefined) delete this.sh.vars[k];
+        else this.sh.vars[k] = v;
+      }
+    }
+  }
+
+  /** 執行腳本檔：exec（./run.sh，要有執行權限）、bash（bash run.sh）、source（在目前的 shell 執行） */
+  runFile(path: string, args: string[], io: IO, via: 'exec' | 'bash' | 'source', opts: ShellState['opts'] = {}, src?: string): number {
+    const { fs } = this.world;
+    const p = src === undefined ? resolvePath(this.world.cwd, path) : path;
+    if (src === undefined) {
+      if (!fs.exists(p)) {
+        this.fail(io, `${this.where()}${path}：沒有這個檔案或資料夾`);
+        return 127;
+      }
+      if (fs.isDir(p)) {
+        this.fail(io, `${this.where()}${path}：是資料夾`);
+        return 126;
+      }
+      if (!fs.can(p, 'r')) {
+        this.fail(io, `${this.where()}${path}：權限不足（不能讀取）`);
+        return 126;
+      }
+      if (via === 'exec' && !fs.can(p, 'x')) {
+        this.fail(io, `bash: ${path}：權限不足（Permission denied）`);
+        this.fail(io, `提示：這個檔案還不能執行。先用 chmod +x ${basename(p)} 加上執行權限，或改用 bash ${path}`, 'hint');
+        this.emit({ type: 'script', path: p, code: 126, via });
+        return 126;
+      }
+    }
+    let ast: List;
+    try {
+      ast = parse(src ?? fs.read(p)!);
+    } catch (e) {
+      if (e instanceof BashSyntaxError) {
+        this.fail(io, `${path}：第 ${e.line} 行：${e.incomplete ? '腳本還沒寫完：' : ''}${e.message}`);
+        if (src === undefined) this.emit({ type: 'script', path: p, code: 2, via });
+        return 2;
+      }
+      throw e;
+    }
+    const frame: Frame = { kind: via === 'source' ? 'source' : 'script', name: path, args: via === 'source' && !args.length ? [...this.frame.args] : args, saved: new Map() };
+    let code = 0;
+    if (via === 'source') {
+      this.frames.push(frame);
+      try {
+        code = this.runList(ast, io);
+      } catch (e) {
+        if (e instanceof Signal && e.kind === 'return') code = e.n;
+        else throw e;
+      } finally {
+        this.frames.pop();
+      }
+    } else {
+      const state = this.saveState();
+      const env: Record<string, string> = {};
+      for (const k of this.sh.exported) if (has(this.sh.vars, k)) env[k] = this.sh.vars[k];
+      this.sh.vars = env;
+      this.sh.funcs = {};
+      this.sh.opts = { ...opts };
+      this.frames.push(frame);
+      const loops = this.loopDepth;
+      this.loopDepth = 0;
+      this.scriptDepth++;
+      try {
+        code = this.runList(ast, io);
+      } catch (e) {
+        if (e instanceof Signal && (e.kind === 'exit' || e.kind === 'return')) code = e.n;
+        else throw e;
+      } finally {
+        this.scriptDepth--;
+        this.frames.pop();
+        this.loopDepth = loops;
+        this.restoreState(state);
+      }
+    }
+    if (src === undefined) this.emit({ type: 'script', path: p, code, via });
+    return code;
+  }
+
+  private notFound(name: string, args: string[], io: IO): number {
+    const lower = name.toLowerCase();
+    if (lower !== name && (has(COMMANDS, lower) || has(BUILTINS, lower))) {
+      this.fail(io, `（指令要用小寫，已經幫你改成 ${lower}）`, 'hint');
+      return this.invoke([lower, ...args], io);
+    }
+    this.emit({ type: 'unknown', name });
+    const where = this.where();
+    const say = (msg: string) => this.fail(io, where + msg);
+    if (NAME_RE.test(name) && args.length && args[0].startsWith('=')) {
+      say(`${name}：找不到指令。設定變數時，= 的兩邊不能有空格，要寫成 ${name}=${args.join(' ').slice(1).trim() || '值'}`);
+      return 127;
+    }
+    if (name.startsWith('[') && name !== '[' && name !== '[[') {
+      say(`${name}：找不到指令。[ 的後面要空一格，例如：[ $n -gt 3 ]`);
+      return 127;
+    }
+    if (this.world.fs.isFile(resolvePath(this.world.cwd, name))) {
+      say(`${name}：找不到指令。要執行目前資料夾裡的檔案，前面要加 ./，例如：./${name}`);
+      return 127;
+    }
+    const win = WINDOWS_ALIASES[lower];
+    if (win) {
+      say(`${name}：這是 Windows 的指令，UNIX 要用 ${win}`);
+      return 127;
+    }
+    const guess = suggest(name, [...new Set([...UNIX_COMMANDS, ...Object.keys(BUILTINS), ...Object.keys(this.sh.funcs)])]);
+    say(`找不到指令：${name}${guess ? `　你是不是要輸入 ${guess}？` : '（輸入 help 看看有哪些指令）'}`);
+    return 127;
+  }
+
+  /** [[ ]]：不分詞，== 右邊可以用萬用字元，=~ 用正規表示式 */
+  evalCond(items: Array<Word | string>, io: IO): boolean {
+    this.emit({ type: 'syntax', kind: 'test' }, 'syntax:test');
+    const toks = items.map((it) => (typeof it === 'string' ? { s: it, pat: it, op: it } : { s: this.expandNoSplit(it, io), pat: this.expandPattern(it, io), op: plainText(it) }));
+    let i = 0;
+    const isOp = (k: number, v: string) => toks[k] && toks[k].op === v;
+    const or = (): boolean => {
+      let v = and();
+      while (isOp(i, '||')) {
+        i++;
+        const r = and();
+        v = v || r;
+      }
+      return v;
+    };
+    const and = (): boolean => {
+      let v = not();
+      while (isOp(i, '&&')) {
+        i++;
+        const r = not();
+        v = v && r;
+      }
+      return v;
+    };
+    const not = (): boolean => {
+      if (isOp(i, '!')) {
+        i++;
+        return !not();
+      }
+      return primary();
+    };
+    const primary = (): boolean => {
+      if (isOp(i, '(')) {
+        i++;
+        const v = or();
+        if (!isOp(i, ')')) throw new BashError('[[ ]]：少了 )');
+        i++;
+        return v;
+      }
+      const a = toks[i];
+      if (!a) throw new BashError('[[ ]]：條件不完整');
+      if (a.op && UNARY_TESTS.has(a.op) && toks[i + 1] && !(toks[i + 2] && toks[i + 2].op && BINARY_TESTS.has(toks[i + 2].op!))) {
+        i += 2;
+        return unaryTest(this.world, a.op, toks[i - 1].s);
+      }
+      const op = toks[i + 1]?.op;
+      if (op && (BINARY_TESTS.has(op) || op === '=~')) {
+        const b = toks[i + 2];
+        if (!b) throw new BashError(`[[ ]]：${op} 右邊少了東西`);
+        i += 3;
+        if (op === '==' || op === '=') return globMatch(b.pat, a.s);
+        if (op === '!=') return !globMatch(b.pat, a.s);
+        if (op === '=~') {
+          try {
+            return new RegExp(b.s).test(a.s);
+          } catch {
+            throw new BashError(`[[ ]]：${b.s} 不是正確的正規表示式`);
+          }
+        }
+        if (op.startsWith('-')) {
+          const x = new Arith(a.s, { get: (n) => this.getVar(n), set: (n, v) => this.setVar(n, v) }).run();
+          const y = new Arith(b.s, { get: (n) => this.getVar(n), set: (n, v) => this.setVar(n, v) }).run();
+          return binaryTest(String(x), op, String(y));
+        }
+        return binaryTest(a.s, op, b.s);
+      }
+      i++;
+      return a.s !== '';
+    };
+    const v = or();
+    if (i < toks.length) throw new BashError(`[[ ]]：看不懂「${toks.slice(i).map((t) => t.s).join(' ')}」`);
+    return v;
+  }
+}
+
+// ───────────────────────── 內建指令 ─────────────────────────
+
+const STATIC_COMMANDS = new Set(['seq', 'sleep', 'date', 'basename', 'dirname', 'env', 'printenv', 'which']);
+
+function varArg(a: string): RegExpExecArray | null {
+  return /^([A-Za-z_][A-Za-z0-9_]*)(?:=([\s\S]*))?$/.exec(a);
+}
+
+function nearest(it: Interp, kinds: Frame['kind'][]): Frame | undefined {
+  for (let i = it.frames.length - 1; i >= 0; i--) if (kinds.includes(it.frames[i].kind)) return it.frames[i];
+  return undefined;
+}
+
+function runSource(it: Interp, src: string, io: IO): number {
+  let ast: List;
+  try {
+    ast = parse(src);
+  } catch (e) {
+    if (e instanceof BashSyntaxError) {
+      it.fail(io, `${it.where()}${e.message}`);
+      return 2;
+    }
+    throw e;
+  }
+  return it.runList(ast, io);
+}
+
+const BUILTINS: Record<string, Builtin> = {
+  echo(_it, args, io) {
+    let nl = true;
+    let esc = false;
+    let i = 0;
+    while (i < args.length && /^-[neE]+$/.test(args[i])) {
+      for (const f of args[i].slice(1)) {
+        if (f === 'n') nl = false;
+        else esc = f === 'e';
+      }
+      i++;
+    }
+    let text = args.slice(i).join(' ');
+    if (esc) {
+      const r = unescapeC(text);
+      text = r.text;
+      if (r.stop) nl = false;
+    }
+    writeText(io.out, text, nl);
+    return 0;
+  },
+
+  printf(it, args, io) {
+    if (!args.length) {
+      it.fail(io, 'printf: 用法：printf "格式" 參數…，例如：printf "%s 一杯 %d 元\\n" 奶茶 55');
+      return 2;
+    }
+    let rest = args;
+    let target: string | null = null;
+    if (rest[0] === '-v' && rest[1]) {
+      target = rest[1];
+      rest = rest.slice(2);
+    }
+    const text = formatPrintf(rest[0] ?? '', rest.slice(1));
+    if (target) it.setVar(target, text);
+    else writeRaw(io.out, text);
+    return 0;
+  },
+
+  cd(it, args, io) {
+    let target = args;
+    if (args[0] === '-') {
+      const old = it.sh.vars.OLDPWD;
+      if (!old) {
+        it.fail(io, 'cd: 還沒有上一個資料夾可以回去');
+        return 1;
+      }
+      target = [old];
+    }
+    const before = it.world.cwd;
+    const code = it.external(COMMANDS.cd, target, io);
+    if (code === 0) {
+      it.sh.vars.OLDPWD = before;
+      if (args[0] === '-') pushLine(io.out, line(it.world.cwd));
+    }
+    return code;
+  },
+
+  export(it, args, io) {
+    const list = args.filter((a) => a !== '-p' && a !== '-n');
+    if (!list.length) {
+      for (const k of [...it.sh.exported].sort()) if (it.sh.vars[k] !== undefined) pushLine(io.out, line(`declare -x ${k}="${it.sh.vars[k]}"`));
+      return 0;
+    }
+    let code = 0;
+    for (const a of list) {
+      const m = varArg(a);
+      if (!m) {
+        it.fail(io, `export: '${a}'：不是合法的變數名稱（只能用英文字母、數字、底線，而且 = 兩邊不能有空格）`);
+        code = 1;
+        continue;
+      }
+      if (m[2] !== undefined) it.setVar(m[1], m[2]);
+      if (!it.sh.exported.includes(m[1])) it.sh.exported.push(m[1]);
+      it.emit({ type: 'syntax', kind: 'export' }, 'syntax:export');
+    }
+    return code;
+  },
+
+  unset(it, args) {
+    const funcs = args.includes('-f');
+    for (const a of args.filter((x) => !x.startsWith('-'))) {
+      if (funcs) delete it.sh.funcs[a];
+      else {
+        delete it.sh.vars[a];
+        it.sh.exported = it.sh.exported.filter((x) => x !== a);
+      }
+    }
+    return 0;
+  },
+
+  local(it, args, io) {
+    const f = nearest(it, ['func']);
+    if (!f) {
+      it.fail(io, 'local: 只能在函式裡面用');
+      return 1;
+    }
+    for (const a of args) {
+      const m = varArg(a);
+      if (!m) continue;
+      if (!f.saved.has(m[1])) f.saved.set(m[1], has(it.sh.vars, m[1]) ? it.sh.vars[m[1]] : undefined);
+      it.sh.vars[m[1]] = m[2] ?? '';
+    }
+    return 0;
+  },
+
+  declare(it, args, io) {
+    const flags = args.filter((a) => a.startsWith('-')).join('');
+    const names = args.filter((a) => !a.startsWith('-'));
+    if (!names.length) {
+      for (const k of Object.keys(it.sh.vars).sort()) pushLine(io.out, line(`declare -- ${k}="${it.sh.vars[k]}"`));
+      return 0;
+    }
+    if (nearest(it, ['func']) && !flags.includes('g')) BUILTINS.local(it, names, io);
+    else for (const a of names) {
+      const m = varArg(a);
+      if (m) it.setVar(m[1], m[2] ?? it.sh.vars[m[1]] ?? '');
+    }
+    if (flags.includes('x')) BUILTINS.export(it, names.map((a) => a.split('=')[0]), io);
+    return 0;
+  },
+
+  read(it, args, io) {
+    let i = 0;
+    while (i < args.length && args[i].startsWith('-')) {
+      if (args[i] === '-p') i++;
+      i++;
+    }
+    const names = args.slice(i);
+    const s = io.stdin;
+    if (!s) {
+      it.fail(io, 'read: 這個遊戲的終端機沒辦法停下來等你打字。read 要搭配管線或檔案，例如：echo 阿嬤 | read name，或 while read line; do …; done < 檔案');
+      return 1;
+    }
+    if (s.pos >= s.buf.length) return 1;
+    const nl = s.buf.indexOf('\n', s.pos);
+    const text = nl < 0 ? s.buf.slice(s.pos) : s.buf.slice(s.pos, nl);
+    s.pos = nl < 0 ? s.buf.length : nl + 1;
+    if (!names.length) names.push('REPLY');
+    let rest = text.replace(/^[ \t]+/, '');
+    names.forEach((n, k) => {
+      if (k === names.length - 1) {
+        it.setVar(n, rest.replace(/[ \t]+$/, ''));
+        return;
+      }
+      const m = /^(\S*)[ \t]*([\s\S]*)$/.exec(rest)!;
+      it.setVar(n, m[1]);
+      rest = m[2];
+    });
+    return 0;
+  },
+
+  test(it, args, io) {
+    it.emit({ type: 'syntax', kind: 'test' }, 'syntax:test');
+    try {
+      return testArgs(args, it.world) ? 0 : 1;
+    } catch (e) {
+      if (e instanceof BashError) {
+        it.fail(io, `${it.where()}test: ${e.message}`);
+        return 2;
+      }
+      throw e;
+    }
+  },
+
+  '['(it, args, io) {
+    it.emit({ type: 'syntax', kind: 'test' }, 'syntax:test');
+    if (args[args.length - 1] !== ']') {
+      it.fail(io, `${it.where()}[: 少了結尾的 ]（] 的前面也要空一格）`);
+      return 2;
+    }
+    try {
+      return testArgs(args.slice(0, -1), it.world) ? 0 : 1;
+    } catch (e) {
+      if (e instanceof BashError) {
+        it.fail(io, `${it.where()}[: ${e.message}`);
+        return 2;
+      }
+      throw e;
+    }
+  },
+
+  true: () => 0,
+  false: () => 1,
+  ':': () => 0,
+
+  exit(it, args, io) {
+    const n = args[0] === undefined ? it.sh.status : Number(args[0]) & 255;
+    if (it.scriptDepth > 0 || it.subDepth > 0) throw new Signal('exit', Number.isFinite(n) ? n : 2);
+    pushLine(io.out, line('（這是遊戲裡的終端機，關不掉喔！想換關卡請按上方的關卡選單）', 'dim'));
+    return Number.isFinite(n) ? n : 2;
+  },
+
+  return(it, args, io) {
+    if (!nearest(it, ['func', 'source'])) {
+      it.fail(io, `${it.where()}return: 只能在函式或 source 執行的腳本裡用`);
+      return 1;
+    }
+    throw new Signal('return', args[0] === undefined ? it.sh.status : Number(args[0]) & 255);
+  },
+
+  break(it, args, io) {
+    if (!it.loopDepth) {
+      it.fail(io, `${it.where()}break: 只能在迴圈裡面用`);
+      return 1;
+    }
+    throw new Signal('break', Math.max(1, Number(args[0] ?? 1) || 1));
+  },
+
+  continue(it, args, io) {
+    if (!it.loopDepth) {
+      it.fail(io, `${it.where()}continue: 只能在迴圈裡面用`);
+      return 1;
+    }
+    throw new Signal('continue', Math.max(1, Number(args[0] ?? 1) || 1));
+  },
+
+  shift(it, args) {
+    const n = Number(args[0] ?? 1);
+    if (!Number.isFinite(n) || n > it.frame.args.length) return 1;
+    it.frame.args = it.frame.args.slice(n);
+    return 0;
+  },
+
+  set(it, args, io) {
+    if (!args.length) {
+      for (const k of Object.keys(it.sh.vars).sort()) pushLine(io.out, line(`${k}=${quoteIfNeeded(it.sh.vars[k])}`));
+      return 0;
+    }
+    for (let i = 0; i < args.length; i++) {
+      const a = args[i];
+      if (a === '--') {
+        it.frame.args = args.slice(i + 1);
+        return 0;
+      }
+      if (/^[-+][a-zA-Z]+$/.test(a)) {
+        const on = a[0] === '-';
+        for (const f of a.slice(1)) {
+          if (f === 'o') i++;
+          else if (f === 'e' || f === 'x' || f === 'u') it.sh.opts[f] = on;
+        }
+        continue;
+      }
+      it.frame.args = args.slice(i);
+      return 0;
+    }
+    return 0;
+  },
+
+  source(it, args, io) {
+    if (!args[0]) {
+      it.fail(io, 'source: 要給檔名，例如：source config.sh');
+      return 2;
+    }
+    return it.runFile(args[0], args.slice(1), io, 'source');
+  },
+
+  bash(it, args, io) {
+    const opts: ShellState['opts'] = {};
+    let i = 0;
+    while (i < args.length && /^-[exu]+$/.test(args[i])) {
+      for (const f of args[i].slice(1)) opts[f as 'e' | 'x' | 'u'] = true;
+      i++;
+    }
+    if (args[i] === '-c') {
+      // bash -c '指令' 名稱 參數…：第一個多出來的字是 $0，後面才是 $1、$2
+      const src = args[i + 1] ?? '';
+      return it.runFile(args[i + 2] ?? 'bash', args.slice(i + 3), io, 'bash', opts, src);
+    }
+    if (i >= args.length) {
+      pushLine(io.out, line('你已經在 bash 裡面了！要執行腳本請打：bash 檔名.sh', 'hint'));
+      return 0;
+    }
+    return it.runFile(args[i], args.slice(i + 1), io, 'bash', opts);
+  },
+
+  eval(it, args, io) {
+    return runSource(it, args.join(' '), io);
+  },
+
+  let(it, args, io) {
+    let v = 0;
+    for (const a of args) v = it.arithText(a, io);
+    return v !== 0 ? 0 : 1;
+  },
+
+  type(it, args, io) {
+    let code = 0;
+    for (const a of args) {
+      if (has(it.sh.funcs, a)) pushLine(io.out, line(`${a} 是你定義的函式`));
+      else if (KEYWORDS.has(a)) pushLine(io.out, line(`${a} 是 shell 的關鍵字`));
+      else if (has(BUILTINS, a) && !STATIC_COMMANDS.has(a)) pushLine(io.out, line(`${a} 是 shell 內建指令`));
+      else if (has(COMMANDS, a) || STATIC_COMMANDS.has(a)) pushLine(io.out, line(`${a} 是 /usr/bin/${a}`));
+      else {
+        it.fail(io, `type: ${a}：找不到`);
+        code = 1;
+      }
+    }
+    return code;
+  },
+
+  which(it, args, io) {
+    let code = 0;
+    for (const a of args) {
+      if (has(COMMANDS, a) || STATIC_COMMANDS.has(a)) pushLine(io.out, line(`/usr/bin/${a}`));
+      else if (a.includes('/') && it.world.fs.isFile(resolvePath(it.world.cwd, a))) pushLine(io.out, line(a));
+      else code = 1;
+    }
+    return code;
+  },
+
+  env(it, _args, io) {
+    const vars: Record<string, string> = { PWD: it.world.cwd };
+    for (const k of it.sh.exported) if (it.sh.vars[k] !== undefined) vars[k] = it.sh.vars[k];
+    for (const k of Object.keys(vars).sort()) pushLine(io.out, line(`${k}=${vars[k]}`));
+    return 0;
+  },
+
+  printenv(it, args, io) {
+    if (!args.length) return BUILTINS.env(it, args, io);
+    let code = 0;
+    for (const a of args) {
+      const v = a === 'PWD' ? it.world.cwd : it.sh.exported.includes(a) ? it.sh.vars[a] : undefined;
+      if (v === undefined) code = 1;
+      else pushLine(io.out, line(v));
+    }
+    return code;
+  },
+
+  seq(it, args, io) {
+    let sep = '\n';
+    const nums: string[] = [];
+    for (let i = 0; i < args.length; i++) {
+      if (args[i] === '-s') sep = args[++i] ?? '';
+      else if (args[i] !== '-w') nums.push(args[i]);
+    }
+    const v = nums.map(Number);
+    if (!v.length || v.length > 3 || v.some((x) => !Number.isFinite(x))) {
+      it.fail(io, 'seq: 用法：seq 結束、seq 開始 結束、seq 開始 間隔 結束，例如：seq 1 5');
+      return 1;
+    }
+    const [first, step, last] = v.length === 1 ? [1, 1, v[0]] : v.length === 2 ? [v[0], 1, v[1]] : [v[0], v[1], v[2]];
+    if (step === 0) {
+      it.fail(io, 'seq: 間隔不能是 0');
+      return 1;
+    }
+    const out: string[] = [];
+    for (let x = first; step > 0 ? x <= last : x >= last; x += step) {
+      out.push(String(Math.round(x * 1e9) / 1e9));
+      if (out.length > 10000) break;
+    }
+    if (sep === '\n') for (const o of out) pushLine(io.out, line(o));
+    else if (out.length) pushLine(io.out, line(out.join(sep)));
+    return 0;
+  },
+
+  sleep(it, args, io) {
+    if (!args[0] || !/^\d+(\.\d+)?[smh]?$/.test(args[0])) {
+      it.fail(io, 'sleep: 要給秒數，例如：sleep 1');
+      return 1;
+    }
+    return 0;
+  },
+
+  date(_it, args, io) {
+    const d = new Date();
+    const p2 = (n: number) => String(n).padStart(2, '0');
+    const week = '日一二三四五六'[d.getDay()];
+    const fmt = args.find((a) => a.startsWith('+'));
+    if (fmt) {
+      const map: Record<string, string> = {
+        Y: String(d.getFullYear()),
+        m: p2(d.getMonth() + 1),
+        d: p2(d.getDate()),
+        H: p2(d.getHours()),
+        M: p2(d.getMinutes()),
+        S: p2(d.getSeconds()),
+        F: `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}`,
+        T: `${p2(d.getHours())}:${p2(d.getMinutes())}:${p2(d.getSeconds())}`,
+        s: String(Math.floor(d.getTime() / 1000)),
+        A: `星期${week}`,
+        a: week,
+        '%': '%',
+      };
+      pushLine(io.out, line(fmt.slice(1).replace(/%(.)/g, (m, c: string) => map[c] ?? m)));
+      return 0;
+    }
+    pushLine(io.out, line(`${d.getFullYear()}年${p2(d.getMonth() + 1)}月${p2(d.getDate())}日 (${week}) ${p2(d.getHours())}:${p2(d.getMinutes())}:${p2(d.getSeconds())} CST`));
+    return 0;
+  },
+
+  basename(it, args, io) {
+    if (!args[0]) {
+      it.fail(io, 'basename: 要給路徑，例如：basename /home/you/menu.txt');
+      return 1;
+    }
+    let b = args[0].replace(/\/+$/, '') || '/';
+    b = b === '/' ? '/' : b.slice(b.lastIndexOf('/') + 1);
+    if (args[1] && b.endsWith(args[1]) && b !== args[1]) b = b.slice(0, -args[1].length);
+    pushLine(io.out, line(b));
+    return 0;
+  },
+
+  dirname(it, args, io) {
+    if (!args[0]) {
+      it.fail(io, 'dirname: 要給路徑，例如：dirname /home/you/menu.txt');
+      return 1;
+    }
+    const s = args[0].replace(/\/+$/, '');
+    const k = s.lastIndexOf('/');
+    pushLine(io.out, line(k < 0 ? '.' : k === 0 ? '/' : s.slice(0, k)));
+    return 0;
+  },
+};
+
+BUILTINS['.'] = BUILTINS.source;
+BUILTINS.sh = BUILTINS.bash;
+BUILTINS.typeset = BUILTINS.declare;
+
+const NO_HELP = new Set(['echo', 'printf', 'test', '[', 'man', 'help', 'true', 'false', ':']);
+
+function wantsHelp(name: string, args: string[]): string[] | null {
+  if (NO_HELP.has(name) || (!has(BUILTINS, name) && !has(COMMANDS, name))) return null;
+  const end = args.indexOf('--');
+  const head = end >= 0 ? args.slice(0, end) : args;
+  if (!head.includes('--help')) return null;
+  if (name === 'git') {
+    const sub = head.find((a) => !a.startsWith('-'));
+    if (!sub) return null; // git --help 由 runGit 處理
+    const full = `git ${sub}`;
+    return COMMAND_DOCS.some((d) => d.name === full) ? ['git', sub] : null;
+  }
+  return COMMAND_DOCS.some((d) => d.name === name || d.aliases?.includes(name)) ? [name] : null;
+}
+
+/** 內建指令和 UNIX 指令的名稱（Tab 補完、打錯字建議用） */
+export const KNOWN_COMMANDS = [...new Set([...Object.keys(COMMANDS), ...Object.keys(BUILTINS)])].filter((c) => c !== '[' && c !== '.' && c !== ':');
+
+/** 執行使用者輸入的一行（或一整段腳本）。 */
+export function runLine(world: World, input: string): RunResult {
+  const res: RunResult = { lines: [], events: [], effects: {}, ok: true };
+  if (!input.trim()) return res;
+  let ast: List;
+  try {
+    ast = parse(input);
+  } catch (e) {
+    if (e instanceof BashSyntaxError) {
+      if (e.incomplete) {
+        res.incomplete = true;
+        return res;
+      }
+      res.lines.push(line(`bash: ${e.message}`, 'err'));
+      res.ok = false;
+      return res;
+    }
+    throw e;
+  }
+  world.sh ??= defaultShell();
+  const it = new Interp(world, res);
+  let code = 0;
+  try {
+    code = it.runList(ast, { stdin: null, out: res.lines, err: res.lines, tty: true });
+  } catch (e) {
+    if (e instanceof StepLimit) {
+      res.lines.push(line(`（停下來了：執行超過 ${MAX_STEPS} 步，可能是無窮迴圈。檢查迴圈的條件會不會變成假，或計數有沒有增加）`, 'err'));
+      code = 1;
+    } else if (e instanceof Signal) code = e.n;
+    else throw e;
+  }
+  world.sh.status = code;
+  syncGitDir(world);
+  res.ok = code === 0;
+  return res;
+}

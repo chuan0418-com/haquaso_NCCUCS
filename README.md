@@ -39,12 +39,12 @@ npm run build    # 型別檢查並輸出到 dist/
 - Vite 8 + TypeScript，沒有使用前端框架，執行期沒有任何外部依賴。
 - `src/engine/`：指令模擬器
   - `vfs.ts` 記憶體裡的檔案系統；`path.ts` 路徑處理
-  - `shell.ts` 指令列解析（引號、管線、重新導向、`&&`、`;`、萬用字元）和 UNIX 指令
+  - `bash.ts`、`commands.ts`、`shell.ts` Bash 直譯器（變數、引號、`$()`、`$(())`、`if`／`for`／`while`／`case`、函式、腳本、多行續行）與 UNIX 指令
   - `git.ts`、`gitcmd.ts` 用 JS 模擬的 Git（不呼叫真的 git）
   - `diff.ts` 逐行比對與三方合併
   - `complete.ts` Tab 補完
 - `src/game/`：路線、章節、關卡資料、過關判斷、進度存檔（localStorage，不能用時改存在記憶體）
-- `src/ui/`：終端機、資料夾樹、分支圖、對話框；角色和圖示都是程式畫的 SVG
+- `src/ui/`：終端機、資料夾樹、變數盒子面板、分支圖、對話框；角色和圖示都是程式畫的 SVG
 - 打包成一般的 `defer` 腳本，不用 `type="module"`，避免沙箱 iframe 或 `file://` 的 CORS 限制
 
 ## AI 使用說明
@@ -53,10 +53,11 @@ npm run build    # 型別檢查並輸出到 dist/
 
 | 工具 | 用途 |
 | --- | --- |
-| Claude Code（Claude Opus 5.5），以 OpenBot Agent「前端工程師」的身分執行 | 撰寫遊戲程式（指令模擬器、Git 模擬、介面、樣式）、關卡內容與劇情文字、單元測試、自動化瀏覽器測試與截圖、這份 README |
+| Claude Code／Gemini，以 OpenBot Agent「前端工程師」的身分執行 | 撰寫遊戲程式（指令模擬器、Bash 直譯器、Git 模擬、介面、樣式）、關卡內容與劇情文字、單元測試、自動化瀏覽器測試與截圖、這份 README |
 | OpenBot Agent「專案管理員」 | 整理隊伍的決定、拆分工作、安排時程與驗收 |
 
 ### 開發紀錄
 
 - 12/5：建立專案骨架（Vite + TypeScript），完成虛擬檔案系統、指令列解析與 UNIX 基本指令、終端機介面、資料夾樹（含探索迷霧）、標題畫面與三條路線的選單、UNIX 第 1 關。（AI：前端工程師）
 - 12/5：完成 Git 模擬引擎（add、commit、status、log、diff、branch、switch、checkout、merge 與衝突、stash、reset、revert、cherry-pick、rebase、reflog、bisect、.gitignore）、分支圖（珍珠節點、分支標籤、HEAD、合併線、等待中的提交）、資料夾樹的 Git 狀態標記，以及 Git 第 1 章四關。（AI：前端工程師）
+- 12/5：完成 Bash 直譯器（變數與展開、單雙引號、命令與算術代換、`&&`／`||`、流程控制、函式、腳本執行、多行續行）、變數盒子面板與 Bash 第 1 章四關，並修補 QA 回報（`--help`、`git-1-4` 誤提交 `.env` 提示、過關視窗重複按鈕與長指令換行）。（AI：前端工程師）
