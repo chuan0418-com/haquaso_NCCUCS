@@ -1,6 +1,11 @@
 # 前端工程師｜即時進度紀錄
 > 寫法見 [README.md](README.md)。新的寫在最上面。
 
+### 12/06｜🟡 進行中｜首次進站互動序章（10～30 秒：故事＋第一個咒語＋介面導引）
+- 要做：第一次進首頁時跳出 3 步短序章（王國故事、在小終端機試打 `ls`、怎麼選路線與求救），可略過、可重看；結束後接第 1 關既有導覽。
+- 會動：新檔 `src/ui/intro.ts`、`src/ui/intro.css`、`tests/intro.test.ts`；`src/ui/app.ts`（showTitle 加一個掛鉤）、`src/i18n/locale.ts`（加 `intro.*` 鍵）。不動 dock／pwa。
+- 程式在哪：獨立 worktree，完成後推 main。
+
 ### 12/06｜🟡 進行中｜修分割視窗拉動怪怪的、莫名空白
 - 要做：重現並修分隔線拖拉（游標與分隔線脫節）和面板出現空白。
 - 會動：`src/ui/dock.ts`、`src/ui/dock.css`、`src/styles.css`（dock 段）。請先避開。
