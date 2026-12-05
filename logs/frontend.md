@@ -1,6 +1,10 @@
 # 前端工程師｜即時進度紀錄
 > 寫法見 [README.md](README.md)。新的寫在最上面。
 
+### 12/06｜🟡 進行中｜JS 彈簧動畫改成 CSS 動畫
+- 範圍：`src/ui/motion.ts`（改寫成只加減 class）、`src/styles.css` 動畫回饋段、`src/ui/app.ts` 呼叫處、`tests/motion.test.ts`。
+- 做法：獨立 worktree，未動主工作目錄。
+
 ### 12/06｜✅ 完成｜精簡非教學介面文字
 - 已做：移除首頁背景敘述、關卡與沙盒橫幅的重複說明；精簡任務區與路線、沙盒中英文標籤。保留關卡教學、操作導覽和快捷操作提示。
 - 驗證：npm run build（含 tsc --noEmit）通過；金鑰掃描 src／tests／scripts／index.html／dist 零命中；未執行測試。
