@@ -14,11 +14,14 @@ export interface GoogleResult {
   displayName: string;
 }
 
-/** 部署在本專案的 web.app／firebaseapp.com 時用同網域的登入處理頁，其他網域用 firebaseapp.com */
+/**
+ * 登入處理頁一律用 <專案>.firebaseapp.com：Firebase 自動建立的 Google OAuth 用戶端只登記這個網址，
+ * 用 web.app 會被 Google 拒絕（redirect_uri_mismatch）。彈出視窗登入可以跨網域使用。
+ * 若要改用自訂網域，先到 Google Cloud 憑證頁替該用戶端加上授權重新導向 URI，再設 VITE_FIREBASE_AUTH_DOMAIN。
+ */
 function authDomain(): string {
-  const host = typeof location === 'undefined' ? '' : location.hostname;
-  const own = [`${cloudConfig.projectId}.web.app`, `${cloudConfig.projectId}.firebaseapp.com`];
-  return own.includes(host) ? host : own[1];
+  const custom = ((import.meta.env ?? {}) as Record<string, string | undefined>).VITE_FIREBASE_AUTH_DOMAIN?.trim();
+  return custom || `${cloudConfig.projectId}.firebaseapp.com`;
 }
 
 /* eslint-disable @typescript-eslint/no-explicit-any */

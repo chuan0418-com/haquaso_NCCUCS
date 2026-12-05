@@ -1,6 +1,10 @@
 # 後端工程師｜即時進度紀錄
 > 寫法見 [README.md](README.md)。新的寫在最上面。
 
+### 12/06｜✅ 完成｜修正 Google 登入 redirect_uri_mismatch
+- 原因：在 web.app 上改用同網域登入處理頁，但 Firebase 自動建立的 OAuth 用戶端只登記 `shell-quest-web.firebaseapp.com/__/auth/handler`。
+- 修正：`src/cloud/google.ts` 一律用 `<專案>.firebaseapp.com`（可用 `VITE_FIREBASE_AUTH_DOMAIN` 覆寫，需先在 Google Cloud 憑證加重新導向 URI）。已重新部署。
+
 ### 12/06｜✅ 完成｜Google 登入＋線上實測
 - Google 登入：`src/cloud/google.ts`（按下時從 gstatic 動態載入 Firebase Auth 13.4.0，彈出視窗登入，記憶體保存，取出權杖後交給既有 REST 流程）、`service.loginWithGoogle`、帳號頁「使用 Google 登入」按鈕、2 項測試。已部署。
 - 線上實測（Node 腳本直接打 shell-quest-web）：電子郵件註冊、寫自己的排行榜／存檔、不能改別人分數、不能讀別人存檔、導師開班、學生加入、導師列出學生、學生不能看同學、導師查自己的班、公開排行榜 — 11 項全過，測試帳號與資料已刪除。
