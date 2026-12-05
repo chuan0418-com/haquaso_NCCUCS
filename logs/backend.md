@@ -1,6 +1,12 @@
 # 後端工程師｜即時進度紀錄
 > 寫法見 [README.md](README.md)。新的寫在最上面。
 
+### 12/06 10:40｜🟡 進行中｜Firebase 雲端存檔、排行榜、導生監控（選用功能）
+- 要做：用 Firebase REST API（不裝 SDK）做帳號登入、雲端進度同步、星數排行榜，以及導師開班、學生用班級代碼加入、導師看全班進度。
+- 只在設定 `VITE_FIREBASE_*` 環境變數時啟用（預計部署 Cloudflare Pages）；沒設定時首頁不出現入口，離線繳交版不受影響。金鑰只放 Cloudflare 環境變數，不進 repo。
+- 會動：`src/cloud/`（新）、`src/ui/cloud-view.ts`（新）、`src/ui/app.ts`（首頁按鈕與對話框）、`src/game/storage.ts`（存檔通知）、`src/styles.css`（樣式附加在檔尾）、`firestore.rules`、`.env.example`、`tests/cloud.test.ts`。
+- 程式在哪：獨立 worktree，完成並通過測試後推 `main`。
+
 ### 12/06 01:31｜✅ 完成｜靜態 JSON 動態內容載入器＋離線 `yamllint` 指令
 - 程式在獨立工作區 `wt-dynamic-yaml`，分支 `backend/dynamic-yaml`，基底 `710f5fe`（未推遠端、未部署）。
 - **目標 1（動態內容載入器）**：新增 `src/game/content-loader.ts`（`DynamicSandboxSpec`／`DynamicPackJSON`、`parseDynamicPack` 防原型污染／64 檔／256 KB／路徑穿越阻擋與繁中／EN 雙語錯誤、`fetchDynamicPack` 支援 `http:`/`https:` 按需載入＋記憶體快取與 `file://`／無網路安全降級）與示範擴充包 `public/packs/extra-scenarios.json`（「CI 建置失敗排查」雙語場景）。
