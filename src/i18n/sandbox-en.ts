@@ -1,7 +1,7 @@
 import type { CommandDoc } from '../engine/docs';
-import type { SandboxId } from '../game/sandbox';
+import type { BuiltinSandboxId, SandboxId } from '../game/sandbox';
 
-export const SANDBOX_EN: Record<SandboxId, { intro: string; goals?: string[] }> = {
+const BUILTIN_SANDBOX_EN: Record<BuiltinSandboxId, { intro: string; goals?: string[] }> = {
   unix: {
     intro: 'Explore at your own pace. Try commands such as `ls`, `grep`, `sed`, `awk`, `jq`, `tar`, `ln -s`, `ps`, `kill`, `sudo`, and `vim`.',
   },
@@ -55,7 +55,27 @@ export const SANDBOX_EN: Record<SandboxId, { intro: string; goals?: string[] }> 
       'Revert a commit safely, or use the reflog to recover a commit after a reset.',
     ],
   },
+  'log-forensics': {
+    intro: 'Production left 40 realistic lines in `/var/log/prod/access.log` alongside `error.log`: an anomalous IP is hammering login endpoints while checkout throws 500/502 bursts. Use `grep`, `awk`, `sort`, `uniq -c`, and `head`/`tail` to investigate!',
+    goals: [
+      'Analyze access.log to identify the anomalous source IP triggering repeated 401 and 403 failures and count its hits.',
+      'Filter all 5xx server errors and high-latency requests to pinpoint the most affected API endpoint.',
+      'Cross-check error.log stack traces to find the root connection-pool bottleneck behind checkout failures.',
+      'Summarize the anomalous IP, 5xx counts, and key error lines into a forensics report file.',
+    ],
+  },
+  'yaml-repair': {
+    intro: 'The deployment pipeline stalled due to three broken YAML files in `/srv/config` (`deploy.yml`, `ci-pipeline.yml`, `alert-rules.yml`). Fix each config with `vim` and verify them with `yamllint`.',
+    goals: [
+      'Inspect and repair the Tab indentation and missing space after colon in deploy.yml.',
+      'Inspect and repair the unclosed quote and duplicate key at the same level in ci-pipeline.yml.',
+      'Inspect and repair the misaligned indentation hierarchy in alert-rules.yml.',
+      'Run the YAML linter on all three files to confirm every config passes cleanly.',
+    ],
+  },
 };
+
+export const SANDBOX_EN = BUILTIN_SANDBOX_EN as Record<SandboxId, { intro: string; goals?: string[] }>;
 
 const REFERENCE_EN: Record<string, string> = {
   pwd: 'Print the current working directory.',
@@ -105,6 +125,7 @@ const REFERENCE_EN: Record<string, string> = {
   scp: 'Copy files between simulated hosts. Use practice hosts and sample credentials only.',
   rsync: 'Synchronize files between simulated locations. Use practice hosts and sample credentials only.',
   check_yaml: 'Check a YAML file with the game’s validator.',
+  yamllint: 'Lint YAML files offline for tabs, colon spacing, unclosed quotes, indentation issues, duplicate keys, and empty files.',
   variable: 'Assign values with NAME=value and expand them with $NAME.',
   quote: 'Use single quotes for literal text and double quotes to allow variable expansion.',
   '$?': 'Read the exit status of the previous command.',

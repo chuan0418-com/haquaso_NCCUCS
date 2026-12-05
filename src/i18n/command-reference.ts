@@ -40,6 +40,7 @@ const USAGE_EN: Record<string, string> = {
   scp: 'scp LOCAL_FILE ALIAS:REMOTE_PATH',
   rsync: 'rsync -av SOURCE DESTINATION',
   check_yaml: 'check_yaml FILE.yml',
+  yamllint: 'yamllint [-s|--strict] FILE.yml [MORE_FILES...]',
   variable: 'NAME=value; echo "$NAME"',
   quote: "echo \"$NAME\"; echo '$NAME'",
   '&&': 'COMMAND && COMMAND | COMMAND || COMMAND',

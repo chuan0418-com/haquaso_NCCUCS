@@ -1,0 +1,178 @@
+/**
+ * Firebase 的 REST API 薄包裝（不裝 Firebase SDK，打包檔不變大）：
+ *  - 帳號：Identity Toolkit（電子郵件＋密碼註冊、登入、重設密碼）與 Secure Token（換新權杖）
+ *  - 資料：Cloud Firestore REST（讀、寫、列出、查詢）
+ * 權限一律由 firestore.rules 把關，前端只帶登入權杖。
+ */
+import { cloudConfig } from './config';
+import { decodeFields, encodeFields, encodeValue, type Plain } from './value';
+
+export class CloudError extends Error {
+  constructor(
+    readonly code: string,
+    message?: string,
+  ) {
+    super(message ?? code);
+  }
+}
+
+export interface Session {
+  uid: string;
+  email: string;
+  idToken: string;
+  refreshToken: string;
+  /** 權杖到期時間（毫秒） */
+  expiresAt: number;
+}
+
+type Fetch = typeof fetch;
+let fetchImpl: Fetch | null = null;
+/** 測試用：換掉 fetch */
+export function setFetch(f: Fetch | null): void {
+  fetchImpl = f;
+}
+const doFetch: Fetch = (input, init) => (fetchImpl ?? globalThis.fetch)(input, init);
+
+async function readError(res: Response): Promise<CloudError> {
+  let code = `HTTP_${res.status}`;
+  try {
+    const data = (await res.json()) as { error?: { message?: string; status?: string } } | Array<{ error?: { message?: string; status?: string } }>;
+    const err = Array.isArray(data) ? data[0]?.error : data.error;
+    // Identity Toolkit 的訊息像「WEAK_PASSWORD : Password should be…」，只取代碼
+    code = (err?.message ?? err?.status ?? code).split(/\s*:\s*/)[0];
+    if (err?.status === 'PERMISSION_DENIED') code = 'PERMISSION_DENIED';
+  } catch {
+    /* 不是 JSON */
+  }
+  return new CloudError(code);
+}
+
+async function send(url: string, init: RequestInit): Promise<Response> {
+  let res: Response;
+  try {
+    res = await doFetch(url, init);
+  } catch {
+    throw new CloudError('NETWORK');
+  }
+  if (!res.ok) throw await readError(res);
+  return res;
+}
+
+// ---- 帳號 ----
+
+const ACCOUNTS = 'https://identitytoolkit.googleapis.com/v1/accounts:';
+
+interface AuthReply {
+  localId: string;
+  email: string;
+  idToken: string;
+  refreshToken: string;
+  expiresIn: string;
+}
+
+function toSession(r: AuthReply): Session {
+  return { uid: r.localId, email: r.email, idToken: r.idToken, refreshToken: r.refreshToken, expiresAt: Date.now() + (Number(r.expiresIn) || 3600) * 1000 };
+}
+
+async function accounts(op: string, body: Record<string, unknown>): Promise<unknown> {
+  const res = await send(`${ACCOUNTS}${op}?key=${encodeURIComponent(cloudConfig.apiKey)}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  return res.json();
+}
+
+export async function signUp(email: string, password: string): Promise<Session> {
+  return toSession((await accounts('signUp', { email, password, returnSecureToken: true })) as AuthReply);
+}
+
+export async function signIn(email: string, password: string): Promise<Session> {
+  return toSession((await accounts('signInWithPassword', { email, password, returnSecureToken: true })) as AuthReply);
+}
+
+export async function sendPasswordReset(email: string): Promise<void> {
+  await accounts('sendOobCode', { requestType: 'PASSWORD_RESET', email });
+}
+
+export async function refreshSession(s: Session): Promise<Session> {
+  const res = await send(`https://securetoken.googleapis.com/v1/token?key=${encodeURIComponent(cloudConfig.apiKey)}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: `grant_type=refresh_token&refresh_token=${encodeURIComponent(s.refreshToken)}`,
+  });
+  const r = (await res.json()) as { user_id: string; id_token: string; refresh_token: string; expires_in: string };
+  return { uid: r.user_id, email: s.email, idToken: r.id_token, refreshToken: r.refresh_token, expiresAt: Date.now() + (Number(r.expires_in) || 3600) * 1000 };
+}
+
+// ---- 資料庫 ----
+
+export interface Doc {
+  id: string;
+  data: { [k: string]: Plain };
+}
+
+function docsBase(): string {
+  return `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(cloudConfig.projectId)}/databases/(default)/documents`;
+}
+
+/** 文件路徑每一段都編碼，避免使用者輸入（班級代碼）改到路徑 */
+function docUrl(path: string): string {
+  return `${docsBase()}/${path.split('/').map(encodeURIComponent).join('/')}`;
+}
+
+function headers(token: string | null, json = false): Record<string, string> {
+  const h: Record<string, string> = {};
+  if (token) h.Authorization = `Bearer ${token}`;
+  if (json) h['Content-Type'] = 'application/json';
+  return h;
+}
+
+function toDoc(raw: { name?: string; fields?: Record<string, unknown> }): Doc {
+  const name = raw.name ?? '';
+  return { id: decodeURIComponent(name.slice(name.lastIndexOf('/') + 1)), data: decodeFields(raw.fields) };
+}
+
+export async function getDoc(token: string | null, path: string): Promise<Doc | null> {
+  try {
+    const res = await send(docUrl(path), { headers: headers(token) });
+    return toDoc(await res.json());
+  } catch (e) {
+    if (e instanceof CloudError && (e.code === 'HTTP_404' || e.code === 'NOT_FOUND')) return null;
+    throw e;
+  }
+}
+
+/** 整份覆寫（不存在就建立）。mustNotExist：只在文件不存在時建立。 */
+export async function setDoc(token: string, path: string, data: { [k: string]: Plain }, mustNotExist = false): Promise<void> {
+  const q = mustNotExist ? '?currentDocument.exists=false' : '';
+  await send(docUrl(path) + q, { method: 'PATCH', headers: headers(token, true), body: JSON.stringify({ fields: encodeFields(data) }) });
+}
+
+export async function deleteDoc(token: string, path: string): Promise<void> {
+  await send(docUrl(path), { method: 'DELETE', headers: headers(token) });
+}
+
+export async function listDocs(token: string | null, collectionPath: string, pageSize = 300): Promise<Doc[]> {
+  const res = await send(`${docUrl(collectionPath)}?pageSize=${pageSize}`, { headers: headers(token) });
+  const data = (await res.json()) as { documents?: Array<{ name?: string; fields?: Record<string, unknown> }> };
+  return (data.documents ?? []).map(toDoc);
+}
+
+export interface Query {
+  collection: string;
+  where?: [field: string, value: Plain];
+  orderBy?: [field: string, dir: 'ASCENDING' | 'DESCENDING'];
+  limit?: number;
+}
+
+/** 根層集合的簡單查詢（一個等號條件、一個排序），只用單一欄位索引，不用另建複合索引。 */
+export async function runQuery(token: string | null, q: Query): Promise<Doc[]> {
+  const structuredQuery: Record<string, unknown> = { from: [{ collectionId: q.collection }] };
+  if (q.where) structuredQuery.where = { fieldFilter: { field: { fieldPath: q.where[0] }, op: 'EQUAL', value: encodeValue(q.where[1]) } };
+  if (q.orderBy) structuredQuery.orderBy = [{ field: { fieldPath: q.orderBy[0] }, direction: q.orderBy[1] }];
+  if (q.limit) structuredQuery.limit = q.limit;
+  const res = await send(`${docsBase()}:runQuery`, { method: 'POST', headers: headers(token, true), body: JSON.stringify({ structuredQuery }) });
+  const rows = (await res.json()) as Array<{ document?: { name?: string; fields?: Record<string, unknown> } }>;
+  return rows.filter((r) => r.document).map((r) => toDoc(r.document!));
+}

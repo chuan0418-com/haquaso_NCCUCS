@@ -248,10 +248,13 @@ export class DevToolsView {
       }
       if (tab === 'explain') this.exText = preset;
     }
+    // 換分頁時分頁列留在原位：原本看得到分頁列就不捲，已捲過分頁列就停在分頁列
+    const prev = this.root.scrollTop;
     this.renderTabs();
     this.render();
     this.root.scrollTop = 0;
-    this.root.parentElement?.scrollTo?.({ top: 0 });
+    const barTop = this.tabBar.getBoundingClientRect().top - this.root.getBoundingClientRect().top;
+    this.root.scrollTop = Math.min(prev, Math.max(0, barTop));
   }
 
   private renderTabs(): void {

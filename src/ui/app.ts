@@ -9,7 +9,18 @@ import { LEVELS, STAGES, TRACKS, levelLabel, levelsOfStage, levelsOfTrack, nextL
 import { load, save } from '../game/storage';
 import { COMMAND_DOCS, spellName } from '../engine/docs';
 import { BADGES, RewardStore, SHOP_ITEMS, badgeProgress, badgeSummary, type BadgeDef, type ShopItem } from '../game/badges';
-import { SANDBOX_PRESETS, SANDBOX_SCENARIO_IDS, SANDBOX_TRACK_IDS, type SandboxId } from '../game/sandbox';
+import {
+  SAMPLE_CUSTOM_PACK_JSON,
+  SANDBOX_PRESETS,
+  SANDBOX_SCENARIO_IDS,
+  SANDBOX_TRACK_IDS,
+  getSandboxPreset,
+  listCustomSandboxes,
+  registerCustomSandboxPacks,
+  type BuiltinSandboxId,
+  type SandboxId,
+  type SandboxPreset,
+} from '../game/sandbox';
 import { APOTHECARY_SCENE, HERO_BANNER, ICONS, SCENE_ART, STARDUST_COIN, TRACK_ART, characterImg, cursorImg, noteSvg, pearlSvg, setActiveFlame } from './art';
 import { getLocale, t, tRank, toggleLocale, type I18nKey } from '../i18n/locale';
 import { SANDBOX_EN } from '../i18n/sandbox-en';
@@ -32,6 +43,9 @@ import { DevToolsView, devToolsLabel, learnedToastText, type DevTab } from './de
 import { recordLearned, seedLearnedFromLevels } from '../game/devtools';
 import { PlacementView, placementLabel } from './placement-view';
 import { loadPlacement } from '../game/placement';
+import { CloudView, cloudLabel, type CloudTab } from './cloud-view';
+import { cloud } from '../cloud/service';
+import { cloudEnabled } from '../cloud/config';
 
 type Tab = 'mission' | 'tree' | 'graph';
 
@@ -79,8 +93,11 @@ export class App {
     | { kind: 'rewards'; tab: 'badges' | 'shop'; fromTitle: boolean }
     | { kind: 'shortcuts'; fromTitle: boolean }
     | { kind: 'devtools'; tab: DevTab; fromTitle: boolean }
-    | { kind: 'linux-intro'; step: number; fromTitle: boolean; isFirstStart: boolean }
-    | { kind: 'placement' } = null;
+    | { kind: 'linux-intro'; step: number; returnTo: 'none' | 'title' | 'unix-levels'; isFirstStart: boolean }
+    | { kind: 'placement' }
+    | { kind: 'cloud' } = null;
+  /** 雲端對話框（切語系時保留表單內容，關掉才清空） */
+  private cloudView: CloudView | null = null;
   /** 程度測驗進行中的狀態（切語系時保留，關掉才清空） */
   private placement: PlacementView | null = null;
   private lastWinOldTitle: string | null = null;
@@ -100,6 +117,11 @@ export class App {
 
   constructor(private readonly root: HTMLElement) {
     this.game = new Game();
+    // 雲端（有設定 Firebase 才啟用）：登入後別台裝置的進度合併回來，每關取較好的成績
+    cloud.start((merged) => {
+      Object.assign(this.game.progress.completed, merged.completed);
+      if (this.overlayKind?.kind === 'title') this.showTitle();
+    });
     // 指令總表：這個功能上線前就過關的關卡，把關卡教的指令補記成已學會
     seedLearnedFromLevels(Object.keys(this.game.progress.completed).map((id) => LEVELS.find((l) => l.id === id)?.learned ?? []));
     this.shell = el('div', 'app');
@@ -220,8 +242,9 @@ export class App {
       else if (curOv.kind === 'rewards') this.showRewardsModal(curOv.tab, curOv.fromTitle);
       else if (curOv.kind === 'shortcuts') this.showShortcuts(curOv.fromTitle);
       else if (curOv.kind === 'devtools') this.showDevTools(curOv.tab, curOv.fromTitle);
-      else if (curOv.kind === 'linux-intro') this.showLinuxIntro(curOv.fromTitle, curOv.step, curOv.isFirstStart);
+      else if (curOv.kind === 'linux-intro') this.showLinuxIntro(curOv.returnTo, curOv.step, curOv.isFirstStart);
       else if (curOv.kind === 'placement') this.placement?.render();
+      else if (curOv.kind === 'cloud') this.cloudView?.render();
     }
   }
 
@@ -231,10 +254,20 @@ export class App {
     return `<div class="banner-chapter">${esc(t('mission.chapterTag', { track: track.name, no: stage.no, title: tStageTitle(stage) }))}<span class="rank" data-rank="${esc(stage.rank)}">${esc(tRank(stage.rank))}</span></div><div class="banner-title">${esc(levelLabel(level))} ${esc(tLevelTitle(level))}</div>`;
   }
 
+  private sandboxPreset(id: SandboxId): SandboxPreset {
+    return getSandboxPreset(id) ?? SANDBOX_PRESETS.unix;
+  }
+
+  private sandboxTitle(id: SandboxId): string {
+    const preset = this.sandboxPreset(id);
+    if (preset.custom) return getLocale() === 'en' ? (preset.titleEn ?? preset.title) : preset.title;
+    return t(`sandbox.${id}.title` as I18nKey);
+  }
+
   private sandboxBannerHtml(id: SandboxId): string {
-    const preset = SANDBOX_PRESETS[id];
+    const preset = this.sandboxPreset(id);
     const kindLabel = preset.category === 'scenario' ? t('sandbox.panelTagScenario') : t('sandbox.panelTagFree');
-    const sbTitle = t(`sandbox.${id}.title` as I18nKey);
+    const sbTitle = this.sandboxTitle(id);
     return `<div class="banner-chapter">${esc(kindLabel)}<span class="rank" data-rank="沙盒">${esc(tRank('自由探索'))}</span></div><div class="banner-title">${esc(sbTitle)}</div>`;
   }
 
@@ -255,7 +288,7 @@ export class App {
 
   private syncTabLabels(): void {
     const hasVars = this.game.sandbox
-      ? SANDBOX_PRESETS[this.game.sandbox].vars
+      ? this.sandboxPreset(this.game.sandbox).vars
       : trackOf(this.game.level).id === 'bash' || !!this.game.level.vars;
     const missionTab = this.tabs.querySelector<HTMLButtonElement>('.tab[data-tab="mission"]');
     if (missionTab) missionTab.textContent = this.game.sandbox ? t('tab.sandbox') : t('tab.mission');
@@ -267,12 +300,12 @@ export class App {
 
   private buildHeader(): void {
     const sandbox = this.game.sandbox;
-    const sandboxPreset = sandbox ? SANDBOX_PRESETS[sandbox] : null;
+    const sandboxPreset = sandbox ? this.sandboxPreset(sandbox) : null;
     const level = this.game.level;
     const track = sandboxPreset ? TRACKS.find((t) => t.id === sandboxPreset.track)! : trackOf(level);
     this.header.innerHTML = '';
     const brand = button('brand', `${pearlSvg(30)}<span class="brand-text"><b>Shell Quest</b><small>${esc(t('app.subtitle'))}</small></span>`, () => this.showTitle(), t('app.homeAria'));
-    const sbTitle = sandbox ? t(`sandbox.${sandbox}.title` as I18nKey) : '';
+    const sbTitle = sandbox ? this.sandboxTitle(sandbox) : '';
     const pill = sandbox
       ? button(
           'level-pill',
@@ -392,7 +425,7 @@ export class App {
     if (!this.game.sandbox) this.savedCampaignLevel = this.game.level;
     this.game.startSandbox(id);
     this.closeOverlay();
-    const preset = SANDBOX_PRESETS[id];
+    const preset = this.sandboxPreset(id);
     const track = preset.track;
     this.shell.dataset.sandbox = 'on';
     this.shell.dataset.track = track;
@@ -414,12 +447,12 @@ export class App {
   }
 
   private renderSandboxPanel(id: SandboxId): void {
-    const preset = SANDBOX_PRESETS[id];
+    const preset = this.sandboxPreset(id);
     const track = preset.track;
     this.mission.innerHTML = '';
     this.hintBtn = null;
     const sceneSrc = SCENE_ART[preset.scene];
-    const sbTitle = t(`sandbox.${id}.title` as I18nKey);
+    const sbTitle = this.sandboxTitle(id);
     const badgeTag = tRank(preset.category === 'scenario' ? '實戰演練' : '無目標');
     const head = el(
       'div',
@@ -427,7 +460,11 @@ export class App {
       `${sceneSrc ? `<div class="mission-scene"><img class="pixel-art" src="${sceneSrc}" alt="" aria-hidden="true" decoding="async" /></div>` : ''}<div class="chapter-tag">${esc(preset.category === 'scenario' ? t('sandbox.panelTagScenario') : t('sandbox.panelTagFree'))}<span class="rank" data-rank="沙盒">${esc(badgeTag)}</span></div><h1 class="level-title">${esc(sbTitle)}</h1>`,
     );
     const english = getLocale() === 'en';
-    const content = english ? SANDBOX_EN[id] : preset;
+    const content = preset.custom
+      ? { intro: english ? (preset.introEn ?? preset.intro) : preset.intro, goals: english ? (preset.goalsEn ?? preset.goals) : preset.goals }
+      : english
+        ? SANDBOX_EN[id as BuiltinSandboxId]
+        : preset;
     const note = el('p', 'sb-intro', rich(content.intro));
 
     // 實戰場景建議練習方向（只描述目標，絕不洩漏完整指令）
@@ -458,6 +495,20 @@ export class App {
       );
     }
     switcher.append(trackRow, scenRow);
+    const customList = listCustomSandboxes();
+    if (customList.length) {
+      const custRow = el('div', 'sb-tracks sb-scenarios');
+      custRow.append(el('span', 'sb-group-lbl', esc(t('sandbox.customLabel'))));
+      for (const cp of customList) {
+        const label = english ? (cp.titleEn ?? cp.title) : cp.title;
+        custRow.append(
+          button(`btn sm ${cp.id === id ? 'primary' : 'ghost'}`, esc(label), () => {
+            this.enterSandbox(cp.id);
+          }),
+        );
+      }
+      switcher.append(custRow);
+    }
 
     const actions = el('div', 'mission-actions');
     actions.append(
@@ -502,7 +553,7 @@ export class App {
     this.mission.append(head, note, ...(goalsSec ? [goalsSec] : []), switcher, actions, docsSec);
   }
 
-  private showSandboxPicker(): void {
+  private showSandboxPicker(importStatus?: { ok: boolean; text: string }): void {
     const box = el('div', 'modal sb-picker');
     const head = el('div', 'modal-head', `<h2>${esc(t('sandbox.modalTitle'))}</h2>`);
     head.append(button('icon-btn', ICONS.close, () => this.closeOverlay(true), t('levels.close')));
@@ -528,7 +579,66 @@ export class App {
       scenGrid.append(b);
     }
 
-    box.append(head, desc, baseHead, baseGrid, scenHead, scenGrid);
+    const customNodes: HTMLElement[] = [];
+    const loadedCustom = listCustomSandboxes();
+    if (loadedCustom.length) {
+      const en = getLocale() === 'en';
+      customNodes.push(el('h3', 'sb-picker-sub', esc(t('sandbox.customGroup', { n: loadedCustom.length }))));
+      const cGrid = el('div', 'sb-picker-grid');
+      for (const cp of loadedCustom) {
+        const title = en ? (cp.titleEn ?? cp.title) : cp.title;
+        const sub = en ? (cp.subtitleEn ?? cp.subtitle) : cp.subtitle;
+        const b = button('sb-pick-card scenario custom-pack', `<b>${esc(title)}</b><span>${esc(sub)}</span>`, () => {
+          this.enterSandbox(cp.id);
+        });
+        b.dataset.sandboxId = cp.id;
+        cGrid.append(b);
+      }
+      customNodes.push(cGrid);
+    }
+
+    // 動態載入自訂 JSON 場景包（純前端離線解析，支援單一物件或 { packs: [...] }）
+    const customSec = el('section', 'sb-custom-loader');
+    customSec.innerHTML = `<h3 class="sb-picker-sub">${esc(t('sandbox.customHeading'))}</h3><p class="sb-custom-desc">${esc(t('sandbox.customDesc'))}</p>`;
+    const fileInput = el('input', 'sb-file-input');
+    fileInput.type = 'file';
+    fileInput.accept = '.json,application/json';
+    fileInput.hidden = true;
+    const handleImportText = (rawText: string) => {
+      const res = registerCustomSandboxPacks(rawText);
+      if (res.ok) {
+        this.showSandboxPicker({ ok: true, text: t('sandbox.customLoaded', { n: res.added.length }) });
+      } else {
+        this.showSandboxPicker({ ok: false, text: getLocale() === 'en' ? res.errorEn : res.error });
+      }
+    };
+    fileInput.addEventListener('change', () => {
+      const file = fileInput.files?.[0];
+      if (!file) return;
+      void file.text().then(handleImportText).catch(() => {
+        this.showSandboxPicker({ ok: false, text: bilingual('讀取檔案失敗，請重試。', 'Failed to read file. Please try again.') });
+      });
+    });
+
+    const btnRow = el('div', 'sb-custom-actions');
+    btnRow.append(
+      button('btn sm primary sb-import-btn', esc(t('sandbox.customImportBtn')), () => fileInput.click()),
+      button('btn sm sb-sample-btn', esc(t('sandbox.customSampleBtn')), () => handleImportText(SAMPLE_CUSTOM_PACK_JSON)),
+    );
+    const tpl = el(
+      'details',
+      'sb-json-template',
+      `<summary>${esc(t('sandbox.customTemplateBtn'))}</summary><pre class="sb-json-pre">${esc(SAMPLE_CUSTOM_PACK_JSON)}</pre>`,
+    );
+    customSec.append(fileInput, btnRow);
+    if (importStatus) {
+      const msg = el('div', `sb-import-status ${importStatus.ok ? 'ok' : 'err'}`, esc(importStatus.text));
+      msg.setAttribute('role', 'status');
+      customSec.append(msg);
+    }
+    customSec.append(tpl);
+
+    box.append(head, desc, baseHead, baseGrid, scenHead, scenGrid, ...customNodes, customSec);
     this.openOverlay(box, 'center', t('sandbox.modalTitle'));
     this.overlayKind = { kind: 'sandbox-picker' };
   }
@@ -591,7 +701,7 @@ export class App {
       this.hintBtn,
       button('btn ghost', `${ICONS.restart}<span>${esc(t('mission.restart'))}</span>`, () => this.restartLevel()),
       button('btn ghost tour-replay-btn', esc(t('mission.tour')), () => this.tour.start(), t('mission.tourAria')),
-      button('btn ghost intro-replay-btn', esc(t('mission.linuxIntro')), () => this.showLinuxIntro(false, 0, false), t('mission.linuxIntroAria')),
+      button('btn ghost intro-replay-btn', esc(t('mission.linuxIntro')), () => this.showLinuxIntro('none', 0, false), t('mission.linuxIntroAria')),
     );
     const hintBox = el('div', 'hint-box');
     hintBox.hidden = true;
@@ -607,7 +717,7 @@ export class App {
       nudgeActs.append(
         button('btn primary sm intro-nudge-open', esc(t('intro.nudgeOpen')), () => {
           nudge.remove();
-          this.showLinuxIntro(false, 0, true);
+          this.showLinuxIntro('none', 0, true);
         }),
         button('btn ghost sm intro-nudge-skip', esc(t('intro.nudgeSkip')), () => {
           markLinuxIntroSeen();
@@ -836,27 +946,35 @@ export class App {
     this.term.focus();
   }
 
-  /** 第 1 關前的「Linux 環境介紹」（4 卡片圖文指南，支援即時雙語切換）。 */
-  private showLinuxIntro(fromTitle = false, initialStep = 0, isFirstStart = false): void {
+  /** 第 1 關前的「Linux 環境介紹」（4 卡片圖文指南，支援即時雙語切換；從 UNIX 0-0 開啟時最後一頁可直接進 1-1）。 */
+  private showLinuxIntro(returnTo: 'none' | 'title' | 'unix-levels' = 'none', initialStep = 0, isFirstStart = false): void {
     const close = () => {
       markLinuxIntroSeen();
-      if (fromTitle) this.showTitle();
+      if (returnTo === 'title') this.showTitle();
+      else if (returnTo === 'unix-levels') this.showLevelSelect('unix');
       else {
         this.closeOverlay(true);
         this.mission.querySelector('.intro-nudge')?.remove();
       }
     };
+    const startUnix1 = () => {
+      markLinuxIntroSeen();
+      const firstUnix = LEVELS.find((l) => l.id === 'unix-1-1') ?? LEVELS[0];
+      this.startLevel(firstUnix);
+    };
     const modal = buildLinuxIntroModal({
       initialStep,
       isFirstStart,
+      finishLabel: returnTo === 'unix-levels' ? t('intro.startUnix1') : undefined,
       onStepChange: (step) => {
         if (this.overlayKind?.kind === 'linux-intro') this.overlayKind.step = step;
       },
+      onFinish: returnTo === 'unix-levels' ? startUnix1 : undefined,
       onClose: close,
       onLangToggle: () => this.switchLocale(),
     });
     this.openOverlay(modal, 'center linux-intro-overlay', t('intro.title'), true, close);
-    this.overlayKind = { kind: 'linux-intro', step: initialStep, fromTitle, isFirstStart };
+    this.overlayKind = { kind: 'linux-intro', step: initialStep, returnTo, isFirstStart };
   }
 
   /** 點了 help／man／tldr 清單裡的指令名：直接在終端機顯示那個指令的說明。只顯示，不執行、不填入、不算嘗試。 */
@@ -1001,6 +1119,7 @@ export class App {
    * onClose 可換成自訂的關法（例如回到首頁、或編輯器先確認要不要放棄修改）。
    */
   private openOverlay(node: HTMLElement, className: string, label: string, closable = true, onClose?: () => void): void {
+    if (this.swapOverlay(node, className, label, closable, onClose)) return;
     this.closeOverlay(false, false);
     this.tour.close(false);
     const ov = el('div', `overlay ${className}`);
@@ -1041,6 +1160,50 @@ export class App {
     ov.scrollTop = 0;
   }
 
+  /**
+   * 同一個對話框重畫（切分頁、買東西、切語系）時就地替換內容：不重播彈出動畫、
+   * 保留捲動位置，讓分頁列與按鈕留在原地。換了分頁時最多捲回到分頁列，分頁列不會跳。
+   */
+  private swapOverlay(node: HTMLElement, className: string, label: string, closable: boolean, onClose?: () => void): boolean {
+    const ov = this.overlay;
+    const old = ov?.firstElementChild as HTMLElement | null | undefined;
+    if (!ov || !old || !ov.isConnected || ov.className !== `overlay ${className}${closable ? ' closable' : ''}` || old.className !== node.className) return false;
+    const scrollers = (root: HTMLElement): HTMLElement[] => [root, ...root.querySelectorAll<HTMLElement>('*')].filter((x) => x.scrollTop > 0);
+    const saved = [ov, ...scrollers(old)].map((x) => ({ path: x === ov ? null : pathOf(old, x), top: x.scrollTop }));
+    const selected = (root: HTMLElement) => root.querySelector('[role="tab"][aria-selected="true"]')?.textContent ?? '';
+    const sameTab = selected(old) === selected(node);
+    const focusables = (root: HTMLElement) => [...root.querySelectorAll<HTMLElement>('button, input, textarea, select, [tabindex]')];
+    const active = document.activeElement as HTMLElement | null;
+    const wasTab = active?.getAttribute('role') === 'tab' && old.contains(active);
+    const focusIdx = active && old.contains(active) ? focusables(old).indexOf(active) : -1;
+
+    node.style.animation = 'none';
+    ov.replaceChildren(node);
+    ov.setAttribute('aria-label', label);
+    this.overlayClose = closable ? (onClose ?? (() => this.closeOverlay(true))) : null;
+    if (closable) node.title = '';
+    for (const s of saved) {
+      const target = s.path === null ? ov : nodeAt(node, s.path);
+      if (!target) continue;
+      let top = s.top;
+      if (!sameTab) {
+        // 換分頁：分頁列原本看得到就留在同一個位置；已捲過分頁列就停在分頁列
+        target.scrollTop = 0;
+        const bar = target.querySelector<HTMLElement>('[role="tablist"]');
+        const barTop = bar ? bar.getBoundingClientRect().top - target.getBoundingClientRect().top : 0;
+        top = Math.min(top, Math.max(0, barTop));
+      }
+      target.scrollTop = top;
+    }
+    const next = wasTab
+      ? node.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')
+      : focusIdx >= 0
+        ? (focusables(node)[focusIdx] ?? null)
+        : null;
+    (next ?? node.querySelector<HTMLElement>('[data-autofocus]') ?? focusables(node)[0])?.focus({ preventScroll: true });
+    return true;
+  }
+
   /** animate 為 false：馬上換成下一個對話框，不播離場動畫（避免兩層暗色背景疊在一起）。 */
   private closeOverlay(focusTerm = false, animate = true): void {
     const old = this.overlay;
@@ -1072,7 +1235,7 @@ export class App {
     const view = new DevToolsView(
       {
         currentWorld: () => this.game.world,
-        currentLabel: () => (this.game.sandbox ? t(`sandbox.${this.game.sandbox}.title` as I18nKey) : `${trackOf(this.game.level).name} ${levelLabel(this.game.level)} ${tLevelTitle(this.game.level)}`),
+        currentLabel: () => (this.game.sandbox ? this.sandboxTitle(this.game.sandbox) : `${trackOf(this.game.level).name} ${levelLabel(this.game.level)} ${tLevelTitle(this.game.level)}`),
         onLearned: (fresh) => this.toast(learnedToastText(fresh), 'spark'),
         close,
       },
@@ -1127,9 +1290,6 @@ export class App {
       button('btn', `${ICONS.map}<span>${esc(t('app.levelSelect'))}</span>`, () => {
         this.showLevelSelect(trackOf(resume).id);
       }),
-      button('btn intro-entry', `<span aria-hidden="true">📖</span><span>${esc(t('app.linuxIntro'))}</span>`, () => {
-        this.showLinuxIntro(true, 0, false);
-      }),
       button(`btn placement-entry${!loadPlacement() && !Object.keys(this.game.progress.completed).length ? ' suggested' : ''}`, `<span aria-hidden="true">📝</span><span>${esc(placementLabel())}</span>`, () => {
         this.showPlacement();
       }),
@@ -1139,6 +1299,13 @@ export class App {
       button('btn dev-entry', `<span aria-hidden="true">🛠</span><span>${esc(devToolsLabel())}</span>`, () => {
         this.showDevTools('dry', true);
       }),
+      ...(cloudEnabled
+        ? [
+            button('btn cloud-entry', `<span aria-hidden="true">🏆</span><span>${esc(cloudLabel())}</span>${cloud.signedIn ? `<span class="cloud-who">${esc(cloud.name)}</span>` : ''}`, () => {
+              this.showCloud();
+            }),
+          ]
+        : []),
       button(
         'btn',
         `<img class="pixel-art coin-icon" src="${STARDUST_COIN}" width="18" height="18" alt="" aria-hidden="true" /><span>${esc(t('app.rewardsEntry', { got: this.rewards.state.unlocked.length, total: BADGES.length }))}</span>`,
@@ -1152,6 +1319,19 @@ export class App {
     wrap.append(card);
     this.openOverlay(wrap, 'title-screen', `Shell Quest · ${t('app.subtitle')}`, false);
     this.overlayKind = { kind: 'title' };
+  }
+
+  /** 雲端：登入與雲端存檔、排行榜、班級（學生加入／導師看全班進度）。關掉回首頁。 */
+  private showCloud(tab?: CloudTab): void {
+    const close = () => {
+      this.cloudView?.dispose();
+      this.cloudView = null;
+      this.showTitle();
+    };
+    this.cloudView?.dispose();
+    this.cloudView = new CloudView(close, tab);
+    this.openOverlay(this.cloudView.root, 'center', cloudLabel(), true, close);
+    this.overlayKind = { kind: 'cloud' };
   }
 
   /** 程度測驗：新玩家先答幾題，看各路線建議從哪一章開始。關掉回首頁。 */
@@ -1194,6 +1374,28 @@ export class App {
       ),
     );
     const list = el('div', 'chapter-list');
+    // UNIX 路線最前面收納「0-0 Linux 環境介紹」（不計入 61 關、不改動過關判定與星數）
+    if (trackId === 'unix') {
+      const prepSec = el('section', 'chapter chapter-prep');
+      prepSec.dataset.prep = 'unix-0-0';
+      prepSec.append(
+        el(
+          'div',
+          'chapter-head',
+          `<span class="chapter-no prep-no">0</span><div><h3>${esc(t('intro.chapterTitle'))}<span class="rank" data-rank="行前準備">${esc(t('intro.chapterRank'))}</span></h3><p>${esc(t('intro.chapterSub'))}</p></div><span class="chapter-count">${esc(t('intro.chapterCount'))}</span>`,
+        ),
+      );
+      const prepGrid = el('div', 'level-grid prep-grid');
+      const prepBtn = button(
+        'level-btn prep-level-btn',
+        `<span class="lv-id">${esc(t('intro.levelId'))}</span><span class="lv-title">${esc(t('intro.levelTitle'))}</span><span class="lv-stars lv-prep-tag">${esc(t('intro.levelMeta'))}</span>`,
+        () => this.showLinuxIntro('unix-levels', 0, true),
+      );
+      prepBtn.dataset.introLevel = '0-0';
+      prepGrid.append(prepBtn);
+      prepSec.append(prepGrid);
+      list.append(prepSec);
+    }
     for (const s of STAGES.filter((x) => x.track === trackId)) {
       const levels = levelsOfStage(s.id);
       const cdone = levels.filter((l) => this.game.progress.completed[l.id]).length;
@@ -1670,6 +1872,22 @@ export class App {
       window.setTimeout(() => t.remove(), 800);
     }, 2200);
   }
+}
+
+/** 節點在 root 底下的子元素索引路徑（重畫後用同一條路徑找回對應的捲動容器） */
+function pathOf(root: Element, node: Element): number[] {
+  const path: number[] = [];
+  for (let n: Element | null = node; n && n !== root; n = n.parentElement) {
+    if (!n.parentElement) return [];
+    path.unshift([...n.parentElement.children].indexOf(n));
+  }
+  return path;
+}
+
+function nodeAt(root: Element, path: number[]): HTMLElement | null {
+  let n: Element | undefined = root;
+  for (const i of path) n = n?.children[i];
+  return (n as HTMLElement | undefined) ?? null;
 }
 
 function trapFocus(container: HTMLElement, e: KeyboardEvent): void {

@@ -45,6 +45,9 @@ export function complete(world: World, input: string): Completion {
         candidates.push(...world.docker.images.map((im) => `${im.repo}:${im.tag}`).filter((n) => n.startsWith(partial)).map((n) => ({ text: n })));
       }
     }
+    if (cmdWords[0] === 'yamllint' && partial.startsWith('-')) {
+      candidates.push(...['--strict', '-s'].filter((f) => f.startsWith(partial)).map((f) => ({ text: f })));
+    }
     if (cmdWords[0] === 'git' && world.git && ['checkout', 'switch', 'merge', 'rebase', 'branch', 'cherry-pick', 'reset', 'log', 'diff'].includes(cmdWords[1])) {
       candidates.push(...Object.keys(world.git.branches).filter((b) => b.startsWith(partial)).map((b) => ({ text: b })));
     }

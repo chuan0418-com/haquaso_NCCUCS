@@ -19,6 +19,7 @@ export class PlacementView {
   private index = 0;
   private answers: (number | null)[] = [];
   private result: PlacementResult | null = null;
+  private shownKey = '';
 
   constructor(
     private readonly onClose: () => void,
@@ -29,12 +30,17 @@ export class PlacementView {
   }
 
   render(): void {
+    // 同一題按下答案時保留捲動位置（選項不動，解說接在下面）；換題、看結果時回到頂端
+    const key = this.result ? 'result' : String(this.index);
+    const top = key === this.shownKey ? this.root.scrollTop : 0;
+    this.shownKey = key;
     this.root.replaceChildren();
     const head = el('div', 'modal-head', `<h2>${esc(placementLabel())}</h2>`);
     head.append(button('icon-btn', ICONS.close, this.onClose, bilingual('關閉', 'Close')));
     this.root.append(head);
     if (this.result) this.renderResult(this.result);
     else this.renderQuestion();
+    this.root.scrollTop = top;
     this.root.querySelector<HTMLElement>('[data-autofocus]')?.focus({ preventScroll: true });
   }
 

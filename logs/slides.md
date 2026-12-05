@@ -1,6 +1,10 @@
 # 簡報設計師｜即時進度紀錄
 > 寫法見 [README.md](README.md)。新的寫在最上面。只改文件（README 介紹段、docs/pitch/），不動程式。
 
+### 12/06｜🟡 進行中｜簡報 v2（12 頁）＋逐頁講稿與技術 Q&A
+- 已做：第 3 頁改「終端機學習 × RPG 解任務」；Demo 2 換成 Git 2-2＋完整功能；第 7 頁改 Build for Beginners；技術擴成架構＋挑戰兩頁；講稿 4:40＋15 題技術 Q&A（內容對照 src/engine 原始碼）。docs/pitch/SLIDES.md 更新為 v2。檔案在共用資料夾 `Shared\haquaso-pitch\`。
+- 下一步：15:30 code freeze 後在最終 main 重跑測試、更新測試數與截圖（main 新合併了 UNIX 0-0 Linux 介紹＋程度測驗，Demo 2 首頁動線要再走一次）。
+
 ### 12/05 23:59｜🟡 進行中｜PowerPoint 簡報 v1 完成，等隊友回覆補 AI 協作頁
 - 已做：13 頁 16:9 簡報（遊戲像素奇幻風、每頁附講稿與秒數），檔案在本機 OpenBot 共用資料夾 `Shared\haquaso-pitch\ShellQuest_Demo.pptx`（有隊員姓名，不放進公開 repo）。第 10、11 頁 AI 協作內容取自 git 紀錄與 logs/。
 - 等待：各 Agent 回覆協作細節；隊員確認三人分工與誰上台；每隊發表時間。

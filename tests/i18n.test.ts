@@ -96,7 +96,7 @@ describe('多語系架構（src/i18n/locale.ts）', () => {
     expect(toggleLocale()).toBe('en');
     expect(store.get(LOCALE_STORAGE_KEY)).toBe('en');
     expect(t('mission.step1Title')).toBe('Read Story');
-    expect(t('mission.step2Title')).toBe('Adventure Notes');
+    expect(t('mission.step2Title')).toBe('Objectives');
     expect(t('mission.storyLangNote')).toBe('');
 
     // 重新初始化快取後能從 localStorage 讀回 en

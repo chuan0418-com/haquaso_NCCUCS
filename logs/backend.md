@@ -1,6 +1,24 @@
 # 後端工程師｜即時進度紀錄
 > 寫法見 [README.md](README.md)。新的寫在最上面。
 
+### 12/06｜✅ 完成｜Firebase Hosting 部署設定（`firebase.json`）
+- 改了：`firebase.json`（新）、`.gitignore`（`.firebase/`）、README「雲端功能（選用）」、WORKLOG。
+- 下一步：建 Firebase 專案 → `.env` 填兩個值 → `firebase use --add` → `firebase deploy`，再實測註冊、開班、加入班級。打包比賽 zip 前先移走 `.env` 再 build。
+
+### 12/06 10:40｜✅ 完成｜Firebase 雲端存檔、排行榜、導生監控（選用功能）
+- 要做：用 Firebase REST API（不裝 SDK）做帳號登入、雲端進度同步、星數排行榜，以及導師開班、學生用班級代碼加入、導師看全班進度。
+- 只在設定 `VITE_FIREBASE_*` 環境變數時啟用（預計部署 Cloudflare Pages）；沒設定時首頁不出現入口，離線繳交版不受影響。金鑰只放 Cloudflare 環境變數，不進 repo。
+- 會動：`src/cloud/`（新）、`src/ui/cloud-view.ts`（新）、`src/ui/app.ts`（首頁按鈕與對話框）、`src/game/storage.ts`（存檔通知）、`src/styles.css`（樣式附加在檔尾）、`firestore.rules`、`.env.example`、`tests/cloud.test.ts`。
+- 驗證：tsc／vitest 40 檔 1174 passed／build 通過，headless Edge 截圖確認對話框。尚未接真的 Firebase 專案實測。
+- 下一步：建 Firebase 專案（開電子郵件登入、建 Firestore、貼 `firestore.rules`、授權 Cloudflare 網域），在 Cloudflare Pages 設兩個環境變數後實測註冊、開班、加入班級。
+
+### 12/06 01:31｜✅ 完成｜靜態 JSON 動態內容載入器＋離線 `yamllint` 指令
+- 程式在獨立工作區 `wt-dynamic-yaml`，分支 `backend/dynamic-yaml`，基底 `710f5fe`（未推遠端、未部署）。
+- **目標 1（動態內容載入器）**：新增 `src/game/content-loader.ts`（`DynamicSandboxSpec`／`DynamicPackJSON`、`parseDynamicPack` 防原型污染／64 檔／256 KB／路徑穿越阻擋與繁中／EN 雙語錯誤、`fetchDynamicPack` 支援 `http:`/`https:` 按需載入＋記憶體快取與 `file://`／無網路安全降級）與示範擴充包 `public/packs/extra-scenarios.json`（「CI 建置失敗排查」雙語場景）。
+- **目標 2（離線 `yamllint`）**：於 `src/engine/extra-commands.ts` 實作 `lintYaml` 與 `yamllint [-s|--strict] <file...>`（偵測 Tab 縮排 `syntax error: found character '\t'`、冒號後缺空白、未閉合單／雙引號、奇數／錯亂縮排、同層重複 key、空檔案警告；雙語輸出與退出碼 0/1），補齊 `src/engine/docs.ts`（`tldr`/`man`）與 `src/engine/complete.ts`（Tab 補完）。
+- **邊界說明**：為通過既有全套 EN 語系測試（`tests/i18n.test.ts`、`tests/devtools.test.ts`），另於 `src/i18n/sandbox-en.ts`、`src/i18n/command-reference.ts`、`src/i18n/devtools.ts` 各補上 1～4 行 `yamllint` 英文對照（未碰 `src/game/sandbox.ts`、`src/ui/`、`src/i18n/locale.ts`、`src/styles.css`）。
+- **驗證**：新增 `tests/content-loader.test.ts`（9 項）與 `tests/yamllint.test.ts`（8 項）；`npx tsc --noEmit`、`npx vitest run`（**38 檔、1158 passed / 16 skipped**）、`npm run build` 全數通過，OpenCC `s2tw` 0 簡體字。
+
 ### 12/05 23:31｜✅ 完成｜英語模式引擎診斷與 Vim
 - 程式在獨立工作區 `wt-engine-en`，分支 `backend/engine-en`，基底 `40e2ab4`，功能提交 `e60d2a8`。
 - Bash、Git、Docker、進階 UNIX 指令、離線資安與檔案保護提示依語系顯示。錯誤分析能辨識英繁診斷。Vim 開著時也能以目前語系提供狀態文字。保留玩家輸入、檔名、檔案內容、提交訊息及退出狀態。

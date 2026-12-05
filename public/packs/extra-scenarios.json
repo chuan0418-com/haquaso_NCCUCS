@@ -1,0 +1,31 @@
+{
+  "version": 1,
+  "packId": "extra-scenarios-v1",
+  "title": "額外實戰擴充場景包",
+  "titleEn": "Extra Practical Scenarios Pack",
+  "scenarios": [
+    {
+      "id": "ci-build-failure",
+      "title": "CI 建置失敗排查",
+      "titleEn": "CI Build Failure Triage",
+      "summary": "自動化部署管線在驗證階段中斷，請閱讀建置日誌並用 yamllint 找出設定檔裡的語法與縮排錯誤並修復。",
+      "summaryEn": "The CI pipeline failed during validation. Inspect the build log, run yamllint to locate YAML syntax and indentation errors, and fix the workflow file.",
+      "goals": [
+        "檢視 logs/build-fail.log 找出失敗的工作流程檔案位置",
+        "用 yamllint 檢查 .github/workflows/ci.yml 並記錄所有行號錯誤",
+        "修復 Tab 縮排、冒號後缺空白與未閉合引號，重新跑 yamllint 直到通過（退出碼 0）"
+      ],
+      "goalsEn": [
+        "Read logs/build-fail.log to locate the failing workflow file",
+        "Run yamllint on .github/workflows/ci.yml and note each line-level error",
+        "Fix the tab indentation, missing space after colon, and unclosed quote until yamllint exits with 0"
+      ],
+      "startDir": "/home/apprentice/ci-lab",
+      "files": {
+        "home/apprentice/ci-lab/README.txt": "=== CI 建置失敗排查（擴充場景） ===\n昨晚合併程式碼後，自動化 CI 管線紅燈了。\n請從 logs/build-fail.log 開始調查，並使用 yamllint 檢查 .github/workflows/ci.yml。\n\n=== CI Build Failure Triage (Extra Scenario) ===\nThe CI pipeline turned red after last night's merge.\nStart with logs/build-fail.log and run yamllint on .github/workflows/ci.yml.\n",
+        "home/apprentice/ci-lab/logs/build-fail.log": "[2026-12-06 00:42:11] STEP validate-workflow\n[2026-12-06 00:42:11] ERROR: failed to parse .github/workflows/ci.yml\n[2026-12-06 00:42:11] HINT: run `yamllint .github/workflows/ci.yml` to inspect exact lines.\n",
+        "home/apprentice/ci-lab/.github/workflows/ci.yml": "name: ShellQuest CI\non: push\njobs:\n  build:\n\truns-on: ubuntu-latest\n    port:8080\n    message: \"deploy ready\n"
+      }
+    }
+  ]
+}

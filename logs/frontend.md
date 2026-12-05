@@ -6,6 +6,29 @@
 - 驗證：npm run build（含 tsc --noEmit）通過；金鑰掃描 src／tests／scripts／index.html／dist 零命中；未執行測試。
 - 改了：src/ui/app.ts、src/i18n/locale.ts、README、WORKLOG、logs/frontend.md。程式在目前工作目錄，尚未提交。
 
+### 12/06 01:31｜✅ 完成｜實戰沙盒擴充（8→10 個）＋動態 JSON 場景包離線載入介面
+- 分支：`frontend/pro-sandboxes`（自 `main @ 710f5fe` 獨立 worktree 開），未推遠端、未部署。
+- 改了：`src/game/sandbox.ts`、`src/i18n/sandbox-en.ts`、`src/i18n/locale.ts`、`src/ui/app.ts`、`src/styles.css`、`tests/sandbox-extra.test.ts`（新）、`logs/frontend.md`（嚴守檔案邊界，未碰 `src/engine/`、`src/game/content-loader.ts`、`public/packs/`）。
+- 內容：
+  1. 新增 2 個真實開發環境實戰沙盒（內建沙盒升級至 10 個，繁中／EN 完整雙語）：`log-forensics`（`/var/log/prod/` 預置 40 行存取日誌含異常 IP 401/403 爆破與 `/api/checkout` 500/502 高耗時、`error.log` 連線池耗盡堆疊、`README.txt`）與 `yaml-repair`（`/srv/config/` 預置 3 份真實損壞 YAML：`deploy.yml` Tab＋缺空白、`ci-pipeline.yml` 未閉合引號＋重複鍵、`alert-rules.yml` 錯亂縮排與 `README.txt`）。
+  2. 沙盒選擇器底部新增「動態載入自訂 JSON 場景（`.json`）」入口（支援本機 `.json` 檔案匯入、一鍵載入離線示範包、展開檢視格式範本；支援單一物件與 `{ packs: [...] }` 陣列，嚴格擋原型污染與 `..` 路徑穿越，匯入後即時加入清單並可啟動與重置）。
+- 驗證：`npx tsc --noEmit` 0 錯誤、`npx vitest run` 37 檔 **1,146 passed / 16 skipped**、`npm run build` 通過；OpenCC `s2tw` diff 0 簡體字；離線 `file://` Playwright 1440／390 × 繁中／EN 共 4 組 **58/58 通過**（0 console 錯誤、0 外部請求、0 橫向捲動、EN 0 漢字），紀錄與截圖於 `preview/sq/pro-sandboxes/`。
+
+### 12/06｜✅ 完成｜按鈕回饋時介面元素不位移（尤其對話框分頁）
+- 已做：有分頁／內容會變的對話框固定高度、框內捲動；同一對話框重畫改就地替換（`swapOverlay`：不重播動畫、保留捲動與焦點、換分頁時分頁列不動）；開發者工具換分頁同樣保留分頁列位置。
+- 改了：`src/styles.css`（`.sheet .modal`、`.rewards-modal`、`.linux-intro-modal`、`.placement-modal` 高度）、`src/ui/app.ts`、`src/ui/devtools-view.ts`、`src/ui/linux-intro.ts`、`src/ui/placement-view.ts`、README、WORKLOG。
+- 測試：tsc／vitest 1141 passed／build；headless Chrome 1280／390 量測分頁列、選項、頁尾 0 位移（修正前最多 164px），0 錯誤、0 溢位；金鑰掃描 src 等 0 命中（dist 唯一命中為既有 webp 圖檔二進位內容）。
+- 程式在哪：main @ 8e75a7c
+
+### 12/06 01:04｜✅ 完成｜「Linux 環境介紹」收納進 UNIX 關卡選單 `0-0`＋精簡首頁按鈕
+- 分支：`frontend/unix-0-0-intro`（自 `main @ b1e6191` 獨立 worktree 開），未推遠端、未部署。
+- 改了：`src/ui/app.ts`、`src/ui/linux-intro.ts`、`src/i18n/locale.ts`、`src/styles.css`、`tests/intro-map.test.ts`、`logs/frontend.md`。未改動 61 關過關條件、星數與總關數。
+- 內容：
+  1. 在 UNIX 路線關卡選單最前面（第 1 章之前）加入獨立行前準備卡片 `0-0 Linux 環境介紹`／`0-0 Linux Basics`（不計入 61 關、Bash／Git 分頁不顯示），點開 4 張雙語圖文介紹，最後一頁按鈕可直接進入 `unix-1-1`（支援中英即時切換）。
+  2. 移除首頁獨立「Linux 環境介紹」按鈕讓首頁更簡潔；保留 UNIX `1-1` 全新進度的非阻擋引導條與關卡操作列重開入口。
+- 驗證：`npx tsc --noEmit` 0 錯誤、`npx vitest run` 35 檔 **1,135 passed / 16 skipped**、`npm run build` 通過；OpenCC `s2tw` diff 0 簡體字；離線 `file://` Playwright 1440／390 × 繁中／EN 共 4 組 **86/86 通過**（0 console 錯誤、0 外部請求、0 橫向捲動、EN 0 漢字），截圖於 `preview/sq/unix-0-0/`。
+
+
 ### 12/06 00:58｜✅ 完成｜程度測驗：用介面引導、精簡文字
 - 已做：拿掉說明段與備註、改一般專業用語；分路線進度格、A–D／1–4 作答、Enter 下一題；新玩家首頁突顯「程度測驗」按鈕。題目與解說保留。
 - 改了：`src/ui/placement-view.ts`、`src/game/placement.ts`、`src/ui/app.ts`、`src/styles.css`（程度測驗段）、README、WORKLOG。

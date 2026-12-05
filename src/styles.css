@@ -1838,8 +1838,11 @@ code {
 
 .sheet .modal {
   width: min(880px, 100%);
-  max-height: calc(100dvh - 32px);
+  /* 有分頁的大視窗用固定高度：各分頁內容多寡不同，置中時才不會整個視窗跟著上下跳 */
+  height: min(calc(100dvh - 32px), 900px);
+  max-height: none;
   overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 /* 標題畫面 */
@@ -2845,7 +2848,7 @@ code {
 
 .rewards-modal {
   width: min(860px, 100%);
-  max-height: min(88vh, 820px);
+  height: min(88vh, 820px);
   display: flex;
   flex-direction: column;
 }
@@ -5528,7 +5531,7 @@ kbd {
 
 .linux-intro-modal {
   width: min(720px, calc(100vw - 24px));
-  max-height: min(88vh, 760px);
+  height: min(88vh, 760px);
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -6239,6 +6242,10 @@ kbd {
 }
 .placement-modal {
   width: min(600px, 100%);
+  /* 固定高度：答題後出現解說、換題時題目長短不同，選項和進度格都不會移動 */
+  height: min(640px, calc(100dvh - 32px));
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 .placement-steps {
   display: grid;
@@ -6416,4 +6423,374 @@ kbd {
 }
 .placement-rec .btn {
   flex: none;
+}
+
+/* ═══════════════ UNIX 0-0 行前準備卡片（關卡選單） ═══════════════ */
+
+.chapter-prep {
+  border-color: rgba(62, 230, 196, 0.36);
+  background: linear-gradient(135deg, rgba(62, 230, 196, 0.09), rgba(255, 200, 87, 0.05));
+}
+
+.chapter-prep .prep-no {
+  background: rgba(62, 230, 196, 0.2);
+  color: var(--teal);
+  border-color: rgba(62, 230, 196, 0.45);
+}
+
+.chapter-prep .rank[data-rank='行前準備'] {
+  background: rgba(62, 230, 196, 0.16);
+  color: var(--teal);
+  border-color: rgba(62, 230, 196, 0.38);
+}
+
+.prep-grid {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.prep-level-btn {
+  border-color: rgba(62, 230, 196, 0.35);
+  background: rgba(62, 230, 196, 0.08);
+}
+
+.prep-level-btn:hover {
+  border-color: var(--teal);
+  background: rgba(62, 230, 196, 0.16);
+}
+
+.prep-level-btn .lv-prep-tag {
+  font-size: 12px;
+  color: var(--teal);
+  letter-spacing: 0;
+}
+
+
+/* ═══════════════ 動態載入自訂 JSON 場景包（沙盒選擇器） ═══════════════ */
+
+.sb-pick-card.custom-pack {
+  border-color: rgba(62, 230, 196, 0.42);
+  background: rgba(62, 230, 196, 0.08);
+}
+
+.sb-custom-loader {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.sb-custom-loader .sb-picker-sub {
+  margin: 0;
+}
+
+.sb-custom-desc {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+
+.sb-custom-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.sb-import-status {
+  padding: 8px 10px;
+  border-radius: 9px;
+  font-size: 12.5px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.sb-import-status.ok {
+  border: 1px solid rgba(62, 230, 196, 0.45);
+  background: rgba(62, 230, 196, 0.12);
+  color: var(--teal);
+}
+
+.sb-import-status.err {
+  border: 1px solid rgba(255, 107, 74, 0.45);
+  background: rgba(255, 107, 74, 0.12);
+  color: #ff9c88;
+}
+
+.sb-json-template {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.025);
+  padding: 6px 10px;
+}
+
+.sb-json-template summary {
+  cursor: pointer;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--muted);
+}
+
+.sb-json-pre {
+  margin: 8px 0 2px;
+  padding: 10px;
+  border-radius: 8px;
+  background: var(--term-bg);
+  color: var(--text);
+  font-family: var(--mono);
+  font-size: 11.5px;
+  line-height: 1.45;
+  max-height: 220px;
+  overflow: auto;
+  white-space: pre;
+}
+
+/* ---- 雲端：排行榜與班級（src/ui/cloud-view.ts） ---- */
+.cloud-modal {
+  width: min(820px, 100%);
+  height: min(680px, calc(100dvh - 32px));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.cloud-modal.busy {
+  cursor: progress;
+}
+.cloud-modal h3 {
+  margin: 0 0 10px;
+  font-size: 16px;
+}
+.cloud-tabs {
+  display: flex;
+  gap: 4px;
+  margin: 14px 0 12px;
+  border-bottom: 1px solid var(--line);
+}
+.cloud-tab {
+  padding: 8px 14px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.cloud-tab.on {
+  color: var(--accent);
+  border-bottom-color: var(--accent);
+}
+.cloud-body {
+  display: grid;
+  gap: 12px;
+}
+.cloud-note {
+  margin: 0;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.6;
+}
+.cloud-msg {
+  margin: 0 0 10px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  font-size: 14px;
+}
+.cloud-msg.ok {
+  background: rgba(126, 224, 138, 0.12);
+  color: var(--green);
+}
+.cloud-msg.err {
+  background: rgba(255, 107, 74, 0.12);
+  color: var(--red);
+}
+.cloud-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 10px;
+}
+.cloud-field {
+  display: grid;
+  gap: 4px;
+  flex: 1 1 220px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.cloud-field input {
+  padding: 9px 11px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--term-bg);
+  color: var(--text);
+  font: inherit;
+  font-size: 15px;
+}
+.cloud-field input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.cloud-actions,
+.cloud-seg {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.cloud-seg .btn.on {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.cloud-modal .btn.small {
+  padding: 5px 10px;
+  font-size: 13px;
+}
+.cloud-modal .link-btn {
+  justify-self: start;
+  border: 0;
+  background: none;
+  color: var(--blue);
+  text-decoration: underline;
+  padding: 0;
+}
+.cloud-profile {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 6px 14px;
+  margin: 0;
+}
+.cloud-profile dt {
+  color: var(--dim);
+}
+.cloud-profile dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.cloud-profile .sync-ok {
+  color: var(--green);
+}
+.cloud-profile .sync-error {
+  color: var(--red);
+}
+.cloud-section {
+  display: grid;
+  gap: 10px;
+  padding: 14px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--panel-2);
+}
+.cloud-list {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.cloud-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.cloud-modal .dim {
+  color: var(--dim);
+}
+.cloud-table-wrap {
+  overflow-x: auto;
+}
+.cloud-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+.cloud-table th,
+.cloud-table td {
+  padding: 7px 8px;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  white-space: nowrap;
+}
+.cloud-table th {
+  color: var(--dim);
+  font-size: 12px;
+  font-weight: 700;
+}
+.cloud-table .num {
+  font-variant-numeric: tabular-nums;
+}
+.cloud-table .name {
+  max-width: 180px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-weight: 700;
+}
+.cloud-table tr.me td {
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--accent);
+}
+.cloud-table tr.idle .name {
+  color: var(--muted);
+}
+.cloud-table .warn {
+  color: var(--amber);
+}
+.cloud-bar {
+  width: 64px;
+  height: 6px;
+  margin-bottom: 3px;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.1);
+  overflow: hidden;
+}
+.cloud-bar i {
+  display: block;
+  height: 100%;
+  background: var(--green);
+}
+.cloud-roster-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.cloud-code {
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: var(--term-bg);
+  color: var(--accent);
+  font-size: 16px;
+  letter-spacing: 0.12em;
+}
+.cloud-stats {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+.cloud-stats div {
+  display: grid;
+  gap: 2px;
+  padding: 10px;
+  border-radius: 10px;
+  background: var(--term-bg);
+  text-align: center;
+}
+.cloud-stats b {
+  font-size: 22px;
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+}
+.cloud-stats span {
+  font-size: 12px;
+  color: var(--dim);
+}
+.cloud-who {
+  margin-left: 6px;
+  padding: 1px 8px;
+  border-radius: 99px;
+  background: var(--panel-2);
+  color: var(--muted);
+  font-size: 12px;
+}
+.cloud-body > .btn {
+  justify-self: start;
 }

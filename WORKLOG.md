@@ -83,6 +83,21 @@
 - Git：尚未提交。開工同步 main 因工作目錄已有 package-lock.json 修改而未完成；保留該既有變更。
 
 
+### 12/06｜後端（Claude Code）｜Firebase Hosting 部署設定
+- 新增 `firebase.json`：網站目錄 `dist/`、部署前自動 `npm run build`、`index.html` 不快取，並一起部署 `firestore.rules`；`.gitignore` 加 `.firebase/`。README「雲端功能（選用）」改寫為 Firebase Hosting（建議）與 Cloudflare 兩種部署方式。
+- 注意：用 `.env` 建置的 `dist/` 會含 Firebase 網頁金鑰，打包比賽 zip 前要移走 `.env` 再 build。
+- 尚未實際部署（需要隊友提供 Firebase 專案、執行 `firebase login`）。
+
+### 12/06｜後端（Claude Code）｜選用雲端功能：雲端存檔、排行榜、導生監控
+- 只在建置時有 `VITE_FIREBASE_API_KEY`、`VITE_FIREBASE_PROJECT_ID` 才出現首頁「🏆 排行榜與班級」；沒設定（含比賽繳交包）完全不連網、不顯示。部署步驟見 README「雲端功能（選用）」。
+- 新增：`src/cloud/`（`config`、`value` Firestore 欄位轉換、`model` 進度合併與班級代碼、`api` REST 呼叫、`service` 同步／排行榜／班級）、`src/ui/cloud-view.ts`、`firestore.rules`、`.env.example`、`tests/cloud.test.ts`（11 項）。小改：`src/game/storage.ts` 加 `onSave` 存檔通知、`src/ui/app.ts` 首頁按鈕與對話框、`src/styles.css` 檔尾樣式。
+- 驗證：tsc／vitest 40 檔 1174 passed／build 通過；headless Edge 截圖確認對話框。尚未接真的 Firebase 專案實測（需要隊友建立專案、貼規則、設 Cloudflare 環境變數）。
+
+### 12/06｜前端（Claude Code）｜按鈕回饋時介面元素不位移
+- 原因：對話框垂直置中，各分頁／答題後內容高度不同，整個視窗跟著上下跳；關卡選單與勳章藥舖切分頁是整個重開，會重播彈出動畫、捲動歸零。
+- 修正：`.sheet .modal`、勳章藥舖、Linux 環境介紹、程度測驗改固定高度（框內捲動）；`openOverlay` 遇到同一個對話框重畫時改呼叫 `swapOverlay` 就地替換（不播動畫、保留捲動與焦點，換分頁時分頁列不動）；開發者工具換分頁同樣處理。
+- 實測（headless Chrome，1280×800／390×844）：修正前程度測驗作答後選項上移 79px、Linux 介紹分頁列最多移 78px、開發者工具分頁列最多移 164px；修正後各分頁列、選項、頁尾 0 位移，0 錯誤、0 橫向溢位。tsc／vitest 1141 passed／build 通過。commit 8e75a7c。
+
 ### 12/06 00:58｜前端（Claude Code）｜程度測驗：用介面引導、精簡文字
 - 依隊友要求「用介面引導、用一般專業用語、除教學內容外不放多餘說明」：拿掉開頭說明段與結果頁備註；按鈕改成「下一題／查看結果／開始／重新測驗／返回」；回饋改「正確／正確答案：A」＋解說；選項「不確定」。
 - 介面引導：上方 UNIX／Bash／Git 三段進度格（目前題亮色、答對綠、答錯紅）；選項字母鍵 A–D 或 1–4 直接作答、答完焦點移到「下一題」可按 Enter；首頁沒有任何過關紀錄也沒做過測驗時，「程度測驗」按鈕外框突顯。

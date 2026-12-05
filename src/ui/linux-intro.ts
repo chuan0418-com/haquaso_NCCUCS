@@ -228,7 +228,9 @@ function renderCardBody(id: IntroCardData['id'], lang: Locale): string {
 export interface LinuxIntroOptions {
   initialStep?: number;
   isFirstStart?: boolean;
+  finishLabel?: string;
   onStepChange?: (step: number) => void;
+  onFinish?: () => void;
   onClose: () => void;
   onLangToggle?: () => void;
 }
@@ -282,6 +284,7 @@ export function buildLinuxIntroModal(opts: LinuxIntroOptions): HTMLElement {
     });
 
     contentHost.innerHTML = `<div class="li-card" data-card="${esc(card.id)}"><h3>${esc(card.title[lang])}</h3><p class="li-lead">${esc(card.lead[lang])}</p>${renderCardBody(card.id, lang)}</div>`;
+    contentHost.scrollTop = 0; // 換卡片從頂端讀起（視窗高度固定，分頁列與上下頁按鈕不動）
 
     foot.innerHTML = '';
     const dots = el(
@@ -299,13 +302,15 @@ export function buildLinuxIntroModal(opts: LinuxIntroOptions): HTMLElement {
     });
     prevBtn.disabled = step === 0;
     const isLast = step === LINUX_INTRO_CARDS.length - 1;
+    const finalText = opts.finishLabel ?? (opts.isFirstStart ? t('intro.startPlay') : t('intro.doneClose'));
     const nextBtn = button(
-      'btn primary sm',
-      esc(isLast ? (opts.isFirstStart ? t('intro.startPlay') : t('intro.doneClose')) : t('intro.next')),
+      'btn primary sm li-next-btn',
+      esc(isLast ? finalText : t('intro.next')),
       () => {
         if (isLast) {
           markLinuxIntroSeen();
-          opts.onClose();
+          if (opts.onFinish) opts.onFinish();
+          else opts.onClose();
         } else {
           step++;
           renderStep();
