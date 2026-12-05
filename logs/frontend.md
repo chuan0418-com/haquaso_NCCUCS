@@ -1,9 +1,11 @@
 # 前端工程師｜即時進度紀錄
 > 寫法見 [README.md](README.md)。新的寫在最上面。
 
-### 12/05 19:50｜🟡 進行中｜VS Code 式自由版面：面板拖曳換位（上下左右）＋拖拉調整長寬
-- 會動：新增 `src/ui/dock.ts`、`tests/dock.test.ts`；改 `src/ui/app.ts`（stage 組裝、頂欄「重設版面」）、`src/styles.css`（dock 樣式）。
-- 只在桌機寬度（>1100px）啟用，平板／手機維持原版面；版面存 localStorage。
+### 12/05 20:40｜✅ 完成｜VS Code 式自由版面：面板拖曳換位（上下左右）＋拖拉調整長寬
+- 新增 `src/ui/dock.ts`、`src/ui/dock-tree.ts`、`tests/dock.test.ts`；改 `src/ui/app.ts`（stage 組裝、頂欄「重設版面」）、`src/styles.css`（dock 樣式附在檔尾）。
+- 只在桌機（>1100px）啟用，平板／手機維持原版面；版面存 localStorage `dockLayout`。
+- 驗證：tsc／vitest 919 passed／build 全過（在乾淨 worktree 只套本次修改再驗一次）；headless Chrome 實測拖曳與調整大小。
+- 注意：本機工作目錄另有未提交的引擎修改（`bash.ts`、`commands.ts`、`limits.ts`、`regex.ts` 等），不是本次工作，未一起提交。
 
 ### 12/05 19:31｜✅ 完成｜資料夾樹效能優化＋進階沙盒 3 場景＋修復 Vim 提示失焦 P1
 - 改了：`src/ui/fstree.ts`、`src/game/sandbox.ts`、`src/ui/app.ts`、`src/ui/vim-view.ts`、`src/styles.css`、`tests/fstree.test.ts`（新）、`tests/sandbox.test.ts`、`README.md`、`WORKLOG.md`。未碰 `src/engine/extra-commands.ts`、`src/engine/types.ts`、`src/engine/docs.ts`、`src/engine/complete.ts`。

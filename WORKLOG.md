@@ -77,6 +77,13 @@
 
 ## 工作紀錄（新的在上面）
 
+### 12/05 20:40｜前端工程師（Claude Code）｜VS Code 式自由版面：面板拖曳停靠＋拖拉調整長寬
+- 桌機（>1100px）：按住任一面板標題列（終端機、資料夾樹、變數盒子、分支圖；劇情面板多一條「劇情與冒險筆記」標題列）拖到別的面板 → 靠邊 28% 內停靠到上／下／左／右，中間＝互換。拖曳中顯示預覽框，Esc 取消。
+- 分隔線可拖拉調整長寬（最小 140px），方向鍵微調、雙擊平分；版面存 localStorage `dockLayout`，頂欄「重設版面」恢復預設三欄。
+- 程式：`src/ui/dock-tree.ts`（純版面樹邏輯）、`src/ui/dock.ts`（DOM／拖曳）、`tests/dock.test.ts`（9 項）；`app.ts` 只改 stage 組裝與頂欄按鈕。≤1100px 自動還原原本固定版面，手機分頁不受影響。
+- 修正：桌機 `.tabs` 為 `display:none` 時 stage 會落在 grid 的 auto 列，dock 模式指定 `grid-row: 3`。
+- 驗證：`tsc`、vitest（919 passed／16 skipped）、build 全過；headless Chrome 實測拖曳停靠、分隔線調整、重新整理後保留、縮窄回原版面，0 console error。
+
 ### 12/05 19:41｜專案管理員｜合併離線 Docker 引擎＋修復 Vim Windows 注音 IME＋更新交接總覽（`37d6835`、`5b35c1a`）
 - 做了：① 零衝突合併後端純離線 `docker`/`docker compose` 引擎（`781e062` → `37d6835`），實測 `docker-deploy` 沙盒 13 步全通；② 依 Sean 回報移除過關 `next` 提示（`a0296b4`）並修復 `src/ui/vim-view.ts` Windows 注音 IME 組字預覽／防中斷緩衝／跟隨游標定位／NORMAL 中文輸入法提示（`5b35c1a`）；③ 同步更新 `WORKLOG.md`「目前狀態」與 `logs/pm.md` 待辦清單，方便新隊友拉取後直接接手。
 - 驗證：`tsc --noEmit`、vitest 23 檔 **910 passed / 16 skipped**、`npm run build` 全過；待 Sean 實機驗證 Windows 注音與推送最新提交上 GitHub。

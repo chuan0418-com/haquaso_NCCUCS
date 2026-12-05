@@ -18,6 +18,7 @@ import { VarsView } from './vars';
 import { OnboardingTour, hasSeenTour } from './tour';
 import { VimView } from './vim-view';
 import { buildWhyCardHtml } from './why';
+import { DockLayout } from './dock';
 
 type Tab = 'mission' | 'tree' | 'graph';
 
@@ -55,6 +56,7 @@ export class App {
   private readonly toastHost: HTMLElement;
   private readonly achStack: HTMLElement;
   private readonly tour: OnboardingTour;
+  private readonly dock: DockLayout;
   private overlay: HTMLElement | null = null;
   private vimView: VimView | null = null;
   private tab: Tab = 'mission';
@@ -83,9 +85,20 @@ export class App {
     this.achStack.setAttribute('aria-live', 'polite');
 
     const viz = el('div', 'viz');
-    viz.append(this.tree.root, this.vars.root, this.graph.root);
-    this.stage.append(this.mission, this.term.root, viz);
+    const fixedLayout = (): void => {
+      viz.replaceChildren(this.tree.root, this.vars.root, this.graph.root);
+      this.stage.replaceChildren(this.mission, this.term.root, viz);
+    };
+    fixedLayout();
     this.shell.append(this.header, this.tabs, this.stage, this.toastHost, this.achStack);
+    // 桌機寬度：VS Code 式自由版面（拖曳面板換位、拖拉分隔線調整長寬）
+    this.dock = new DockLayout(
+      this.stage,
+      { mission: this.mission, term: this.term.root, tree: this.tree.root, vars: this.vars.root, graph: this.graph.root },
+      (id) => (id === 'graph' ? this.shell.dataset.track === 'git' : id === 'vars' ? this.shell.dataset.vars === 'on' : true),
+      fixedLayout,
+    );
+    new MutationObserver(() => this.dock.refresh()).observe(this.shell, { attributes: true, attributeFilter: ['data-track', 'data-vars'] });
     this.tour = new OnboardingTour(this.shell, (t) => this.setTab(t));
     this.term.input.addEventListener('input', () => {
       if (this.tour.active) this.tour.close(true);
@@ -134,6 +147,12 @@ export class App {
       },
       '開啟勳章殿堂與星露藥舖',
     );
+    const layoutBtn = button('layout-reset', '<span aria-hidden="true">▦</span><span class="layout-reset-text">重設版面</span>', () => {
+      this.dock.reset();
+      this.toast('版面已恢復預設');
+    }, '重設面板版面（可拖曳面板標題列換位置、拖拉分隔線調整大小）');
+    layoutBtn.title = '拖曳面板標題列可換位置，拖拉分隔線可調整大小；按這裡恢復預設版面';
+    right.append(layoutBtn);
     right.append(coinBtn, el('span', 'player-title', `<small>${esc(track.name)} 稱號</small><b>${esc(this.game.titleFor(track.id))}</b>`));
     this.header.append(brand, pill, right);
   }
