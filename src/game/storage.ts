@@ -18,6 +18,15 @@ const backend = typeof window === 'undefined' ? null : storage();
 
 export const persistent = backend !== null;
 
+type SaveListener = (key: string) => void;
+const listeners = new Set<SaveListener>();
+
+/** 存檔後通知（雲端同步用）。回傳取消訂閱的函式。 */
+export function onSave(fn: SaveListener): () => void {
+  listeners.add(fn);
+  return () => listeners.delete(fn);
+}
+
 export function load<T>(key: string, fallback: T): T {
   try {
     const raw = backend ? backend.getItem(PREFIX + key) : (memory.get(key) ?? null);
@@ -34,6 +43,13 @@ export function save(key: string, value: unknown): void {
     else memory.set(key, raw);
   } catch {
     memory.set(key, raw);
+  }
+  for (const fn of listeners) {
+    try {
+      fn(key);
+    } catch {
+      /* 監聽者出錯不影響存檔 */
+    }
   }
 }
 

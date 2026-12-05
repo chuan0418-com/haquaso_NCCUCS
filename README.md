@@ -141,16 +141,15 @@
 
 ## 10 個綜合實戰沙盒與開發者工具（Build for Builders）
 
-除了 15 章 61 關劇情教學（另附 UNIX  -0 Linux 環境介紹 與首頁「程度測驗」），作品內建 **10 個 100% 離線綜合實戰沙盒**與 **4 項開發者實用工具**：
+除了 15 章 61 關劇情教學（另附 UNIX `0-0 Linux 環境介紹` 與首頁「程度測驗」），作品內建 **10 個 100% 離線綜合實戰沙盒**與 **4 項開發者實用工具**：
 
 - **10 個實戰沙盒**：
   - 基礎自由練習：UNIX 自由沙盒、Bash 腳本沙盒、Git 倉庫沙盒
-  - 修復壞掉的伺服器與維運：webapp（修復 
-ginx.conf 反向代理錯埠與健康檢查）、incident（線上事故排障）、docker-deploy（離線 docker build/un/compose＋curl localhost 驗證）、log-forensics（40 行真實伺服器 ccess.log/error.log 事故鑑識）
-  - 工程實務與自動化：yaml-repair（修復 3 份損壞 CI/部署 YAML 並以 yamllint 驗證）、git-team（團隊協作真實 Git 合併衝突演練）、shell-auto（24 檔批次分類自動化腳本）
-- **進階指令模擬**：支援 curl（-v 延遲拆解、-m 逾時、--retry 自動重試、/health／/slow／/unstable／/metrics）、docker／docker compose、yamllint、互動式 im（含中文注音組字預覽）、grep -E／sed／wk／jq／ssh，並內建防誤輸真實金鑰 [REDACTED] 遮罩。
+  - 修復壞掉的伺服器與維運：`webapp`（修復 `nginx.conf` 反向代理錯埠與健康檢查）、`incident`（線上事故排障）、`docker-deploy`（離線 `docker build`/`run`/`compose`＋`curl localhost` 驗證）、`log-forensics`（40 行真實伺服器 `access.log`/`error.log` 事故鑑識）
+  - 工程實務與自動化：`yaml-repair`（修復 3 份損壞 CI/部署 YAML 並以 `yamllint` 驗證）、`git-team`（團隊協作真實 Git 合併衝突演練）、`shell-auto`（24 檔批次分類自動化腳本）
+- **進階指令模擬**：支援 `curl`（`-v` 延遲拆解、`-m` 逾時、`--retry` 自動重試、`/health`／`/slow`／`/unstable`／`/metrics`）、`docker`／`docker compose`、`yamllint`、互動式 `vim`（含中文注音組字預覽）、`grep -E`／`sed`／`awk`／`jq`／`ssh`，並內建防誤輸真實金鑰 `[REDACTED]` 遮罩。
 - **開發者工具 4 件套**：危險指令預演室（沙盒試跑看影響）、88 指令總表（已用自動亮起）、指令拆解器、Markdown 小抄匯出。
-- **視覺化與動態擴充**：支援可點擊執行真實 cd 的「王國地圖」、全站繁體中文／English 即時切換，以及 **JSON 動態場景載入器**（支援 public/packs/extra-scenarios.json 與自訂 .json 場景包匯入，免重編譯即可擴展新關卡與沙盒）。
+- **視覺化與動態擴充**：支援可點擊執行真實 `cd` 的「王國地圖」、全站繁體中文／English 即時切換，以及 **JSON 動態場景載入器**（支援 `public/packs/extra-scenarios.json` 與自訂 `.json` 場景包匯入，免重編譯即可擴展新關卡與沙盒）。
 ## 怎麼玩
 
 1. 在標題畫面選一條路線。
@@ -198,6 +197,27 @@ npm run build    # 型別檢查並輸出到 dist/
 - 首頁右上角與主介面頂欄皆設有 `中文 / EN` 切換鈕，點擊可即時重繪整個應用程式外殼（首頁、頂欄、關卡選單、STEP 1/2 面板、沙盒與實戰場景、勳章殿堂與藥舖、4 步新手導覽、Vim 狀態提示與過關卡片），無需重新整理頁面。
 - 全站 61 關長劇情（`story`）與冒險筆記（`clue`）維持原創繁體中文（切換英文時於 STEP 1 顯示提示標示），未來新增第三語系只需在字典補上翻譯鍵值即可擴充。
 
+## 雲端功能（選用）：雲端存檔、排行榜、班級（導生）
+
+不設定時整個隱藏，遊戲照常離線遊玩（比賽繳交包不含雲端設定）。
+
+**Firebase 專案設定（一次）**：**Authentication** 開啟「電子郵件／密碼」登入；建立 **Firestore Database**。
+
+**部署到 Firebase Hosting（建議）**：專案已附 [firebase.json](firebase.json)（網站放 `dist/`、同時部署 [firestore.rules](firestore.rules)，部署前自動 `npm run build`）。`*.web.app` 網域會自動列入已授權網域。
+1. 複製 [.env.example](.env.example) 成 `.env`，填入 `VITE_FIREBASE_API_KEY`、`VITE_FIREBASE_PROJECT_ID`（Firebase Console → 專案設定 → 你的應用程式）。`.env` 不提交。
+2. `npm i -g firebase-tools` → `firebase login` → `firebase use --add` 選你的專案。
+3. `firebase deploy`（網站＋安全規則），或只部署網站 `firebase deploy --only hosting`。
+
+**部署到 Cloudflare Pages（另一種）**：在 Authentication → 設定 → 已授權網域加入 `xxx.pages.dev`；Pages 專案 Settings → Variables and Secrets 設定上面兩個變數，建置指令 `npm run build`、輸出 `dist`；安全規則用 `firebase deploy --only firestore:rules` 或在 Console 貼上發布。
+
+> ⚠️ 用 `.env` 建置的 `dist/` 會含 Firebase 網頁金鑰（公開識別碼，安全靠 `firestore.rules`），但會觸發繳交平台的金鑰掃描。**打包比賽繳交 zip 前先把 `.env` 改名或移走再 `npm run build`**，確認 `dist/` 金鑰掃描 0 命中。
+
+功能：首頁「🏆 排行榜與班級」。
+- **帳號**：電子郵件註冊／登入／重設密碼。過關後自動上傳進度；換裝置登入時合併，每關保留較好的成績。
+- **排行榜**：依星數、過關數排名，顯示各路線過關數。
+- **班級（導生）**：導師開班取得 6 碼代碼；學生登入後輸入代碼加入。導師看到全班人數、平均完成率、3 天內有進度的人數，以及每位學生的 UNIX／Bash／Git 進度條、星數、目前關卡、最後進度時間（超過 3 天標示「需要關心」），可移除學生；學生可隨時退出。
+- 做法：不裝 Firebase SDK，直接呼叫 REST API（`src/cloud/`），打包檔不變大；權限由 `firestore.rules` 把關（學生只能寫自己的資料，班級進度只有導師和本人看得到）。
+
 ## AI 使用說明
 
 這個作品在開發過程中大量使用 AI 協助。
@@ -212,6 +232,8 @@ npm run build    # 型別檢查並輸出到 dist/
 | OpenBot Agent「遊戲敘事與音訊設計師」 | 撰寫奇幻王國劇本與關卡劇情（最終版已依需求移除全部背景音樂與音效） |
 
 ### 開發紀錄
+- 12/6：新增 `firebase.json`，可用 `firebase deploy` 一次部署網站（Firebase Hosting）與 Firestore 安全規則，README 補上部署步驟與繳交包注意事項。（AI：Claude Code）
+- 12/6：新增選用的雲端功能（Firebase，部署到 Cloudflare 時以環境變數開啟）：電子郵件登入、雲端存檔（跨裝置合併進度）、星數排行榜，以及導生功能（導師開班發代碼、學生加入、導師看全班各路線進度、目前關卡與久未進度提醒）。用 REST API 實作不加套件，附 Firestore 安全規則與 11 項測試（含假伺服器跑完整流程）。（AI：Claude Code）
 - 12/6：按鈕回饋時介面元素不再位移：有分頁或內容會變的對話框（關卡選單、勳章與藥舖、開發者工具、Linux 環境介紹、程度測驗）改成固定高度、內容在框內捲動；同一個對話框重畫（切分頁、購買、切語系）改為就地替換，不重播彈出動畫、保留捲動位置，換分頁時分頁列留在原處。（AI：Claude Code）
 - 12/6：首頁新增「📝 程度測驗」：UNIX／Bash／Git 各 4 題由淺到深的選擇題（含「不確定」選項，答完立刻看解說；可按 A–D／1–4 作答，上方分路線進度格顯示對錯，介面不放額外說明文字；新玩家在首頁會看到此按鈕被突顯），依各路線答對題數給程度（新手／入門／進階／專家）與建議起點章節，一鍵從建議章節開始；中英雙語，結果存在瀏覽器（`src/game/placement.ts`、`src/ui/placement-view.ts`＋6 項測試）。（AI：Claude Code）
 - 12/5：加入 UI 動畫回饋（彈簧物理）：按鈕按下會依大小縮一點、放開彈回並稍微回彈；對話框彈入、關閉時縮小淡出；提示訊息與成就橫幅用彈簧滑入滑出；首頁點背景會搖一下表示不能關；打錯指令時輸入列輕搖。做法是自寫阻尼彈簧（`src/ui/motion.ts`，保留速度、可中途反轉），只寫 CSS 個別屬性 `scale`／`translate`，不影響原本的懸停效果；系統設定「減少動態效果」時全部關閉。
