@@ -6926,6 +6926,326 @@ summary,
   background: var(--line);
 }
 
+/* 帳號頁（登入／註冊、我的帳號）：窄一點、高度隨內容 */
+.cloud-modal[data-tab='account'] {
+  width: min(460px, 100%);
+  height: auto;
+  max-height: calc(100dvh - 32px);
+  padding: 22px 22px 20px;
+}
+.cloud-modal[data-tab='account'] .modal-head {
+  margin-bottom: 14px;
+}
+.cloud-modal[data-tab='account'] .cloud-body {
+  gap: 14px;
+}
+.cloud-modal[data-tab='account'] > .cloud-msg {
+  margin-bottom: 12px;
+}
+.cloud-modal h3 svg {
+  width: 16px;
+  height: 16px;
+  vertical-align: -2px;
+  color: var(--teal);
+}
+
+/* 沒登入：好處說明 */
+.auth-hero {
+  display: grid;
+  gap: 10px;
+  padding: 16px;
+  border-radius: 14px;
+  border: 1px solid rgba(62, 230, 196, 0.22);
+  background:
+    radial-gradient(420px 160px at 100% 0%, rgba(124, 108, 255, 0.22), transparent 70%),
+    radial-gradient(360px 160px at 0% 100%, rgba(62, 230, 196, 0.14), transparent 70%),
+    var(--panel-2);
+}
+.auth-lead {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 800;
+}
+.auth-perks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.auth-perks li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px 4px 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.07);
+  font-size: 13px;
+  font-weight: 700;
+}
+.auth-perks svg {
+  width: 15px;
+  height: 15px;
+  color: var(--teal);
+}
+.auth-hero .cloud-note {
+  font-size: 13px;
+}
+
+/* 登入卡：Google、分隔線、登入／註冊切換、表單 */
+.auth-card {
+  display: grid;
+  gap: 14px;
+}
+.cloud-modal .google-btn {
+  width: 100%;
+  min-height: 44px;
+}
+.cloud-modal .google-btn:hover {
+  background: #f3f5f8;
+  border-color: #c4c7cc;
+}
+.auth-switch {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 12px;
+  background: var(--term-bg);
+  border: 1px solid var(--line);
+}
+.seg-btn {
+  min-height: 36px;
+  border: 0;
+  border-radius: 9px;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s;
+}
+.seg-btn:hover {
+  color: var(--text);
+}
+.seg-btn.on {
+  background: var(--panel-2);
+  color: var(--text);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.06) inset, 0 2px 8px rgba(0, 0, 0, 0.3);
+}
+.seg-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.cloud-form.auth-form {
+  display: grid;
+  gap: 12px;
+}
+.auth-form .cloud-field {
+  gap: 6px;
+  font-weight: 700;
+}
+.auth-form .cloud-field input {
+  width: 100%;
+  min-height: 44px;
+}
+.cloud-field input::placeholder {
+  color: var(--dim);
+  opacity: 0.7;
+}
+.cloud-field input:focus {
+  border-color: var(--accent);
+}
+.cloud-field input:disabled {
+  opacity: 0.6;
+}
+.cloud-input-wrap {
+  position: relative;
+  display: block;
+}
+.cloud-input-wrap input {
+  padding-right: 44px;
+}
+.cloud-eye {
+  position: absolute;
+  top: 50%;
+  right: 4px;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  transform: translateY(-50%);
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--dim);
+  cursor: pointer;
+}
+.cloud-eye:hover,
+.cloud-eye[aria-pressed='true'] {
+  color: var(--text);
+}
+.cloud-eye:focus-visible {
+  outline: 2px solid var(--accent);
+}
+.auth-form .forgot {
+  justify-self: end;
+  min-height: 0;
+  margin-top: -6px;
+  font-size: 13px;
+  text-decoration: none;
+}
+.auth-form .forgot:hover {
+  text-decoration: underline;
+}
+.auth-form .btn.primary {
+  min-height: 46px;
+  font-size: 15px;
+}
+.cloud-modal.busy .auth-form .btn.primary {
+  opacity: 0.7;
+}
+
+/* 已登入：帳號卡片 */
+.account-card {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 4px 14px;
+  padding: 16px;
+  border-radius: 14px;
+  border: 1px solid rgba(62, 230, 196, 0.22);
+  background:
+    radial-gradient(420px 160px at 100% 0%, rgba(124, 108, 255, 0.22), transparent 70%),
+    var(--panel-2);
+}
+.account-avatar.lg {
+  grid-row: span 2;
+  width: 56px;
+  height: 56px;
+  font-size: 24px;
+  box-shadow: 0 0 0 3px rgba(62, 230, 196, 0.18);
+}
+.account-id {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.account-id b {
+  overflow: hidden;
+  font-size: 18px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.account-id span {
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sync-pill {
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.07);
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 700;
+}
+.sync-pill i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--dim);
+}
+.sync-pill.sync-ok {
+  color: var(--green);
+}
+.sync-pill.sync-ok i {
+  background: var(--green);
+}
+.sync-pill.sync-syncing {
+  color: var(--amber);
+}
+.sync-pill.sync-syncing i {
+  background: var(--amber);
+  animation: syncBlink 1s ease-in-out infinite;
+}
+.sync-pill.sync-error {
+  color: var(--red);
+}
+.sync-pill.sync-error i {
+  background: var(--red);
+}
+@keyframes syncBlink {
+  50% {
+    opacity: 0.25;
+  }
+}
+.account-sec {
+  gap: 8px;
+}
+.account-sec h3 {
+  margin: 0;
+  font-size: 15px;
+}
+.account-sec .cloud-note {
+  font-size: 13px;
+}
+.account-sec > .btn {
+  justify-self: start;
+}
+.account-sec .cloud-msg {
+  margin: 0;
+}
+.account-sec .cloud-form {
+  align-items: flex-end;
+}
+.account-sec .cloud-field > span {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+}
+.account-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-top: 4px;
+  font-size: 13px;
+}
+.cloud-modal .btn.danger {
+  border-color: rgba(255, 107, 74, 0.4);
+  color: var(--red);
+}
+.cloud-modal .btn.danger:hover {
+  background: rgba(255, 107, 74, 0.12);
+  border-color: var(--red);
+}
+@media (max-width: 420px) {
+  .cloud-modal[data-tab='account'] {
+    padding: 18px 16px 16px;
+  }
+  .account-foot {
+    flex-direction: column-reverse;
+    align-items: stretch;
+    text-align: center;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sync-pill.sync-syncing i {
+    animation: none;
+  }
+}
+
 /* ───────────── 實心圖示（取代 emoji）的尺寸與配色 ───────────── */
 .toast-spark svg,
 .goal-done .spark svg {

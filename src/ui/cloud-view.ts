@@ -79,7 +79,13 @@ interface Field {
   value: string;
   autocomplete?: string;
   max?: number;
+  placeholder?: string;
+  /** 密碼欄：右側加「顯示／隱藏」切換 */
+  reveal?: boolean;
 }
+
+const EYE = `<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 5C6.5 5 2.7 9.4 1.5 12c1.2 2.6 5 7 10.5 7s9.3-4.4 10.5-7C21.3 9.4 17.5 5 12 5zm0 11.2A4.2 4.2 0 1 1 12 7.8a4.2 4.2 0 0 1 0 8.4zm0-2.2a2 2 0 1 0 0-4 2 2 0 0 0 0 4z" fill="currentColor"/></svg>`;
+const EYE_OFF = `<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M3.3 2.3 2 3.6l3.4 3.4C3.4 8.4 2.1 10.3 1.5 12c1.2 2.6 5 7 10.5 7 1.9 0 3.6-.5 5-1.3l3.4 3.4 1.3-1.3zM12 16.2A4.2 4.2 0 0 1 7.8 12c0-.7.2-1.4.5-2l1.6 1.6a2 2 0 0 0 2.5 2.5l1.6 1.6c-.6.3-1.3.5-2 .5zM12 5c-1.2 0-2.3.2-3.3.6l2 2c.4-.1.9-.2 1.3-.2a4.2 4.2 0 0 1 4.2 4.2c0 .4-.1.9-.2 1.3l3 3c1.6-1.3 2.8-2.9 3.5-3.9C21.3 9.4 17.5 5 12 5z" fill="currentColor"/></svg>`;
 
 export class CloudView {
   readonly root = el('div', 'modal cloud-modal');
@@ -89,6 +95,7 @@ export class CloudView {
   private busy = false;
   private msg: { text: string; kind: 'ok' | 'err' } | null = null;
   private authMode: 'login' | 'register' = 'login';
+  private showPassword = false;
   private form: Record<string, string> = { name: '', email: '', password: '', code: '', className: '', rename: '' };
   private board: BoardRow[] | null = null;
   private joined: ClassInfo[] | null = null;
@@ -180,11 +187,38 @@ export class CloudView {
     inp.value = f.value;
     if (f.autocomplete) inp.autocomplete = f.autocomplete as AutoFill;
     if (f.max) inp.maxLength = f.max;
+    if (f.placeholder) inp.placeholder = f.placeholder;
     inp.disabled = this.busy;
     inp.addEventListener('input', () => {
       this.form[f.name] = inp.value;
     });
-    label.append(inp);
+    if (!f.reveal) {
+      label.append(inp);
+      return label;
+    }
+    // 密碼欄：右側眼睛按鈕切換顯示，重繪後維持原本狀態
+    const wrap = el('span', 'cloud-input-wrap');
+    const shown = () => inp.type === 'text';
+    const eye = el('button', 'cloud-eye');
+    eye.type = 'button';
+    eye.disabled = this.busy;
+    const paint = () => {
+      eye.innerHTML = shown() ? EYE_OFF : EYE;
+      const tip = shown() ? bilingual('隱藏密碼', 'Hide password') : bilingual('顯示密碼', 'Show password');
+      eye.setAttribute('aria-label', tip);
+      eye.title = tip;
+      eye.setAttribute('aria-pressed', String(shown()));
+    };
+    if (this.showPassword) inp.type = 'text';
+    paint();
+    eye.addEventListener('click', () => {
+      this.showPassword = !shown();
+      inp.type = this.showPassword ? 'text' : 'password';
+      paint();
+      inp.focus({ preventScroll: true });
+    });
+    wrap.append(inp, eye);
+    label.append(wrap);
     return label;
   }
 
@@ -237,58 +271,93 @@ export class CloudView {
   // ---- 帳號 ----
 
   private renderAccount(box: HTMLElement): void {
-    if (cloud.signedIn) {
-      const s = cloud.session!;
-      const state =
-        cloud.syncState === 'syncing'
-          ? bilingual('同步中…', 'Syncing…')
-          : cloud.syncState === 'error'
-            ? errorText(new CloudError(cloud.lastError))
-            : cloud.lastSync
-              ? bilingual(`已同步（${timeAgo(cloud.lastSync)}）`, `Synced (${timeAgo(cloud.lastSync)})`)
-              : '—';
-      box.append(
-        el(
-          'dl',
-          'cloud-profile',
-          `<dt>${esc(bilingual('名稱', 'Name'))}</dt><dd>${esc(cloud.name)}</dd>` +
-            `<dt>${esc(bilingual('電子郵件', 'Email'))}</dt><dd>${esc(s.email)}</dd>` +
-            `<dt>${esc(bilingual('雲端存檔', 'Cloud save'))}</dt><dd class="sync-${cloud.syncState}">${esc(state)}</dd>`,
-        ),
-        el('p', 'cloud-note', esc(bilingual('過關後會自動上傳進度。換電腦時登入同一個帳號，進度會合併，每關保留較好的成績。', 'Progress uploads after each clear. Sign in on another device to merge progress; the best result per level is kept.'))),
-      );
-      const actions = el('div', 'cloud-actions');
-      actions.append(
-        this.act(bilingual('立即同步', 'Sync now'), () => void this.run(async () => { await cloud.sync(); if (cloud.syncState === 'error') throw new CloudError(cloud.lastError); return bilingual('同步完成。', 'Synced.'); }), 'btn primary'),
-        this.act(bilingual('登出', 'Sign out'), () => {
-          cloud.logout();
-          this.joined = this.mine = this.students = null;
-          this.selected = null;
-          this.msg = { text: bilingual('已登出。本機進度仍保留。', 'Signed out. Local progress is kept.'), kind: 'ok' };
-          this.render();
-        }),
-      );
-      box.append(actions);
-      if (!this.form.rename) this.form.rename = cloud.name;
-      box.append(
-        this.formEl(
-          () => void this.run(async () => { await cloud.rename(this.form.rename); return bilingual('名稱已更新。', 'Name updated.'); }),
-          this.input({ label: bilingual('排行榜與班級顯示的名稱', 'Name shown on leaderboard and classes'), name: 'rename', value: this.form.rename, max: NAME_MAX }),
-          this.submit(bilingual('改名稱', 'Rename'), false),
-        ),
-      );
-      return;
-    }
+    if (cloud.signedIn) this.renderProfile(box);
+    else this.renderAuth(box);
+  }
 
-    const reg = this.authMode === 'register';
-    const switcher = el('div', 'cloud-seg');
-    switcher.append(
-      this.act(bilingual('登入', 'Sign in'), () => { this.authMode = 'login'; this.msg = null; this.render(); }, `btn${reg ? '' : ' on'}`),
-      this.act(bilingual('註冊', 'Register'), () => { this.authMode = 'register'; this.msg = null; this.render(); }, `btn${reg ? ' on' : ''}`),
+  /** 已登入：帳號卡片（頭像、名稱、信箱、同步狀態）＋雲端存檔＋顯示名稱＋登出 */
+  private renderProfile(box: HTMLElement): void {
+    const s = cloud.session!;
+    const name = cloud.name || s.email.split('@')[0] || '?';
+    const initial = [...name][0].toUpperCase();
+    const state =
+      cloud.syncState === 'syncing'
+        ? bilingual('同步中…', 'Syncing…')
+        : cloud.syncState === 'error'
+          ? bilingual('同步失敗', 'Sync failed')
+          : cloud.lastSync
+            ? bilingual(`已同步・${timeAgo(cloud.lastSync)}`, `Synced · ${timeAgo(cloud.lastSync)}`)
+            : bilingual('尚未同步', 'Not synced yet');
+    box.append(
+      el(
+        'div',
+        'account-card',
+        `<span class="account-avatar lg" aria-hidden="true">${esc(initial)}</span>` +
+          `<div class="account-id"><b>${esc(name)}</b><span>${esc(s.email)}</span></div>` +
+          `<span class="sync-pill sync-${cloud.syncState}" role="status"><i aria-hidden="true"></i>${esc(state)}</span>`,
+      ),
     );
-    box.append(el('p', 'cloud-note', esc(bilingual('登入後可以雲端存檔、上排行榜，並加入導師的班級。不登入也能照常玩。', 'Sign in to save to the cloud, join the leaderboard and your mentor’s class. You can still play without an account.'))));
+
+    const save = el('section', 'cloud-section account-sec');
+    save.append(
+      el('h3', '', `${ICONS.upload} ${esc(bilingual('雲端存檔', 'Cloud save'))}`),
+      el('p', 'cloud-note', esc(bilingual('過關後會自動上傳進度。換電腦時登入同一個帳號，進度會合併，每關保留較好的成績。', 'Progress uploads after each clear. Sign in on another device to merge progress; the best result per level is kept.'))),
+    );
+    if (cloud.syncState === 'error') save.append(el('p', 'cloud-msg err', esc(errorText(new CloudError(cloud.lastError)))));
+    save.append(
+      this.act(
+        cloud.syncState === 'syncing' ? bilingual('同步中…', 'Syncing…') : bilingual('立即同步', 'Sync now'),
+        () => void this.run(async () => { await cloud.sync(); if (cloud.syncState === 'error') throw new CloudError(cloud.lastError); return bilingual('同步完成。', 'Synced.'); }),
+        'btn primary',
+      ),
+    );
+
+    if (!this.form.rename) this.form.rename = cloud.name;
+    const rename = el('section', 'cloud-section account-sec');
+    rename.append(
+      el('h3', '', `${ICONS.user} ${esc(bilingual('顯示名稱', 'Display name'))}`),
+      el('p', 'cloud-note', esc(bilingual('排行榜和班級裡別人看到的名字。', 'The name others see on the leaderboard and in classes.'))),
+      this.formEl(
+        () => void this.run(async () => { await cloud.rename(this.form.rename); return bilingual('名稱已更新。', 'Name updated.'); }),
+        this.input({ label: bilingual('名稱', 'Name'), name: 'rename', value: this.form.rename, max: NAME_MAX, autocomplete: 'nickname' }),
+        this.submit(bilingual('儲存', 'Save'), false),
+      ),
+    );
+
+    const foot = el('div', 'account-foot');
+    foot.append(
+      el('span', 'dim', esc(bilingual('登出後本機進度仍會保留。', 'Local progress stays after you sign out.'))),
+      this.act(bilingual('登出', 'Sign out'), () => {
+        cloud.logout();
+        this.joined = this.mine = this.students = null;
+        this.selected = null;
+        this.msg = { text: bilingual('已登出。本機進度仍保留。', 'Signed out. Local progress is kept.'), kind: 'ok' };
+        this.render();
+      }, 'btn ghost danger'),
+    );
+    box.append(save, rename, foot);
+  }
+
+  /** 沒登入：好處說明、Google 登入、電子郵件登入／註冊 */
+  private renderAuth(box: HTMLElement): void {
+    const reg = this.authMode === 'register';
+    const perks: Array<[string, string]> = [
+      [ICONS.upload, bilingual('雲端存檔', 'Cloud save')],
+      [ICONS.trophy, bilingual('排行榜', 'Leaderboard')],
+      [ICONS.users, bilingual('加入班級', 'Join a class')],
+    ];
+    box.append(
+      el(
+        'div',
+        'auth-hero',
+        `<p class="auth-lead">${esc(bilingual('登入後，進度跟著你走', 'Sign in and take your progress anywhere'))}</p>` +
+          `<ul class="auth-perks">${perks.map(([i, t]) => `<li>${i}<span>${esc(t)}</span></li>`).join('')}</ul>` +
+          `<p class="cloud-note">${esc(bilingual('不登入也能照常玩，進度存在這台裝置。', 'You can play without an account; progress stays on this device.'))}</p>`,
+      ),
+    );
+
     const google = this.act(
-      bilingual('使用 Google 登入', 'Sign in with Google'),
+      bilingual('使用 Google 帳號繼續', 'Continue with Google'),
       () =>
         void this.run(async () => {
           await cloud.loginWithGoogle();
@@ -299,41 +368,58 @@ export class CloudView {
       'btn google-btn',
     );
     google.insertAdjacentHTML('afterbegin', '<span class="g-mark" aria-hidden="true">G</span>');
-    box.append(google, el('div', 'cloud-or', `<span>${esc(bilingual('或使用電子郵件', 'or use email'))}</span>`), switcher);
+
+    const switcher = el('div', 'auth-switch');
+    switcher.setAttribute('role', 'tablist');
+    const seg = (mode: 'login' | 'register', label: string) => {
+      const on = this.authMode === mode;
+      const b = this.act(label, () => { if (on) return; this.authMode = mode; this.msg = null; this.render(); }, `seg-btn${on ? ' on' : ''}`);
+      b.setAttribute('role', 'tab');
+      b.setAttribute('aria-selected', String(on));
+      return b;
+    };
+    switcher.append(seg('login', bilingual('登入', 'Sign in')), seg('register', bilingual('註冊新帳號', 'Create account')));
+
     const fields: HTMLElement[] = [];
-    if (reg) fields.push(this.input({ label: bilingual('顯示名稱（排行榜、班級看得到）', 'Display name (shown to others)'), name: 'name', value: this.form.name, max: NAME_MAX, autocomplete: 'nickname' }));
+    if (reg) fields.push(this.input({ label: bilingual('顯示名稱', 'Display name'), name: 'name', value: this.form.name, max: NAME_MAX, autocomplete: 'nickname', placeholder: bilingual('排行榜、班級看得到', 'Shown to others') }));
     fields.push(
-      this.input({ label: bilingual('電子郵件', 'Email'), name: 'email', type: 'email', value: this.form.email, autocomplete: 'email' }),
-      this.input({ label: bilingual('密碼（至少 6 個字元）', 'Password (6+ characters)'), name: 'password', type: 'password', value: this.form.password, autocomplete: reg ? 'new-password' : 'current-password' }),
-      this.submit(reg ? bilingual('建立帳號', 'Create account') : bilingual('登入', 'Sign in')),
-    );
-    box.append(
-      this.formEl(
-        () =>
-          void this.run(async () => {
-            if (reg) await cloud.register(this.form.name, this.form.email, this.form.password);
-            else await cloud.login(this.form.email, this.form.password);
-            this.form.password = '';
-            this.form.rename = cloud.name;
-            this.afterSignIn();
-            return bilingual(`歡迎，${cloud.name}！進度已同步。`, `Welcome, ${cloud.name}! Progress synced.`);
-          }),
-        ...fields,
-      ),
+      this.input({ label: bilingual('電子郵件', 'Email'), name: 'email', type: 'email', value: this.form.email, autocomplete: 'email', placeholder: 'you@example.com' }),
+      this.input({ label: bilingual('密碼', 'Password'), name: 'password', type: 'password', value: this.form.password, autocomplete: reg ? 'new-password' : 'current-password', placeholder: bilingual('至少 6 個字元', 'At least 6 characters'), reveal: true }),
     );
     if (!reg) {
-      box.append(
+      fields.push(
         this.act(
-          bilingual('忘記密碼？寄重設信', 'Forgot password? Send reset email'),
+          bilingual('忘記密碼？', 'Forgot password?'),
           () =>
             void this.run(async () => {
               await cloud.resetPassword(this.form.email);
               return bilingual('如果這個電子郵件有註冊，重設信已寄出。', 'If that email is registered, a reset link has been sent.');
             }),
-          'btn link-btn',
+          'btn link-btn forgot',
         ),
       );
+      fields[fields.length - 1].title = bilingual('先填電子郵件，再按這裡寄重設信', 'Enter your email first, then click to get a reset link');
     }
+    fields.push(this.submit(this.busy ? bilingual('處理中…', 'Working…') : reg ? bilingual('建立帳號', 'Create account') : bilingual('登入', 'Sign in')));
+
+    const form = this.formEl(
+      () =>
+        void this.run(async () => {
+          if (reg) await cloud.register(this.form.name, this.form.email, this.form.password);
+          else await cloud.login(this.form.email, this.form.password);
+          this.form.password = '';
+          this.showPassword = false;
+          this.form.rename = cloud.name;
+          this.afterSignIn();
+          return bilingual(`歡迎，${cloud.name}！進度已同步。`, `Welcome, ${cloud.name}! Progress synced.`);
+        }),
+      ...fields,
+    );
+    form.classList.add('auth-form');
+
+    const card = el('div', 'auth-card');
+    card.append(google, el('div', 'cloud-or', `<span>${esc(bilingual('或使用電子郵件', 'or use email'))}</span>`), switcher, form);
+    box.append(card);
   }
 
   // ---- 排行榜 ----

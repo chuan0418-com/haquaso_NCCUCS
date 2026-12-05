@@ -1,10 +1,11 @@
 # 前端工程師｜即時進度紀錄
 > 寫法見 [README.md](README.md)。新的寫在最上面。
 
-### 12/06｜🟡 進行中｜登入與帳號管理對話框 UI 優化
-- 要做：登入／註冊表單與「我的帳號」頁面重新排版（帳號卡片、頭像、同步狀態、分區）。
-- 會動：`src/ui/cloud-view.ts`（帳號段）、`src/styles.css`（`/* ---- 雲端 */` 段）。請先避開。
-- 程式在哪：獨立 worktree，完成後推 main。
+### 12/06｜✅ 完成｜登入與帳號管理對話框 UI 優化
+- 已做：帳號頁改窄版；登入頁加說明卡、Google 滿版、登入／註冊分段切換、密碼顯示切換；我的帳號改成帳號卡＋同步燈號＋分區，登出放最下面。細節見 WORKLOG。
+- 改了：`src/ui/cloud-view.ts`、`src/styles.css`（雲端段）、README、WORKLOG。
+- 測試：tsc／vitest 1192 passed／build；headless Chrome 桌機＋手機、中英文。
+- 程式在哪：main（見本筆 commit）
 
 ### 12/06｜✅ 完成｜關卡導覽也加聚光燈（抽出共用 spotlight）
 - 已做：關卡導覽四步都用聚光燈，與序章共用 `spotlight.ts`；洞裁在面板可見範圍內。細節見 WORKLOG。

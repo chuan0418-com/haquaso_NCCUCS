@@ -76,6 +76,12 @@
 直接推 `main`、不要 force push；推之前 `git pull --rebase`；每一版都要能 build；每加一個指令就加測試。
 
 ## 工作紀錄（新的在上面）
+### 12/06｜前端（Claude Code）｜登入與帳號管理對話框 UI 優化
+- 帳號頁（`data-tab='account'`）改成 460px 窄框、高度隨內容（排行榜／班級維持原本大框）。
+- 沒登入：上方說明卡（一句話＋雲端存檔／排行榜／加入班級三個標籤＋「不登入也能玩」）；Google 按鈕滿版；「登入｜註冊新帳號」改成分段切換（role=tablist）；欄位改直排滿版、加 placeholder，密碼欄右側眼睛按鈕可顯示／隱藏（重繪後保持）；「忘記密碼？」移到密碼下方靠右；送出鈕滿版，處理中顯示「處理中…」。
+- 已登入：帳號卡片（大頭像字母、名稱、信箱、同步狀態膠囊：綠＝已同步、黃閃＝同步中、紅＝失敗）；「雲端存檔」「顯示名稱」兩個區塊各自有標題與說明，同步失敗時錯誤訊息放在雲端存檔區塊內；登出改成紅框按鈕放最下面，附「登出後本機進度仍會保留」。
+- 改了：`src/ui/cloud-view.ts`（`renderAccount` 拆成 `renderProfile`／`renderAuth`，`input()` 加 placeholder 與 reveal）、`src/styles.css`（雲端段尾端新增帳號頁樣式）、README、WORKLOG。登入流程與 cloud service 沒動。
+- tsc／vitest 1192 passed／build；headless Chrome 1280 與 390 寬、中英文，截登入、註冊、顯示密碼、已登入（假 session）各畫面確認。
 ### 12/06｜前端（Claude Code）｜關卡導覽也加聚光燈（共用 spotlight）
 - 新檔 `src/ui/spotlight.ts`／`spotlight.css`：`Spotlight` 類別（透明框＋200vmax box-shadow 壓暗，跟著捲動、縮放、目標 ResizeObserver 重新對位，不擋點擊）＋純函式 `spotBox`、`clipBox`。洞會裁到目標所在的每層捲動容器內（手機上劇情比任務面板長時，不會連下面的終端機一起照亮）；目標沒有大小（分頁被收起）時整片暗。
 - `tour.ts` 改用聚光燈（四步：劇情、任務目標、終端機、提示按鈕），移除 `styles.css` 的 `.tour-focus`；序章改用同一個元件（`prologue.css` 只留 z-index 70）。
