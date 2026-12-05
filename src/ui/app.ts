@@ -118,9 +118,6 @@ export class App {
   private lastShown: boolean[] = [];
   /** 玩家自己勾選的冒險筆記（只影響畫面，過關仍只看 check） */
   private clueNotes = new Set<number>();
-  /** 任務清單是否在任務區可見範圍內（可見時「目前目標」列淡出，避免同一件事顯示兩次） */
-  private notesInView = false;
-  private notesObserver: IntersectionObserver | null = null;
   /** 收起本關劇情（玩家開始輸入指令時呼叫）；沙盒或劇情已收起時不做事。 */
   private foldStory: (() => void) | null = null;
   /** 進入自由沙盒前的正式關卡，離開沙盒時可直接返回 */
@@ -498,8 +495,6 @@ export class App {
     const track = preset.track;
     this.mission.innerHTML = '';
     this.hintBtn = null;
-    this.notesObserver?.disconnect();
-    this.notesObserver = null;
     const sceneSrc = SCENE_ART[preset.scene];
     const sbTitle = this.sandboxTitle(id);
     const badgeTag = tRank(preset.category === 'scenario' ? '實戰演練' : '無目標');
@@ -746,7 +741,7 @@ export class App {
     );
     // 「怎麼玩」（導覽、Linux 簡介）收進章節列右側的 ? 小選單，不再佔一整塊版面
     head.append(this.buildHelpMenu());
-    // 目前目標：讀劇情時固定在任務區頂端，隨時知道下一步要做什麼；捲到任務清單時自動隱藏
+    // 目前目標：小螢幕讀劇情時固定在任務區頂端，隨時知道下一步要做什麼
     const nowGoal = button('now-goal', '', () => notes.scrollIntoView({ behavior: 'smooth', block: 'start' }));
     nowGoal.hidden = true;
     // STEP 1 劇情：第一次進關卡展開；讀完（按「讀完了」或開始輸入指令）就收成一行，之後重進這關也維持收起
@@ -755,7 +750,8 @@ export class App {
     story.open = !this.storyRead().includes(level.id);
     const langNote = t('mission.storyLangNote');
     story.innerHTML = `<summary class="step-head"><span class="step-pill">STEP 1</span><span class="step-title">${esc(t('mission.step1Title'))}</span><span class="step-sub step-sub-folded">${esc(t('mission.storyFolded', { n: storyLines.length }))}</span></summary>${langNote ? `<div class="story-lang-note">${esc(langNote)}</div>` : ''}`;
-    // 對話一句一句出現（像 RPG 對話框）：按「繼續」看下一句，也可以「全部顯示」；讀過的關卡直接全部顯示
+    // 對話像 RPG 對話框一次一句：所有句子疊在同一格（高度＝最長那句）。
+    // 也可以「全部顯示」改成整串列出；讀過的關卡直接整串列出。
     const list = el('div', 'story-list');
     const says = storyLines.map((d) => el('div', `say say-${d.who}`, `<div class="avatar">${AVATAR[d.who]()}</div><div class="bubble"><div class="who">${esc(tSpeaker(d.who, SPEAKER_NAME[d.who]))}</div><p>${rich(d.text)}</p></div>`));
     list.append(...says);
@@ -763,40 +759,50 @@ export class App {
       this.markStoryRead(level.id);
       if (story.isConnected) story.open = false;
     };
-    const doneReading = button('btn sm story-done', `<span>${esc(t('mission.storyDone'))}</span>`, () => {
+    const doneReading = button('btn sm primary story-done', `<span>${esc(t('mission.storyDone'))}</span>`, () => {
       foldStory();
       notes.scrollIntoView({ behavior: 'smooth', block: 'start' });
       this.focusActiveInput();
     });
     const pager = el('div', 'story-pager');
-    const nextBtn = button('btn sm primary story-next', '', () => reveal(shown + 1, true));
-    const allBtn = button('story-all', esc(t('mission.storyAll')), () => reveal(says.length, false));
-    pager.append(allBtn, nextBtn);
-    let shown = 0;
-    const reveal = (n: number, focusNext: boolean): void => {
-      shown = Math.max(1, Math.min(n, says.length));
-      says.forEach((s, i) => {
-        s.hidden = i >= shown;
-      });
-      const more = shown < says.length;
-      pager.hidden = !more;
-      doneReading.hidden = more;
-      nextBtn.innerHTML = `<span>${esc(t('mission.storyNext'))}</span><small class="story-progress">${shown}/${says.length}</small>`;
-      const last = says[shown - 1];
-      if (focusNext && last) {
-        last.classList.remove('say-in');
-        void last.offsetWidth;
-        last.classList.add('say-in');
-        (more ? nextBtn : doneReading).focus({ preventScroll: true });
-        (more ? pager : doneReading).scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-      }
+    const allBtn = button('story-all', esc(t('mission.storyAll')), () => showAll());
+    const prevBtn = button('btn sm ghost story-prev', '‹', () => go(cur - 1), t('mission.storyPrev'));
+    const progress = el('span', 'story-progress');
+    progress.setAttribute('aria-live', 'polite');
+    const nextBtn = button('btn sm primary story-next', `<span>${esc(t('mission.storyNext'))}</span> ›`, () => go(cur + 1));
+    // 「繼續」和「讀完了」疊在同一格，寬度取較寬者，切換時旁邊的按鈕也不會被推動
+    const act = el('span', 'story-act');
+    act.append(nextBtn, doneReading);
+    pager.append(allBtn, prevBtn, progress, act);
+    let cur = 0;
+    const go = (n: number): void => {
+      cur = Math.max(0, Math.min(n, says.length - 1));
+      says.forEach((s, i) => s.classList.toggle('off', i !== cur));
+      const last = cur === says.length - 1;
+      prevBtn.disabled = cur === 0;
+      progress.textContent = `${cur + 1}/${says.length}`;
+      nextBtn.classList.toggle('off', last);
+      doneReading.classList.toggle('off', !last);
+      // 按鈕位置不變；最後一句時「繼續」換成「讀完了」，焦點跟著移過去
+      if (last && document.activeElement === nextBtn) doneReading.focus({ preventScroll: true });
     };
-    reveal(story.open ? 1 : says.length, false);
-    // 收起後再點開重看：直接全部顯示
+    const showAll = (): void => {
+      list.classList.remove('paged');
+      says.forEach((s) => s.classList.remove('off'));
+      story.classList.add('story-all-mode');
+      nextBtn.classList.add('off');
+      doneReading.classList.remove('off');
+    };
+    if (story.open && says.length > 1) {
+      list.classList.add('paged');
+      go(0);
+    } else showAll();
+    // 收起後再點開重看：直接整串列出
     story.addEventListener('toggle', () => {
-      if (story.open && this.storyRead().includes(level.id)) reveal(says.length, false);
+      if (story.open && this.storyRead().includes(level.id)) showAll();
     });
-    story.append(list, pager, doneReading);
+    // 按鈕列放在對話「上方」：對話展開（全部顯示、重新點開）時內容往下長，按鈕不會被推走
+    story.append(pager, list);
     story.addEventListener('toggle', () => this.updateNowGoal());
     this.foldStory = () => {
       if (story.isConnected && story.open) foldStory();
@@ -861,18 +867,6 @@ export class App {
     // 自然閱讀順序：關卡標題 →（可選新手環境介紹條）→ STEP 1 劇情 → STEP 2 冒險筆記 → 提示框 → 固定底部操作列
     this.mission.append(head, ...nudgeNodes, nowGoal, story, notes, hintBox, actions);
     this.mission.scrollTop = 0;
-    this.notesObserver?.disconnect();
-    this.notesInView = false;
-    if (typeof IntersectionObserver !== 'undefined') {
-      this.notesObserver = new IntersectionObserver(
-        ([entry]) => {
-          this.notesInView = !!entry?.isIntersecting;
-          this.updateNowGoal();
-        },
-        { root: this.mission, threshold: 0.15 },
-      );
-      this.notesObserver.observe(notes);
-    }
     this.lastShown = this.game.shownDone();
     this.updateClues();
     this.updateHintButton();
@@ -924,9 +918,10 @@ export class App {
     if (!box || this.game.sandbox) return;
     const shown = this.game.shownDone();
     const cur = shown.findIndex((v, i) => !v && !this.clueNotes.has(i));
-    // 任務清單已經在畫面上、或劇情收起（清單就在上方）時，不需要再固定一條「目前目標」，也不留空位
+    // 劇情收起時清單就在上方，不需要「目前目標」列。不隨捲動出現／消失，避免內容跳動；
+    // 桌機版面任務清單本來就看得到，CSS 直接不顯示這列（只在 ≤1100px 的矮任務區出現）
     const storyOpen = !!this.mission.querySelector<HTMLDetailsElement>('.story')?.open;
-    if (cur < 0 || this.game.completed || !storyOpen || this.notesInView) {
+    if (cur < 0 || this.game.completed || !storyOpen) {
       box.hidden = true;
       return;
     }

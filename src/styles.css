@@ -639,40 +639,35 @@ code {
   border-color: var(--amber);
 }
 
-.story-done {
-  display: block;
-  width: fit-content;
-  margin: 12px 0 0 auto;
+/* 劇情對話框：所有句子疊在同一格，高度固定為最長那句；按鈕列在對話上方，展開時不會被推動 */
+.story-list.paged {
+  display: grid;
 }
-
-/* 對話一句一句出現 */
-.say[hidden],
-.story-done[hidden],
-.story-pager[hidden] {
-  display: none;
+.story-list.paged > .say {
+  grid-area: 1 / 1;
 }
-.say.say-in {
-  animation: say-in 0.28s ease-out;
+.story-list.paged > .say.off {
+  visibility: hidden;
 }
-@keyframes say-in {
-  from {
-    opacity: 0;
-    transform: translateY(6px);
-  }
+.story-act {
+  display: grid;
 }
-@media (prefers-reduced-motion: reduce) {
-  .say.say-in {
-    animation: none;
-  }
+.story-act > .btn {
+  grid-area: 1 / 1;
+  justify-content: center;
+}
+.story-act > .btn.off {
+  visibility: hidden;
 }
 .story-pager {
   display: flex;
   align-items: center;
   justify-content: flex-end;
-  gap: 12px;
-  margin-top: 10px;
+  gap: 8px;
+  margin: 8px 0 2px;
 }
 .story-all {
+  margin-right: auto;
   border: 0;
   background: none;
   padding: 4px 2px;
@@ -686,10 +681,25 @@ code {
   color: var(--text);
   text-decoration: underline;
 }
-.story-next .story-progress {
-  margin-left: 6px;
+.story-prev {
+  min-width: 34px;
+  padding-inline: 8px;
+}
+.story-prev:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.story-progress {
+  min-width: 2.6em;
+  text-align: center;
   font-family: var(--mono);
-  opacity: 0.7;
+  font-size: 12px;
+  color: var(--dim);
+}
+.story-all-mode .story-all,
+.story-all-mode .story-prev,
+.story-all-mode .story-progress {
+  display: none;
 }
 
 .story .step-title {
@@ -1024,6 +1034,11 @@ code {
   background: linear-gradient(180deg, rgba(20, 17, 42, 0.72), rgba(20, 17, 42, 0.98) 28%);
   border-top: 1px solid var(--line);
   z-index: 2;
+}
+
+/* 內容不滿一頁時也把「提示／重新開始」釘在任務區底部：提示框展開時按鈕不會被往下推 */
+.mission > .mission-actions.mission-sticky {
+  margin-top: auto;
 }
 
 .btn {
@@ -2619,6 +2634,11 @@ code {
     margin: 4px 0 0;
     padding: 10px 0 0;
     background: none;
+  }
+
+  /* 手機的操作列跟著內容走：提示框改排在按鈕下方，按「提示」時按鈕不會被推下去 */
+  .mission > .hint-box {
+    order: 1;
   }
 
   .topbar {
@@ -7527,6 +7547,12 @@ summary,
 }
 .now-goal[hidden] {
   display: none;
+}
+/* 桌機任務區夠高，任務清單一直看得到，不需要這列 */
+@media (min-width: 1101px) {
+  .now-goal {
+    display: none;
+  }
 }
 .now-goal-label {
   flex: none;

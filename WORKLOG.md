@@ -76,6 +76,13 @@
 直接推 `main`、不要 force push；推之前 `git pull --rebase`；每一版都要能 build；每加一個指令就加測試。
 
 ## 工作紀錄（新的在上面）
+### 12/06｜前端（Claude Code）｜劇情與操作按鈕固定位置（不再跑動）
+- 使用者回饋：元素／對話展開後按鈕位置會跑掉。
+- 劇情：`.story-list.paged` 用 grid 把所有 `.say` 疊在同一格（高度＝最長那句），非目前句 `.off` 用 visibility 隱藏；`.story-pager`（全部顯示｜‹｜n/N｜繼續／讀完了）放在對話**上方**；「繼續」與「讀完了」疊在同一個 `.story-act` grid 格（寬度取較寬者），用 `.off` 切換。全部顯示／重新點開 → `story-all-mode`，只剩「讀完了」，內容往下長。
+- 「提示／重新開始」：`.mission > .mission-actions.mission-sticky { margin-top: auto }` 內容不滿一頁也釘在底部；≤720px 操作列非 sticky，`.hint-box` 用 `order: 1` 排到按鈕下方。
+- 「目前目標」：拿掉 IntersectionObserver（`notesInView`／`notesObserver`），不隨捲動切換；>1100px 用 CSS 不顯示，≤1100px 劇情展開時一直顯示。
+- 新字串 `mission.storyPrev`。
+- 驗證：headless Chrome 量測 `.story-act`、`.story-prev`、`.hint-btn` 座標：1440 下開始→繼續×4→全部顯示→重新點開都在同一位置（act top 268、hint top 733）；390 下繼續×4、按提示前後不變。tsc／vitest 1196 passed／build。
 ### 12/06｜前端（Claude Code）｜關卡頁左欄再精簡（第二輪）
 - 使用者回饋第一輪後左欄還是太多。這輪：
 - 標題區：拿掉 `.chapter-tag`（路線・章節已在頂部列 level-pill），段位 `.rank` 併進 `h1.level-title`，字級 19px。沙盒標題沒動。
