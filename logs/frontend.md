@@ -1,6 +1,11 @@
 # 前端工程師｜即時進度紀錄
 > 寫法見 [README.md](README.md)。新的寫在最上面。
 
+### 12/05 21:50｜✅ 完成｜自由版面 v2：比照 VS Code（分頁群組、拖到中間＝合併成分頁、整個版面邊緣停靠、雙擊最大化、無死角放置判定）
+- 動了：`src/ui/dock.ts`、`src/ui/dock-tree.ts`、新增 `src/ui/dock.css`、`tests/dock.test.ts`。未動 `app.ts`／`styles.css`。
+- 待清：`styles.css` 檔尾 `.dock-leaf` 相關規則已無用，等 21:10 快速鍵那筆提交後再刪，避免衝突。
+- 驗證：tsc／vitest 951 passed／build 全過（乾淨 worktree）；headless Chrome 實測 0 錯誤。
+
 ### 12/05 20:44｜⏸ 暫停（額度收尾 8%）｜可擴充多語系架構（繁中／EN）＋沙盒網路延遲引導與 README 補完（程式與單測全過，僅待補 Playwright 實測）
 - 改了：`src/i18n/locale.ts`（新）、`src/ui/app.ts`、`src/ui/tour.ts`、`src/ui/vim-view.ts`、`src/styles.css`、`src/game/sandbox.ts`、`tests/i18n.test.ts`（新）、`README.md`、`WORKLOG.md`。未碰 `src/engine/` 任何檔案。
 - 已完成與已驗證：
