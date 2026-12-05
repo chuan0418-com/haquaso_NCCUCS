@@ -267,4 +267,62 @@ describe('git 專家', () => {
     const w = committed();
     expect(text(w, 'git stauts')).toContain('git status');
   });
+
+  it('QA-G01：branch／switch／checkout 拒絕未知的選項', () => {
+    const w = committed();
+    expect(runLine(w, 'git branch -bad').ok).toBe(false);
+    expect(runLine(w, 'git branch --nope').ok).toBe(false);
+    expect(runLine(w, 'git switch --nope main').ok).toBe(false);
+    expect(runLine(w, 'git checkout --nope main').ok).toBe(false);
+  });
+
+  it('QA-G02：git reset <ref> <單檔> 只重設該檔暫存，不移動分支', () => {
+    const w = committed();
+    const firstId = headId(w.git!)!;
+    run(w, 'echo v2 > note.txt', 'echo v2 > menu.txt', 'git add .', 'git commit -m "v2"');
+    const secondId = headId(w.git!)!;
+    run(w, 'echo v3 > note.txt', 'echo v3 > menu.txt', 'git add .');
+    expect(runLine(w, 'git reset HEAD note.txt').ok).toBe(true);
+    expect(w.git!.index['note.txt']).toBe('v2\n');
+    expect(w.git!.index['menu.txt']).toBe('v3\n');
+    expect(headId(w.git!)).toBe(secondId);
+
+    expect(runLine(w, 'git reset HEAD~1 note.txt').ok).toBe(true);
+    expect(w.git!.index['note.txt']).toBe(treeOf(w.git!, firstId)['note.txt']);
+    expect(w.git!.index['menu.txt']).toBe('v3\n');
+    expect(headId(w.git!)).toBe(secondId);
+  });
+
+  it('QA-G03：我方刪除、對方修改的衝突在 git merge --abort 後不殘留檔案', () => {
+    const w = committed();
+    run(w, 'git switch -c f', 'echo changed > note.txt', 'git commit -am "mod"', 'git switch main', 'git rm note.txt', 'git commit -m "del"');
+    expect(runLine(w, 'git merge f').ok).toBe(false);
+    expect(w.git!.merge?.conflicts).toContain('note.txt');
+    expect(runLine(w, 'git merge --abort').ok).toBe(true);
+    expect(w.git!.merge).toBeNull();
+    expect(w.fs.exists(R + '/note.txt')).toBe(false);
+  });
+
+  it('QA-G04：git rm 可解決 modify/delete 衝突並完成合併', () => {
+    const w = committed();
+    run(w, 'git switch -c f', 'git rm note.txt', 'git commit -m "del"', 'git switch main', 'echo edit > note.txt', 'git commit -am "mod"');
+    expect(runLine(w, 'git merge f').ok).toBe(false);
+    expect(w.git!.merge?.conflicts).toContain('note.txt');
+    expect(runLine(w, 'git rm note.txt').ok).toBe(true);
+    expect(w.git!.merge?.conflicts).toEqual([]);
+    expect(runLine(w, 'git commit -m "接受刪除"').ok).toBe(true);
+    expect(w.git!.merge).toBeNull();
+    expect(w.fs.exists(R + '/note.txt')).toBe(false);
+  });
+
+  it('QA-G05：合併衝突進行中拒絕 git switch -c 與 git checkout -b', () => {
+    const w = committed();
+    run(w, 'git switch -c sweet', 'echo "珍奶 60" > menu.txt', 'git commit -am "漲價"', 'git switch main', 'echo "珍奶 50" > menu.txt', 'git commit -am "特價"');
+    expect(runLine(w, 'git merge sweet').ok).toBe(false);
+    expect(runLine(w, 'git switch -c escape').ok).toBe(false);
+    expect(runLine(w, 'git checkout -b escape2').ok).toBe(false);
+    expect(currentBranch(w.git!)).toBe('main');
+    expect(w.git!.branches.escape).toBeUndefined();
+    expect(w.git!.branches.escape2).toBeUndefined();
+  });
 });

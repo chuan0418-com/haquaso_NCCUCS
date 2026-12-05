@@ -183,4 +183,46 @@ describe('UNIX 指令', () => {
     expect(complete(w, 'cd di').value).toBe('cd dir/');
     expect(complete(w, 'pw').value).toBe('pwd ');
   });
+
+  it('QA-U01／U04：路徑經過既有檔案會失敗，mkdir -p 不會破壞檔案', () => {
+    const w = world();
+    expect(runLine(w, 'cd a.txt/..').ok).toBe(false);
+    expect(runLine(w, 'cat a.txt/').ok).toBe(false);
+    expect(runLine(w, 'mkdir -p a.txt/x').ok).toBe(false);
+    expect(w.fs.isFile(HOME + '/a.txt')).toBe(true);
+    expect(w.fs.isDir(HOME + '/a.txt')).toBe(false);
+  });
+
+  it('QA-U03：mv 到結尾帶 / 的不存在路徑會失敗且保留原檔', () => {
+    const w = world();
+    expect(runLine(w, 'mv a.txt nodir/').ok).toBe(false);
+    expect(w.fs.isFile(HOME + '/a.txt')).toBe(true);
+    expect(w.fs.exists(HOME + '/nodir')).toBe(false);
+  });
+
+  it('QA-U05：&& 失敗後，後面以 ; 接續的指令仍會執行', () => {
+    const w = world();
+    runLine(w, 'cd nowhere && touch skip.txt ; touch after.txt');
+    expect(w.fs.exists(HOME + '/skip.txt')).toBe(false);
+    expect(w.fs.isFile(HOME + '/after.txt')).toBe(true);
+  });
+
+  it('QA-U06：wc -c 計算 UTF-8 位元組數', () => {
+    const w = world();
+    expect(out(w, 'cat b.txt | wc -c')).toBe('14');
+  });
+
+  it('QA-U07：引號內的 ~ 不展開，未加引號的 ~ 與 ~/glob 會展開', () => {
+    const w = world();
+    expect(runLine(w, 'ls "~"').ok).toBe(false);
+    expect(out(w, 'echo ~')).toBe(HOME);
+    expect(out(w, 'echo ~/dir/*.txt')).toBe(HOME + '/dir/inner.txt');
+  });
+
+  it('QA-U09／U10：雙引號保留非特殊反斜線，echo -n 重新導向不補換行', () => {
+    const w = world();
+    expect(out(w, 'echo "a\\nb"')).toBe('a\\nb');
+    runLine(w, 'echo -n hi > n.txt');
+    expect(w.fs.read(HOME + '/n.txt')).toBe('hi');
+  });
 });

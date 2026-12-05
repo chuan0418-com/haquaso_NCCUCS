@@ -102,14 +102,35 @@ export class Vfs {
     return out.sort((a, b) => compareNames(a.name, b.name));
   }
 
-  mkdirp(p: string): void {
+  /** 檢查原始路徑（未經 normalize 抵銷 .. 或結尾 /）是否把一般檔案當資料夾穿過 */
+  notDirInPath(cwd: string, raw: string): boolean {
+    if (!raw) return false;
+    let cur = raw.startsWith('/') ? '/' : normalize(cwd);
+    const parts = raw.split('/');
+    for (let i = 0; i < parts.length; i++) {
+      const seg = parts[i];
+      const hasMore = i < parts.length - 1;
+      if (seg === '' || seg === '.') continue;
+      if (seg === '..') {
+        cur = dirname(cur);
+        continue;
+      }
+      cur = join(cur, seg);
+      if (hasMore && this.files.has(cur)) return true;
+    }
+    return false;
+  }
+
+  mkdirp(p: string): boolean {
     let cur = normalize(p);
     const toAdd: string[] = [];
     while (!this.dirs.has(cur)) {
+      if (this.files.has(cur)) return false;
       toAdd.push(cur);
       cur = dirname(cur);
     }
     for (const d of toAdd) this.dirs.add(d);
+    return true;
   }
 
   write(p: string, content: string): void {

@@ -94,6 +94,11 @@ export const COMMANDS: Record<string, Cmd> = {
     const fileHits: Array<{ name: string; path: string }> = [];
     const dirHits: Array<{ label: string; path: string }> = [];
     for (const t of targets) {
+      if (fs.notDirInPath(cwd, t)) {
+        ctx.err.push(line(`ls: 無法存取 '${t}'：不是資料夾`, 'err'));
+        code = 2;
+        continue;
+      }
       const p = resolvePath(cwd, t);
       if (!fs.exists(p)) {
         ctx.err.push(line(`ls: 無法存取 '${t}'：沒有這個檔案或資料夾`, 'err'));
@@ -143,9 +148,13 @@ export const COMMANDS: Record<string, Cmd> = {
       ctx.err.push(line('cd: 參數太多，一次只能去一個地方', 'err'));
       return 1;
     }
-    const t = args[0] ?? '~';
+    const t = args[0] ?? HOME;
     if (t === '-') {
       ctx.err.push(line('cd: 這個遊戲不支援 cd -，請直接寫出要去的資料夾', 'err'));
+      return 1;
+    }
+    if (ctx.world.fs.notDirInPath(ctx.world.cwd, t)) {
+      ctx.err.push(line(`cd: ${t}：不是資料夾`, 'err'));
       return 1;
     }
     const p = resolvePath(ctx.world.cwd, t);
@@ -174,6 +183,11 @@ export const COMMANDS: Record<string, Cmd> = {
     }
     let code = 0;
     for (const t of args) {
+      if (fs.notDirInPath(cwd, t)) {
+        ctx.err.push(line(`cat: ${t}：不是資料夾`, 'err'));
+        code = 1;
+        continue;
+      }
       const p = resolvePath(cwd, t);
       if (fs.isDir(p)) {
         ctx.err.push(line(`cat: ${t}：是資料夾（用 ls ${t} 看裡面有什麼）`, 'err'));
@@ -202,6 +216,11 @@ export const COMMANDS: Record<string, Cmd> = {
     const { fs, cwd } = ctx.world;
     let code = 0;
     for (const t of rest) {
+      if (fs.notDirInPath(cwd, t)) {
+        ctx.err.push(line(`mkdir: 無法建立資料夾 '${t}'：不是資料夾`, 'err'));
+        code = 1;
+        continue;
+      }
       const p = resolvePath(cwd, t);
       if (fs.exists(p)) {
         if (flags.has('p') && fs.isDir(p)) continue;
@@ -214,7 +233,11 @@ export const COMMANDS: Record<string, Cmd> = {
         code = 1;
         continue;
       }
-      fs.mkdirp(p);
+      if (!fs.mkdirp(p)) {
+        ctx.err.push(line(`mkdir: 無法建立資料夾 '${t}'：上層路徑不是資料夾`, 'err'));
+        code = 1;
+        continue;
+      }
       ctx.events.push({ type: 'mkdir', path: p });
     }
     return code;
@@ -228,6 +251,11 @@ export const COMMANDS: Record<string, Cmd> = {
     const { fs, cwd } = ctx.world;
     let code = 0;
     for (const t of args) {
+      if (fs.notDirInPath(cwd, t)) {
+        ctx.err.push(line(`touch: 無法建立 '${t}'：不是資料夾`, 'err'));
+        code = 1;
+        continue;
+      }
       const p = resolvePath(cwd, t);
       if (fs.exists(p)) continue;
       if (!fs.isDir(dirname(p))) {
@@ -414,7 +442,7 @@ export const COMMANDS: Record<string, Cmd> = {
     for (const s of sources) {
       const nl = (s.text.match(/\n/g) ?? []).length;
       const words = s.text.split(/\s+/).filter(Boolean).length;
-      const chars = [...s.text].length;
+      const chars = byteSize(s.text);
       const nums: number[] = [];
       const any = flags.size > 0;
       if (!any || flags.has('l')) nums.push(nl);
@@ -587,6 +615,10 @@ function moveOrCopy(ctx: Ctx, rest: string[], name: 'mv' | 'cp', recursive: bool
   const dst = rest[rest.length - 1];
   const dstPath = resolvePath(ctx.world.cwd, dst);
   const srcs = rest.slice(0, -1);
+  if (fs.notDirInPath(ctx.world.cwd, dst) || (dst.endsWith('/') && dst !== '/' && !fs.isDir(dstPath))) {
+    ctx.err.push(line(`${name}: 無法${verb}到 '${dst}'：不是資料夾`, 'err'));
+    return 1;
+  }
   if (srcs.length > 1 && !fs.isDir(dstPath)) {
     ctx.err.push(line(`${name}: 一次${verb}好幾個時，目的地 '${dst}' 必須是已經存在的資料夾`, 'err'));
     return 1;

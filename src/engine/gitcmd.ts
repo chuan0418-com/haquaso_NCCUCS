@@ -100,7 +100,8 @@ function commitLine(ctx: Ctx, g: GitData, c: Commit, from: Tree): void {
 function hardReset(ctx: Ctx, g: GitData, target: Tree): void {
   const { fs } = ctx.world;
   const head = treeOf(g, headId(g));
-  for (const p of new Set([...Object.keys(head), ...Object.keys(g.index)])) {
+  const conflicts = [g.merge, g.rebase, g.pick].flatMap((st) => st?.conflicts ?? []);
+  for (const p of new Set([...Object.keys(head), ...Object.keys(g.index), ...conflicts])) {
     if (p in target) continue;
     const abs = join(g.root, p);
     fs.remove(abs);
@@ -311,7 +312,8 @@ const SUBS: Record<string, Sub> = {
         code = fail(ctx, `fatal: ${spec}：在儲存庫外面`);
         continue;
       }
-      const hits = Object.keys(g.index).filter((p) => under(p, r));
+      const conflictPaths = [g.merge, g.rebase, g.pick].flatMap((st) => st?.conflicts ?? []);
+      const hits = [...new Set([...Object.keys(g.index), ...conflictPaths])].filter((p) => under(p, r));
       if (!hits.length) {
         code = fail(ctx, `fatal: 路徑規格 '${spec}' 沒有符合任何被追蹤的檔案`);
         continue;
@@ -320,14 +322,25 @@ const SUBS: Record<string, Sub> = {
         code = fail(ctx, `fatal: 沒有加 -r，不會刪除整個資料夾 '${spec}'`);
         continue;
       }
+      const resolved: string[] = [];
       for (const p of hits) {
         delete g.index[p];
+        for (const st of [g.merge, g.rebase, g.pick]) {
+          if (st && st.conflicts.includes(p)) {
+            st.conflicts = st.conflicts.filter((c) => c !== p);
+            resolved.push(p);
+          }
+        }
         if (!cached) {
           const abs = join(g.root, p);
           fs.remove(abs);
           fs.pruneEmptyDirs(dirname(abs), g.root);
         }
         out(ctx, `rm '${p}'`);
+      }
+      if (resolved.length) {
+        const left = g.merge?.conflicts.length ?? g.rebase?.conflicts.length ?? g.pick?.conflicts.length ?? 0;
+        hint(ctx, left ? `已標記 ${resolved.join('、')} 衝突已解決（移除），還有 ${left} 個檔案要處理。` : '所有衝突都解決了！可以執行 git commit（或 --continue）完成。');
       }
       if (cached) ctx.err.push(line('（只從 Git 的追蹤中移除，檔案還留在資料夾裡）', 'dim'));
     }
@@ -552,8 +565,20 @@ const SUBS: Record<string, Sub> = {
   },
 
   branch(g, ctx, args) {
-    const flags = args.filter((a) => a.startsWith('-'));
-    const names = args.filter((a) => !a.startsWith('-'));
+    const allowed = new Set(['-d', '-D', '--delete', '-m', '-M', '-v', '-vv', '-a', '--all', '--list']);
+    const flags: string[] = [];
+    const names: string[] = [];
+    let endOpts = false;
+    for (const a of args) {
+      if (!endOpts && a === '--') {
+        endOpts = true;
+        continue;
+      }
+      if (!endOpts && a.startsWith('-')) {
+        if (!allowed.has(a)) return fail(ctx, `error: 不支援的選項 '${a}'`, 129);
+        flags.push(a);
+      } else names.push(a);
+    }
     const del = flags.find((f) => f === '-d' || f === '-D' || f === '--delete');
     const move = flags.find((f) => f === '-m' || f === '-M');
     const verbose = flags.includes('-v') || flags.includes('-vv');
@@ -617,9 +642,22 @@ const SUBS: Record<string, Sub> = {
   },
 
   switch(g, ctx, args) {
-    const create = args.find((a) => a === '-c' || a === '-C' || a === '--create');
-    const detach = args.includes('--detach') || args.includes('-d');
-    const names = args.filter((a) => !a.startsWith('-'));
+    const allowed = new Set(['-c', '-C', '--create', '-d', '--detach']);
+    let create: string | undefined;
+    let detach = false;
+    const names: string[] = [];
+    let endOpts = false;
+    for (const a of args) {
+      if (!endOpts && a === '--') {
+        endOpts = true;
+        continue;
+      }
+      if (!endOpts && a.startsWith('-')) {
+        if (!allowed.has(a)) return fail(ctx, `error: 不支援的選項 '${a}'`, 129);
+        if (a === '-c' || a === '-C' || a === '--create') create = a;
+        if (a === '-d' || a === '--detach') detach = true;
+      } else names.push(a);
+    }
     if (create) {
       const [name, start] = names;
       if (!name) return fail(ctx, 'fatal: 要給新分支的名稱，例如：git switch -c spicy', 129);
@@ -640,19 +678,27 @@ const SUBS: Record<string, Sub> = {
   },
 
   checkout(g, ctx, args) {
-    const create = args.find((a) => a === '-b' || a === '-B');
     const dash = args.indexOf('--');
+    const headArgs = dash >= 0 ? args.slice(0, dash) : args;
+    const allowed = new Set(['-b', '-B', '--detach', '-d']);
+    let create: string | undefined;
+    const names: string[] = [];
+    for (const a of headArgs) {
+      if (a.startsWith('-')) {
+        if (!allowed.has(a)) return fail(ctx, `error: 不支援的選項 '${a}'`, 129);
+        if (a === '-b' || a === '-B') create = a;
+      } else names.push(a);
+    }
     if (create) {
-      const names = args.filter((a) => !a.startsWith('-'));
       const [name, start] = names;
       if (!name) return fail(ctx, 'fatal: 要給新分支的名稱，例如：git checkout -b spicy', 129);
       return createAndSwitch(g, ctx, name, start, create === '-B');
     }
     if (dash >= 0) {
-      const src = args.slice(0, dash).filter((a) => !a.startsWith('-'))[0];
+      const src = names[0];
       return restoreFiles(g, ctx, args.slice(dash + 1), src ? resolveRef(g, src) : null, !!src, src);
     }
-    const target = args.filter((a) => !a.startsWith('-'))[0];
+    const target = names[0];
     if (!target) return fail(ctx, '用法：git checkout <分支或提交>', 129);
     if (g.branches[target] !== undefined || (currentBranch(g) === target && !headId(g))) return switchTo(g, ctx, g.branches[target] ?? null, { kind: 'branch', name: target }, target);
     const id = resolveRef(g, target);
@@ -699,21 +745,62 @@ const SUBS: Record<string, Sub> = {
 
   reset(g, ctx, args) {
     let mode: 'soft' | 'mixed' | 'hard' = 'mixed';
-    const rest: string[] = [];
+    let modeExplicit = false;
+    const beforeDash: string[] = [];
+    const afterDash: string[] = [];
+    let seenDash = false;
     for (const a of args) {
-      if (a === '--soft') mode = 'soft';
-      else if (a === '--hard') mode = 'hard';
-      else if (a === '--mixed') mode = 'mixed';
-      else if (a === '--') continue;
-      else if (a.startsWith('-')) return fail(ctx, `error: 不支援的選項 '${a}'`, 129);
-      else rest.push(a);
+      if (seenDash) {
+        afterDash.push(a);
+        continue;
+      }
+      if (a === '--') {
+        seenDash = true;
+        continue;
+      }
+      if (a === '--soft') {
+        mode = 'soft';
+        modeExplicit = true;
+      } else if (a === '--hard') {
+        mode = 'hard';
+        modeExplicit = true;
+      } else if (a === '--mixed') {
+        mode = 'mixed';
+        modeExplicit = true;
+      } else if (a.startsWith('-')) return fail(ctx, `error: 不支援的選項 '${a}'`, 129);
+      else beforeDash.push(a);
     }
-    const first = rest[0];
+    const first = beforeDash[0];
     const asRef = first === undefined ? headId(g) : resolveRef(g, first);
-    if (first !== undefined && !asRef) {
-      // 當成檔案：取消暫存
-      if (mode !== 'mixed') return fail(ctx, `fatal: 不認得的參考 '${first}'`);
-      return SUBS.restore(g, ctx, ['--staged', ...rest]);
+    let fileSpecs: string[] = [];
+    let refId: string | null = asRef;
+    if (afterDash.length > 0) {
+      if (first !== undefined && !asRef) return fail(ctx, `fatal: 不認得的參考 '${first}'`);
+      fileSpecs = [...beforeDash.slice(1), ...afterDash];
+    } else if (first !== undefined && !asRef) {
+      if (modeExplicit) return fail(ctx, `fatal: 不認得的參考 '${first}'`);
+      refId = headId(g);
+      fileSpecs = beforeDash;
+    } else if (beforeDash.length > 1) {
+      fileSpecs = beforeDash.slice(1);
+    }
+    if (fileSpecs.length > 0) {
+      if (modeExplicit) return fail(ctx, `fatal: 不能同時指定檔案路徑與 --${mode}`, 129);
+      const srcTree = treeOf(g, refId);
+      let code = 0;
+      for (const f of fileSpecs) {
+        const r = toRel(ctx, g, f);
+        const hits = r === null ? [] : [...new Set([...Object.keys(g.index), ...Object.keys(srcTree)])].filter((p) => under(p, r));
+        if (!hits.length) {
+          code = fail(ctx, `error: 路徑規格 '${f}' 不符合任何 git 已知的檔案`, 1);
+          continue;
+        }
+        for (const p of hits) {
+          if (p in srcTree) g.index[p] = srcTree[p];
+          else delete g.index[p];
+        }
+      }
+      return code;
     }
     if (!asRef) return fail(ctx, 'fatal: 還沒有任何提交，沒有地方可以 reset');
     const target = asRef;
@@ -1044,6 +1131,7 @@ function decorations(g: GitData, id: string): string {
 }
 
 function createAndSwitch(g: GitData, ctx: Ctx, name: string, start: string | undefined, force: boolean): number {
+  if (busy(ctx, g)) return 1;
   if (!isValidBranchName(name)) return fail(ctx, `fatal: '${name}' 不是合法的分支名稱（不能有空白，也不能用 - 或 . 開頭）`);
   if (g.branches[name] && !force) return fail(ctx, `fatal: 分支 '${name}' 已經存在`);
   const head = headId(g);

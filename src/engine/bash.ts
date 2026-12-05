@@ -1611,7 +1611,7 @@ class Interp {
     w.parts.forEach((p, idx) => {
       if (p.k === 'lit') {
         let v = p.v;
-        if (p.q === 0 && idx === 0 && (v === '~' || v.startsWith('~/'))) v = HOME + v.slice(1);
+        if (p.q === 0 && idx === 0 && ((v === '~' && w.parts.length === 1) || v.startsWith('~/'))) v = HOME + v.slice(1);
         const f = get();
         f.text += v;
         if (p.q === 0) {
@@ -2081,6 +2081,10 @@ class Interp {
       }
       const target = targets[0];
       if (r.op === '<') {
+        if (fs.notDirInPath(this.world.cwd, target)) {
+          this.fail(io, `bash: ${target}：不是資料夾`);
+          return 1;
+        }
         const p = resolvePath(this.world.cwd, target);
         if (!fs.isFile(p)) {
           this.fail(io, `bash: ${target}：${fs.isDir(p) ? '是資料夾' : '沒有這個檔案或資料夾'}`);

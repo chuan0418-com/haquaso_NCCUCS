@@ -4,10 +4,10 @@
 > 規則：**每完成一段就在「工作紀錄」最上面加一筆**（時間、誰、做了什麼、commit、下一步）。新的寫在上面。
 
 ## 目前狀態（每次更新時一併改這段）
-- 更新時間：12/05 13:26
-- 最新程式：Bash 直譯器、變數盒子面板、Bash 第 1 章（4 關）與 QA 小修（詳見最新 commit）
+- 更新時間：12/05 13:38
+- 最新程式：Bash 直譯器、變數盒子面板、Bash 第 1 章（4 關），並已修完後端工程師回報的 13 項 Git／UNIX 模擬器 bug（QA-G01～G05、QA-U01～U10）
 - 可玩：三條路線皆有可玩新手關——UNIX 1-1、Bash 第 1 章（4 關）、Git 第 1 章（4 關），共 9 關。
-- 測試：vitest 143/143、tsc、build 通過；Playwright 冒煙測試（bash-1-1、bash-1-4，1440／390／320、file://、沙箱 iframe）各 9/9 通過。
+- 測試：vitest 154/154、tsc、build 通過；Playwright 冒煙測試（bash-1-1、bash-1-4，1440／390／320、file://、沙箱 iframe）各 9/9 通過。
 - QA 待修進度：已修 `git-1-4` 誤提交 `.env` 時 `hint` 提醒「重新開始」、指令 `--help` 支援、過關視窗重複按鈕、長指令自動換行、`ls -l` 權限與大小欄位。
 - 展示文件：PITCH v4（奇幻王國版、作品簡介 1991 字）在 `C:\Users\user\OpenBot\Shared\haquaso-qa\PITCH.md`（本機共用資料夾，不在 repo）。
 - 本機預覽：`npx vite --port 5180`，網址 http://127.0.0.1:5180/
@@ -47,6 +47,7 @@
 直接推 `main`、不要 force push；推之前 `git pull --rebase`；每一版都要能 build；每加一個指令就加測試。
 
 ## 工作紀錄（新的在上面）
+- **12/05 13:38｜前端工程師**：修完後端工程師第一批 QA 清單全部 13 項模擬器 bug：Git（`QA-G01` 拒絕未知選項、`QA-G02` `git reset <ref> <單檔>`、`QA-G03` `merge --abort` 清掉衝突檔、`QA-G04` `git rm` 解決 modify/delete 衝突、`QA-G05` 衝突中禁止 `switch -c`／`checkout -b`）與 UNIX（`QA-U01` 路徑穿過檔案報錯、`QA-U03` `mv` 結尾 `/` 檢查、`QA-U04` `mkdir -p` 不破壞既有檔案、`QA-U06` `wc -c` UTF-8 位元組數、`QA-U07` 引號內 `~` 不展開；`QA-U05/U09/U10` 亦由新版 `bash.ts` 覆蓋並補回歸測試）。vitest 154/154、tsc、build 全過。
 - **12/05 13:26｜前端工程師**：完成 Bash 直譯器（`src/engine/bash.ts`、`commands.ts`）、變數盒子面板（`src/ui/vars.ts`）、多行續行終端機與 Bash 第 1 章 4 關（`src/game/levels-bash.ts`），並修補 QA 回報（`--help`、`git-1-4` 誤提交 `.env` 提示、過關視窗重複按鈕、任務長指令自動換行）。vitest 143/143、tsc、build、Playwright 冒煙（bash-1-1／bash-1-4 各 9/9）全過。下一步：套用 `docs/story/` 的奇幻王國劇情並將關卡資料抽成 JSON，再接續 UNIX Linux 章節。
 - **12/05 13:00｜測試和部署工程師**：試玩 `21553a6`（含 Git 第 1 章 4 關）：tsc、vitest 68/68、build PASS；1440／390／320 用 `file://` 離線逐關過關、3 星、0 錯誤。找到 1 個卡關 bug（git-1-4 `.env` 被提交後無法過關、hint 沒說要重新開始），已回報前端。PITCH 改成 v4 奇幻王國版，加入 Linux 內容與 Terminus 原創性檢查清單。AGENTS.md、CLAUDE.md 加上「接手前先讀 PROJECT.md 和 WORKLOG.md」。詳細紀錄：`Shared\haquaso-qa\QA_LOG.md`。下一步：前端推下一版（Bash 新手關／奇幻劇情）後重跑試玩並預先打包 zip。
 - **12/05 12:55｜專案管理員**：建立本檔，整理到目前為止的所有決定。下一步：前端工程師做 Bash 新手關，接著套奇幻王國劇情。

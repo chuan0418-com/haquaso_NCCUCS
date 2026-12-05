@@ -1,6 +1,6 @@
 /** Tab 自動補完：指令名稱、git 子指令、分支名稱和路徑。 */
 import { GIT_SUBCOMMANDS } from './docs';
-import { resolvePath } from './path';
+import { HOME, resolvePath } from './path';
 import { KNOWN_COMMANDS } from './shell';
 import type { World } from './types';
 
@@ -36,7 +36,8 @@ export function complete(world: World, input: string): Completion {
     const slash = partial.lastIndexOf('/');
     const dirPart = slash >= 0 ? partial.slice(0, slash + 1) : '';
     const namePart = slash >= 0 ? partial.slice(slash + 1) : partial;
-    const dir = resolvePath(world.cwd, dirPart || '.');
+    const dirRaw = dirPart === '~' || dirPart.startsWith('~/') ? HOME + dirPart.slice(1) : dirPart;
+    const dir = resolvePath(world.cwd, dirRaw || '.');
     if (world.fs.isDir(dir)) {
       for (const e of world.fs.children(dir)) {
         if (!e.name.startsWith(namePart)) continue;

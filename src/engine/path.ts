@@ -18,7 +18,6 @@ export function normalize(path: string): string {
 /** 把使用者輸入的路徑（相對、絕對或 ~ 開頭）換成絕對路徑。 */
 export function resolvePath(cwd: string, input: string): string {
   let p = input;
-  if (p === '~' || p.startsWith('~/')) p = HOME + p.slice(1);
   if (!p.startsWith('/')) p = cwd + '/' + p;
   return normalize(p);
 }
