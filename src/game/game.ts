@@ -6,7 +6,7 @@ import { Vfs } from '../engine/vfs';
 import { directionHint } from './hints';
 import { LEVELS, STAGES, TRACKS, levelById, levelsOfStage, levelsOfTrack, type Level, type TrackId } from './levels';
 import { buildLevelProtect, defaultStuckHint } from './protect-rules';
-import { sandboxLevelFor } from './sandbox';
+import { sandboxLevelFor, type SandboxId } from './sandbox';
 import { load, save } from './storage';
 
 export interface LevelResult {
@@ -58,7 +58,7 @@ export class Game {
   bonusPar = 0;
   completed = false;
   /** 自由沙盒模式（非 null 時無目標、不算星、不給幣、不覆寫冒險進度） */
-  sandbox: TrackId | null = null;
+  sandbox: SandboxId | null = null;
   revealDirs = new Set<string>();
   revealHidden = new Set<string>();
   known = new Set<string>();
@@ -103,9 +103,9 @@ export class Game {
   }
 
   /** 啟動指定路線的自由沙盒練習（不覆寫原本的正式關卡存檔）。 */
-  startSandbox(track: TrackId): void {
-    const lv = sandboxLevelFor(track);
-    this.sandbox = track;
+  startSandbox(id: SandboxId): void {
+    const lv = sandboxLevelFor(id);
+    this.sandbox = id;
     this.level = lv;
     this.world = lv.setup();
     this.events = [];

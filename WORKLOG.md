@@ -69,6 +69,10 @@
 
 ## 工作紀錄（新的在上面）
 
+### 12/05 19:07｜前端工程師｜4 項體驗升級（深度錯誤分析接線＋成就視覺化＋沙盒實戰場景＋新手導覽）
+- 做了：① `why.ts`/`app.ts` 接入 `env` 與「技術原理」列；② 實作成就解鎖動態橫幅（不搶焦點）＋殿堂總／分類／單枚進度條（`badgeProgress`/`badgeSummary`）；③ 擴充 3 個純離線沙盒實戰場景（部署 Web 伺服器／線上事故排障／Git 團隊協作衝突）；④ 新增純新手第 1 關 4 步非阻擋互動導覽（`src/ui/tour.ts`）與「導覽」重看按鈕。
+- 驗證：`tsc --noEmit` 0 錯誤、`vitest` 22 檔 900 passed / 16 skipped、`npm run build` 通過；Playwright 1440／390／320 實測 39/39 通過並目視截圖。
+
 ### 12/05 18:58｜前端工程師｜內建互動式 Vim 編輯器＋3 關 Vim 教學關卡（全站 61 關）
 - 做了：實作純引擎 Mini-Vim 狀態機（`src/engine/vim.ts`，含 NORMAL／INSERT／COMMAND／SEARCH、多步 undo、`/搜尋`、`:q` 未存擋 `E37`、受保護／唯讀阻擋寫入與 `-c` 批次模式）、獨立 `vim`/`vi` 指令與 `tldr`/`man`／沙盒手冊整合、終端機內嵌介面 `src/ui/vim-view.ts`（含中文 IME 與手機 `Esc`/`:`/方向鍵單列輔助鍵），並於 UNIX 第 6 章新增 `unix-6-5`～`6-7` 三關 Vim 教學（全站 15 章 61 關，保留舊 58 關與 `edit` 零回歸）。
 - 驗證：`tsc --noEmit` 0 錯誤、`vitest` 21 檔 892 passed / 16 skipped（含 `vim.test.ts` 與 `qa-levels`/`clues`/`dom`/`protect` 全過）、`npm run build` 通過；Playwright 1440／390／320 實測 27/27 通過並目視截圖。

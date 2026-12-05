@@ -1383,7 +1383,7 @@ export const EXTRA_COMMANDS: Record<string, Cmd> = {
       ctx.err.push(line('curl: 請提供網址，例如：curl -s http://beacon.shellandia/api/status', 'err'));
       return 2;
     }
-    const body = VIRTUAL_HTTP[url];
+    const body = ctx.world.http?.[url] ?? VIRTUAL_HTTP[url];
     if (!body) {
       ctx.err.push(line(`curl: (6) 無法連線至 '${url}'（本遊戲為純離線環境，目前開放王國內網端點：http://beacon.shellandia/api/status）`, 'err'));
       return 6;

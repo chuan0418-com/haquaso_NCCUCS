@@ -121,6 +121,8 @@ export interface World {
   confirmDirRm?: boolean;
   /** rm -i / rm -r 風險確認中的待刪清單 */
   pendingRm?: PendingRm;
+  /** 沙盒／關卡專屬離線虛擬 HTTP 回應表（供 curl 離線測試用，不連外網） */
+  http?: Record<string, string>;
 }
 
 export interface WorldJSON {

@@ -277,3 +277,100 @@ export class RewardStore {
     return true;
   }
 }
+
+export interface BadgeProgress {
+  current: number;
+  target: number;
+  label: string;
+}
+
+export const STAGE_BADGE_MAP: Record<string, string> = {
+  'unix-1': 'badge_unix_1',
+  'unix-2': 'badge_unix_2',
+  'unix-3': 'badge_unix_3',
+  'unix-4': 'badge_unix_4',
+  'unix-5': 'badge_unix_5',
+  'unix-6': 'badge_unix_6',
+  'unix-7': 'badge_unix_7',
+  'bash-1': 'badge_bash_1',
+  'bash-2': 'badge_bash_2',
+  'bash-3': 'badge_bash_3',
+  'bash-4': 'badge_bash_4',
+  'git-1': 'badge_git_1',
+  'git-2': 'badge_git_2',
+  'git-3': 'badge_git_3',
+  'git-4': 'badge_git_4',
+};
+
+const BADGE_STAGE_REVERSE: Record<string, string> = Object.fromEntries(
+  Object.entries(STAGE_BADGE_MAP).map(([stageId, badgeId]) => [badgeId, stageId]),
+);
+
+const SINGLE_LEVEL_BADGE: Record<string, string> = {
+  badge_secret_guard: 'git-1-4',
+  badge_yaml_perfection: 'bash-4-2',
+  badge_dotfiles_nomad: 'bash-4-4',
+  badge_star_bridge: 'unix-7-5',
+  badge_reflog_hero: 'git-4-4',
+};
+
+/** 計算單枚勳章的可量化進度（未解鎖卡片下方顯示進度條用）。 */
+export function badgeProgress(badgeId: string, completed: LevelProgressMap, state: RewardState): BadgeProgress | null {
+  const stageId = BADGE_STAGE_REVERSE[badgeId];
+  if (stageId) {
+    const list = levelsOfStage(stageId);
+    const done = list.filter((l) => !!completed[l.id]).length;
+    return { current: done, target: list.length, label: `${done}/${list.length} 關` };
+  }
+  if (badgeId === 'badge_four_relics') {
+    const req = ['unix-2-1', 'unix-7-2', 'unix-7-3', 'unix-7-4'];
+    const done = req.filter((id) => !!completed[id]).length;
+    return { current: done, target: req.length, label: `${done}/${req.length} 關` };
+  }
+  if (badgeId === 'badge_grand_sage') {
+    const done = LEVELS.filter((l) => !!completed[l.id]).length;
+    return { current: done, target: LEVELS.length, label: `${done}/${LEVELS.length} 關` };
+  }
+  if (badgeId === 'badge_clean_hands') {
+    let bestDone = 0;
+    let bestTarget = 4;
+    let bestRatio = -1;
+    for (const sId of Object.keys(STAGE_BADGE_MAP)) {
+      const list = levelsOfStage(sId);
+      if (!list.length) continue;
+      const done = list.filter((l) => state.noHintLevels.includes(l.id)).length;
+      const ratio = done / list.length;
+      if (ratio > bestRatio || (ratio === bestRatio && done > bestDone)) {
+        bestRatio = ratio;
+        bestDone = done;
+        bestTarget = list.length;
+      }
+    }
+    return { current: bestDone, target: bestTarget, label: `最佳章節 ${bestDone}/${bestTarget} 關` };
+  }
+  if (badgeId === 'badge_tldr_fan') {
+    const done = state.tldrUsed ? 1 : 0;
+    return { current: done, target: 1, label: `${done}/1 次` };
+  }
+  const singleLv = SINGLE_LEVEL_BADGE[badgeId];
+  if (singleLv) {
+    const done = completed[singleLv] ? 1 : 0;
+    return { current: done, target: 1, label: `${done}/1 關` };
+  }
+  return null;
+}
+
+/** 計算勳章殿堂總達成、章節與特殊分類進度。 */
+export function badgeSummary(unlocked: string[]) {
+  const set = new Set(unlocked);
+  const chapterAll = BADGES.filter((b) => b.group === 'chapter');
+  const specialAll = BADGES.filter((b) => b.group === 'special');
+  const chapterGot = chapterAll.filter((b) => set.has(b.id)).length;
+  const specialGot = specialAll.filter((b) => set.has(b.id)).length;
+  const totalGot = chapterGot + specialGot;
+  return {
+    total: { current: totalGot, target: BADGES.length, pct: BADGES.length ? Math.round((totalGot / BADGES.length) * 100) : 0 },
+    chapter: { current: chapterGot, target: chapterAll.length, pct: chapterAll.length ? Math.round((chapterGot / chapterAll.length) * 100) : 0 },
+    special: { current: specialGot, target: specialAll.length, pct: specialAll.length ? Math.round((specialGot / specialAll.length) * 100) : 0 },
+  };
+}

@@ -1,6 +1,16 @@
 # 前端工程師｜即時進度紀錄
 > 寫法見 [README.md](README.md)。新的寫在最上面。
 
+### 12/05 19:07｜✅ 完成｜4 項體驗升級（深度錯誤分析接線＋成就視覺化＋沙盒實戰場景＋新手第 1 關導覽）
+- 改了：`src/ui/why.ts`、`src/ui/tour.ts`（新）、`src/ui/app.ts`、`src/styles.css`、`src/game/badges.ts`、`src/game/sandbox.ts`、`src/game/game.ts`、`src/engine/types.ts`、`src/engine/extra-commands.ts`（`curl` 支援沙盒專屬離線 `world.http`）、`tests/sandbox.test.ts`、`tests/ux-upgrades.test.ts`（新）、`README.md`、`WORKLOG.md`。未修改 `src/engine/explain.ts`。
+- 內容：
+  1. 深度錯誤分析接線：`app.ts` 傳入 `env: game.world.sh?.vars`，`why.ts` 新增「技術原理」區塊（保留 `sanitizeTryNext` 防暴雷）。
+  2. 成就視覺化回饋：新增右上／手機置頂成就解鎖橫幅（`.ach-toast`，不遮終端機、不搶焦點、5.5 秒淡出、附「前往殿堂」與關閉鈕）；勳章殿堂加入總計（`X/24`）／章節（`X/15`）／特殊（`X/9`）動態進度條與未解鎖單枚進度條（`badgeProgress`）；頂欄窄螢幕亦保留 `X/24` 勳章數。
+  3. 沙盒 3 個純離線實戰場景：`webapp`（`/srv/webapp`、`server.conf`、`start.sh`、離線 `curl http://localhost:8080/health`）、`incident`（斷裂符號連結、0666 密鑰、多層 `/var/log` 與異常行程 `666`）、`git-team`（預建雙分支可演練合併衝突與 `revert`/`reflog`），左欄含純目標建議方向與一鍵重置。
+  4. 純新手第 1 關輕量互動導覽（`src/ui/tour.ts`）：首次進 `*-1-1` 自動啟動 4 步導覽（`sq_tour_seen`、`localStorage` 容錯），無阻擋遮罩，支援 `Esc` 或直接打字自動收起，關卡操作列提供「導覽」重看按鈕。
+- 驗證：`npx tsc --noEmit` 0 錯誤、`npx vitest run` 22 檔 900 passed / 16 skipped、`npm run build` 通過；離線 `file://` Playwright 1440／390／320 實測 39/39 通過（0 console 錯誤、0 外部請求、0 橫向捲動），桌機與手機截圖已目視確認（前端工作資料夾 `preview/sq/ux-4/`）；OpenCC 0 簡體字。
+- 下一步：依專案管理員指示待命。
+
 ### 12/05 18:58｜✅ 完成｜內建互動式 Vim 編輯器＋3 關 Vim 教學關卡（unix-6-5～6-7，全站 61 關）
 - 改了：`src/engine/vim.ts`（新）、`src/engine/types.ts`、`src/engine/commands.ts`、`src/engine/docs.ts`、`src/game/game.ts`、`src/game/levels.ts`、`src/game/levels-unix-adv.ts`、`src/game/protect-rules.ts`、`src/game/sandbox.ts`、`src/game/badges.ts`、`src/ui/vim-view.ts`（新）、`src/ui/app.ts`、`src/styles.css`、`tests/vim.test.ts`（新）、`tests/levels.test.ts`、`README.md`、`WORKLOG.md`。舊 58 關與 `edit` 指令維持原樣 0 回歸。
 - 內容：

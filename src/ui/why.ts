@@ -23,5 +23,6 @@ export function buildWhyCardHtml(input: ExplainInput, level?: Level): string | n
   if (!exp) return null;
   const tryNext = sanitizeTryNext(exp.tryNext, level);
   const avatar = cursorImg(26, 'thinking');
-  return `<details class="why-card"><summary class="why-sum">${avatar}<span class="why-badge">為什麼錯？</span><span class="why-title">${esc(exp.title)}</span><span class="why-toggle" aria-hidden="true"></span></summary><div class="why-body"><p class="why-text">${rich(exp.why)}</p>${tryNext ? `<p class="why-next"><b>下一步方向：</b>${rich(tryNext)}</p>` : ''}</div></details>`;
+  const conceptHtml = exp.concept ? `<p class="why-concept"><span class="why-concept-tag">技術原理</span><span>${rich(exp.concept)}</span></p>` : '';
+  return `<details class="why-card"><summary class="why-sum">${avatar}<span class="why-badge">為什麼錯？</span><span class="why-title">${esc(exp.title)}</span><span class="why-toggle" aria-hidden="true"></span></summary><div class="why-body"><p class="why-text">${rich(exp.why)}</p>${conceptHtml}${tryNext ? `<p class="why-next"><b>下一步方向：</b>${rich(tryNext)}</p>` : ''}</div></details>`;
 }

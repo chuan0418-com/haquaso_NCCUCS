@@ -73,5 +73,6 @@ npm run build    # 型別檢查並輸出到 dist/
 - 12/5：修復 `rich()` 粗體包覆行內程式碼時漏出原始 `**` 的渲染問題（含 58 關自動回歸測試），並將左側任務看板重排為 STEP 1 先讀劇情 → STEP 2 冒險筆記＋步驟引導列與底部固定操作列。（AI：Antigravity / Gemini）
 - 12/5：移除背景音樂（Web Audio API 配樂合成器），僅保留 10 項互動音效與靜音開關。（AI：Antigravity / Gemini）
 - 12/5：依需求進一步全面移除所有互動音效（刪除 `audio.ts` 與 `public/assets/audio/*.mp3` 及靜音按鈕），使遊戲完全靜音。（AI：Antigravity / Gemini）
+- 12/5：完成 4 項體驗升級：深度錯誤分析接入環境變數 `env` 與「技術原理」列（`why.ts`）、成就解鎖橫幅彈窗與殿堂動態進度條（總計／章節／特殊＋單枚勳章進度）、沙盒擴充 3 個純離線實戰場景（部署 Web 伺服器／線上事故排障／Git 團隊協作衝突）、以及純新手第 1 關 4 步輕量互動導覽（`tour.ts`）。（AI：Antigravity / Gemini）
 - 12/5：內建終端機互動式 Vim 編輯器（`vim.ts`、`vim-view.ts`，支援 NORMAL／INSERT／COMMAND／SEARCH 模式與手機輔助鍵）並於 UNIX 第 6 章新增 3 關 Vim 教學關卡（全站 15 章 61 關，UNIX 30 關、Bash 15 關、Git 16 關）。（AI：Antigravity / Gemini）
 - 12/5：實作全 58 關檔案與地點保護機制（`protect.ts`、`protect-rules.ts`），防止 `rm`／`rm -r`／`mv`／`cp`／`>`／`git rm`／`find -delete`／`sed -i` 等指令破壞關卡重要文物與地點，並加入真實互動式 `rm -i` 與 `rm -r` 非空資料夾風險確認及 58 關回歸測試。（AI：Antigravity / Gemini）
