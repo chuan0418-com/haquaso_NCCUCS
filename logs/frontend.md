@@ -1,6 +1,11 @@
 # 前端工程師｜即時進度紀錄
 > 寫法見 [README.md](README.md)。新的寫在最上面。
 
+### 12/06｜🟡 進行中｜登入與帳號管理對話框 UI 優化
+- 要做：登入／註冊表單與「我的帳號」頁面重新排版（帳號卡片、頭像、同步狀態、分區）。
+- 會動：`src/ui/cloud-view.ts`（帳號段）、`src/styles.css`（`/* ---- 雲端 */` 段）。請先避開。
+- 程式在哪：獨立 worktree，完成後推 main。
+
 ### 12/06｜🟡 進行中｜關卡導覽也加聚光燈（抽出共用 spotlight）
 - 會動：新檔 `src/ui/spotlight.ts`、`src/ui/spotlight.css`、`tests/spotlight.test.ts`；`src/ui/tour.ts`、`src/ui/prologue.ts`、`src/ui/prologue.css`、`tests/prologue.test.ts`、`src/styles.css`（只刪 `.tour-focus` 一段）。
 - 程式在哪：獨立 worktree，完成後推 main。
