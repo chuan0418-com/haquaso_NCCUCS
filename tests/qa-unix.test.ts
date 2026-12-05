@@ -199,8 +199,15 @@ describe('錯誤訊息與結束碼', () => {
     expect(w.fs.isDir(HOME)).toBe(true);
   });
 
-  // QA-U02：目前沒有權限模型（ls -l 固定 rw-r--r--、沒有 chmod），Permission denied 無法測
-  it.todo('chmod 000 檔案後 cat 要出現 Permission denied（需要權限模型與 chmod）');
+  it('chmod 000 檔案後 cat 要出現權限不足', () => {
+    const w = world();
+    run(w, 'chmod 000 a.txt');
+    const r = run(w, 'cat a.txt');
+    expect(r.ok).toBe(false);
+    expect(r.lines.map((l) => l.text).join('\n')).toContain('權限不足');
+  });
+
+  // QA-U02：touch 目前尚未檢查上層資料夾寫入權限
   it.todo('對唯讀資料夾 touch 要出現 Permission denied');
 });
 
@@ -367,8 +374,7 @@ describe('管線與重新導向', () => {
     expect(w.fs.exists(`${HOME}/dir/amp.txt`)).toBe(true);
   });
 
-  it.skip('&& 失敗後，後面用 ; 接的指令仍然要執行（bash：false && a ; b 會跑 b）', () => {
-    // QA-U05
+  it('&& 失敗後，後面用 ; 接的指令仍然要執行（bash：false && a ; b 會跑 b）', () => {
     const w = world();
     run(w, 'cd nowhere && touch skip.txt ; touch after.txt');
     expect(w.fs.exists(`${HOME}/skip.txt`)).toBe(false);
@@ -409,10 +415,15 @@ describe('管線與重新導向', () => {
     expect(r.ok).toBe(false);
   });
 
-  // QA-U08：尚未支援的 bash 語法，先記錄
-  it.todo('2> 把錯誤訊息導向檔案（目前 2 會被當成參數）');
-  it.todo('|| 在前面失敗時執行後面（目前回報不支援）');
-  it.todo('< 輸入導向（目前回報不支援）');
+  it('2> 把錯誤訊息導向檔案、|| 失敗時執行、 < 輸入導向', () => {
+    const w = world();
+    run(w, 'cat nope.txt 2> err.txt');
+    expect(w.fs.read(`${HOME}/err.txt`)).toContain(NOENT);
+    expect(out(w, 'cd nowhere 2>/dev/null || echo fallback')).toBe('fallback');
+    expect(out(w, 'wc -l < a.txt')).toBe('3');
+  });
+
+  // QA-U08：grep 目前仍只比對固定子字串，尚未支援正規表示式
   it.todo('grep 支援正規表示式（^、$、.），目前只比對字串');
 });
 
@@ -441,13 +452,11 @@ describe('引號與跳脫', () => {
     expect(out(world(), "echo 'a\\nb'")).toBe('a\\nb');
   });
 
-  it.skip('雙引號裡的 \\n 保留反斜線（bash：echo "a\\nb" → a\\nb）', () => {
-    // QA-U09：bash 雙引號只跳脫 $ ` " \ 和換行
+  it('雙引號裡的 \\n 保留反斜線（bash：echo "a\\nb" → a\\nb）', () => {
     expect(out(world(), 'echo "a\\nb"')).toBe('a\\nb');
   });
 
-  it.skip('echo -n 寫入檔案時不加換行', () => {
-    // QA-U10
+  it('echo -n 寫入檔案時不加換行', () => {
     const w = world();
     run(w, 'echo -n hi > n.txt');
     expect(w.fs.read(`${HOME}/n.txt`)).toBe('hi');
@@ -487,8 +496,7 @@ describe('萬用字元', () => {
     expect(out(w, 'echo */*.txt')).toBe('dir/inner.txt');
   });
 
-  it.skip('~ 會先展開成家目錄再比對（bash：echo ~/dir/*.txt → /home/you/dir/inner.txt；echo ~ → /home/you）', () => {
-    // QA-U07：~ 只在路徑層解析，不是 shell 展開，所以 echo 看到的是 ~ 字面
+  it('~ 會先展開成家目錄再比對（bash：echo ~/dir/*.txt → /home/you/dir/inner.txt；echo ~ → /home/you）', () => {
     const w = world();
     expect(out(w, 'echo ~/dir/*.txt')).toBe(`${HOME}/dir/inner.txt`);
     expect(out(w, 'echo ~')).toBe(HOME);
@@ -517,8 +525,7 @@ describe('萬用字元', () => {
     expect(w.fs.isFile(`${HOME}/empty/a.txt`) && w.fs.isFile(`${HOME}/empty/b.txt`)).toBe(true);
   });
 
-  it.skip('[abc] 字元集合', () => {
-    // QA-U11
+  it('[abc] 字元集合', () => {
     expect(out(world(), 'echo [ab].txt')).toBe('a.txt b.txt');
   });
 });

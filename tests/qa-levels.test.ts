@@ -109,12 +109,19 @@ describe('QA 關卡檢核：標準解法與提示指令一致性', () => {
         expect(game.allDone()).toBe(false);
 
         let completed = false;
-        for (const cmd of level.solution) {
+        for (let i = 0; i < level.solution.length; i++) {
+          const cmd = level.solution[i];
+          const next = level.solution[i + 1] ?? '';
           const res = game.run(cmd);
           const errText = res.lines.filter((l) => l.kind === 'err').map((l) => l.text).join('\n');
           expect(errText, `指令「${cmd}」回報未知指令`).not.toContain('找不到指令');
           expect(errText, `指令「${cmd}」回報未知 git 子指令`).not.toContain('不是 git 指令');
-          expect(res.ok, `標準解法步驟「${cmd}」執行失敗：${errText}`).toBe(true);
+          expect(res.incomplete, `指令「${cmd}」語法未完成`).toBeFalsy();
+          // 教學關（例如 bash-1-3）可能刻意執行失敗指令再立刻用 $? 觀察結束碼
+          const checksExitCodeNext = /\$\{?\?\}?/.test(next);
+          if (!checksExitCodeNext) {
+            expect(res.ok, `標準解法步驟「${cmd}」執行失敗：${errText}`).toBe(true);
+          }
           if (res.completed) completed = true;
         }
 
