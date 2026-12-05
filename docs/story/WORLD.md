@@ -8,7 +8,8 @@
 
 ## 工作紀錄（新的寫在上面）
 
-- **12/05 13:40｜遊戲敘事與音訊設計師**：補齊 `UNIX.md` 第 2～7 章完整劇本（全路線共 7 章 27 關，涵蓋文字偵探、Linux 目錄結構、使用者與權限、`.bashrc`/`PATH`/`alias`、程序管理、`apt`/`tar`/`ln -s`/系統檢視、`find`/`sed`/`awk`/`curl | jq`/`ssh`/`scp`/`rsync`/`ssh-keygen`，並於新手引導融入 `tldr` 隨身咒語小抄），同步更新 `WORLD.md` 咒語表。下一步：補齊 Bash 路線第 2～4 章（含 YAML 設定檔與 Git 備份 dotfiles 綜合關）。
+- **12/05 13:50｜遊戲敘事與音訊設計師**：補齊 `BASH.md` 第 2～4 章完整劇本（全路線共 4 章 15 關，含條件結界與迴圈、函式與 `.sh` 卷軸、`set -e` 安全腳本、YAML 法陣設定檔縮排除錯、以及 Git 備份 Dotfiles 換新石板一鍵還原綜合關）。下一步：補齊 Git 路線第 2～4 章與 `BADGES.md`。
+- **12/05 13:40｜遊戲敘事與音訊設計師**：補齊 `UNIX.md` 第 2～7 章完整劇本（全路線共 7 章 27 關，涵蓋文字偵探、Linux 目錄結構、使用者與權限、`.bashrc`/`PATH`/`alias`、程序管理、`apt`/`tar`/`ln -s`/系統檢視、`find`/`sed`/`awk`/`curl | jq`/`ssh`/`scp`/`rsync`/`ssh-keygen`，並於新手引導融入 `tldr` 隨身咒語小抄），同步更新 `WORLD.md` 咒語表（commit `25e2dc8`）。
 - **12/05 13:30｜遊戲敘事與音訊設計師**：完成 `WORLD.md`（世界觀、角色、Linux 地圖、完整咒語對照表、MIT Terminus 差異檢查）與 `UNIX.md`、`BASH.md`、`GIT.md` 三條路線的新手章（第 1 章共 12 關）初版（commit `e8235af`）。
 
 ---
