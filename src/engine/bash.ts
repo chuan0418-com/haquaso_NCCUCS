@@ -4,6 +4,7 @@
  * && ||、if／for／while／until／case、函式、local、腳本（./run.sh 需要執行權限、bash、source）。
  * 每個 UNIX 指令放在 commands.ts，這裡負責流程控制和內建指令。
  */
+import { engineText, isEngineEnglish } from './language';
 import { COMMANDS, type Cmd } from './commands';
 import { COMMAND_DOCS, UNIX_COMMANDS, WINDOWS_ALIASES, suggest } from './docs';
 import { syncGitDir } from './gitcmd';
@@ -132,7 +133,7 @@ class Lexer {
           }
           lines.push(cur.stripTabs ? rawLine.replace(/^\t+/, '') : rawLine);
         }
-        if (!found) throw new BashSyntaxError(`這裡文件（<<）還沒遇到結束標記 ${cur.delim}`, true, this.line);
+        if (!found) throw new BashSyntaxError((isEngineEnglish() ? `Here-document (<<) is missing closing delimiter ${cur.delim}` : `這裡文件（<<）還沒遇到結束標記 ${cur.delim}`), true, this.line);
         cur.hd.body = lines.length ? lines.join('\n') + '\n' : '';
       }
     };
@@ -162,7 +163,7 @@ class Lexer {
       }
       if (cmdStart && c === '(' && src[this.i + 1] === '(') {
         const end = findArithEnd(src, this.i + 2);
-        if (end < 0) throw new BashSyntaxError('(( 沒有對應的 ))', true, this.line);
+        if (end < 0) throw new BashSyntaxError(engineText('(( 沒有對應的 ))', "Missing )) to close (("), true, this.line);
         const body = src.slice(this.i + 2, end);
         toks.push({ t: 'arith', src: body, line: this.line });
         this.countLines(body);
@@ -172,12 +173,12 @@ class Lexer {
       }
       const op = this.readOp();
       if (op) {
-        if (op === '<<<') throw new BashSyntaxError('這個遊戲不支援 <<<，可以用 echo "內容" | 指令 或 << \'EOF\'', false, this.line);
+        if (op === '<<<') throw new BashSyntaxError(engineText('這個遊戲不支援 <<<，可以用 echo "內容" | 指令 或 << \'EOF\'', "This simulator does not support <<<. Use echo \"text\" | command or << 'EOF'."), false, this.line);
         if (op === '<<' || op === '<<-') {
           const hd = { body: '', expand: true };
           toks.push({ t: 'op', v: op, line: this.line, hd });
           while (this.i < src.length && isSpace(src[this.i])) this.i++;
-          if (this.i >= src.length || src[this.i] === '\n') throw new BashSyntaxError(`${op} 後面要給結束標記，例如：cat << 'EOF'`, false, this.line);
+          if (this.i >= src.length || src[this.i] === '\n') throw new BashSyntaxError((isEngineEnglish() ? `Expected a delimiter after ${op}, for example: cat << 'EOF'` : `${op} 後面要給結束標記，例如：cat << 'EOF'`), false, this.line);
           const w = this.readWord(true);
           const quoted = w.parts.some((p) => p.q !== 0);
           const delim = w.parts.map((p) => (p.k === 'lit' ? p.v : '')).join('') || w.raw.replace(/^['"]|['"]$/g, '');
@@ -196,7 +197,7 @@ class Lexer {
       const plain = plainText(w);
       cmdStart = plain !== null && CMD_START_WORDS.has(plain);
     }
-    if (pendingHd.length) throw new BashSyntaxError(`這裡文件（<<）還沒遇到結束標記 ${pendingHd[0].delim}`, true, this.line);
+    if (pendingHd.length) throw new BashSyntaxError((isEngineEnglish() ? `Here-document (<<) is missing closing delimiter ${pendingHd[0].delim}` : `這裡文件（<<）還沒遇到結束標記 ${pendingHd[0].delim}`), true, this.line);
     return toks;
   }
 
@@ -286,7 +287,7 @@ class Lexer {
       buf = '';
     };
     for (;;) {
-      if (this.i >= src.length) throw new BashSyntaxError('引號沒有成對：少了結尾的 "', false, this.line);
+      if (this.i >= src.length) throw new BashSyntaxError(engineText('引號沒有成對：少了結尾的 "', "Unclosed quote: missing closing \""), false, this.line);
       const c = src[this.i];
       if (DOUBLE_QUOTES.has(c)) {
         this.i++;
@@ -324,7 +325,7 @@ class Lexer {
     const { src } = this;
     let buf = '';
     for (;;) {
-      if (this.i >= src.length) throw new BashSyntaxError("引號沒有成對：少了結尾的 '", false, this.line);
+      if (this.i >= src.length) throw new BashSyntaxError(engineText("引號沒有成對：少了結尾的 '", "Unclosed quote: missing closing '"), false, this.line);
       const c = src[this.i];
       if (SINGLE_QUOTES.has(c)) {
         this.i++;
@@ -339,7 +340,7 @@ class Lexer {
 
   private readBacktick(q: Q): Part {
     const end = this.src.indexOf('`', this.i + 1);
-    if (end < 0) throw new BashSyntaxError('反引號 ` 沒有成對', false, this.line);
+    if (end < 0) throw new BashSyntaxError(engineText('反引號 ` 沒有成對', "Unclosed backtick"), false, this.line);
     const body = this.src.slice(this.i + 1, end);
     this.countLines(body);
     this.i = end + 1;
@@ -360,7 +361,7 @@ class Lexer {
     }
     if (c === '(') {
       const end = findClose(src, this.i + 2, '(', ')');
-      if (end < 0) throw new BashSyntaxError('$( 沒有對應的 )', false, this.line);
+      if (end < 0) throw new BashSyntaxError(engineText('$( 沒有對應的 )', "Missing ) to close $("), false, this.line);
       const body = src.slice(this.i + 2, end);
       this.countLines(body);
       this.i = end + 1;
@@ -368,7 +369,7 @@ class Lexer {
     }
     if (c === '{') {
       const end = findClose(src, this.i + 2, '{', '}');
-      if (end < 0) throw new BashSyntaxError('${ 沒有對應的 }', false, this.line);
+      if (end < 0) throw new BashSyntaxError(engineText('${ 沒有對應的 }', "Missing } to close parameter expansion"), false, this.line);
       const inner = src.slice(this.i + 2, end);
       this.i = end + 1;
       return braceParam(inner, q, this.line);
@@ -394,11 +395,11 @@ function braceParam(inner: string, q: Q, ln: number): Part {
   let m = /^#([A-Za-z_][A-Za-z0-9_]*|[0-9]+|[@*])$/.exec(inner);
   if (m) return { k: 'var', name: m[1], q, op: 'len' };
   m = /^([A-Za-z_][A-Za-z0-9_]*|[0-9]+|[?#@*$!])([\s\S]*)$/.exec(inner);
-  if (!m) throw new BashSyntaxError(`\${${inner}}：看不懂的變數寫法`, false, ln);
+  if (!m) throw new BashSyntaxError((isEngineEnglish() ? `\${${inner}}: Invalid parameter expansion` : `\${${inner}}：看不懂的變數寫法`), false, ln);
   const [, name, rest] = m;
   if (!rest) return { k: 'var', name, q };
   for (const op of PARAM_OPS) if (rest.startsWith(op)) return { k: 'var', name, q, op, arg: rest.slice(op.length) };
-  throw new BashSyntaxError(`\${${inner}}：看不懂的變數寫法`, false, ln);
+  throw new BashSyntaxError((isEngineEnglish() ? `\${${inner}}: Invalid parameter expansion` : `\${${inner}}：看不懂的變數寫法`), false, ln);
 }
 
 /** 沒有引號、也沒有任何展開的純文字詞；保留字（if、do…）一定是這種。 */
@@ -501,7 +502,7 @@ class Parser {
   program(): List {
     const list = this.list(new Set());
     const t = this.peek();
-    if (t) throw this.error(`語法錯誤：這裡不應該出現 ${t.t === 'op' ? (t.v === '\n' ? '換行' : t.v) : t.t === 'w' ? t.w.raw : '(('}`);
+    if (t) throw this.error((isEngineEnglish() ? `Syntax error: unexpected ${t.t === 'op' ? (t.v === '\n' ? engineText('換行', "newline") : t.v) : t.t === 'w' ? t.w.raw : '(('}` : `語法錯誤：這裡不應該出現 ${t.t === 'op' ? (t.v === '\n' ? engineText('換行', "newline") : t.v) : t.t === 'w' ? t.w.raw : '(('}`));
     return list;
   }
 
@@ -516,7 +517,7 @@ class Parser {
         if (p !== null && stops.has(p)) break;
       }
       if (t.t === 'op' && (t.v === ')' || t.v === ';;')) break;
-      if (t.t === 'op' && t.v === ';') throw this.error('; 前面少了指令');
+      if (t.t === 'op' && t.v === ';') throw this.error(engineText('; 前面少了指令', "Missing command before ;"));
       const item = this.andOr();
       if (this.isOp('&')) {
         item.bg = true;
@@ -542,7 +543,7 @@ class Parser {
       if (!t || t.t !== 'op' || (t.v !== '&&' && t.v !== '||')) break;
       this.pos++;
       this.skipNewlines();
-      if (!this.peek()) throw this.error(`${t.v} 後面少了指令`);
+      if (!this.peek()) throw this.error((isEngineEnglish() ? `Missing command after ${t.v}` : `${t.v} 後面少了指令`));
       rest.push({ op: t.v, p: this.pipeline() });
     }
     return { first, rest };
@@ -558,7 +559,7 @@ class Parser {
     while (this.isOp('|')) {
       this.pos++;
       this.skipNewlines();
-      if (!this.peek()) throw this.error('| 後面少了指令');
+      if (!this.peek()) throw this.error(engineText('| 後面少了指令', "Missing command after |"));
       cmds.push(this.command());
     }
     return { neg, cmds };
@@ -566,7 +567,7 @@ class Parser {
 
   private command(): Node {
     const t = this.peek();
-    if (!t) throw this.error('少了指令', true);
+    if (!t) throw this.error(engineText('少了指令', "Missing command"), true);
     if (t.t === 'arith') {
       this.pos++;
       return this.redirs({ t: 'arith', src: t.src, redirs: [], line: t.line });
@@ -574,12 +575,12 @@ class Parser {
     if (t.t === 'op') {
       if (t.v === '(') {
         this.pos++;
-        const body = this.nonEmpty(this.list(new Set()), '( 裡面要有指令');
-        this.expectOp(')', '( 沒有對應的 )');
+        const body = this.nonEmpty(this.list(new Set()), engineText('( 裡面要有指令', "Expected a command inside parentheses"));
+        this.expectOp(')', engineText('( 沒有對應的 )', "Missing ) to close ("));
         return this.redirs({ t: 'sub', body, redirs: [] });
       }
       if (REDIR_OPS.has(t.v)) return this.simple();
-      throw this.error(`${t.v === '\n' ? '換行' : t.v} 前面少了指令`);
+      throw this.error((isEngineEnglish() ? `Missing command before ${t.v === '\n' ? engineText('換行', "newline") : t.v}` : `${t.v === '\n' ? engineText('換行', "newline") : t.v} 前面少了指令`));
     }
     const w = plainText(t.w);
     switch (w) {
@@ -608,7 +609,7 @@ class Parser {
       case '}':
       case 'in':
       case ']]':
-        throw this.error(`語法錯誤：這裡不應該出現 ${w}`);
+        throw this.error((isEngineEnglish() ? `Syntax error: unexpected ${w}` : `語法錯誤：這裡不應該出現 ${w}`));
     }
     if (w !== null && FUNC_NAME_RE.test(w) && this.isOp('(', 1) && this.isOp(')', 2)) return this.funcDef(false);
     return this.simple();
@@ -627,10 +628,10 @@ class Parser {
           redirs.push(this.redir());
           continue;
         }
-        if (t.v === '(' && !words.length && assigns.length) throw this.error('這個遊戲不支援陣列，可以改用空白分隔的字串，例如：list="a b c"');
+        if (t.v === '(' && !words.length && assigns.length) throw this.error(engineText('這個遊戲不支援陣列，可以改用空白分隔的字串，例如：list="a b c"', "This simulator does not support arrays. Try a space-separated string such as list=\"a b c\"."));
         break;
       }
-      if (t.t === 'arith') throw this.error('(( )) 要放在指令的開頭');
+      if (t.t === 'arith') throw this.error(engineText('(( )) 要放在指令的開頭', "Put (( )) at the start of the command"));
       if (!words.length) {
         const a = toAssign(t.w);
         if (a) {
@@ -642,7 +643,7 @@ class Parser {
       words.push(t.w);
       this.pos++;
     }
-    if (!words.length && !assigns.length && !redirs.length) throw this.error('少了指令');
+    if (!words.length && !assigns.length && !redirs.length) throw this.error(engineText('少了指令', "Missing command"));
     return { t: 'simple', assigns, words, redirs, line };
   }
 
@@ -651,7 +652,7 @@ class Parser {
     this.pos++;
     if (t.v === '2>&1' || t.v === '>&2') return { op: t.v, target: null };
     const target = this.peek();
-    if (!target || target.t !== 'w') throw this.error(`${t.v} 後面要接檔名，例如：echo 你好 ${t.v === '<' ? '>' : t.v} hello.txt`);
+    if (!target || target.t !== 'w') throw this.error((isEngineEnglish() ? `Expected a file name after ${t.v} for redirection, for example: echo hello ${t.v === '<' ? '>' : t.v} hello.txt` : `${t.v} 後面要接檔名，例如：echo 你好 ${t.v === '<' ? '>' : t.v} hello.txt`));
     this.pos++;
     return { op: t.v, target: target.w, hd: t.hd };
   }
@@ -683,24 +684,24 @@ class Parser {
     this.pos++;
     const clauses: Array<{ cond: List; body: List }> = [];
     let elseBody: List | null = null;
-    let cond = this.nonEmpty(this.list(new Set(['then'])), 'if 後面要接條件，例如：if [ -f menu.txt ]; then');
-    this.expectWord('then', 'if 的條件後面要有 then，例如：if [ -f menu.txt ]; then echo 有; fi');
-    let body = this.nonEmpty(this.list(new Set(['elif', 'else', 'fi'])), 'then 後面要有指令');
+    let cond = this.nonEmpty(this.list(new Set(['then'])), engineText('if 後面要接條件，例如：if [ -f menu.txt ]; then', "Expected a condition after if, for example: if [ -f menu.txt ]; then"));
+    this.expectWord('then', engineText('if 的條件後面要有 then，例如：if [ -f menu.txt ]; then echo 有; fi', "Expected then after the if condition, for example: if [ -f menu.txt ]; then echo yes; fi"));
+    let body = this.nonEmpty(this.list(new Set(['elif', 'else', 'fi'])), engineText('then 後面要有指令', "Expected a command after then"));
     clauses.push({ cond, body });
     for (;;) {
       if (this.isWord('elif')) {
         this.pos++;
-        cond = this.nonEmpty(this.list(new Set(['then'])), 'elif 後面要接條件');
-        this.expectWord('then', 'elif 的條件後面要有 then');
-        body = this.nonEmpty(this.list(new Set(['elif', 'else', 'fi'])), 'then 後面要有指令');
+        cond = this.nonEmpty(this.list(new Set(['then'])), engineText('elif 後面要接條件', "Expected a condition after elif"));
+        this.expectWord('then', engineText('elif 的條件後面要有 then', "Expected then after the elif condition"));
+        body = this.nonEmpty(this.list(new Set(['elif', 'else', 'fi'])), engineText('then 後面要有指令', "Expected a command after then"));
         clauses.push({ cond, body });
         continue;
       }
       if (this.isWord('else')) {
         this.pos++;
-        elseBody = this.nonEmpty(this.list(new Set(['fi'])), 'else 後面要有指令');
+        elseBody = this.nonEmpty(this.list(new Set(['fi'])), engineText('else 後面要有指令', "Expected a command after else"));
       }
-      this.expectWord('fi', 'if 要用 fi 結尾（fi 就是 if 倒過來寫）');
+      this.expectWord('fi', engineText('if 要用 fi 結尾（fi 就是 if 倒過來寫）', "Missing fi to close if"));
       break;
     }
     return this.redirs({ t: 'if', clauses, else: elseBody, redirs: [] });
@@ -712,16 +713,16 @@ class Parser {
     if (t && t.t === 'arith') {
       this.pos++;
       const parts = t.src.split(';');
-      if (parts.length !== 3) throw this.error('for (( 初始值; 條件; 每次怎麼變 )) 裡要有兩個分號');
+      if (parts.length !== 3) throw this.error(engineText('for (( 初始值; 條件; 每次怎麼變 )) 裡要有兩個分號', "Arithmetic for loops need two semicolons: for (( init; condition; update ))"));
       if (this.isOp(';')) this.pos++;
       this.skipNewlines();
-      this.expectWord('do', 'for (( ... )) 後面要有 do');
-      const body = this.nonEmpty(this.list(new Set(['done'])), 'do 後面要有指令');
-      this.expectWord('done', 'for 迴圈要用 done 結尾');
+      this.expectWord('do', engineText('for (( ... )) 後面要有 do', "Expected do after for (( ... ))"));
+      const body = this.nonEmpty(this.list(new Set(['done'])), engineText('do 後面要有指令', "Expected a command after do"));
+      this.expectWord('done', engineText('for 迴圈要用 done 結尾', "Missing done to close for"));
       return this.redirs({ t: 'cfor', init: parts[0], cond: parts[1], step: parts[2], body, redirs: [] });
     }
     const name = t && t.t === 'w' ? plainText(t.w) : null;
-    if (name === null || !NAME_RE.test(name)) throw this.error('for 後面要接變數名稱，例如：for i in 1 2 3; do echo $i; done', !t);
+    if (name === null || !NAME_RE.test(name)) throw this.error(engineText('for 後面要接變數名稱，例如：for i in 1 2 3; do echo $i; done', "Expected a variable name after for, for example: for i in 1 2 3; do echo $i; done"), !t);
     this.pos++;
     let items: Word[] | null = null;
     this.skipNewlines();
@@ -734,33 +735,33 @@ class Parser {
         items.push(x.w);
         this.pos++;
       }
-      if (items.some((w) => plainText(w) === 'do')) throw this.error('清單和 do 中間要有分號或換行，例如：for i in 1 2 3; do echo $i; done');
+      if (items.some((w) => plainText(w) === 'do')) throw this.error(engineText('清單和 do 中間要有分號或換行，例如：for i in 1 2 3; do echo $i; done', "Separate the list and do with a semicolon or newline: for i in 1 2 3; do echo $i; done"));
     }
     if (this.isOp(';')) this.pos++;
     this.skipNewlines();
-    this.expectWord('do', 'for 迴圈的清單後面要有 do，例如：for i in 1 2 3; do echo $i; done');
-    const body = this.nonEmpty(this.list(new Set(['done'])), 'do 後面要有指令');
-    this.expectWord('done', 'for 迴圈要用 done 結尾');
+    this.expectWord('do', engineText('for 迴圈的清單後面要有 do，例如：for i in 1 2 3; do echo $i; done', "Expected do after the for loop list, for example: for i in 1 2 3; do echo $i; done"));
+    const body = this.nonEmpty(this.list(new Set(['done'])), engineText('do 後面要有指令', "Expected a command after do"));
+    this.expectWord('done', engineText('for 迴圈要用 done 結尾', "Missing done to close for"));
     return this.redirs({ t: 'for', name, items, body, redirs: [] });
   }
 
   private whileCmd(until: boolean): Node {
     const kw = until ? 'until' : 'while';
     this.pos++;
-    const cond = this.nonEmpty(this.list(new Set(['do'])), `${kw} 後面要接條件，例如：${kw} [ $n -lt 3 ]; do …; done`);
-    this.expectWord('do', `${kw} 的條件後面要有 do`);
-    const body = this.nonEmpty(this.list(new Set(['done'])), 'do 後面要有指令');
-    this.expectWord('done', `${kw} 迴圈要用 done 結尾`);
+    const cond = this.nonEmpty(this.list(new Set(['do'])), (isEngineEnglish() ? `Expected a condition after ${kw}, for example: ${kw} [ $n -lt 3 ]; do ...; done` : `${kw} 後面要接條件，例如：${kw} [ $n -lt 3 ]; do …; done`));
+    this.expectWord('do', (isEngineEnglish() ? `Expected do after the ${kw} condition` : `${kw} 的條件後面要有 do`));
+    const body = this.nonEmpty(this.list(new Set(['done'])), engineText('do 後面要有指令', "Expected a command after do"));
+    this.expectWord('done', (isEngineEnglish() ? `Missing done to close ${kw}` : `${kw} 迴圈要用 done 結尾`));
     return this.redirs({ t: 'while', until, cond, body, redirs: [] });
   }
 
   private caseCmd(): Node {
     this.pos++;
     const t = this.peek();
-    if (!t || t.t !== 'w') throw this.error('case 後面要接要比對的值，例如：case $1 in', !t);
+    if (!t || t.t !== 'w') throw this.error(engineText('case 後面要接要比對的值，例如：case $1 in', "Expected a value after case, for example: case $1 in"), !t);
     this.pos++;
     this.skipNewlines();
-    this.expectWord('in', 'case 的值後面要有 in，例如：case $1 in');
+    this.expectWord('in', engineText('case 的值後面要有 in，例如：case $1 in', "Expected in after the case value, for example: case $1 in"));
     const arms: Array<{ pats: Word[]; body: List }> = [];
     for (;;) {
       this.skipNewlines();
@@ -768,12 +769,12 @@ class Parser {
         this.pos++;
         break;
       }
-      if (!this.peek()) throw this.error('case 要用 esac 結尾', true);
+      if (!this.peek()) throw this.error(engineText('case 要用 esac 結尾', "Missing esac to close case"), true);
       if (this.isOp('(')) this.pos++;
       const pats: Word[] = [];
       for (;;) {
         const p = this.peek();
-        if (!p || p.t !== 'w') throw this.error('case 的每一項要寫成：模式) 指令 ;;', !p);
+        if (!p || p.t !== 'w') throw this.error(engineText('case 的每一項要寫成：模式) 指令 ;;', "Write each case arm as: pattern) command ;;"), !p);
         pats.push(p.w);
         this.pos++;
         if (this.isOp('|')) {
@@ -782,7 +783,7 @@ class Parser {
         }
         break;
       }
-      this.expectOp(')', 'case 的模式後面要有 )，例如：start) echo 開始 ;;');
+      this.expectOp(')', engineText('case 的模式後面要有 )，例如：start) echo 開始 ;;', "Expected ) after the case pattern, for example: start) echo start ;;"));
       const body = this.list(new Set(['esac']));
       arms.push({ pats, body });
       if (this.isOp(';;')) {
@@ -794,15 +795,15 @@ class Parser {
         this.pos++;
         break;
       }
-      throw this.error('case 的每一項要用 ;; 結尾', !this.peek());
+      throw this.error(engineText('case 的每一項要用 ;; 結尾', "Close each case arm with ;;"), !this.peek());
     }
     return this.redirs({ t: 'case', word: t.w, arms, redirs: [] });
   }
 
   private group(): Node {
     this.pos++;
-    const body = this.nonEmpty(this.list(new Set(['}'])), '{ 後面要有指令');
-    this.expectWord('}', '{ 要用 } 結尾（} 的前面要有分號或換行）');
+    const body = this.nonEmpty(this.list(new Set(['}'])), engineText('{ 後面要有指令', "Expected a command after {"));
+    this.expectWord('}', engineText('{ 要用 } 結尾（} 的前面要有分號或換行）', "Missing } to close {. Use a semicolon or newline before }."));
     return this.redirs({ t: 'group', body, redirs: [] });
   }
 
@@ -810,16 +811,16 @@ class Parser {
     if (keyword) this.pos++;
     const t = this.peek();
     const name = t && t.t === 'w' ? plainText(t.w) : null;
-    if (name === null || !FUNC_NAME_RE.test(name)) throw this.error('函式名稱只能用英文字母、數字和底線', !t);
+    if (name === null || !FUNC_NAME_RE.test(name)) throw this.error(engineText('函式名稱只能用英文字母、數字和底線', "Function names may contain only ASCII letters, digits, and underscores"), !t);
     this.pos++;
     if (this.isOp('(')) {
       this.pos++;
-      this.expectOp(')', '函式名稱後面要寫 ()');
+      this.expectOp(')', engineText('函式名稱後面要寫 ()', "Expected () after the function name"));
     }
     this.skipNewlines();
-    if (!this.peek()) throw this.error('函式要有內容，例如：hello() { echo 你好; }', true);
+    if (!this.peek()) throw this.error(engineText('函式要有內容，例如：hello() { echo 你好; }', "Expected a function body, for example: hello() { echo hello; }"), true);
     const body = this.command();
-    if (body.t === 'simple') throw this.error('函式的內容要用 { } 包起來，例如：hello() { echo 你好; }');
+    if (body.t === 'simple') throw this.error(engineText('函式的內容要用 { } 包起來，例如：hello() { echo 你好; }', "Wrap the function body in braces, for example: hello() { echo hello; }"));
     return { t: 'func', name, body };
   }
 
@@ -829,7 +830,7 @@ class Parser {
     const items: Array<Word | string> = [];
     for (;;) {
       const t = this.peek();
-      if (!t) throw this.error('[[ 要用 ]] 結尾', true);
+      if (!t) throw this.error(engineText('[[ 要用 ]] 結尾', "Missing ]] to close [["), true);
       if (t.t === 'w' && plainText(t.w) === ']]') {
         this.pos++;
         break;
@@ -840,9 +841,9 @@ class Parser {
           this.pos++;
           continue;
         }
-        throw this.error('[[ 要用 ]] 結尾');
+        throw this.error(engineText('[[ 要用 ]] 結尾', "Missing ]] to close [["));
       }
-      if (t.t === 'arith') throw this.error('[[ ]] 裡面不能放 (( ))');
+      if (t.t === 'arith') throw this.error(engineText('[[ ]] 裡面不能放 (( ))', "(( )) is not allowed inside [[ ]]"));
       items.push(t.w);
       this.pos++;
     }
@@ -959,7 +960,7 @@ function expandBraces(s: string): string[] {
     const mids = items.flatMap((it) => expandBraces(it));
     // {a,b}{a,b}{a,b}… 每多一組就翻倍：先算總數，太多就停下來，不要真的生出來
     if (mids.length * tails.length > MAX_BRACE_WORDS) {
-      throw new ResourceLimit(`大括號展開會產生 ${(mids.length * tails.length).toLocaleString()} 個字，超過上限 ${MAX_BRACE_WORDS.toLocaleString()}`);
+      throw new ResourceLimit((isEngineEnglish() ? `Brace expansion would generate ${(mids.length * tails.length).toLocaleString()} words, exceeding the limit of ${MAX_BRACE_WORDS.toLocaleString()}` : `大括號展開會產生 ${(mids.length * tails.length).toLocaleString()} 個字，超過上限 ${MAX_BRACE_WORDS.toLocaleString()}`));
     }
     const out: string[] = [];
     for (const mid of mids) for (const tail of tails) out.push(pre + mid + tail);
@@ -997,13 +998,13 @@ function binop(op: string, a: number, b: number): number {
     case '*':
       return a * b;
     case '/':
-      if (b === 0) throw new BashError('算式錯誤：不能除以 0');
+      if (b === 0) throw new BashError(engineText('算式錯誤：不能除以 0', "Arithmetic error: division by zero"));
       return Math.trunc(a / b);
     case '%':
-      if (b === 0) throw new BashError('算式錯誤：不能除以 0');
+      if (b === 0) throw new BashError(engineText('算式錯誤：不能除以 0', "Arithmetic error: division by zero"));
       return a % b;
     case '**':
-      if (b < 0) throw new BashError('算式錯誤：次方不能是負數');
+      if (b < 0) throw new BashError(engineText('算式錯誤：次方不能是負數', "Arithmetic error: negative exponent"));
       return a ** b;
     case '<<':
       return a << b;
@@ -1032,7 +1033,7 @@ function binop(op: string, a: number, b: number): number {
     case '||':
       return a || b ? 1 : 0;
   }
-  throw new BashError(`算式錯誤：看不懂 ${op}`);
+  throw new BashError((isEngineEnglish() ? `Arithmetic error: unrecognized operator ${op}` : `算式錯誤：看不懂 ${op}`));
 }
 
 class Arith {
@@ -1049,7 +1050,7 @@ class Arith {
     while (pos < s.length) {
       ARITH_TOKEN.lastIndex = pos;
       const m = ARITH_TOKEN.exec(s);
-      if (!m) throw new BashError(`算式錯誤：看不懂「${s.slice(pos).trim()}」（只能用整數和 + - * / % 這些符號）`);
+      if (!m) throw new BashError((isEngineEnglish() ? `Arithmetic error: unexpected "${s.slice(pos).trim()}" (use integers and operators such as + - * / %)` : `算式錯誤：看不懂「${s.slice(pos).trim()}」（只能用整數和 + - * / % 這些符號）`));
       this.toks.push(m[1]);
       pos = ARITH_TOKEN.lastIndex;
     }
@@ -1058,7 +1059,7 @@ class Arith {
   run(): number {
     if (!this.toks.length) return 0;
     const v = this.expr();
-    if (this.i < this.toks.length) throw new BashError(`算式錯誤：「${this.toks.slice(this.i).join(' ')}」多出來了`);
+    if (this.i < this.toks.length) throw new BashError((isEngineEnglish() ? `Arithmetic error: unexpected trailing tokens "${this.toks.slice(this.i).join(' ')}"` : `算式錯誤：「${this.toks.slice(this.i).join(' ')}」多出來了`));
     return v;
   }
 
@@ -1071,7 +1072,7 @@ class Arith {
     if (v === '') return 0;
     if (/^-?\d+$/.test(v)) return Number(v);
     if (this.depth < 5) return new Arith(v, this.vars, this.depth + 1).run();
-    throw new BashError(`算式錯誤：${name} 的值不是數字`);
+    throw new BashError((isEngineEnglish() ? `Arithmetic error: ${name} is not a number` : `算式錯誤：${name} 的值不是數字`));
   }
 
   private expr(ev = true): number {
@@ -1098,7 +1099,7 @@ class Arith {
     if (this.peek() === '?') {
       this.i++;
       const a = this.assign(ev && c !== 0);
-      if (this.peek() !== ':') throw new BashError('算式錯誤：? 後面要有 :');
+      if (this.peek() !== ':') throw new BashError(engineText('算式錯誤：? 後面要有 :', "Arithmetic error: expected : after ?"));
       this.i++;
       const b = this.assign(ev && c === 0);
       return ev ? (c ? a : b) : 0;
@@ -1150,7 +1151,7 @@ class Arith {
     if (t === '++' || t === '--') {
       this.i++;
       const name = this.peek();
-      if (!name || !NAME_RE.test(name)) throw new BashError(`算式錯誤：${t} 後面要接變數名稱`);
+      if (!name || !NAME_RE.test(name)) throw new BashError((isEngineEnglish() ? `Arithmetic error: expected a variable name after ${t}` : `算式錯誤：${t} 後面要接變數名稱`));
       this.i++;
       if (!ev) return 0;
       const v = this.num(name) + (t === '++' ? 1 : -1);
@@ -1171,16 +1172,16 @@ class Arith {
 
   private primary(ev = true): number {
     const t = this.toks[this.i++];
-    if (t === undefined) throw new BashError('算式錯誤：算式不完整');
+    if (t === undefined) throw new BashError(engineText('算式錯誤：算式不完整', "Arithmetic error: incomplete expression"));
     if (t === '(') {
       const v = this.expr(ev);
-      if (this.toks[this.i++] !== ')') throw new BashError('算式錯誤：少了 )');
+      if (this.toks[this.i++] !== ')') throw new BashError(engineText('算式錯誤：少了 )', "Arithmetic error: missing )"));
       return v;
     }
     if (/^0[xX]/.test(t)) return ev ? parseInt(t, 16) : 0;
     if (/^\d+$/.test(t)) return ev ? Number(t) : 0;
     if (NAME_RE.test(t)) return ev ? this.num(t) : 0;
-    throw new BashError(`算式錯誤：這裡不應該出現 ${t}`);
+    throw new BashError((isEngineEnglish() ? `Arithmetic error: unexpected ${t}` : `算式錯誤：這裡不應該出現 ${t}`));
   }
 }
 
@@ -1190,7 +1191,7 @@ const UNARY_TESTS = new Set(['-e', '-f', '-d', '-s', '-r', '-w', '-x', '-z', '-n
 const BINARY_TESTS = new Set(['=', '==', '!=', '<', '>', '-eq', '-ne', '-lt', '-le', '-gt', '-ge']);
 
 function toInt(s: string): number {
-  if (!/^\s*[-+]?\d+\s*$/.test(s)) throw new BashError(`${s === '' ? '（空字串）' : s}：需要整數（比較文字請用 = 或 !=）`);
+  if (!/^\s*[-+]?\d+\s*$/.test(s)) throw new BashError((isEngineEnglish() ? `${s === '' ? engineText('（空字串）', "(empty string)") : s}: integer expression expected (use = or != for text)` : `${s === '' ? engineText('（空字串）', "(empty string)") : s}：需要整數（比較文字請用 = 或 !=）`));
   return Number(s);
 }
 
@@ -1259,14 +1260,14 @@ function testArgs(a: string[], world: World): boolean {
   if (n === 2) {
     if (a[0] === '!') return a[1] === '';
     if (UNARY_TESTS.has(a[0])) return unaryTest(world, a[0], a[1]);
-    throw new BashError(`${a[0]}：需要一元運算子（變數是空的嗎？記得用雙引號包起來，例如 "$name"）`);
+    throw new BashError((isEngineEnglish() ? `${a[0]}: unary operator expected (if the variable is empty, quote it as "$name")` : `${a[0]}：需要一元運算子（變數是空的嗎？記得用雙引號包起來，例如 "$name"）`));
   }
   if (n === 3) {
     if (BINARY_TESTS.has(a[1])) return binaryTest(a[0], a[1], a[2]);
     if (a[0] === '!') return !testArgs(a.slice(1), world);
     if (a[0] === '(' && a[2] === ')') return a[1] !== '';
     if (a[1] === '-a' || a[1] === '-o') return a[1] === '-a' ? a[0] !== '' && a[2] !== '' : a[0] !== '' || a[2] !== '';
-    throw new BashError(`${a[1]}：看不懂的比較方式（數字用 -eq -lt -gt，文字用 = !=）`);
+    throw new BashError((isEngineEnglish() ? `${a[1]}: unsupported comparison (use -eq, -lt, or -gt for numbers, = or != for text)` : `${a[1]}：看不懂的比較方式（數字用 -eq -lt -gt，文字用 = !=）`));
   }
   if (n === 4 && a[0] === '!') return !testArgs(a.slice(1), world);
   if (n === 4 && a[0] === '(' && a[3] === ')') return testArgs(a.slice(1, 3), world);
@@ -1300,7 +1301,7 @@ function testArgs(a: string[], world: World): boolean {
     if (a[i] === '(') {
       i++;
       const v = or();
-      if (a[i++] !== ')') throw new BashError('少了 )');
+      if (a[i++] !== ')') throw new BashError(engineText('少了 )', "Missing )"));
       return v;
     }
     if (UNARY_TESTS.has(a[i]) && i + 1 < n) {
@@ -1316,7 +1317,7 @@ function testArgs(a: string[], world: World): boolean {
     return (a[i++] ?? '') !== '';
   };
   const v = or();
-  if (i < n) throw new BashError(`看不懂「${a.slice(i).join(' ')}」`);
+  if (i < n) throw new BashError((isEngineEnglish() ? `Unexpected "${a.slice(i).join(' ')}"` : `看不懂「${a.slice(i).join(' ')}」`));
   return v;
 }
 
@@ -1461,7 +1462,7 @@ function formatPrintf(fmt: string, args: string[]): string {
       const intOf = (x: string) => {
         if (x === '') return 0;
         const v = Number(x.trim());
-        if (!Number.isFinite(v)) throw new BashError(`printf: ${x}：不是數字`);
+        if (!Number.isFinite(v)) throw new BashError((isEngineEnglish() ? `printf: ${x}: not a number` : `printf: ${x}：不是數字`));
         return Math.trunc(v);
       };
       switch (conv) {
@@ -1473,7 +1474,7 @@ function formatPrintf(fmt: string, args: string[]): string {
           break;
         case 'f': {
           const v = arg === '' ? 0 : Number(arg);
-          if (!Number.isFinite(v)) throw new BashError(`printf: ${arg}：不是數字`);
+          if (!Number.isFinite(v)) throw new BashError((isEngineEnglish() ? `printf: ${arg}: not a number` : `printf: ${arg}：不是數字`));
           s = v.toFixed(precStr ? Number(precStr) : 6);
           break;
         }
@@ -1496,7 +1497,7 @@ function formatPrintf(fmt: string, args: string[]): string {
           s = precStr ? [...arg].slice(0, Number(precStr)).join('') : arg;
       }
       const width = widthStr ? Number(widthStr) : 0;
-      if (width > MAX_PRINTF_WIDTH || Number(precStr || 0) > MAX_PRINTF_WIDTH) throw new ResourceLimit(`printf：欄寬太大了（上限 ${MAX_PRINTF_WIDTH.toLocaleString()}）`);
+      if (width > MAX_PRINTF_WIDTH || Number(precStr || 0) > MAX_PRINTF_WIDTH) throw new ResourceLimit((isEngineEnglish() ? `printf: Field width or precision exceeds ${MAX_PRINTF_WIDTH.toLocaleString()}` : `printf：欄寬太大了（上限 ${MAX_PRINTF_WIDTH.toLocaleString()}）`));
       const len = [...s].length;
       if (len < width) {
         if (flags.includes('-')) s = s + ' '.repeat(width - len);
@@ -1536,7 +1537,7 @@ function replacePattern(val: string, pat: string, rep: string, all: boolean): st
   const ch = [...val];
   // 每個位置都要往後掃；樣式有 * 時最壞要掃到字串尾巴，字串太長就停下來
   if (matcher.hasStar && ch.length > MAX_PATTERN_SUBJECT) {
-    throw new ResourceLimit(`\${變數//樣式/取代}：字串太長了（超過 ${MAX_PATTERN_SUBJECT.toLocaleString()} 個字），樣式有 * 時無法比對`);
+    throw new ResourceLimit((isEngineEnglish() ? `Parameter substitution with * is limited to strings of ${MAX_PATTERN_SUBJECT.toLocaleString()} characters` : `\${變數//樣式/取代}：字串太長了（超過 ${MAX_PATTERN_SUBJECT.toLocaleString()} 個字），樣式有 * 時無法比對`));
   }
   let out = '';
   let i = 0;
@@ -1609,7 +1610,7 @@ class Interp {
   where(): string {
     for (let i = this.frames.length - 1; i >= 0; i--) {
       const f = this.frames[i];
-      if (f.kind === 'script' || f.kind === 'source') return `${f.name}：第 ${this.curLine} 行：`;
+      if (f.kind === 'script' || f.kind === 'source') return (isEngineEnglish() ? `${f.name}: line ${this.curLine}: ` : `${f.name}：第 ${this.curLine} 行：`);
     }
     return 'bash: ';
   }
@@ -1641,7 +1642,7 @@ class Interp {
   }
 
   setVar(name: string, value: string): void {
-    if (value.length > MAX_VAR_LEN) throw new ResourceLimit(`變數 ${name} 太長了（超過 ${MAX_VAR_LEN.toLocaleString()} 個字），已停止`);
+    if (value.length > MAX_VAR_LEN) throw new ResourceLimit((isEngineEnglish() ? `Variable ${name} exceeds the ${MAX_VAR_LEN.toLocaleString()}-character limit` : `變數 ${name} 太長了（超過 ${MAX_VAR_LEN.toLocaleString()} 個字），已停止`));
     this.sh.vars[name] = value;
     this.emit({ type: 'var', name, value }, `var:${name}`);
   }
@@ -1758,7 +1759,7 @@ class Interp {
   private param(p: { name: string; op?: string; arg?: string }, io: IO): string {
     const val = this.getVar(p.name);
     this.emit({ type: 'expand', name: p.name, value: val ?? '' }, `expand:${p.name}`);
-    if (this.sh.opts.u && val === undefined && !p.op) throw new BashError(`${p.name}：變數沒有設定（set -u）`);
+    if (this.sh.opts.u && val === undefined && !p.op) throw new BashError((isEngineEnglish() ? `${p.name}: unbound variable (set -u)` : `${p.name}：變數沒有設定（set -u）`));
     const op = p.op;
     if (!op) return val ?? '';
     if (op === 'len') return String([...(val ?? '')].length);
@@ -1783,7 +1784,7 @@ class Interp {
         return val !== undefined ? arg() : '';
       case ':?':
       case '?':
-        if (op === ':?' ? !val : val === undefined) throw new BashError(`${p.name}：${arg() || '變數沒有設定'}`);
+        if (op === ':?' ? !val : val === undefined) throw new BashError(`${p.name}：${arg() || engineText('變數沒有設定', "unbound variable")}`);
         return val ?? '';
       case '#':
       case '##':
@@ -2138,7 +2139,7 @@ class Interp {
       // ITEM=月光 藥水：少了引號，Bash 把「藥水」當成指令
       if (code === 127 && node.assigns.length && !this.resolvable(argv[0])) {
         const a = node.assigns[node.assigns.length - 1];
-        this.fail(io, `提示：值裡面有空白時，要用引號把整個值包起來，例如：${a.name}="${lastValue} ${argv.join(' ')}"`, 'hint');
+        this.fail(io, (isEngineEnglish() ? `Hint: Quote a value containing spaces, for example: ${a.name}="${lastValue} ${argv.join(' ')}"` : `提示：值裡面有空白時，要用引號把整個值包起來，例如：${a.name}="${lastValue} ${argv.join(' ')}"`), 'hint');
       }
       return code;
     } finally {
@@ -2153,11 +2154,11 @@ class Interp {
 
   private writeProblem(p: string, label: string): string | null {
     const { fs, git } = this.world;
-    if (fs.isDir(p)) return `bash: ${label}：是資料夾，不能寫入`;
-    if (!fs.isDir(dirname(p))) return `bash: ${label}：沒有這個檔案或資料夾（上層資料夾不存在）`;
-    if (git && isInside(p, join(git.root, '.git'))) return `bash: ${label}：.git 裡的檔案由 Git 管理，這個遊戲不讓你直接改`;
-    if (fs.isFile(p) && !fs.can(p, 'w', this.world.user)) return `bash: ${label}：Permission denied（權限不足，這個檔案現在是唯讀的）`;
-    if (!fs.exists(p) && !fs.can(dirname(p), 'w', this.world.user)) return `bash: ${label}：Permission denied（權限不足，無法在這個資料夾建立檔案）`;
+    if (fs.isDir(p)) return (isEngineEnglish() ? `bash: ${label}: Is a directory` : `bash: ${label}：是資料夾，不能寫入`);
+    if (!fs.isDir(dirname(p))) return (isEngineEnglish() ? `bash: ${label}: No such file or directory (the parent directory does not exist)` : `bash: ${label}：沒有這個檔案或資料夾（上層資料夾不存在）`);
+    if (git && isInside(p, join(git.root, '.git'))) return (isEngineEnglish() ? `bash: ${label}: Git manages files inside .git. Direct edits are disabled in the simulator.` : `bash: ${label}：.git 裡的檔案由 Git 管理，這個遊戲不讓你直接改`);
+    if (fs.isFile(p) && !fs.can(p, 'w', this.world.user)) return (isEngineEnglish() ? `bash: ${label}: Permission denied (read-only file)` : `bash: ${label}：Permission denied（權限不足，這個檔案現在是唯讀的）`);
+    if (!fs.exists(p) && !fs.can(dirname(p), 'w', this.world.user)) return (isEngineEnglish() ? `bash: ${label}: Permission denied (cannot create a file in this directory)` : `bash: ${label}：Permission denied（權限不足，無法在這個資料夾建立檔案）`);
     return null;
   }
 
@@ -2262,7 +2263,7 @@ class Interp {
       }
       const targets = this.expand(r.target!, io);
       if (targets.length !== 1) {
-        this.fail(io, `bash: ${r.target!.raw}：重新導向的目標不明確（變數是空的，或展開成好幾個字？試試加上雙引號）`);
+        this.fail(io, (isEngineEnglish() ? `bash: ${r.target!.raw}: ambiguous redirect (the value may be empty or split into words; try double quotes)` : `bash: ${r.target!.raw}：重新導向的目標不明確（變數是空的，或展開成好幾個字？試試加上雙引號）`));
         return 1;
       }
       const target = targets[0];
@@ -2272,16 +2273,16 @@ class Interp {
           continue;
         }
         if (fs.notDirInPath(this.world.cwd, target)) {
-          this.fail(io, `bash: ${target}：不是資料夾`);
+          this.fail(io, (isEngineEnglish() ? `bash: ${target}: Not a directory` : `bash: ${target}：不是資料夾`));
           return 1;
         }
         const p = resolvePath(this.world.cwd, target);
         if (!fs.isFile(p)) {
-          this.fail(io, `bash: ${target}：${fs.isDir(p) ? '是資料夾' : '沒有這個檔案或資料夾'}`);
+          this.fail(io, `bash: ${target}：${fs.isDir(p) ? engineText('是資料夾', "Is a directory") : engineText('沒有這個檔案或資料夾', "No such file or directory")}`);
           return 1;
         }
         if (!fs.can(p, 'r', this.world.user)) {
-          this.fail(io, `bash: ${target}：權限不足（不能讀取）`);
+          this.fail(io, (isEngineEnglish() ? `bash: ${target}: Permission denied (cannot read)` : `bash: ${target}：權限不足（不能讀取）`));
           return 1;
         }
         cur.stdin = { buf: fs.read(p)!, pos: 0 };
@@ -2366,7 +2367,7 @@ class Interp {
             this.emit({ type: 'read', path: `remote:${this.world.sshHost}:${p}` });
             return 0;
           }
-          this.fail(io, `cat: ${t ?? ''}：沒有這個遠端檔案`);
+          this.fail(io, (isEngineEnglish() ? `cat: ${t ?? ''}: No such file on the remote host` : `cat: ${t ?? ''}：沒有這個遠端檔案`));
           return 1;
         }
       }
@@ -2435,7 +2436,7 @@ class Interp {
   callFunc(name: string, args: string[], io: IO): number {
     const fn = this.sh.funcs[name];
     this.emit({ type: 'call', name, args }, `call:${name}`);
-    if (this.frames.length > 60) throw new BashError(`${name}：函式呼叫太多層了（是不是自己呼叫自己停不下來？）`);
+    if (this.frames.length > 60) throw new BashError((isEngineEnglish() ? `${name}: Too many nested function calls. Check for recursion without a stopping condition.` : `${name}：函式呼叫太多層了（是不是自己呼叫自己停不下來？）`));
     const frame: Frame = { kind: 'func', name, args, saved: new Map() };
     this.frames.push(frame);
     try {
@@ -2458,20 +2459,20 @@ class Interp {
     const p = src === undefined ? resolvePath(this.world.cwd, path) : path;
     if (src === undefined) {
       if (!fs.exists(p)) {
-        this.fail(io, `${this.where()}${path}：沒有這個檔案或資料夾`);
+        this.fail(io, (isEngineEnglish() ? `${this.where()}${path}: No such file or directory` : `${this.where()}${path}：沒有這個檔案或資料夾`));
         return 127;
       }
       if (fs.isDir(p)) {
-        this.fail(io, `${this.where()}${path}：是資料夾`);
+        this.fail(io, (isEngineEnglish() ? `${this.where()}${path}: Is a directory` : `${this.where()}${path}：是資料夾`));
         return 126;
       }
       if (!fs.can(p, 'r', this.world.user)) {
-        this.fail(io, `${this.where()}${path}：權限不足（不能讀取）`);
+        this.fail(io, (isEngineEnglish() ? `${this.where()}${path}: Permission denied (cannot read)` : `${this.where()}${path}：權限不足（不能讀取）`));
         return 126;
       }
       if (via === 'exec' && !fs.can(p, 'x', this.world.user)) {
-        this.fail(io, `bash: ${path}：權限不足（Permission denied）`);
-        this.fail(io, `提示：這個檔案還不能執行。先用 chmod +x ${basename(p)} 加上執行權限，或改用 bash ${path}`, 'hint');
+        this.fail(io, (isEngineEnglish() ? `bash: ${path}: Permission denied` : `bash: ${path}：權限不足（Permission denied）`));
+        this.fail(io, (isEngineEnglish() ? `Hint: This file is not executable. Use chmod +x ${basename(p)} or run it with bash ${path}.` : `提示：這個檔案還不能執行。先用 chmod +x ${basename(p)} 加上執行權限，或改用 bash ${path}`), 'hint');
         this.emit({ type: 'script', path: p, code: 126, via });
         return 126;
       }
@@ -2481,7 +2482,7 @@ class Interp {
       ast = parse(src ?? fs.read(p)!);
     } catch (e) {
       if (e instanceof BashSyntaxError) {
-        this.fail(io, `${path}：第 ${e.line} 行：${e.incomplete ? '腳本還沒寫完：' : ''}${e.message}`);
+        this.fail(io, (isEngineEnglish() ? `${path}: line ${e.line}: ${e.incomplete ? engineText('腳本還沒寫完：', "Incomplete script: ") : ''}${e.message}` : `${path}：第 ${e.line} 行：${e.incomplete ? engineText('腳本還沒寫完：', "Incomplete script: ") : ''}${e.message}`));
         if (src === undefined) this.emit({ type: 'script', path: p, code: 2, via });
         return 2;
       }
@@ -2529,32 +2530,32 @@ class Interp {
   private notFound(name: string, args: string[], io: IO): number {
     const lower = name.toLowerCase();
     if (lower !== name && (has(COMMANDS, lower) || has(BUILTINS, lower))) {
-      this.fail(io, `（指令要用小寫，已經幫你改成 ${lower}）`, 'hint');
+      this.fail(io, (isEngineEnglish() ? `(Command names use lowercase. Running ${lower}.)` : `（指令要用小寫，已經幫你改成 ${lower}）`), 'hint');
       return this.invoke([lower, ...args], io);
     }
     this.emit({ type: 'unknown', name });
     const where = this.where();
     const say = (msg: string) => this.fail(io, where + msg);
     if (NAME_RE.test(name) && args.length && args[0].startsWith('=')) {
-      say(`${name}：找不到指令。設定變數時，= 的兩邊不能有空格，要寫成 ${name}=${args.join(' ').slice(1).trim() || '值'}`);
+      say((isEngineEnglish() ? `${name}: command not found. Remove spaces around = to assign a variable, as in ${name}=${args.join(' ').slice(1).trim() || engineText('值', "value")}.` : `${name}：找不到指令。設定變數時，= 的兩邊不能有空格，要寫成 ${name}=${args.join(' ').slice(1).trim() || engineText('值', "value")}`));
       return 127;
     }
     if (name.startsWith('[') && name !== '[' && name !== '[[') {
-      say(`${name}：找不到指令。[ 的後面要空一格，例如：[ $n -gt 3 ]`);
+      say((isEngineEnglish() ? `${name}: command not found. Put a space after [, for example: [ $n -gt 3 ]` : `${name}：找不到指令。[ 的後面要空一格，例如：[ $n -gt 3 ]`));
       return 127;
     }
     if (this.world.fs.isFile(resolvePath(this.world.cwd, name))) {
-      say(`${name}：找不到指令。要執行目前資料夾裡的檔案，前面要加 ./，例如：./${name}`);
+      say((isEngineEnglish() ? `${name}: command not found. Use ./ to run a file in the current directory, for example: ./${name}` : `${name}：找不到指令。要執行目前資料夾裡的檔案，前面要加 ./，例如：./${name}`));
       return 127;
     }
     // 只看自己的鍵：不然 __proto__、constructor 會讀到 Object.prototype 上的東西
     const win = Object.prototype.hasOwnProperty.call(WINDOWS_ALIASES, lower) ? WINDOWS_ALIASES[lower] : undefined;
     if (win) {
-      say(`${name}：這是 Windows 的指令，UNIX 要用 ${win}`);
+      say((isEngineEnglish() ? `${name}: Windows command. On UNIX, use ${win}.` : `${name}：這是 Windows 的指令，UNIX 要用 ${win}`));
       return 127;
     }
     const guess = suggest(name, [...new Set([...UNIX_COMMANDS, ...Object.keys(BUILTINS), ...Object.keys(this.sh.funcs)])]);
-    say(`找不到指令：${name}${guess ? `　你是不是要輸入 ${guess}？` : '（輸入 help 看看有哪些指令）'}`);
+    say((isEngineEnglish() ? `${name}: command not found.${guess ? (isEngineEnglish() ? ` Did you mean ${guess}?` : `　你是不是要輸入 ${guess}？`) : engineText('（輸入 help 看看有哪些指令）', " Run help to see available commands.")}` : `找不到指令：${name}${guess ? (isEngineEnglish() ? ` Did you mean ${guess}?` : `　你是不是要輸入 ${guess}？`) : engineText('（輸入 help 看看有哪些指令）', " Run help to see available commands.")}`));
     return 127;
   }
 
@@ -2600,12 +2601,12 @@ class Interp {
       if (isOp(i, '(')) {
         i++;
         const v = or(ev);
-        if (!isOp(i, ')')) throw new BashError('[[ ]]：少了 )');
+        if (!isOp(i, ')')) throw new BashError(engineText('[[ ]]：少了 )', "[[ ]]: missing )"));
         i++;
         return v;
       }
       const a = items[i];
-      if (a === undefined) throw new BashError('[[ ]]：條件不完整');
+      if (a === undefined) throw new BashError(engineText('[[ ]]：條件不完整', "[[ ]]: incomplete test"));
       const aOp = opOf(i);
       const nextOp = opOf(i + 2);
       if (aOp && UNARY_TESTS.has(aOp) && items[i + 1] !== undefined && !(nextOp && BINARY_TESTS.has(nextOp))) {
@@ -2616,7 +2617,7 @@ class Interp {
       const op = opOf(i + 1);
       if (op && (BINARY_TESTS.has(op) || op === '=~')) {
         const b = items[i + 2];
-        if (b === undefined) throw new BashError(`[[ ]]：${op} 右邊少了東西`);
+        if (b === undefined) throw new BashError((isEngineEnglish() ? `[[ ]]: missing operand after ${op}` : `[[ ]]：${op} 右邊少了東西`));
         i += 3;
         if (!ev) return false;
         const as = evalStr(a);
@@ -2627,7 +2628,7 @@ class Interp {
           try {
             return userRegExp(bs).test(as);
           } catch (e) {
-            throw new BashError(e instanceof UnsafeRegex ? `[[ ]]：${e.message}` : `[[ ]]：${bs} 不是正確的正規表示式`);
+            throw new BashError(e instanceof UnsafeRegex ? `[[ ]]：${e.message}` : (isEngineEnglish() ? `[[ ]]: invalid regular expression: ${bs}` : `[[ ]]：${bs} 不是正確的正規表示式`));
           }
         }
         if (op.startsWith('-')) {
@@ -2643,7 +2644,7 @@ class Interp {
     const v = or(true);
     if (i < items.length) {
       const leftover = items.slice(i).map((t) => (typeof t === 'string' ? t : t.raw)).join(' ');
-      throw new BashError(`[[ ]]：看不懂「${leftover}」`);
+      throw new BashError((isEngineEnglish() ? `[[ ]]: unexpected "${leftover}"` : `[[ ]]：看不懂「${leftover}」`));
     }
     return v;
   }
@@ -2700,7 +2701,7 @@ const BUILTINS: Record<string, Builtin> = {
 
   printf(it, args, io) {
     if (!args.length) {
-      it.fail(io, 'printf: 用法：printf "格式" 參數…，例如：printf "%s 一杯 %d 元\\n" 奶茶 55');
+      it.fail(io, engineText('printf: 用法：printf "格式" 參數…，例如：printf "%s 一杯 %d 元\\n" 奶茶 55', "Usage: printf \"format\" arguments..., for example: printf \"%s costs %d\\n\" tea 55"));
       return 2;
     }
     let rest = args;
@@ -2720,7 +2721,7 @@ const BUILTINS: Record<string, Builtin> = {
     if (args[0] === '-') {
       const old = it.sh.vars.OLDPWD;
       if (!old) {
-        it.fail(io, 'cd: 還沒有上一個資料夾可以回去');
+        it.fail(io, engineText('cd: 還沒有上一個資料夾可以回去', "cd: No previous working directory"));
         return 1;
       }
       target = [old];
@@ -2758,7 +2759,7 @@ const BUILTINS: Record<string, Builtin> = {
     for (const a of list) {
       const m = varArg(a);
       if (!m) {
-        it.fail(io, `export: '${a}'：不是合法的變數名稱（只能用英文字母、數字、底線，而且 = 兩邊不能有空格）`);
+        it.fail(io, (isEngineEnglish() ? `export: '${a}': invalid variable name (use letters, digits, and underscores with no spaces around =)` : `export: '${a}'：不是合法的變數名稱（只能用英文字母、數字、底線，而且 = 兩邊不能有空格）`));
         code = 1;
         continue;
       }
@@ -2785,7 +2786,7 @@ const BUILTINS: Record<string, Builtin> = {
   local(it, args, io) {
     const f = nearest(it, ['func']);
     if (!f) {
-      it.fail(io, 'local: 只能在函式裡面用');
+      it.fail(io, engineText('local: 只能在函式裡面用', "local: Can only be used inside a function"));
       return 1;
     }
     for (const a of args) {
@@ -2823,7 +2824,7 @@ const BUILTINS: Record<string, Builtin> = {
     const names = args.slice(i);
     const s = io.stdin;
     if (!s) {
-      it.fail(io, 'read: 這個遊戲的終端機沒辦法停下來等你打字。read 要搭配管線或檔案，例如：echo 游標 | read name，或 while read line; do …; done < 檔案');
+      it.fail(io, engineText('read: 這個遊戲的終端機沒辦法停下來等你打字。read 要搭配管線或檔案，例如：echo 游標 | read name，或 while read line; do …; done < 檔案', "read: Interactive input is unavailable in this simulator. Use a pipe or file, for example: echo cursor | read name"));
       return 1;
     }
     if (s.pos >= s.buf.length) return 1;
@@ -2860,7 +2861,7 @@ const BUILTINS: Record<string, Builtin> = {
   '['(it, args, io) {
     it.emit({ type: 'syntax', kind: 'test' }, 'syntax:test');
     if (args[args.length - 1] !== ']') {
-      it.fail(io, `${it.where()}[: 少了結尾的 ]（] 的前面也要空一格）`);
+      it.fail(io, (isEngineEnglish() ? `${it.where()}[: missing closing ] (leave a space before it)` : `${it.where()}[: 少了結尾的 ]（] 的前面也要空一格）`));
       return 2;
     }
     try {
@@ -2880,7 +2881,7 @@ const BUILTINS: Record<string, Builtin> = {
 
   exit(it, args, io) {
     const { code, bad } = parseStatusArg(args[0], it.sh.status);
-    if (bad) it.fail(io, `${it.where()}exit: ${args[0]}：需要數字參數`);
+    if (bad) it.fail(io, (isEngineEnglish() ? `${it.where()}exit: ${args[0]}: numeric argument required` : `${it.where()}exit: ${args[0]}：需要數字參數`));
     if (it.scriptDepth > 0 || it.subDepth > 0) throw new Signal('exit', code);
     if (it.world.sshHost) {
       const h = it.world.sshHost;
@@ -2893,27 +2894,27 @@ const BUILTINS: Record<string, Builtin> = {
       const prev = it.world.userStack.pop()!;
       it.world.user = prev;
       it.sh.vars.USER = prev;
-      pushLine(io.out, line(`exit（已切回 ${prev}）`, 'dim'));
+      pushLine(io.out, line((isEngineEnglish() ? `exit (switched back to ${prev})` : `exit（已切回 ${prev}）`), 'dim'));
       it.emit({ type: 'extra', name: 'su-exit', args: [prev], ok: true });
       return 0;
     }
-    if (!bad) pushLine(io.out, line('（這是遊戲裡的終端機，關不掉喔！想換關卡請按上方的關卡選單）', 'dim'));
+    if (!bad) pushLine(io.out, line(engineText('（這是遊戲裡的終端機，關不掉喔！想換關卡請按上方的關卡選單）', "(This terminal stays open. Use the level menu to switch levels.)"), 'dim'));
     return code;
   },
 
   return(it, args, io) {
     if (!nearest(it, ['func', 'source'])) {
-      it.fail(io, `${it.where()}return: 只能在函式或 source 執行的腳本裡用`);
+      it.fail(io, (isEngineEnglish() ? `${it.where()}return: Can only be used inside a function or sourced script` : `${it.where()}return: 只能在函式或 source 執行的腳本裡用`));
       return 1;
     }
     const { code, bad } = parseStatusArg(args[0], it.sh.status);
-    if (bad) it.fail(io, `${it.where()}return: ${args[0]}：需要數字參數`);
+    if (bad) it.fail(io, (isEngineEnglish() ? `${it.where()}return: ${args[0]}: numeric argument required` : `${it.where()}return: ${args[0]}：需要數字參數`));
     throw new Signal('return', code);
   },
 
   break(it, args, io) {
     if (!it.loopDepth) {
-      it.fail(io, `${it.where()}break: 只能在迴圈裡面用`);
+      it.fail(io, (isEngineEnglish() ? `${it.where()}break: Can only be used inside a loop` : `${it.where()}break: 只能在迴圈裡面用`));
       return 1;
     }
     throw new Signal('break', Math.max(1, Number(args[0] ?? 1) || 1));
@@ -2921,7 +2922,7 @@ const BUILTINS: Record<string, Builtin> = {
 
   continue(it, args, io) {
     if (!it.loopDepth) {
-      it.fail(io, `${it.where()}continue: 只能在迴圈裡面用`);
+      it.fail(io, (isEngineEnglish() ? `${it.where()}continue: Can only be used inside a loop` : `${it.where()}continue: 只能在迴圈裡面用`));
       return 1;
     }
     throw new Signal('continue', Math.max(1, Number(args[0] ?? 1) || 1));
@@ -2961,7 +2962,7 @@ const BUILTINS: Record<string, Builtin> = {
 
   source(it, args, io) {
     if (!args[0]) {
-      it.fail(io, 'source: 要給檔名，例如：source config.sh');
+      it.fail(io, engineText('source: 要給檔名，例如：source config.sh', "source: Specify a file, for example: source config.sh"));
       return 2;
     }
     return it.runFile(args[0], args.slice(1), io, 'source');
@@ -2980,7 +2981,7 @@ const BUILTINS: Record<string, Builtin> = {
       return it.runFile(args[i + 2] ?? 'bash', args.slice(i + 3), io, 'bash', opts, src);
     }
     if (i >= args.length) {
-      pushLine(io.out, line('你已經在 bash 裡面了！要執行腳本請打：bash 檔名.sh', 'hint'));
+      pushLine(io.out, line(engineText('你已經在 bash 裡面了！要執行腳本請打：bash 檔名.sh', "You are already in Bash. To run a script, use bash script.sh."), 'hint'));
       return 0;
     }
     return it.runFile(args[i], args.slice(i + 1), io, 'bash', opts);
@@ -2999,12 +3000,12 @@ const BUILTINS: Record<string, Builtin> = {
   type(it, args, io) {
     let code = 0;
     for (const a of args) {
-      if (has(it.sh.funcs, a)) pushLine(io.out, line(`${a} 是你定義的函式`));
-      else if (KEYWORDS.has(a)) pushLine(io.out, line(`${a} 是 shell 的關鍵字`));
-      else if (has(BUILTINS, a) && !STATIC_COMMANDS.has(a)) pushLine(io.out, line(`${a} 是 shell 內建指令`));
-      else if (has(COMMANDS, a) || STATIC_COMMANDS.has(a)) pushLine(io.out, line(`${a} 是 /usr/bin/${a}`));
+      if (has(it.sh.funcs, a)) pushLine(io.out, line((isEngineEnglish() ? `${a} is a shell function` : `${a} 是你定義的函式`)));
+      else if (KEYWORDS.has(a)) pushLine(io.out, line((isEngineEnglish() ? `${a} is a shell keyword` : `${a} 是 shell 的關鍵字`)));
+      else if (has(BUILTINS, a) && !STATIC_COMMANDS.has(a)) pushLine(io.out, line((isEngineEnglish() ? `${a} is a shell builtin` : `${a} 是 shell 內建指令`)));
+      else if (has(COMMANDS, a) || STATIC_COMMANDS.has(a)) pushLine(io.out, line((isEngineEnglish() ? `${a} is /usr/bin/${a}` : `${a} 是 /usr/bin/${a}`)));
       else {
-        it.fail(io, `type: ${a}：找不到`);
+        it.fail(io, (isEngineEnglish() ? `type: ${a}: not found` : `type: ${a}：找不到`));
         code = 1;
       }
     }
@@ -3048,12 +3049,12 @@ const BUILTINS: Record<string, Builtin> = {
     }
     const v = nums.map(Number);
     if (!v.length || v.length > 3 || v.some((x) => !Number.isFinite(x))) {
-      it.fail(io, 'seq: 用法：seq 結束、seq 開始 結束、seq 開始 間隔 結束，例如：seq 1 5');
+      it.fail(io, engineText('seq: 用法：seq 結束、seq 開始 結束、seq 開始 間隔 結束，例如：seq 1 5', "Usage: seq LAST, seq FIRST LAST, or seq FIRST INCREMENT LAST, for example: seq 1 5"));
       return 1;
     }
     const [first, step, last] = v.length === 1 ? [1, 1, v[0]] : v.length === 2 ? [v[0], 1, v[1]] : [v[0], v[1], v[2]];
     if (step === 0) {
-      it.fail(io, 'seq: 間隔不能是 0');
+      it.fail(io, engineText('seq: 間隔不能是 0', "seq: Increment must not be zero"));
       return 1;
     }
     const out: string[] = [];
@@ -3068,7 +3069,7 @@ const BUILTINS: Record<string, Builtin> = {
 
   sleep(it, args, io) {
     if (!args[0] || !/^\d+(\.\d+)?[smh]?$/.test(args[0])) {
-      it.fail(io, 'sleep: 要給秒數，例如：sleep 1');
+      it.fail(io, engineText('sleep: 要給秒數，例如：sleep 1', "sleep: Specify seconds, for example: sleep 1"));
       return 1;
     }
     return 0;
@@ -3078,6 +3079,10 @@ const BUILTINS: Record<string, Builtin> = {
     const d = new Date();
     const p2 = (n: number) => String(n).padStart(2, '0');
     const week = '日一二三四五六'[d.getDay()];
+    const longDay = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][d.getDay()];
+    const shortDay = longDay.slice(0, 3);
+    const date = `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}`;
+    const time = `${p2(d.getHours())}:${p2(d.getMinutes())}:${p2(d.getSeconds())}`;
     const fmt = args.find((a) => a.startsWith('+'));
     if (fmt) {
       const map: Record<string, string> = {
@@ -3087,23 +3092,26 @@ const BUILTINS: Record<string, Builtin> = {
         H: p2(d.getHours()),
         M: p2(d.getMinutes()),
         S: p2(d.getSeconds()),
-        F: `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}`,
-        T: `${p2(d.getHours())}:${p2(d.getMinutes())}:${p2(d.getSeconds())}`,
+        F: date,
+        T: time,
         s: String(Math.floor(d.getTime() / 1000)),
-        A: `星期${week}`,
-        a: week,
+        A: engineText(`星期${week}`, longDay),
+        a: engineText(week, shortDay),
         '%': '%',
       };
       pushLine(io.out, line(fmt.slice(1).replace(/%(.)/g, (m, c: string) => map[c] ?? m)));
       return 0;
     }
-    pushLine(io.out, line(`${d.getFullYear()}年${p2(d.getMonth() + 1)}月${p2(d.getDate())}日 (${week}) ${p2(d.getHours())}:${p2(d.getMinutes())}:${p2(d.getSeconds())} CST`));
+    pushLine(io.out, line(engineText(
+      `${d.getFullYear()}年${p2(d.getMonth() + 1)}月${p2(d.getDate())}日 (${week}) ${time} CST`,
+      `${date} (${shortDay}) ${time} CST`,
+    )));
     return 0;
   },
 
   basename(it, args, io) {
     if (!args[0]) {
-      it.fail(io, 'basename: 要給路徑，例如：basename /home/apprentice/edict.txt');
+      it.fail(io, engineText('basename: 要給路徑，例如：basename /home/apprentice/edict.txt', "basename: Specify a path, for example: basename /home/apprentice/edict.txt"));
       return 1;
     }
     let b = args[0].replace(/\/+$/, '') || '/';
@@ -3115,7 +3123,7 @@ const BUILTINS: Record<string, Builtin> = {
 
   dirname(it, args, io) {
     if (!args[0]) {
-      it.fail(io, 'dirname: 要給路徑，例如：dirname /home/apprentice/edict.txt');
+      it.fail(io, engineText('dirname: 要給路徑，例如：dirname /home/apprentice/edict.txt', "dirname: Specify a path, for example: dirname /home/apprentice/edict.txt"));
       return 1;
     }
     const s = args[0].replace(/\/+$/, '');
@@ -3137,7 +3145,7 @@ const BUILTINS: Record<string, Builtin> = {
       if (eq < 0) {
         if (has(aliases, a)) pushLine(io.out, line(`alias ${a}='${aliases[a]}'`));
         else {
-          it.fail(io, `alias: ${a}：找不到這個別名`);
+          it.fail(io, (isEngineEnglish() ? `alias: ${a}: not found` : `alias: ${a}：找不到這個別名`));
           return 1;
         }
       } else {
@@ -3158,7 +3166,7 @@ const BUILTINS: Record<string, Builtin> = {
     }
     for (const a of args) {
       if (!has(aliases, a)) {
-        it.fail(io, `unalias: ${a}：找不到這個別名`);
+        it.fail(io, (isEngineEnglish() ? `unalias: ${a}: not found` : `unalias: ${a}：找不到這個別名`));
         return 1;
       }
       delete aliases[a];
@@ -3170,7 +3178,7 @@ const BUILTINS: Record<string, Builtin> = {
     const clean = args[0] === '-u' ? args.slice(2) : args;
     const targetUser = args[0] === '-u' && args[1] ? args[1] : 'root';
     if (!clean.length) {
-      it.fail(io, 'sudo: 要接要執行的指令，例如：sudo cat /root/royal_edict.txt');
+      it.fail(io, engineText('sudo: 要接要執行的指令，例如：sudo cat /root/royal_edict.txt', "sudo: Specify a command, for example: sudo cat /root/royal_edict.txt"));
       return 1;
     }
     const SHELL_ONLY_BUILTINS = new Set([
@@ -3178,7 +3186,7 @@ const BUILTINS: Record<string, Builtin> = {
       'read', 'shift', 'return', 'exit', 'set', 'break', 'continue', 'eval',
     ]);
     if (SHELL_ONLY_BUILTINS.has(clean[0])) {
-      it.fail(io, `sudo: ${clean[0]}: command not found（${clean[0]} 是 shell 內建指令，不能用 sudo 執行）`);
+      it.fail(io, (isEngineEnglish() ? `sudo: ${clean[0]}: command not found (${clean[0]} is a shell builtin and cannot be run by sudo)` : `sudo: ${clean[0]}: command not found（${clean[0]} 是 shell 內建指令，不能用 sudo 執行）`));
       return 1;
     }
     const prevUser = it.world.user;
@@ -3240,7 +3248,7 @@ const BUILTINS: Record<string, Builtin> = {
         execBatch = args[i] === '+';
         i++;
       } else {
-        it.fail(io, `find: 不支援的選項 '${a}'`);
+        it.fail(io, (isEngineEnglish() ? `find: Unsupported option '${a}'` : `find: 不支援的選項 '${a}'`));
         return 1;
       }
     }
@@ -3260,7 +3268,7 @@ const BUILTINS: Record<string, Builtin> = {
       if (typeOk && matchName(bname)) hits.push(disp);
       if (isDir) {
         if (!fs.can(abs, 'r', it.world.user)) {
-          it.fail(io, `find: '${disp}'：Permission denied（權限不足）`);
+          it.fail(io, (isEngineEnglish() ? `find: '${disp}': Permission denied` : `find: '${disp}'：Permission denied（權限不足）`));
           walkCode = 1;
           return;
         }
@@ -3274,7 +3282,7 @@ const BUILTINS: Record<string, Builtin> = {
     for (const r of roots) {
       const abs = resolvePath(cwd, r);
       if (!fs.exists(abs)) {
-        it.fail(io, `find: '${r}'：沒有這個檔案或資料夾`);
+        it.fail(io, (isEngineEnglish() ? `find: '${r}': No such file or directory` : `find: '${r}'：沒有這個檔案或資料夾`));
         return 1;
       }
       walk(abs, r.replace(/\/+$/, '') || '/');
@@ -3285,7 +3293,7 @@ const BUILTINS: Record<string, Builtin> = {
         const abs = resolvePath(cwd, h);
         if (!fs.exists(abs)) continue;
         if (isInside(HOME, abs)) {
-          it.fail(io, `find: 為了安全，遊戲不讓你刪除 '${h}'`);
+          it.fail(io, (isEngineEnglish() ? `find: Cannot remove '${h}': This is a protected artifact or location.` : `find: 為了安全，遊戲不讓你刪除 '${h}'`));
           code = 1;
           continue;
         }
@@ -3365,8 +3373,8 @@ export const KNOWN_COMMANDS = [...new Set([...Object.keys(COMMANDS), ...Object.k
 /** 資源上限或瀏覽器極限造成的錯誤，換成玩家看得懂的說明 */
 function limitMessage(e: Error): string {
   if (e instanceof ResourceLimit) return e.message;
-  if (/call stack/i.test(e.message)) return '巢狀太深或自己呼叫自己停不下來（例如 source 自己、eval 自己、括號包太多層）';
-  return '產生的資料太大，超過瀏覽器能處理的上限';
+  if (/call stack/i.test(e.message)) return engineText('巢狀太深或自己呼叫自己停不下來（例如 source 自己、eval 自己、括號包太多層）', "Too much nesting or recursion. Check for self-referencing source or eval and deeply nested parentheses.");
+  return engineText('產生的資料太大，超過瀏覽器能處理的上限', "The data exceeds the browser simulator's capacity");
 }
 
 export function runLine(world: World, input: string): RunResult {
@@ -3378,14 +3386,14 @@ export function runLine(world: World, input: string): RunResult {
       if (world.fs.exists(cur.path) && !isProtectedFor(world, cur.path, 'remove')) {
         if (isInside(world.cwd, cur.path)) {
           world.cwd = dirname(cur.path);
-          res.lines.push(line(`（你原本所在的資料夾被刪掉了，已經退回 ${displayPath(world.cwd)}）`, 'dim'));
+          res.lines.push(line((isEngineEnglish() ? `(The working directory was removed. Returned to ${displayPath(world.cwd)}.)` : `（你原本所在的資料夾被刪掉了，已經退回 ${displayPath(world.cwd)}）`), 'dim'));
         }
         world.fs.remove(cur.path);
         res.events.push({ type: 'rm', path: cur.path });
-        res.lines.push(line(`（已刪除 '${cur.label}'）`, 'dim'));
+        res.lines.push(line((isEngineEnglish() ? `(Removed '${cur.label}')` : `（已刪除 '${cur.label}'）`), 'dim'));
       }
     } else {
-      res.lines.push(line(`（已取消刪除 '${cur.label}'）`, 'dim'));
+      res.lines.push(line((isEngineEnglish() ? `(Kept '${cur.label}')` : `（已取消刪除 '${cur.label}'）`), 'dim'));
     }
     if (world.pendingRm.queue.length > 0) {
       res.lines.push(line(rmPromptText(world.pendingRm.queue[0], world.pendingRm.reason), 'warn'));
@@ -3399,7 +3407,7 @@ export function runLine(world: World, input: string): RunResult {
   }
   if (!input.trim()) return res;
   if (input.length > MAX_INPUT_LEN) {
-    res.lines.push(line(`bash: 一次輸入太長了（超過 ${MAX_INPUT_LEN.toLocaleString()} 個字），請分成幾段輸入`, 'err'));
+    res.lines.push(line((isEngineEnglish() ? `bash: input exceeds ${MAX_INPUT_LEN.toLocaleString()} characters. Split it into smaller commands.` : `bash: 一次輸入太長了（超過 ${MAX_INPUT_LEN.toLocaleString()} 個字），請分成幾段輸入`), 'err'));
     res.ok = false;
     return res;
   }
@@ -3430,12 +3438,12 @@ export function runLine(world: World, input: string): RunResult {
     code = it.runList(ast, { stdin: null, out: res.lines, err: res.lines, tty: true });
   } catch (e) {
     if (e instanceof StepLimit) {
-      res.lines.push(line(`（停下來了：執行超過 ${MAX_STEPS} 步，可能是無窮迴圈。檢查迴圈的條件會不會變成假，或計數有沒有增加）`, 'err'));
+      res.lines.push(line((isEngineEnglish() ? `(Stopped after ${MAX_STEPS} steps. Check for a loop whose condition never becomes false or counter never advances.)` : `（停下來了：執行超過 ${MAX_STEPS} 步，可能是無窮迴圈。檢查迴圈的條件會不會變成假，或計數有沒有增加）`), 'err'));
       code = 1;
     } else if (e instanceof Signal) code = e.n;
     else if (e instanceof ResourceLimit || e instanceof RangeError) {
       // 例如字串長到超過瀏覽器上限：停下來並說明，不讓整個畫面沒反應
-      res.lines.push(line(`（停下來了：${limitMessage(e)}）`, 'err'));
+      res.lines.push(line((isEngineEnglish() ? `(Stopped: ${limitMessage(e)})` : `（停下來了：${limitMessage(e)}）`), 'err'));
       code = 1;
     } else throw e;
   }

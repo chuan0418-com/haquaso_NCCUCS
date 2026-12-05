@@ -1,4 +1,5 @@
 /** 中後段與專家指令引擎（純前端離線模擬）：Linux 系統、文字四神器、YAML 驗證與 SSH 遠端模擬。 */
+import { engineText, isEngineEnglish } from './language';
 import { handleDockerLocalCurl, runDocker, runDockerCompose } from './docker';
 import { HOME, basename, dirname, isInside, join, normalize, relativeTo, resolvePath } from './path';
 import { isProtectedFor, protectMessage } from './protect';
@@ -72,18 +73,21 @@ function readInputs(ctx: Ctx, files: string[], cmdName: string): { ok: boolean; 
   const { fs, cwd } = ctx.world;
   if (!files.length) {
     if (ctx.stdin !== null) return { ok: true, texts: [ctx.stdin] };
-    ctx.err.push(line(`${cmdName}: 請提供檔案或透過管線 | 傳入資料`, 'err'));
+    ctx.err.push(line((isEngineEnglish() ? `${cmdName}: Specify a file or pipe in input with |` : `${cmdName}: 請提供檔案或透過管線 | 傳入資料`), 'err'));
     return { ok: false, texts: [] };
   }
   const texts: string[] = [];
   for (const f of files) {
     const p = resolvePath(cwd, f);
     if (!fs.isFile(p)) {
-      ctx.err.push(line(`${cmdName}: ${f}：${fs.isDir(p) ? '是資料夾' : '沒有這個檔案或資料夾'}`, 'err'));
+      const detail = fs.isDir(p)
+        ? engineText('是資料夾', 'Is a directory')
+        : engineText('沒有這個檔案或資料夾', 'No such file or directory');
+      ctx.err.push(line(`${cmdName}: ${f}${engineText('：', ': ')}${detail}`, 'err'));
       return { ok: false, texts: [] };
     }
     if (!fs.can(p, 'r', ctx.world.user)) {
-      ctx.err.push(line(`${cmdName}: ${f}：權限不足（Permission denied）`, 'err'));
+      ctx.err.push(line((isEngineEnglish() ? `${cmdName}: ${f}: Permission denied` : `${cmdName}: ${f}：權限不足（Permission denied）`), 'err'));
       return { ok: false, texts: [] };
     }
     texts.push(fs.read(p)!);
@@ -235,7 +239,7 @@ function parseSedScript(expr: string, extended = false): SedRule[] | string {
           cur += expr[j++];
         }
       }
-      if (parts.length < 2) return `sed: 語法不完整 '${expr.slice(i)}'（例如 s/舊字/新字/g）`;
+      if (parts.length < 2) return (isEngineEnglish() ? `sed: Incomplete expression '${expr.slice(i)}' (for example, s/old/new/g)` : `sed: 語法不完整 '${expr.slice(i)}'（例如 s/舊字/新字/g）`);
       let flagsRaw = '';
       while (j < n && expr[j] !== ';' && expr[j] !== '\n') {
         flagsRaw += expr[j++];
@@ -249,7 +253,7 @@ function parseSedScript(expr: string, extended = false): SedRule[] | string {
       try {
         rules.push({ kind: 'sub', re: userRegExp(jsPat, flags), rep, nth });
       } catch (e) {
-        return e instanceof UnsafeRegex ? `sed: ${e.message}` : `sed: 正規表示式語法錯誤 '${pat}'`;
+        return e instanceof UnsafeRegex ? `sed: ${e.message}` : (isEngineEnglish() ? `sed: Invalid regular expression '${pat}'` : `sed: 正規表示式語法錯誤 '${pat}'`);
       }
       i = j;
     } else if (expr[i] === '/') {
@@ -269,18 +273,18 @@ function parseSedScript(expr: string, extended = false): SedRule[] | string {
         }
       }
       if (!closed || expr[j] !== 'd') {
-        return `sed: 目前支援取代 s/舊/新/g 與刪除 /關鍵字/d（收到 '${expr.slice(i)}'）`;
+        return (isEngineEnglish() ? `sed: Supported forms are substitution s/old/new/g and deletion /pattern/d (got '${expr.slice(i)}')` : `sed: 目前支援取代 s/舊/新/g 與刪除 /關鍵字/d（收到 '${expr.slice(i)}'）`);
       }
       j++;
       const jsPat = extended ? pat : sedBreToJs(pat);
       try {
         rules.push({ kind: 'del', re: userRegExp(jsPat) });
       } catch (e) {
-        return e instanceof UnsafeRegex ? `sed: ${e.message}` : `sed: 正規表示式語法錯誤 '${pat}'`;
+        return e instanceof UnsafeRegex ? `sed: ${e.message}` : (isEngineEnglish() ? `sed: Invalid regular expression '${pat}'` : `sed: 正規表示式語法錯誤 '${pat}'`);
       }
       i = j;
     } else {
-      return `sed: 目前支援取代 s/舊/新/g 與刪除 /關鍵字/d（收到 '${expr.slice(i)}'）`;
+      return (isEngineEnglish() ? `sed: Supported forms are substitution s/old/new/g and deletion /pattern/d (got '${expr.slice(i)}')` : `sed: 目前支援取代 s/舊/新/g 與刪除 /關鍵字/d（收到 '${expr.slice(i)}'）`);
     }
   }
   return rules;
@@ -697,7 +701,7 @@ function evalJqStep(values: unknown[], step: string): unknown[] {
     } else if (rest === '.') {
       rest = '';
     } else {
-      throw new Error(`jq: 不支援的篩選語法 '${step}'`);
+      throw new Error((isEngineEnglish() ? `jq: Unsupported filter '${step}'` : `jq: 不支援的篩選語法 '${step}'`));
     }
   }
   let cur = values;
@@ -751,7 +755,7 @@ export function validateYaml(text: string): YamlCheckResult {
     const ln = idx + 1;
     if (!raw.trim() || raw.trim().startsWith('#')) return;
     if (/^\t/.test(raw) || raw.includes('\t')) {
-      errors.push(`第 ${ln} 行：偵測到 Tab 字元（YAML 只能用空白格縮排，不可使用 Tab）`);
+      errors.push((isEngineEnglish() ? `Line ${ln}: Tab found. YAML indentation must use spaces.` : `第 ${ln} 行：偵測到 Tab 字元（YAML 只能用空白格縮排，不可使用 Tab）`));
       return;
     }
     const indent = /^ */.exec(raw)![0].length;
@@ -766,7 +770,7 @@ export function validateYaml(text: string): YamlCheckResult {
     const isListItem = trimmed === '-' || trimmed.startsWith('- ');
     const badListItem = /^-\S/.test(trimmed);
     if (badListItem) {
-      errors.push(`第 ${ln} 行：清單項目「-」後面必須空一格（收到：${trimmed}）`);
+      errors.push((isEngineEnglish() ? `Line ${ln}: Add a space after the list marker '-' (got: ${trimmed})` : `第 ${ln} 行：清單項目「-」後面必須空一格（收到：${trimmed}）`));
       return;
     }
 
@@ -777,15 +781,15 @@ export function validateYaml(text: string): YamlCheckResult {
         top.indent = indent;
       } else if (top.kind === 'seq') {
         if (indent !== top.indent) {
-          errors.push(`第 ${ln} 行：清單項目縮排不一致（目前 ${indent} 格空白，預期應對齊 ${top.indent} 格空白）`);
+          errors.push((isEngineEnglish() ? `Line ${ln}: List item has ${indent} spaces of indentation. Expected ${top.indent}.` : `第 ${ln} 行：清單項目縮排不一致（目前 ${indent} 格空白，預期應對齊 ${top.indent} 格空白）`));
         }
       } else if (indent !== top.indent) {
-        errors.push(`第 ${ln} 行：清單項目縮排不對齊（目前 ${indent} 格空白，預期 ${top.indent} 格）`);
+        errors.push((isEngineEnglish() ? `Line ${ln}: List entry has ${indent} spaces of indentation. Expected ${top.indent}.` : `第 ${ln} 行：清單項目縮排不對齊（目前 ${indent} 格空白，預期 ${top.indent} 格）`));
       }
       const rest = trimmed.slice(2).trim();
       if (rest) {
         if (rest.includes(':') && !/^[^:]+:\s/.test(rest) && !rest.endsWith(':')) {
-          errors.push(`第 ${ln} 行：冒號後面少了空白（收到：${rest}）`);
+          errors.push((isEngineEnglish() ? `Line ${ln}: Missing space after the colon (got: ${rest})` : `第 ${ln} 行：冒號後面少了空白（收到：${rest}）`));
         }
         top.itemSubIndent = indent + 2;
       }
@@ -795,31 +799,31 @@ export function validateYaml(text: string): YamlCheckResult {
     // 鍵值對檢查
     const colon = trimmed.indexOf(':');
     if (colon < 0) {
-      errors.push(`第 ${ln} 行：缺少冒號「:」鍵值對格式（收到：${trimmed}）`);
+      errors.push((isEngineEnglish() ? `Line ${ln}: Missing ':' between key and value (got: ${trimmed})` : `第 ${ln} 行：缺少冒號「:」鍵值對格式（收到：${trimmed}）`));
       return;
     }
     const key = trimmed.slice(0, colon).trim();
     const afterColon = trimmed.slice(colon + 1);
     if (afterColon.length > 0 && !afterColon.startsWith(' ')) {
-      errors.push(`第 ${ln} 行：冒號後面少了空白（請改為「${key}: ${afterColon.trim()}」）`);
+      errors.push((isEngineEnglish() ? `Line ${ln}: Missing space after the colon. Use "${key}: ${afterColon.trim()}".` : `第 ${ln} 行：冒號後面少了空白（請改為「${key}: ${afterColon.trim()}」）`));
     }
     const val = afterColon.trim();
     if (indent === 0 && key === 'name' && val) docName = val.replace(/^['"]|['"]$/g, '');
 
     if (top.kind === 'seq') {
       if (top.itemSubIndent !== null && indent !== top.itemSubIndent) {
-        errors.push(`第 ${ln} 行：清單項目底下的欄位縮排不對齊（目前 ${indent} 格空白，應為 ${top.itemSubIndent} 格以對齊上方欄位）`);
+        errors.push((isEngineEnglish() ? `Line ${ln}: This field has ${indent} spaces of indentation. Use ${top.itemSubIndent} to align with the fields above.` : `第 ${ln} 行：清單項目底下的欄位縮排不對齊（目前 ${indent} 格空白，應為 ${top.itemSubIndent} 格以對齊上方欄位）`));
       }
     } else {
       if (top.childIndent === null) {
         if (indent <= top.indent) {
-          errors.push(`第 ${ln} 行：子欄位縮排不足（目前 ${indent} 格空白）`);
+          errors.push((isEngineEnglish() ? `Line ${ln}: Nested field is not indented far enough (${indent} spaces).` : `第 ${ln} 行：子欄位縮排不足（目前 ${indent} 格空白）`));
         } else {
           top.childIndent = indent;
           top.indent = indent;
         }
       } else if (indent !== top.indent) {
-        errors.push(`第 ${ln} 行：同層欄位縮排不一致（目前 ${indent} 格空白，應對齊 ${top.indent} 格空白）`);
+        errors.push((isEngineEnglish() ? `Line ${ln}: This field has ${indent} spaces of indentation. Use ${top.indent} to align with other fields at this level.` : `第 ${ln} 行：同層欄位縮排不一致（目前 ${indent} 格空白，應對齊 ${top.indent} 格空白）`));
       }
     }
 
@@ -849,14 +853,14 @@ export const EXTRA_COMMANDS: Record<string, Cmd> = {
     const target = rest[0] ?? 'root';
     const allowed = new Set(['root', 'apprentice', 'guard']);
     if (!allowed.has(target)) {
-      ctx.err.push(line(`su: 找不到使用者 '${target}'（可用：guard、root、apprentice）`, 'err'));
+      ctx.err.push(line((isEngineEnglish() ? `su: User '${target}' not found (available: guard, root, apprentice)` : `su: 找不到使用者 '${target}'（可用：guard、root、apprentice）`), 'err'));
       return 1;
     }
     const prev = ctx.world.user ?? 'apprentice';
     (ctx.world.userStack ??= []).push(prev);
     ctx.world.user = target;
     if (ctx.world.sh) ctx.world.sh.vars.USER = target;
-    ctx.out.push(line(`已切換身分為 ${target}（輸入 exit 可返回 ${prev}）`, 'info'));
+    ctx.out.push(line((isEngineEnglish() ? `Switched to ${target} (type exit to return to ${prev})` : `已切換身分為 ${target}（輸入 exit 可返回 ${prev}）`), 'info'));
     ctx.events.push({ type: 'extra', name: 'su', args: [target], ok: true });
     return 0;
   },
@@ -865,11 +869,11 @@ export const EXTRA_COMMANDS: Record<string, Cmd> = {
     const recursive = args.some((a) => a === '-R' || a === '--recursive');
     const rest = args.filter((a) => !a.startsWith('-'));
     if (rest.length < 2) {
-      ctx.err.push(line('chown: 用法：chown 新擁有者 檔案…，例如：sudo chown apprentice tower_key.txt', 'err'));
+      ctx.err.push(line(engineText('chown: 用法：chown 新擁有者 檔案…，例如：sudo chown apprentice tower_key.txt', "Usage: chown <new-owner> <file>..., for example: sudo chown apprentice tower_key.txt"), 'err'));
       return 1;
     }
     if ((ctx.world.user ?? 'apprentice') !== 'root') {
-      ctx.err.push(line('chown: 權限不足（Operation not permitted）。變更檔案擁有者需要國王王璽，請在前面加 sudo', 'err'));
+      ctx.err.push(line(engineText('chown: 權限不足（Operation not permitted）。變更檔案擁有者需要國王王璽，請在前面加 sudo', "chown: Operation not permitted. Changing the owner requires root privileges. Use sudo."), 'err'));
       return 1;
     }
     const newOwner = rest[0].split(':')[0];
@@ -882,7 +886,7 @@ export const EXTRA_COMMANDS: Record<string, Cmd> = {
     for (const t of rest.slice(1)) {
       const p = resolvePath(cwd, t);
       if (!fs.exists(p)) {
-        ctx.err.push(line(`chown: 無法存取 '${t}'：沒有這個檔案或資料夾`, 'err'));
+        ctx.err.push(line((isEngineEnglish() ? `chown: cannot access '${t}': No such file or directory` : `chown: 無法存取 '${t}'：沒有這個檔案或資料夾`), 'err'));
         code = 1;
         continue;
       }
@@ -907,7 +911,7 @@ export const EXTRA_COMMANDS: Record<string, Cmd> = {
   top(ctx, args) {
     const procs = ensureProcs(ctx.world).filter((p) => p.state !== 'stopped').sort((a, b) => b.cpu - a.cpu);
     const totalCpu = procs.reduce((s, p) => s + p.cpu, 0);
-    ctx.out.push(line(`top - Shellandia 魔力負載監控（快照模式）｜CPU 總負載：${totalCpu.toFixed(1)}%｜運作中程序：${procs.length}`, 'info'));
+    ctx.out.push(line((isEngineEnglish() ? `top - Shellandia load monitor (snapshot) | Total CPU load: ${totalCpu.toFixed(1)}% | Running processes: ${procs.length}` : `top - Shellandia 魔力負載監控（快照模式）｜CPU 總負載：${totalCpu.toFixed(1)}%｜運作中程序：${procs.length}`), 'info'));
     ctx.out.push(segs({ text: '  PID USER       %CPU  %MEM  COMMAND', cls: 'dim' }));
     for (const p of procs) {
       const row = `${String(p.pid).padStart(5)} ${p.user.padEnd(10)} ${p.cpu.toFixed(1).padStart(4)}  ${p.mem.toFixed(1).padStart(4)}  ${p.cmd}`;
@@ -927,12 +931,12 @@ export const EXTRA_COMMANDS: Record<string, Cmd> = {
       else if (/^\d+$/.test(a)) pids.push(Number(a));
       else if (a === 'KILL' || a === 'SIGKILL' || a === '9') force = true;
       else {
-        ctx.err.push(line(`kill: 不認得的參數 '${a}'（用法：kill <PID> 或 kill -9 <PID>）`, 'err'));
+        ctx.err.push(line((isEngineEnglish() ? `kill: Unrecognized argument '${a}' (usage: kill <PID> or kill -9 <PID>)` : `kill: 不認得的參數 '${a}'（用法：kill <PID> 或 kill -9 <PID>）`), 'err'));
         return 1;
       }
     }
     if (!pids.length) {
-      ctx.err.push(line('kill: 請提供要終止的程序編號 PID，例如：kill 418 或 kill -9 666', 'err'));
+      ctx.err.push(line(engineText('kill: 請提供要終止的程序編號 PID，例如：kill 418 或 kill -9 666', "kill: Specify a process ID, for example: kill 418 or kill -9 666"), 'err'));
       return 1;
     }
     const procs = ensureProcs(ctx.world);
@@ -940,16 +944,16 @@ export const EXTRA_COMMANDS: Record<string, Cmd> = {
     for (const pid of pids) {
       const p = procs.find((x) => x.pid === pid && x.state !== 'stopped');
       if (!p) {
-        ctx.err.push(line(`kill: (${pid}) - 找不到這個程序`, 'err'));
+        ctx.err.push(line((isEngineEnglish() ? `kill: (${pid}) - No such process` : `kill: (${pid}) - 找不到這個程序`), 'err'));
         code = 1;
         continue;
       }
       if (p.state === 'stubborn' && !force) {
-        ctx.out.push(line(`對 ${pid}（${p.cmd}）送出 SIGTERM，但魔像卡死拒絕停機！請改用 kill -9 ${pid} 強制封印。`, 'warn'));
+        ctx.out.push(line((isEngineEnglish() ? `Sent SIGTERM to ${pid} (${p.cmd}), but the process is stuck. Use kill -9 ${pid} to force it to stop.` : `對 ${pid}（${p.cmd}）送出 SIGTERM，但魔像卡死拒絕停機！請改用 kill -9 ${pid} 強制封印。`), 'warn'));
         continue;
       }
       p.state = 'stopped';
-      ctx.out.push(line(`[${pid}] ${p.cmd} 已${force ? '強制封印（SIGKILL）' : '收到停機印（SIGTERM）並停止'}。`, 'ok'));
+      ctx.out.push(line((isEngineEnglish() ? `[${pid}] ${p.cmd} ${force ? engineText('強制封印（SIGKILL）', "was force-killed (SIGKILL)") : engineText('收到停機印（SIGTERM）並停止', "stopped after receiving SIGTERM")}.` : `[${pid}] ${p.cmd} 已${force ? engineText('強制封印（SIGKILL）', "was force-killed (SIGKILL)") : engineText('收到停機印（SIGTERM）並停止', "stopped after receiving SIGTERM")}。`), 'ok'));
     }
     ctx.events.push({ type: 'extra', name: 'kill', args, ok: code === 0 });
     return code;
@@ -958,7 +962,7 @@ export const EXTRA_COMMANDS: Record<string, Cmd> = {
   jobs(ctx) {
     const list = ensureProcs(ctx.world).filter((p) => p.job !== undefined && p.state !== 'stopped');
     if (!list.length) {
-      ctx.out.push(line('（目前沒有正在背景執行的分身工作）', 'dim'));
+      ctx.out.push(line(engineText('（目前沒有正在背景執行的分身工作）', "(No jobs running in the background)"), 'dim'));
     } else {
       for (const p of list) {
         ctx.out.push(line(`[${p.job}]+  Running                 ${p.cmd} & (PID ${p.pid})`));
@@ -970,66 +974,66 @@ export const EXTRA_COMMANDS: Record<string, Cmd> = {
 
   mist_scan(ctx) {
     ctx.world.fs.write(join(ctx.world.cwd, 'scan_done.txt'), '霧語森林掃描完成：異常區域已標記！\n');
-    ctx.out.push(line('霧氣掃描完成！（提示：想讓它不卡住終端機在背景跑，可以在後面加 &：mist_scan &）', 'info'));
+    ctx.out.push(line(engineText('霧氣掃描完成！（提示：想讓它不卡住終端機在背景跑，可以在後面加 &：mist_scan &）', "Mistwood scan complete. Add & to run it in the background: mist_scan &"), 'info'));
     return 0;
   },
 
   apt(ctx, args) {
     const sub = args[0];
     if (!sub) {
-      ctx.err.push(line('apt: 用法：sudo apt update 或 sudo apt install <套件名>', 'err'));
+      ctx.err.push(line(engineText('apt: 用法：sudo apt update 或 sudo apt install <套件名>', "Usage: sudo apt update or sudo apt install <package>"), 'err'));
       return 1;
     }
     if ((ctx.world.user ?? 'apprentice') !== 'root') {
-      ctx.err.push(line(`E: 無法開啟鎖定檔（權限不足）——系統套件操作請加上 sudo，例如：sudo apt ${args.join(' ')}`, 'err'));
+      ctx.err.push(line((isEngineEnglish() ? `E: Could not open lock file (Permission denied). Run system package commands with sudo, for example: sudo apt ${args.join(' ')}` : `E: 無法開啟鎖定檔（權限不足）——系統套件操作請加上 sudo，例如：sudo apt ${args.join(' ')}`), 'err'));
       return 100;
     }
     if (sub === 'update') {
       ctx.world.aptUpdated = true;
-      ctx.out.push(line('讀取王國官方工坊型錄（離線鏡像）：shellandia-main...', 'dim'));
-      ctx.out.push(line('已更新套件清單，發現可用法器：rune-radar (1.2.0)', 'ok'));
+      ctx.out.push(line(engineText('讀取王國官方工坊型錄（離線鏡像）：shellandia-main...', "Reading the official Shellandia package catalog (offline mirror): shellandia-main..."), 'dim'));
+      ctx.out.push(line(engineText('已更新套件清單，發現可用法器：rune-radar (1.2.0)', "Package lists updated. Available tool: rune-radar (1.2.0)"), 'ok'));
       ctx.events.push({ type: 'extra', name: 'apt', args, ok: true });
       return 0;
     }
     if (sub === 'install') {
       const pkg = args.find((a, i) => i > 0 && !a.startsWith('-'));
       if (!pkg) {
-        ctx.err.push(line('apt install: 請指定要安裝的套件名稱，例如：sudo apt install rune-radar', 'err'));
+        ctx.err.push(line(engineText('apt install: 請指定要安裝的套件名稱，例如：sudo apt install rune-radar', "apt install: Specify a package name, for example: sudo apt install rune-radar"), 'err'));
         return 1;
       }
       const catalog: Record<string, string> = {
-        'rune-radar': '地脈掃描儀 1.2.0',
-        jq: '晶石 JSON 解析器 1.7',
-        tree: '全景枝圖工具 2.1',
+        'rune-radar': engineText('地脈掃描儀 1.2.0', "Ground survey tool 1.2.0"),
+        jq: engineText('晶石 JSON 解析器 1.7', "JSON processor 1.7"),
+        tree: engineText('全景枝圖工具 2.1', "Directory tree viewer 2.1"),
       };
       if (!catalog[pkg]) {
-        ctx.err.push(line(`E: 找不到套件 '${pkg}'`, 'err'));
+        ctx.err.push(line((isEngineEnglish() ? `E: Unable to locate package '${pkg}'` : `E: 找不到套件 '${pkg}'`), 'err'));
         return 100;
       }
       const pkgs = (ctx.world.pkgs ??= []);
       if (!pkgs.includes(pkg)) pkgs.push(pkg);
-      ctx.out.push(line(`正在召喚並安裝 ${pkg}（${catalog[pkg]}）...`, 'dim'));
-      ctx.out.push(line(`安裝完成！現在可直接輸入 ${pkg} 啟動。`, 'ok'));
+      ctx.out.push(line((isEngineEnglish() ? `Installing ${pkg} (${catalog[pkg]})...` : `正在召喚並安裝 ${pkg}（${catalog[pkg]}）...`), 'dim'));
+      ctx.out.push(line((isEngineEnglish() ? `Installation complete. Run ${pkg} to start it.` : `安裝完成！現在可直接輸入 ${pkg} 啟動。`), 'ok'));
       ctx.events.push({ type: 'extra', name: 'apt', args, ok: true });
       return 0;
     }
-    ctx.err.push(line(`apt: 這個遊戲模擬 apt update 與 apt install（收到 '${sub}'）`, 'err'));
+    ctx.err.push(line((isEngineEnglish() ? `apt: This simulator supports apt update and apt install (got '${sub}')` : `apt: 這個遊戲模擬 apt update 與 apt install（收到 '${sub}'）`), 'err'));
     return 1;
   },
 
   'rune-radar'(ctx) {
     if (!ctx.world.pkgs?.includes('rune-radar')) {
-      ctx.err.push(line('rune-radar: 尚未安裝這套法器。先用 sudo apt update && sudo apt install rune-radar 召喚它！', 'err'));
+      ctx.err.push(line(engineText('rune-radar: 尚未安裝這套法器。先用 sudo apt update && sudo apt install rune-radar 召喚它！', "rune-radar: This tool is not installed. Run sudo apt update && sudo apt install rune-radar."), 'err'));
       return 127;
     }
-    ctx.out.push(line('⚡ 地脈掃描完成：第三礦道發現古老晶石！', 'ok'));
+    ctx.out.push(line(engineText('⚡ 地脈掃描完成：第三礦道發現古老晶石！', "⚡ Survey complete: an ancient crystal was found in the third mine tunnel."), 'ok'));
     ctx.events.push({ type: 'extra', name: 'rune-radar', args: [], ok: true });
     return 0;
   },
 
   tar(ctx, args) {
     if (!args.length) {
-      ctx.err.push(line('tar: 用法：tar -czf 壓縮檔.tar.gz 資料夾（打包）或 tar -xzf 壓縮檔.tar.gz（解包）', 'err'));
+      ctx.err.push(line(engineText('tar: 用法：tar -czf 壓縮檔.tar.gz 資料夾（打包）或 tar -xzf 壓縮檔.tar.gz（解包）', "Usage: tar -czf archive.tar.gz directory (create) or tar -xzf archive.tar.gz (extract)"), 'err'));
       return 1;
     }
     let flags = '';
@@ -1055,7 +1059,7 @@ export const EXTRA_COMMANDS: Record<string, Cmd> = {
     const verbose = flags.includes('v');
     const archiveArg = rest[0];
     if (!archiveArg) {
-      ctx.err.push(line('tar: 請指定壓縮檔名稱（搭配 -f）', 'err'));
+      ctx.err.push(line(engineText('tar: 請指定壓縮檔名稱（搭配 -f）', "tar: Specify an archive name with -f"), 'err'));
       return 1;
     }
     const { fs, cwd } = ctx.world;
@@ -1064,7 +1068,7 @@ export const EXTRA_COMMANDS: Record<string, Cmd> = {
     if (create) {
       const targets = rest.slice(1);
       if (!targets.length) {
-        ctx.err.push(line('tar: 請指定要打包的檔案或資料夾，例如：tar -czf supply.tar.gz supply_pack', 'err'));
+        ctx.err.push(line(engineText('tar: 請指定要打包的檔案或資料夾，例如：tar -czf supply.tar.gz supply_pack', "tar: Specify files or directories to archive, for example: tar -czf supply.tar.gz supply_pack"), 'err'));
         return 1;
       }
       // 沒有原型的物件：檔名叫 __proto__ 也只是普通的鍵
@@ -1073,14 +1077,14 @@ export const EXTRA_COMMANDS: Record<string, Cmd> = {
       for (const t of targets) {
         const p = resolvePath(cwd, t);
         if (!fs.exists(p)) {
-          ctx.err.push(line(`tar: ${t}：沒有這個檔案或資料夾`, 'err'));
+          ctx.err.push(line((isEngineEnglish() ? `tar: ${t}: No such file or directory` : `tar: ${t}：沒有這個檔案或資料夾`), 'err'));
           return 1;
         }
         // 讀不到的檔案不能打包（不然 tar 就成了偷看 /root 的後門）
         const inside = fs.isFile(p) ? [p] : [...fs.files.keys()].filter((f) => isInside(f, p));
         const unreadable = inside.find((f) => !fs.can(f, 'r', ctx.world.user));
         if (unreadable || (fs.isDir(p) && !fs.can(p, 'r', ctx.world.user))) {
-          ctx.err.push(line(`tar: ${unreadable ?? t}：Permission denied（權限不足，無法讀取）`, 'err'));
+          ctx.err.push(line((isEngineEnglish() ? `tar: ${unreadable ?? t}: Cannot read: Permission denied` : `tar: ${unreadable ?? t}：Permission denied（權限不足，無法讀取）`), 'err'));
           return 2;
         }
         const baseName = t.replace(/\/+$/, '');
@@ -1102,7 +1106,7 @@ export const EXTRA_COMMANDS: Record<string, Cmd> = {
         }
       }
       if (!tarWritable(ctx, archivePath)) {
-        ctx.err.push(line(`tar: ${archiveArg}：無法寫入：Permission denied（權限不足）`, 'err'));
+        ctx.err.push(line((isEngineEnglish() ? `tar: ${archiveArg}: Cannot write: Permission denied` : `tar: ${archiveArg}：無法寫入：Permission denied（權限不足）`), 'err'));
         return 2;
       }
       if (fs.exists(archivePath) && isProtectedFor(ctx.world, archivePath, 'overwrite')) {
@@ -1117,22 +1121,22 @@ export const EXTRA_COMMANDS: Record<string, Cmd> = {
 
     if (extract || list) {
       if (!fs.isFile(archivePath)) {
-        ctx.err.push(line(`tar: ${archiveArg}：找不到壓縮檔`, 'err'));
+        ctx.err.push(line((isEngineEnglish() ? `tar: ${archiveArg}: Archive not found` : `tar: ${archiveArg}：找不到壓縮檔`), 'err'));
         return 1;
       }
       if (!fs.can(archivePath, 'r', ctx.world.user)) {
-        ctx.err.push(line(`tar: ${archiveArg}：Permission denied（權限不足）`, 'err'));
+        ctx.err.push(line((isEngineEnglish() ? `tar: ${archiveArg}: Permission denied` : `tar: ${archiveArg}：Permission denied（權限不足）`), 'err'));
         return 2;
       }
       const raw = fs.read(archivePath)!;
       if (!raw.startsWith(TAR_MAGIC)) {
-        ctx.err.push(line(`tar: ${archiveArg}：不是有效的 tar 封存檔`, 'err'));
+        ctx.err.push(line((isEngineEnglish() ? `tar: ${archiveArg}: Not a valid tar archive` : `tar: ${archiveArg}：不是有效的 tar 封存檔`), 'err'));
         return 1;
       }
       // 封存檔是一般檔案，玩家可以自己用 echo 偽造：內容一律檢查型別再用
       const data = parseTarData(raw.slice(TAR_MAGIC.length));
       if (!data) {
-        ctx.err.push(line(`tar: ${archiveArg}：封存檔內容損毀，無法解開`, 'err'));
+        ctx.err.push(line((isEngineEnglish() ? `tar: ${archiveArg}: Cannot extract a corrupt archive` : `tar: ${archiveArg}：封存檔內容損毀，無法解開`), 'err'));
         return 2;
       }
       if (list) {
@@ -1142,14 +1146,14 @@ export const EXTRA_COMMANDS: Record<string, Cmd> = {
       }
       const extractBase = changeDir ? resolvePath(cwd, changeDir) : cwd;
       if (changeDir && !fs.isDir(extractBase)) {
-        ctx.err.push(line(`tar: ${changeDir}：沒有這個資料夾`, 'err'));
+        ctx.err.push(line((isEngineEnglish() ? `tar: ${changeDir}: No such directory` : `tar: ${changeDir}：沒有這個資料夾`), 'err'));
         return 2;
       }
       for (const d of data.dirs) {
         const dp = resolvePath(extractBase, d);
         if (fs.isDir(dp)) continue;
         if (!tarWritable(ctx, dp)) {
-          ctx.err.push(line(`tar: ${d}：無法建立資料夾：Permission denied（權限不足）`, 'err'));
+          ctx.err.push(line((isEngineEnglish() ? `tar: ${d}: Cannot create directory: Permission denied` : `tar: ${d}：無法建立資料夾：Permission denied（權限不足）`), 'err'));
           return 2;
         }
         fs.mkdirp(dp);
@@ -1161,7 +1165,7 @@ export const EXTRA_COMMANDS: Record<string, Cmd> = {
           return 1;
         }
         if (fs.isDir(dest) || !tarWritable(ctx, dest)) {
-          ctx.err.push(line(`tar: ${rel}：無法寫入：Permission denied（權限不足）`, 'err'));
+          ctx.err.push(line((isEngineEnglish() ? `tar: ${rel}: Cannot write: Permission denied` : `tar: ${rel}：無法寫入：Permission denied（權限不足）`), 'err'));
           return 2;
         }
         fs.write(dest, content);
@@ -1172,7 +1176,7 @@ export const EXTRA_COMMANDS: Record<string, Cmd> = {
       return 0;
     }
 
-    ctx.err.push(line('tar: 請指定動作 -c（打包）、-x（解包）或 -t（查看內容）', 'err'));
+    ctx.err.push(line(engineText('tar: 請指定動作 -c（打包）、-x（解包）或 -t（查看內容）', "tar: Specify -c to create, -x to extract, or -t to list archive contents"), 'err'));
     return 1;
   },
 
@@ -1180,14 +1184,14 @@ export const EXTRA_COMMANDS: Record<string, Cmd> = {
     const decompress = args.includes('-d');
     const files = args.filter((a) => !a.startsWith('-'));
     if (!files.length) {
-      ctx.err.push(line('gzip: 用法：gzip 檔案 或 gzip -d 檔案.gz', 'err'));
+      ctx.err.push(line(engineText('gzip: 用法：gzip 檔案 或 gzip -d 檔案.gz', "Usage: gzip <file> or gzip -d <file.gz>"), 'err'));
       return 1;
     }
     const { fs, cwd } = ctx.world;
     for (const f of files) {
       const p = resolvePath(cwd, f);
       if (!fs.isFile(p)) {
-        ctx.err.push(line(`gzip: ${f}：沒有這個檔案`, 'err'));
+        ctx.err.push(line((isEngineEnglish() ? `gzip: ${f}: No such file` : `gzip: ${f}：沒有這個檔案`), 'err'));
         return 1;
       }
       if (isProtectedFor(ctx.world, p, 'remove')) {
@@ -1197,7 +1201,7 @@ export const EXTRA_COMMANDS: Record<string, Cmd> = {
       const c = fs.read(p)!;
       if (decompress) {
         if (!p.endsWith('.gz')) {
-          ctx.err.push(line(`gzip: ${f}：不是 .gz 壓縮檔`, 'err'));
+          ctx.err.push(line((isEngineEnglish() ? `gzip: ${f}: Not a .gz archive` : `gzip: ${f}：不是 .gz 壓縮檔`), 'err'));
           return 1;
         }
         fs.write(p.slice(0, -3), c);
@@ -1224,11 +1228,11 @@ export const EXTRA_COMMANDS: Record<string, Cmd> = {
       } else rest.push(a);
     }
     if (!symbolic) {
-      ctx.err.push(line('ln: 這個遊戲請加上 -s 建立符號連結（傳送門），例如：ln -s 目標 連結名', 'err'));
+      ctx.err.push(line(engineText('ln: 這個遊戲請加上 -s 建立符號連結（傳送門），例如：ln -s 目標 連結名', "ln: Use -s to create a symbolic link in this simulator, for example: ln -s target link"), 'err'));
       return 1;
     }
     if (!rest.length || rest.length > 2) {
-      ctx.err.push(line('ln: 用法：ln -s <真實目標> [傳送門名稱]', 'err'));
+      ctx.err.push(line(engineText('ln: 用法：ln -s <真實目標> [傳送門名稱]', "Usage: ln -s <target> [link-name]"), 'err'));
       return 1;
     }
     const rawTarget = rest[0];
@@ -1239,12 +1243,12 @@ export const EXTRA_COMMANDS: Record<string, Cmd> = {
     }
     // 連結本身是建在 linkPath 所在的資料夾：那個資料夾要能寫
     if (fs.isDir(dirname(linkPath)) && !fs.can(dirname(linkPath), 'w', ctx.world.user)) {
-      ctx.err.push(line(`ln: 無法建立符號連結 '${rest[1] ?? basename(rawTarget)}'：Permission denied（權限不足）`, 'err'));
+      ctx.err.push(line((isEngineEnglish() ? `ln: failed to create symbolic link '${rest[1] ?? basename(rawTarget)}': Permission denied` : `ln: 無法建立符號連結 '${rest[1] ?? basename(rawTarget)}'：Permission denied（權限不足）`), 'err'));
       return 1;
     }
     if (fs.exists(linkPath)) {
       if (!force) {
-        ctx.err.push(line(`ln: 無法建立符號連結 '${rest[1] ?? basename(rawTarget)}'：檔案已存在（可加 -f 強制覆蓋）`, 'err'));
+        ctx.err.push(line((isEngineEnglish() ? `ln: failed to create symbolic link '${rest[1] ?? basename(rawTarget)}': File exists (use -f to overwrite)` : `ln: 無法建立符號連結 '${rest[1] ?? basename(rawTarget)}'：檔案已存在（可加 -f 強制覆蓋）`), 'err'));
         return 1;
       }
       if (isProtectedFor(ctx.world, linkPath, 'overwrite') || isProtectedFor(ctx.world, linkPath, 'remove')) {
@@ -1254,7 +1258,7 @@ export const EXTRA_COMMANDS: Record<string, Cmd> = {
       fs.remove(linkPath);
     }
     if (!fs.isDir(dirname(linkPath))) {
-      ctx.err.push(line(`ln: 無法建立符號連結：上層資料夾不存在`, 'err'));
+      ctx.err.push(line(engineText(`ln: 無法建立符號連結：上層資料夾不存在`, "ln: failed to create symbolic link: Parent directory does not exist"), 'err'));
       return 1;
     }
     fs.symlink(linkPath, rawTarget);
@@ -1291,7 +1295,7 @@ export const EXTRA_COMMANDS: Record<string, Cmd> = {
     for (const t of list) {
       const p = resolvePath(cwd, t);
       if (!fs.exists(p)) {
-        ctx.err.push(line(`du: 無法存取 '${t}'：沒有這個檔案或資料夾`, 'err'));
+        ctx.err.push(line((isEngineEnglish() ? `du: cannot access '${t}': No such file or directory` : `du: 無法存取 '${t}'：沒有這個檔案或資料夾`), 'err'));
         return 1;
       }
       const b = basename(p);
@@ -1337,7 +1341,7 @@ export const EXTRA_COMMANDS: Record<string, Cmd> = {
       else files.push(a);
     }
     if (!exprs.length) {
-      ctx.err.push(line("sed: 用法：sed 's/舊字/新字/g' [檔案]，例如：sed 's/shade/shadow/g' ancient_spells.txt", 'err'));
+      ctx.err.push(line(engineText("sed: 用法：sed 's/舊字/新字/g' [檔案]，例如：sed 's/shade/shadow/g' ancient_spells.txt", "Usage: sed 's/old/new/g' [file], for example: sed 's/shade/shadow/g' ancient_spells.txt"), 'err'));
       return 1;
     }
     const allRules: SedRule[] = [];
@@ -1404,7 +1408,7 @@ export const EXTRA_COMMANDS: Record<string, Cmd> = {
       else files.push(a);
     }
     if (prog === null) {
-      ctx.err.push(line("awk: 用法：awk '{print $1, $3}' 檔案", 'err'));
+      ctx.err.push(line(engineText("awk: 用法：awk '{print $1, $3}' 檔案", "Usage: awk '{print $1, $3}' file"), 'err'));
       return 1;
     }
     const inp = readInputs(ctx, files, 'awk');
@@ -1485,7 +1489,7 @@ export const EXTRA_COMMANDS: Record<string, Cmd> = {
     }
     const url = urls[0];
     if (!url) {
-      ctx.err.push(line('curl: 請提供網址，例如：curl -s http://beacon.shellandia/api/status', 'err'));
+      ctx.err.push(line(engineText('curl: 請提供網址，例如：curl -s http://beacon.shellandia/api/status', "curl: Specify a URL, for example: curl -s http://beacon.shellandia/api/status"), 'err'));
       return 2;
     }
 
@@ -1596,7 +1600,7 @@ export const EXTRA_COMMANDS: Record<string, Cmd> = {
     for (let attempt = 0; attempt <= retryMax; attempt++) {
       const r = resolveEndpoint(attempt);
       if (r === null) {
-        ctx.err.push(line(`curl: (6) 無法連線至 '${url}'（本遊戲為純離線環境，目前開放王國內網端點：http://beacon.shellandia/api/status、/health、/slow、/unstable、/metrics 或本機已啟動的 Docker 容器 http://localhost:<port>）`, 'err'));
+        ctx.err.push(line((isEngineEnglish() ? `curl: (6) Could not connect to '${url}' (offline simulator). Use http://beacon.shellandia/api/status, /health, /slow, /unstable, /metrics, or a running Docker service at http://localhost:<port>.` : `curl: (6) 無法連線至 '${url}'（本遊戲為純離線環境，目前開放王國內網端點：http://beacon.shellandia/api/status、/health、/slow、/unstable、/metrics 或本機已啟動的 Docker 容器 http://localhost:<port>）`), 'err'));
         return 6;
       }
       if ('err' in r) {
@@ -1639,7 +1643,7 @@ export const EXTRA_COMMANDS: Record<string, Cmd> = {
       ctx.err.push(line(`< X-Simulated-Latency-Ms: ${finalRes.latencyMs}`, 'dim'));
       ctx.err.push(line(`* Timing: DNS ${dns}ms | TCP ${tcp}ms | TTFB ${ttfb}ms | Total ${finalRes.latencyMs}ms`, 'dim'));
     } else if (!silent) {
-      ctx.err.push(line('  % Total    Received  Time  --:--:--  100%（模擬離線法塔回應）', 'dim'));
+      ctx.err.push(line(engineText('  % Total    Received  Time  --:--:--  100%（模擬離線法塔回應）', "  % Total    Received  Time  --:--:--  100% (simulated offline response)"), 'dim'));
     }
 
     if (finalRes.status >= 500) {
@@ -1677,7 +1681,7 @@ export const EXTRA_COMMANDS: Record<string, Cmd> = {
       else files.push(a);
     }
     if (filter === null) {
-      ctx.err.push(line("jq: 用法：jq '.' 檔案 或 curl -s ... | jq -r '.beacons[] | .name'", 'err'));
+      ctx.err.push(line(engineText("jq: 用法：jq '.' 檔案 或 curl -s ... | jq -r '.beacons[] | .name'", "Usage: jq '.' file or curl -s ... | jq -r '.beacons[] | .name'"), 'err'));
       return 2;
     }
     const inp = readInputs(ctx, files, 'jq');
@@ -1687,7 +1691,7 @@ export const EXTRA_COMMANDS: Record<string, Cmd> = {
     try {
       parsed = JSON.parse(combined);
     } catch {
-      ctx.err.push(line('jq: 輸入不是合法的 JSON 格式', 'err'));
+      ctx.err.push(line(engineText('jq: 輸入不是合法的 JSON 格式', "jq: Input is not valid JSON"), 'err'));
       return 4;
     }
     try {
@@ -1712,23 +1716,23 @@ export const EXTRA_COMMANDS: Record<string, Cmd> = {
   check_yaml(ctx, args) {
     const file = args[0];
     if (!file) {
-      ctx.err.push(line('check_yaml: 請指定要驗證的 YAML 檔案，例如：check_yaml ritual.yml', 'err'));
+      ctx.err.push(line(engineText('check_yaml: 請指定要驗證的 YAML 檔案，例如：check_yaml ritual.yml', "check_yaml: Specify a YAML file, for example: check_yaml ritual.yml"), 'err'));
       return 1;
     }
     const p = resolvePath(ctx.world.cwd, file);
     if (!ctx.world.fs.isFile(p)) {
-      ctx.err.push(line(`check_yaml: ${file}：沒有這個檔案`, 'err'));
+      ctx.err.push(line((isEngineEnglish() ? `check_yaml: ${file}: No such file` : `check_yaml: ${file}：沒有這個檔案`), 'err'));
       return 1;
     }
     const text = ctx.world.fs.read(p)!;
     const res = validateYaml(text);
     if (!res.ok) {
-      ctx.err.push(line(`YAML 驗證失敗（${file} 共有 ${res.errors.length} 處格式問題）：`, 'err'));
+      ctx.err.push(line((isEngineEnglish() ? `YAML validation failed (${file}, ${res.errors.length} issues):` : `YAML 驗證失敗（${file} 共有 ${res.errors.length} 處格式問題）：`), 'err'));
       for (const err of res.errors) ctx.err.push(line(`  ✗ ${err}`, 'err'));
       ctx.events.push({ type: 'extra', name: 'check_yaml', args: [file], ok: false });
       return 1;
     }
-    ctx.out.push(line(`YAML 驗證通過！${res.name ?? file} 自動儀式已啟動。`, 'ok'));
+    ctx.out.push(line((isEngineEnglish() ? `YAML validation passed. Automated ritual started: ${res.name ?? file}.` : `YAML 驗證通過！${res.name ?? file} 自動儀式已啟動。`), 'ok'));
     ctx.events.push({ type: 'extra', name: 'check_yaml', args: [file], ok: true });
     return 0;
   },
@@ -1753,7 +1757,7 @@ export const EXTRA_COMMANDS: Record<string, Cmd> = {
     const { fs } = ctx.world;
     // -f／-t 可以指到任何地方：跟一般寫檔一樣檢查權限與文物保護
     if (!tarWritable(ctx, keyPath) || !tarWritable(ctx, `${keyPath}.pub`)) {
-      ctx.err.push(line(`ssh-keygen: 無法寫入 '${keyPath}'：Permission denied（權限不足）`, 'err'));
+      ctx.err.push(line((isEngineEnglish() ? `ssh-keygen: cannot write '${keyPath}': Permission denied` : `ssh-keygen: 無法寫入 '${keyPath}'：Permission denied（權限不足）`), 'err'));
       return 1;
     }
     if ([keyPath, `${keyPath}.pub`].some((p) => fs.exists(p) && isProtectedFor(ctx.world, p, 'overwrite'))) {
@@ -1772,7 +1776,7 @@ export const EXTRA_COMMANDS: Record<string, Cmd> = {
     ctx.out.push(line(`Generating public/private ${type} key pair.`, 'info'));
     ctx.out.push(line(`Your identification has been saved in ${keyPath}`));
     ctx.out.push(line(`Your public key has been saved in ${keyPath}.pub`, 'ok'));
-    ctx.out.push(line('（離線教學資安提醒：實務上私鑰切勿提交進 Git 或貼給他人，並維持權限 600）', 'dim'));
+    ctx.out.push(line(engineText('（離線教學資安提醒：實務上私鑰切勿提交進 Git 或貼給他人，並維持權限 600）', "(Offline training: keep private keys out of Git, never share them, and restrict their permissions to 600.)"), 'dim'));
     ctx.events.push({ type: 'extra', name: 'ssh-keygen', args: [type, keyPath], ok: true });
     return 0;
   },
@@ -1795,19 +1799,19 @@ export const EXTRA_COMMANDS: Record<string, Cmd> = {
     const rest = args.filter((a) => !a.startsWith('-'));
     const target = rest[0];
     if (!target) {
-      ctx.err.push(line('ssh: 用法：ssh <別名或主機> [遠端指令]，例如：ssh star', 'err'));
+      ctx.err.push(line(engineText('ssh: 用法：ssh <別名或主機> [遠端指令]，例如：ssh star', "Usage: ssh <alias or host> [remote command], for example: ssh star"), 'err'));
       return 1;
     }
     const resolved = resolveRemote(ctx.world, target);
     if (!resolved) {
-      ctx.err.push(line(`ssh: 無法解析主機 '${target}'（請確認 ~/.ssh/config 是否設定了 Host ${target} 與 HostName）`, 'err'));
+      ctx.err.push(line((isEngineEnglish() ? `ssh: Could not resolve host '${target}'. Check Host ${target} and HostName in ~/.ssh/config.` : `ssh: 無法解析主機 '${target}'（請確認 ~/.ssh/config 是否設定了 Host ${target} 與 HostName）`), 'err'));
       return 255;
     }
     const keyFile = resolved.entry?.identityFile
       ? resolvePath(HOME, resolved.entry.identityFile.replace(/^~\//, HOME + '/'))
       : join(HOME, '.ssh/id_ed25519');
     if (!ctx.world.fs.isFile(keyFile)) {
-      ctx.err.push(line(`ssh: 找不到私鑰 '${keyFile}'，請先用 ssh-keygen -t ed25519 鍛造雙鑰！`, 'err'));
+      ctx.err.push(line((isEngineEnglish() ? `ssh: Private key '${keyFile}' not found. Use ssh-keygen -t ed25519 to create a key pair.` : `ssh: 找不到私鑰 '${keyFile}'，請先用 ssh-keygen -t ed25519 鍛造雙鑰！`), 'err'));
       return 255;
     }
     const remoteCmd = rest.slice(1).join(' ').trim();
@@ -1823,7 +1827,7 @@ export const EXTRA_COMMANDS: Record<string, Cmd> = {
           ctx.events.push({ type: 'extra', name: 'ssh', args: [target, remoteCmd], ok: true });
           return 0;
         }
-        ctx.err.push(line(`cat: ${parts[1]}：遠端找不到這個檔案`, 'err'));
+        ctx.err.push(line((isEngineEnglish() ? `cat: ${parts[1]}: No such file on the remote host` : `cat: ${parts[1]}：遠端找不到這個檔案`), 'err'));
         return 1;
       }
       if (sub === 'ls') {
@@ -1834,14 +1838,14 @@ export const EXTRA_COMMANDS: Record<string, Cmd> = {
         ctx.events.push({ type: 'extra', name: 'ssh', args: [target, remoteCmd], ok: true });
         return 0;
       }
-      ctx.out.push(line(`[${resolved.key}] 已免密碼執行：${remoteCmd}`, 'ok'));
+      ctx.out.push(line((isEngineEnglish() ? `[${resolved.key}] Ran without a password: ${remoteCmd}` : `[${resolved.key}] 已免密碼執行：${remoteCmd}`), 'ok'));
       ctx.events.push({ type: 'extra', name: 'ssh', args: [target, remoteCmd], ok: true });
       return 0;
     }
     // 互動式 SSH 會話
     ctx.world.sshHost = resolved.key;
-    ctx.out.push(line(`✨ 已透過星橋公私鑰免密碼連上 ${resolved.key}（${resolved.host.host}）！`, 'ok'));
-    ctx.out.push(line('（可輸入 ls /srv/beacon、cat /srv/beacon/repair_patch.txt 檢查檔案，輸入 exit 返回本地）', 'dim'));
+    ctx.out.push(line((isEngineEnglish() ? `✨ Connected to ${resolved.key} (${resolved.host.host}) with public-key authentication.` : `✨ 已透過星橋公私鑰免密碼連上 ${resolved.key}（${resolved.host.host}）！`), 'ok'));
+    ctx.out.push(line(engineText('（可輸入 ls /srv/beacon、cat /srv/beacon/repair_patch.txt 檢查檔案，輸入 exit 返回本地）', "(Use ls /srv/beacon or cat /srv/beacon/repair_patch.txt to inspect files. Type exit to return.)"), 'dim'));
     ctx.events.push({ type: 'extra', name: 'ssh', args: [target], ok: true });
     return 0;
   },
@@ -1864,26 +1868,26 @@ function transferRemote(ctx: Ctx, args: string[], name: 'scp' | 'rsync'): number
   }
   const rest = args.filter((a) => !a.startsWith('-'));
   if (rest.length < 2) {
-    ctx.err.push(line(`${name}: 用法：${name} 本地檔案 遠端別名:遠端路徑，例如：${name} repair_patch.txt star:/srv/beacon/`, 'err'));
+    ctx.err.push(line((isEngineEnglish() ? `${name}: Usage: ${name} <local-file> <remote-alias>:<remote-path>, for example: ${name} repair_patch.txt star:/srv/beacon/` : `${name}: 用法：${name} 本地檔案 遠端別名:遠端路徑，例如：${name} repair_patch.txt star:/srv/beacon/`), 'err'));
     return 1;
   }
   const srcArg = rest[0];
   const dstArg = rest[1];
   const colon = dstArg.indexOf(':');
   if (colon < 0) {
-    ctx.err.push(line(`${name}: 遠端目的地格式須包含冒號，例如 star:/srv/beacon/`, 'err'));
+    ctx.err.push(line((isEngineEnglish() ? `${name}: The remote destination must contain a colon, for example: star:/srv/beacon/` : `${name}: 遠端目的地格式須包含冒號，例如 star:/srv/beacon/`), 'err'));
     return 1;
   }
   const hostSpec = dstArg.slice(0, colon);
   const remoteDirOrFile = dstArg.slice(colon + 1) || '/';
   const resolved = resolveRemote(ctx.world, hostSpec);
   if (!resolved) {
-    ctx.err.push(line(`${name}: 找不到遠端主機 '${hostSpec}'（請先設定 ~/.ssh/config）`, 'err'));
+    ctx.err.push(line((isEngineEnglish() ? `${name}: Remote host '${hostSpec}' not found. Check ~/.ssh/config.` : `${name}: 找不到遠端主機 '${hostSpec}'（請先設定 ~/.ssh/config）`), 'err'));
     return 1;
   }
   const srcPath = resolvePath(ctx.world.cwd, srcArg);
   if (!ctx.world.fs.isFile(srcPath)) {
-    ctx.err.push(line(`${name}: ${srcArg}：沒有這個本地檔案`, 'err'));
+    ctx.err.push(line((isEngineEnglish() ? `${name}: ${srcArg}: No such local file` : `${name}: ${srcArg}：沒有這個本地檔案`), 'err'));
     return 1;
   }
   const content = ctx.world.fs.read(srcPath)!;

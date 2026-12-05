@@ -1,4 +1,5 @@
 /** 純離線 Docker 與 Docker Compose 模擬引擎：支援 images/build/run/ps/logs/exec/stop/rm/compose 與 curl localhost:<port> 聯動。 */
+import { engineText, isEngineEnglish } from './language';
 import { basename, join, resolvePath } from './path';
 import { line, type Ctx, type DockerContainer, type DockerImage, type DockerState, type World } from './types';
 
@@ -202,7 +203,7 @@ function buildFromContext(
   const { fs, cwd } = ctx.world;
   const ctxPath = resolvePath(cwd, contextDir);
   if (!fs.isDir(ctxPath)) {
-    ctx.err.push(line(`ERROR: 找不到建置目錄 '${contextDir}'（請確認資料夾是否存在）`, 'err'));
+    ctx.err.push(line((isEngineEnglish() ? `ERROR: Build directory '${contextDir}' does not exist` : `ERROR: 找不到建置目錄 '${contextDir}'（請確認資料夾是否存在）`), 'err'));
     return null;
   }
   const dfPath = resolvePath(ctxPath, dockerfileName);
@@ -256,7 +257,7 @@ function startContainer(
 ): DockerContainer | null {
   const img = findImage(state, opts.imageRef);
   if (!img) {
-    ctx.err.push(line(`docker: Unable to find image '${opts.imageRef}' locally（請先用 docker images 查看或 docker build 建置映像檔）`, 'err'));
+    ctx.err.push(line((isEngineEnglish() ? `docker: Unable to find image '${opts.imageRef}' locally (use docker images to list images or docker build to create one)` : `docker: Unable to find image '${opts.imageRef}' locally（請先用 docker images 查看或 docker build 建置映像檔）`), 'err'));
     return null;
   }
   const name = opts.name || `${img.repo.replace(/[^a-zA-Z0-9_-]/g, '_')}_${state.nextSeq}`;
@@ -396,7 +397,7 @@ function parseComposeYaml(text: string): ComposeServiceDef[] {
 export function runDockerCompose(ctx: Ctx, args: string[]): number {
   const sub = args[0];
   if (!sub || sub === 'help' || sub === '--help' || sub === '-h') {
-    ctx.out.push(line('docker compose 用法：docker compose [up -d | ps | logs [服務名] | down]', 'info'));
+    ctx.out.push(line(engineText('docker compose 用法：docker compose [up -d | ps | logs [服務名] | down]', "Usage: docker compose [up -d | ps | logs [service] | down]"), 'info'));
     return 0;
   }
 
@@ -411,12 +412,12 @@ export function runDockerCompose(ctx: Ctx, args: string[]): number {
 
   if (sub === 'up') {
     if (!composeFile) {
-      ctx.err.push(line(`docker compose: 在 ${cwd} 找不到 docker-compose.yml 或 compose.yml`, 'err'));
+      ctx.err.push(line((isEngineEnglish() ? `docker compose: No docker-compose.yml or compose.yml in ${cwd}` : `docker compose: 在 ${cwd} 找不到 docker-compose.yml 或 compose.yml`), 'err'));
       return 1;
     }
     const defs = parseComposeYaml(fs.read(composeFile) ?? '');
     if (!defs.length) {
-      ctx.err.push(line('docker compose: docker-compose.yml 裡沒有定義任何 services', 'err'));
+      ctx.err.push(line(engineText('docker compose: docker-compose.yml 裡沒有定義任何 services', "docker compose: No services defined in docker-compose.yml"), 'err'));
       return 1;
     }
     for (const def of defs) {
@@ -428,7 +429,7 @@ export function runDockerCompose(ctx: Ctx, args: string[]): number {
         imgRef = `${built.repo}:${built.tag}`;
       }
       if (!imgRef) {
-        ctx.err.push(line(`docker compose: 服務 '${def.name}' 必須指定 image 或 build`, 'err'));
+        ctx.err.push(line((isEngineEnglish() ? `docker compose: Service '${def.name}' must specify image or build` : `docker compose: 服務 '${def.name}' 必須指定 image 或 build`), 'err'));
         return 1;
       }
       const cname = def.containerName ?? `${project}-${def.name}-1`;
@@ -466,7 +467,7 @@ export function runDockerCompose(ctx: Ctx, args: string[]): number {
       (c) => c.composeProject === project && (!targetService || c.composeService === targetService || c.name === targetService),
     );
     if (!list.length) {
-      ctx.err.push(line(targetService ? `docker compose: 找不到服務 '${targetService}'` : 'docker compose: 目前目錄沒有運作中的 compose 服務', 'err'));
+      ctx.err.push(line(targetService ? (isEngineEnglish() ? `docker compose: Service '${targetService}' not found` : `docker compose: 找不到服務 '${targetService}'`) : engineText('docker compose: 目前目錄沒有運作中的 compose 服務', "docker compose: No running Compose services in this directory"), 'err'));
       return 1;
     }
     for (const c of list) {
@@ -480,7 +481,7 @@ export function runDockerCompose(ctx: Ctx, args: string[]): number {
   if (sub === 'down') {
     const matching = state.containers.filter((c) => c.composeProject === project);
     if (!matching.length) {
-      ctx.out.push(line('沒有需要關閉的 compose 容器。', 'dim'));
+      ctx.out.push(line(engineText('沒有需要關閉的 compose 容器。', "No Compose containers to stop."), 'dim'));
     } else {
       for (const c of matching) {
         ctx.out.push(line(` ✔ Container ${c.name}  Removed`, 'ok'));
@@ -491,14 +492,14 @@ export function runDockerCompose(ctx: Ctx, args: string[]): number {
     return 0;
   }
 
-  ctx.err.push(line(`docker compose: 不支援的子指令 '${sub}'（支援：up、ps、logs、down）`, 'err'));
+  ctx.err.push(line((isEngineEnglish() ? `docker compose: Unsupported subcommand '${sub}' (supported: up, ps, logs, down)` : `docker compose: 不支援的子指令 '${sub}'（支援：up、ps、logs、down）`), 'err'));
   return 1;
 }
 
 export function runDocker(ctx: Ctx, args: string[]): number {
   const sub = args[0];
   if (!sub || sub === 'help' || sub === '--help' || sub === '-h') {
-    ctx.out.push(line('docker 用法：docker <images | build | run | ps | logs | exec | stop | rm | compose> …（輸入 tldr docker 看範例）', 'info'));
+    ctx.out.push(line(engineText('docker 用法：docker <images | build | run | ps | logs | exec | stop | rm | compose> …（輸入 tldr docker 看範例）', "Usage: docker <images | build | run | ps | logs | exec | stop | rm | compose> ... (see tldr docker for examples)"), 'info'));
     return 0;
   }
 
@@ -546,7 +547,7 @@ export function runDocker(ctx: Ctx, args: string[]): number {
       else if (!a.startsWith('-')) contextDir = a;
     }
     if (!contextDir) {
-      ctx.err.push(line('docker build: 請指定建置目錄，例如：docker build -t myapp:1.0 .', 'err'));
+      ctx.err.push(line(engineText('docker build: 請指定建置目錄，例如：docker build -t myapp:1.0 .', "docker build: Specify a build directory, for example: docker build -t myapp:1.0 ."), 'err'));
       return 1;
     }
     const built = buildFromContext(ctx, state, contextDir, tagArg, dockerfile);
@@ -573,7 +574,7 @@ export function runDocker(ctx: Ctx, args: string[]): number {
           const spec = rest[++i];
           const pm = /^(\d+):(\d+)$/.exec(spec);
           if (!pm) {
-            ctx.err.push(line(`docker run: 無效的埠號映射 '${spec}'（格式應為 主機埠:容器埠，例如 -p 8080:80）`, 'err'));
+            ctx.err.push(line((isEngineEnglish() ? `docker run: Invalid port mapping '${spec}' (expected host-port:container-port, for example -p 8080:80)` : `docker run: 無效的埠號映射 '${spec}'（格式應為 主機埠:容器埠，例如 -p 8080:80）`), 'err'));
             return 125;
           }
           hostPort = Number(pm[1]);
@@ -589,7 +590,7 @@ export function runDocker(ctx: Ctx, args: string[]): number {
         } else if (a === '-it' || a === '-i' || a === '-t' || a === '--rm') {
           // 模擬環境接受常見互動選項
         } else if (a.startsWith('-')) {
-          ctx.err.push(line(`docker run: 不支援的選項 '${a}'`, 'err'));
+          ctx.err.push(line((isEngineEnglish() ? `docker run: Unsupported option '${a}'` : `docker run: 不支援的選項 '${a}'`), 'err'));
           return 125;
         } else {
           imageRef = a;
@@ -600,7 +601,7 @@ export function runDocker(ctx: Ctx, args: string[]): number {
     }
 
     if (!imageRef) {
-      ctx.err.push(line('docker run: 請指定映像檔名稱，例如：docker run -d -p 8080:80 --name web nginx:alpine', 'err'));
+      ctx.err.push(line(engineText('docker run: 請指定映像檔名稱，例如：docker run -d -p 8080:80 --name web nginx:alpine', "docker run: Specify an image, for example: docker run -d -p 8080:80 --name web nginx:alpine"), 'err'));
       return 125;
     }
 
@@ -618,7 +619,7 @@ export function runDocker(ctx: Ctx, args: string[]): number {
       ctx.out.push(line(c.id));
     } else {
       for (const l of c.logs) ctx.out.push(line(l));
-      ctx.out.push(line(`（模擬環境已於背景維持容器 ${c.name} 運作；可用 docker ps／docker logs ${c.name} 查看）`, 'dim'));
+      ctx.out.push(line((isEngineEnglish() ? `(Simulated container ${c.name} is still running in the background. Check with docker ps or docker logs ${c.name}.)` : `（模擬環境已於背景維持容器 ${c.name} 運作；可用 docker ps／docker logs ${c.name} 查看）`), 'dim'));
     }
     ctx.events.push({ type: 'extra', name: 'docker', args, ok: true });
     return 0;
@@ -635,7 +636,7 @@ export function runDocker(ctx: Ctx, args: string[]): number {
   if (sub === 'logs') {
     const target = rest.find((a) => !a.startsWith('-'));
     if (!target) {
-      ctx.err.push(line('docker logs: 請指定容器名稱或 ID，例如：docker logs web', 'err'));
+      ctx.err.push(line(engineText('docker logs: 請指定容器名稱或 ID，例如：docker logs web', "docker logs: Specify a container name or ID, for example: docker logs web"), 'err'));
       return 1;
     }
     const c = findContainer(state, target);
@@ -658,7 +659,7 @@ export function runDocker(ctx: Ctx, args: string[]): number {
     const target = clean[0];
     const execCmd = clean.slice(1);
     if (!target || !execCmd.length) {
-      ctx.err.push(line('docker exec: 用法：docker exec <容器名或ID> <指令…>，例如：docker exec web env', 'err'));
+      ctx.err.push(line(engineText('docker exec: 用法：docker exec <容器名或ID> <指令…>，例如：docker exec web env', "Usage: docker exec <container name or ID> <command...>, for example: docker exec web env"), 'err'));
       return 1;
     }
     const c = findContainer(state, target);
@@ -686,14 +687,14 @@ export function runDocker(ctx: Ctx, args: string[]): number {
     } else if (op === 'ls') {
       if (c.contextDir && ctx.world.fs.isDir(c.contextDir)) {
         const names = ctx.world.fs.children(c.contextDir).map((e) => (e.dir ? `${e.name}/` : e.name));
-        ctx.out.push(line(names.join('  ') || '（空目錄）'));
+        ctx.out.push(line(names.join('  ') || engineText('（空目錄）', "(empty directory)")));
       } else {
         ctx.out.push(line('Dockerfile  app.conf  index.html'));
       }
     } else if (op === 'cat') {
       const f = opArgs[0];
       if (!f) {
-        ctx.err.push(line('cat: 請指定檔名', 'err'));
+        ctx.err.push(line(engineText('cat: 請指定檔名', "cat: Specify a file name"), 'err'));
         return 1;
       }
       if (c.contextDir && ctx.world.fs.isFile(resolvePath(c.contextDir, f))) {
@@ -715,7 +716,7 @@ export function runDocker(ctx: Ctx, args: string[]): number {
   if (sub === 'stop') {
     const targets = rest.filter((a) => !a.startsWith('-'));
     if (!targets.length) {
-      ctx.err.push(line('docker stop: 請指定容器名稱或 ID，例如：docker stop web', 'err'));
+      ctx.err.push(line(engineText('docker stop: 請指定容器名稱或 ID，例如：docker stop web', "docker stop: Specify a container name or ID, for example: docker stop web"), 'err'));
       return 1;
     }
     let code = 0;
@@ -738,7 +739,7 @@ export function runDocker(ctx: Ctx, args: string[]): number {
     const force = rest.includes('-f') || rest.includes('--force');
     const targets = rest.filter((a) => !a.startsWith('-'));
     if (!targets.length) {
-      ctx.err.push(line('docker rm: 請指定容器名稱或 ID，例如：docker rm web', 'err'));
+      ctx.err.push(line(engineText('docker rm: 請指定容器名稱或 ID，例如：docker rm web', "docker rm: Specify a container name or ID, for example: docker rm web"), 'err'));
       return 1;
     }
     let code = 0;
@@ -767,7 +768,7 @@ export function runDocker(ctx: Ctx, args: string[]): number {
     return code;
   }
 
-  ctx.err.push(line(`docker: '${sub}' 不是有效的 docker 子指令（支援：images、build、run、ps、logs、exec、stop、rm、compose）`, 'err'));
+  ctx.err.push(line((isEngineEnglish() ? `docker: '${sub}' is not a valid docker subcommand (supported: images, build, run, ps, logs, exec, stop, rm, compose)` : `docker: '${sub}' 不是有效的 docker 子指令（支援：images、build、run、ps、logs、exec、stop、rm、compose）`), 'err'));
   return 1;
 }
 

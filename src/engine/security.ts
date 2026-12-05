@@ -1,4 +1,5 @@
 /** 離線教學資安防呆與敏感憑證遮罩模組：偵測疑似真實金鑰／密碼／公網 SSH 連線，並將 history 敏感片段遮罩為 [REDACTED]。 */
+import { engineText, isEngineEnglish } from './language';
 import { HOME, join } from './path';
 import type { World } from './types';
 
@@ -11,10 +12,10 @@ export interface SecurityCheckResult {
 const DEMO_TOKEN_HINTS = /(demo|example|fake|test|sample|dummy|placeholder|your[_-]|shellandia|xxxx)/i;
 
 // 前綴故意寫成字元類別（s[k]-、A[K]IA）、標籤不寫前綴，讓 src 與 dist 都不含金鑰前綴字樣，避免部署／打包的靜態金鑰掃描誤判。
-const SECRET_PATTERNS: Array<{ kind: 'api_key'; label: string; re: RegExp }> = [
-  { kind: 'api_key', label: '疑似真實 API 金鑰', re: /\bs[k]-(?:proj-|ant-|live-|test-)?[A-Za-z0-9_-]{16,}\b/g },
-  { kind: 'api_key', label: '疑似真實 GitHub 存取權杖', re: /\b(?:gh[pousr]_[A-Za-z0-9]{16,}|github[_]pat_[A-Za-z0-9_]{16,})\b/g },
-  { kind: 'api_key', label: '疑似真實 AWS 存取金鑰', re: /\bA[K]IA[0-9A-Z]{16}\b/g },
+const SECRET_PATTERNS: Array<{ kind: 'api_key'; label: () => string; re: RegExp }> = [
+  { kind: 'api_key', label: () => engineText('疑似真實 API 金鑰', "Possible real API key"), re: /\bs[k]-(?:proj-|ant-|live-|test-)?[A-Za-z0-9_-]{16,}\b/g },
+  { kind: 'api_key', label: () => engineText('疑似真實 GitHub 存取權杖', "Possible real GitHub access token"), re: /\b(?:gh[pousr]_[A-Za-z0-9]{16,}|github[_]pat_[A-Za-z0-9_]{16,})\b/g },
+  { kind: 'api_key', label: () => engineText('疑似真實 AWS 存取金鑰', "Possible real AWS access key"), re: /\bA[K]IA[0-9A-Z]{16}\b/g },
 ];
 
 const BEARER_RE = /\b(Bearer\s+)([A-Za-z0-9._~+/=-]{16,})/gi;
@@ -126,7 +127,7 @@ export function detectSensitiveCommand(
   for (const p of SECRET_PATTERNS) {
     p.re.lastIndex = 0;
     if (p.re.test(joined)) {
-      return { blocked: true, kind: 'api_key', reason: p.label };
+      return { blocked: true, kind: 'api_key', reason: p.label() };
     }
   }
 
@@ -134,7 +135,7 @@ export function detectSensitiveCommand(
   let bm: RegExpExecArray | null;
   while ((bm = BEARER_RE.exec(joined)) !== null) {
     if (!DEMO_TOKEN_HINTS.test(bm[2])) {
-      return { blocked: true, kind: 'bearer', reason: '疑似真實 Bearer 存取權杖' };
+      return { blocked: true, kind: 'bearer', reason: engineText('疑似真實 Bearer 存取權杖', "Possible real Bearer access token") };
     }
   }
 
@@ -152,7 +153,7 @@ export function detectSensitiveCommand(
       if (cred && cred.includes(':')) {
         const pass = cred.slice(cred.indexOf(':') + 1);
         if (pass.length > 0 && !DEMO_TOKEN_HINTS.test(pass)) {
-          return { blocked: true, kind: 'basic_auth', reason: '指令列明文帳號密碼（curl -u）' };
+          return { blocked: true, kind: 'basic_auth', reason: engineText('指令列明文帳號密碼（curl -u）', "Plaintext username and password on the command line (curl -u)") };
         }
       }
     }
@@ -161,8 +162,8 @@ export function detectSensitiveCommand(
   if (cmd === 'ssh' || cmd === 'scp' || cmd === 'rsync') {
     const host = extractSshHost(cmd, args);
     if (host && !isAllowedTeachingHost(host, world)) {
-      const label = isIpv4(host) ? '公網 IP 位址連線' : '非教學用外部網域連線';
-      return { blocked: true, kind: 'external_ssh', reason: `${cmd} 連往${label}` };
+      const label = isIpv4(host) ? engineText('公網 IP 位址連線', 'a public IP address') : engineText('非教學用外部網域連線', 'an external host outside the tutorial');
+      return { blocked: true, kind: 'external_ssh', reason: (isEngineEnglish() ? `${cmd} connection to ${label}` : `${cmd} 連往${label}`) };
     }
   }
 
@@ -170,5 +171,5 @@ export function detectSensitiveCommand(
 }
 
 export function formatSecurityWarning(reason: string): string {
-  return `資安提醒：偵測到${reason}，已自動攔截並遮罩紀錄。這是純離線教學環境，請勿輸入真實 API 金鑰、密碼或私鑰；實務上請改用環境變數、.env 或金鑰管理工具。`;
+  return (isEngineEnglish() ? `Security warning: ${reason}. The command was blocked and its history entry redacted. This tutorial runs offline. Use mock credentials here and keep real credentials in environment variables, a local .env file, or a secrets manager.` : `資安提醒：偵測到${reason}，已自動攔截並遮罩紀錄。這是純離線教學環境，請勿輸入真實 API 金鑰、密碼或私鑰；實務上請改用環境變數、.env 或金鑰管理工具。`);
 }

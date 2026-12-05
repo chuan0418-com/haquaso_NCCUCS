@@ -1,5 +1,12 @@
 /** 純引擎 Mini-Vim 狀態機（無 DOM 依賴）：支援 NORMAL／INSERT／COMMAND／SEARCH 與 -c 批次模式。 */
+import { engineText } from './language';
 import { protectMessage } from './protect';
+
+type VimStatus = { zh: string; en: string };
+
+function statusText(zh: string, en: string): VimStatus {
+  return { zh, en };
+}
 
 export type VimMode = 'NORMAL' | 'INSERT' | 'COMMAND' | 'SEARCH';
 
@@ -59,7 +66,15 @@ export class VimSession {
   closed = false;
   forcedQuit = false;
   lastSearch = '';
-  statusMsg = '';
+  private status: string | VimStatus = '';
+
+  get statusMsg(): string {
+    return typeof this.status === 'string' ? this.status : engineText(this.status.zh, this.status.en);
+  }
+
+  set statusMsg(message: string) {
+    this.status = message;
+  }
   statusIsError = false;
   readonly actions = new Set<string>();
 
@@ -75,13 +90,13 @@ export class VimSession {
     this.lines = splitContent(opts.content);
     this.savedText = this.getText();
     if (this.protectedOverwrite) {
-      this.statusMsg = `"${this.displayName}" [受保護文物・僅供檢視或 :q! 撤退]`;
+      this.status = statusText(`"${this.displayName}" [受保護文物・僅供檢視或 :q! 撤退]`, `"${this.displayName}" [Protected artifact: view only or use :q! to quit]`);
     } else if (this.readonly) {
-      this.statusMsg = `"${this.displayName}" [唯讀]`;
+      this.status = statusText(`"${this.displayName}" [唯讀]`, `"${this.displayName}" [Read-only]`);
     } else if (this.isNew) {
-      this.statusMsg = `"${this.displayName}" [新檔案]`;
+      this.status = statusText(`"${this.displayName}" [新檔案]`, `"${this.displayName}" [New File]`);
     } else {
-      this.statusMsg = `"${this.displayName}" ${this.lines.length} 行`;
+      this.status = statusText(`"${this.displayName}" ${this.lines.length} 行`, `"${this.displayName}" ${this.lines.length} line(s)`);
     }
   }
 
@@ -113,8 +128,8 @@ export class VimSession {
     this.dirty = this.getText() !== this.savedText;
   }
 
-  private setMsg(msg: string, isError = false): void {
-    this.statusMsg = msg;
+  private setMsg(msg: string | VimStatus, isError = false): void {
+    this.status = msg;
     this.statusIsError = isError;
   }
 
@@ -182,13 +197,13 @@ export class VimSession {
         this.clampNormalCol();
         this.dirty = true;
         this.actions.add('dd');
-        this.setMsg('已刪除 1 行（按 u 可復原，p 可貼上）');
+        this.setMsg(statusText('已刪除 1 行（按 u 可復原，p 可貼上）', "Deleted 1 line (u to undo, p to paste)"));
         return {};
       }
       if (combo === 'yy') {
         this.yankReg = [this.lines[this.row]];
         this.actions.add('yy');
-        this.setMsg('已複製 1 行（按 p 貼到下一行）');
+        this.setMsg(statusText('已複製 1 行（按 p 貼到下一行）', "Copied 1 line (p to paste below)"));
         return {};
       }
       return {};
@@ -257,7 +272,7 @@ export class VimSession {
       }
       case 'p': {
         if (!this.yankReg.length) {
-          this.setMsg('剪貼簿是空的（先用 yy 複製或 dd 剪下一行）');
+          this.setMsg(statusText('剪貼簿是空的（先用 yy 複製或 dd 剪下一行）', "Register is empty (use yy to copy or dd to cut a line first)"));
           return {};
         }
         this.pushUndo();
@@ -266,13 +281,13 @@ export class VimSession {
         this.col = 0;
         this.dirty = true;
         this.actions.add('p');
-        this.setMsg(`已貼上 ${this.yankReg.length} 行`);
+        this.setMsg(statusText(`已貼上 ${this.yankReg.length} 行`, `Pasted ${this.yankReg.length} line(s)`));
         return {};
       }
       case 'u': {
         const prev = this.undoStack.pop();
         if (!prev) {
-          this.setMsg('已經是最早的變更');
+          this.setMsg(statusText('已經是最早的變更', "Already at oldest change"));
           return {};
         }
         this.lines = prev.lines;
@@ -281,7 +296,7 @@ export class VimSession {
         this.clampNormalCol();
         this.syncDirty();
         this.actions.add('u');
-        this.setMsg('已復原一步');
+        this.setMsg(statusText('已復原一步', "Undid one change"));
         return {};
       }
       case 'i':
@@ -331,7 +346,7 @@ export class VimSession {
           this.actions.add('n');
           this.searchNext(this.lastSearch);
         } else {
-          this.setMsg('還沒有搜尋關鍵字（先按 / 輸入要找的字）');
+          this.setMsg(statusText('還沒有搜尋關鍵字（先按 / 輸入要找的字）', "No previous search (press / and enter a search term)"));
         }
         return {};
       default:
@@ -475,21 +490,24 @@ export class VimSession {
       if (idx !== -1) {
         this.row = r;
         this.col = idx;
-        this.setMsg(`找到「${term}」（第 ${r + 1} 行，按 n 跳下一個）`);
+        this.setMsg(statusText(`找到「${term}」（第 ${r + 1} 行，按 n 跳下一個）`, `Found "${term}" (line ${r + 1}; press n for the next match)`));
         return true;
       }
     }
-    this.setMsg(`找不到樣式：${term}`, true);
+    this.setMsg(statusText(`找不到樣式：${term}`, `Pattern not found: ${term}`), true);
     return false;
   }
 
   private checkWritable(): boolean {
     if (this.protectedOverwrite) {
-      this.setMsg(protectMessage('vim', this.displayName, false, 'overwrite'), true);
+      this.setMsg(statusText(
+        protectMessage('vim', this.displayName, false, 'overwrite', false),
+        protectMessage('vim', this.displayName, false, 'overwrite', true),
+      ), true);
       return false;
     }
     if (this.readonly) {
-      this.setMsg(`E45: '${this.displayName}' 為唯讀檔案（無法寫入，請用 :q! 放棄離開）`, true);
+      this.setMsg(statusText(`E45: '${this.displayName}' 為唯讀檔案（無法寫入，請用 :q! 放棄離開）`, `E45: '${this.displayName}' is read-only (use :q! to quit without saving)`), true);
       return false;
     }
     return true;
@@ -506,13 +524,13 @@ export class VimSession {
       this.savedOnce = true;
       this.savedText = this.getText();
       this.actions.add(':w');
-      this.setMsg(`"${this.displayName}" 已寫入（${this.lines.length} 行）`);
+      this.setMsg(statusText(`"${this.displayName}" 已寫入（${this.lines.length} 行）`, `"${this.displayName}" written (${this.lines.length} line(s))`));
       return { action: 'save' };
     }
 
     if (cmd === 'q') {
       if (this.dirty) {
-        this.setMsg('E37: 已修改但尚未存檔（請加上 ! 強制離開，或改用 :wq 存檔離開）', true);
+        this.setMsg(statusText('E37: 已修改但尚未存檔（請加上 ! 強制離開，或改用 :wq 存檔離開）', "E37: Unsaved changes (add ! to quit anyway or use :wq to save and quit)"), true);
         return {};
       }
       this.closed = true;
@@ -534,7 +552,7 @@ export class VimSession {
       this.savedText = this.getText();
       this.closed = true;
       this.actions.add(':wq');
-      this.setMsg(`"${this.displayName}" 已寫入並離開`);
+      this.setMsg(statusText(`"${this.displayName}" 已寫入並離開`, `"${this.displayName}" written and closed`));
       return { action: 'save-close' };
     }
 
@@ -544,7 +562,7 @@ export class VimSession {
       this.row = target - 1;
       this.col = 0;
       this.actions.add('move');
-      this.setMsg(`已跳至第 ${target} 行`);
+      this.setMsg(statusText(`已跳至第 ${target} 行`, `Moved to line ${target}`));
       return {};
     }
 
@@ -650,7 +668,7 @@ export class VimSession {
       return {};
     }
 
-    this.setMsg(`E492: 不是編輯器指令：${cmd}`, true);
+    this.setMsg(statusText(`E492: 不是編輯器指令：${cmd}`, `E492: Not an editor command: ${cmd}`), true);
     return {};
   }
 }
