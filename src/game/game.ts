@@ -1,6 +1,6 @@
 /** 一局遊戲的狀態：目前關卡、世界、事件紀錄、目標進度、迷霧和存檔。 */
 import { HOME, isInside } from '../engine/path';
-import { runLine, type RunResult } from '../engine/shell';
+import { parse, runLine, type RunResult } from '../engine/shell';
 import type { GameEvent, World, WorldJSON } from '../engine/types';
 import { Vfs } from '../engine/vfs';
 import { directionHint } from './hints';
@@ -35,6 +35,45 @@ interface Snapshot {
 
 const META_COMMANDS = new Set(['help', 'hint', 'man', 'clear', 'tldr']);
 
+/**
+ * 這一行要算幾個指令（三星門檻用）。
+ * 用 `;`、`&&`、`||`、換行串起來的每一段各算一個；管線 `|` 和一整段 for／if／while 算一個。
+ * 只有整行就是單一個 help／hint／man／clear／tldr 時才不算，避免 `tldr ls; 真正的指令…` 免費。
+ */
+export function countCommands(text: string): number {
+  let ast: ReturnType<typeof parse>;
+  try {
+    ast = parse(text);
+  } catch {
+    return 1;
+  }
+  const n = ast.items.reduce((sum, it) => sum + 1 + it.rest.length, 0);
+  const first = /^[^\s;&|()<>]+/.exec(text.trim())?.[0] ?? '';
+  if (n === 1 && ast.items[0].first.cmds.length === 1 && META_COMMANDS.has(first)) return 0;
+  return n;
+}
+
+/** 讀進度存檔並檢查型別：只留下存在的關卡、星數 1～3、指令數為非負整數（存檔可能被手動改壞）。 */
+export function loadProgress(): Progress {
+  const raw = load<unknown>('progress', null);
+  const completed: Record<string, LevelResult> = {};
+  const src = raw && typeof raw === 'object' ? (raw as { completed?: unknown }).completed : null;
+  if (src && typeof src === 'object') {
+    for (const [id, r] of Object.entries(src as Record<string, unknown>)) {
+      if (!levelById(id) || !r || typeof r !== 'object') continue;
+      const { stars, commands } = r as Record<string, unknown>;
+      if (typeof stars !== 'number' || typeof commands !== 'number') continue;
+      completed[id] = { stars: Math.min(3, Math.max(1, Math.trunc(stars) || 1)), commands: Math.max(0, Math.trunc(commands) || 0) };
+    }
+  }
+  return { completed };
+}
+
+function crashResult(e: unknown): RunResult {
+  const msg = e instanceof Error ? e.message : String(e);
+  return { lines: [{ text: `（指令執行時出錯，已停止：${msg}）`, kind: 'err' }], events: [], effects: {}, ok: false };
+}
+
 export interface TurnResult extends RunResult {
   newlyDone: number[];
   completed: boolean;
@@ -64,13 +103,21 @@ export class Game {
   known = new Set<string>();
   /** 還沒打完的多行指令（例如 for 還沒有 done），等下一行再一起執行 */
   pending: string[] = [];
-  progress: Progress = load<Progress>('progress', { completed: {} });
+  progress: Progress = loadProgress();
 
   constructor(levelId?: string) {
     const snap = load<Snapshot | null>('snapshot', null);
     const target = levelId ?? snap?.levelId ?? LEVELS[0].id;
-    if (snap && snap.levelId === target && levelById(target)) this.restore(snap);
-    else this.start(levelById(target) ?? LEVELS[0]);
+    let restored = false;
+    if (snap && snap.levelId === target && levelById(target)) {
+      try {
+        this.restore(snap);
+        restored = true;
+      } catch {
+        // 存檔壞掉（被手動改過或版本不合）：直接重開這一關，不讓整個遊戲開不起來
+      }
+    }
+    if (!restored) this.start(levelById(target) ?? LEVELS[0]);
   }
 
   start(level: Level): void {
@@ -191,13 +238,13 @@ export class Game {
   run(input: string): TurnResult {
     const answeringRm = !!this.world.pendingRm?.queue.length;
     if (answeringRm) {
-      const res = runLine(this.world, input);
+      const res = this.safeRun(input);
       return { ...res, ...this.afterEvents(res.events) };
     }
     const continuing = this.pending.length > 0;
     const text = continuing ? [...this.pending, input].join('\n') : input.trim();
     this.world.history = [...this.history];
-    const res = runLine(this.world, text);
+    const res = this.safeRun(text);
     if (res.incomplete) {
       this.pending.push(continuing ? input : input.trim());
       return { ...res, newlyDone: [], completed: false };
@@ -206,10 +253,18 @@ export class Game {
     const full = text.trim();
     if (full) {
       this.history.push(full);
-      const first = full.split(/\s+/)[0];
-      if (!META_COMMANDS.has(first)) this.commandCount++;
+      this.commandCount += countCommands(full);
     }
     return { ...res, ...this.afterEvents(res.events) };
+  }
+
+  /** 執行一行指令；模擬器內部出錯時印成錯誤訊息，不讓畫面卡住沒反應。 */
+  private safeRun(text: string): RunResult {
+    try {
+      return runLine(this.world, text);
+    } catch (e) {
+      return crashResult(e);
+    }
   }
 
   /** Ctrl+C：放棄還沒打完的多行指令（或 rm -i 確認），回傳原本有沒有東西 */
@@ -222,7 +277,11 @@ export class Game {
 
   /** 遊戲內建編輯器存檔。 */
   applyEdit(path: string, content: string): TurnResult {
-    this.world.fs.write(path, content);
+    try {
+      this.world.fs.write(path, content);
+    } catch (e) {
+      return { ...crashResult(e), newlyDone: [], completed: false };
+    }
     const events: GameEvent[] = [{ type: 'write', path, append: false }];
     return { lines: [], events, effects: {}, ok: true, ...this.afterEvents(events) };
   }
@@ -231,7 +290,11 @@ export class Game {
   applyVim(path: string, res: { saved: boolean; forcedQuit: boolean; content: string; actions: string[] }): TurnResult {
     const events: GameEvent[] = [];
     if (res.saved) {
-      this.world.fs.write(path, res.content);
+      try {
+        this.world.fs.write(path, res.content);
+      } catch (e) {
+        return { ...crashResult(e), newlyDone: [], completed: false };
+      }
       events.push({ type: 'write', path, append: false });
     }
     events.push({ type: 'vim', path, saved: res.saved, forcedQuit: res.forcedQuit, actions: res.actions });

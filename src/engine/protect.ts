@@ -1,5 +1,5 @@
 /** 關卡檔案與地點保護工具：檢查路徑是否受保護，以及產生互動確認訊息。 */
-import { isInside } from './path';
+import { basename, dirname, isInside, join } from './path';
 import type { PendingRmItem, World } from './types';
 import type { Vfs } from './vfs';
 
@@ -13,8 +13,17 @@ export type ProtectAction = 'remove' | 'move' | 'overwrite';
 export function isProtectedFor(world: World, targetPath: string, action: ProtectAction): boolean {
   const list = world.protect?.[action];
   if (!list || !list.length) return false;
-  if (action === 'overwrite') return list.includes(targetPath);
-  return list.some((p) => p === targetPath || isInside(p, targetPath));
+  // 透過符號連結也要擋：先算出真正會被動到的路徑，再拿原路徑和真實路徑一起比對。
+  // overwrite 會寫進連結指向的檔案，所以整條路徑都解析；
+  // remove／move 只動連結本身，所以只解析上層資料夾（rm 連結不會刪到目標）。
+  const candidates = new Set([targetPath]);
+  const fs = world.fs;
+  if (fs?.symlinks?.size) {
+    if (action === 'overwrite') candidates.add(fs.resolveLink(targetPath));
+    else if (targetPath !== '/') candidates.add(join(fs.resolveLink(dirname(targetPath)), basename(targetPath)));
+  }
+  if (action === 'overwrite') return [...candidates].some((t) => list.includes(t));
+  return [...candidates].some((t) => list.some((p) => p === t || isInside(p, t)));
 }
 
 /** 劇情語氣的拒絕訊息（明確標示原因，不洩漏過關指令）。 */

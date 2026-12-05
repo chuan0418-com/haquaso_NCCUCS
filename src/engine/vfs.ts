@@ -1,3 +1,4 @@
+import { MAX_FILE_LEN, ResourceLimit } from './limits';
 import { dirname, isInside, join, normalize, relativeTo } from './path';
 
 export interface VfsJSON {
@@ -234,6 +235,7 @@ export class Vfs {
   }
 
   write(p: string, content: string): void {
+    if (content.length > MAX_FILE_LEN) throw new ResourceLimit(`檔案 ${p} 太大了（超過 ${MAX_FILE_LEN.toLocaleString()} 個字），沒有寫入`);
     const target = this.resolveLink(p);
     this.mkdirp(dirname(target));
     this.files.set(target, content);
