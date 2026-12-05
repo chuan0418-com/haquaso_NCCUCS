@@ -149,6 +149,16 @@ describe('UNIX 指令', () => {
     expect(out(world(), 'wc -l a.txt')).toBe('3 a.txt');
   });
 
+  it('sort 與 uniq：排序、去重、計次', () => {
+    const w = world();
+    w.fs.write('/home/apprentice/names.txt', 'lan\ncheng\nlan\nfeng\ncheng\nlan\n');
+    expect(out(w, 'sort names.txt')).toBe('cheng\ncheng\nfeng\nlan\nlan\nlan');
+    expect(out(w, 'sort names.txt | uniq')).toBe('cheng\nfeng\nlan');
+    expect(out(w, 'sort names.txt | uniq -c')).toBe('      2 cheng\n      1 feng\n      3 lan');
+    expect(out(w, 'sort names.txt | uniq -d')).toBe('cheng\nlan');
+    expect(out(w, 'cat names.txt | sort -u | wc -l')).toBe('3');
+  });
+
   it('tree 印出樹狀結構', () => {
     const text = out(world(), 'tree');
     expect(text).toContain('├── a.txt');

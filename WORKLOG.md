@@ -4,10 +4,10 @@
 > 規則：**每完成一段就在「工作紀錄」最上面加一筆**（時間、誰、做了什麼、commit、下一步）。新的寫在上面。
 
 ## 目前狀態（每次更新時一併改這段）
-- 更新時間：12/05 14:32
-- 最新程式：全站換裝奇幻王國 Shellandia＋全套 67 件 16-bit 像素美術＋13 檔 16-bit 配樂音效＋全域 `tldr` 咒語小抄＋24 枚勳章殿堂與星露藥舖兌換＋三條路線第 1～2 章共 20 關
-- 可玩：UNIX 第 1 章（4 關）、Bash 第 1～2 章（8 關）、Git 第 1～2 章（8 關），共 20 關皆可 3 星過關。
-- 測試：vitest 203/203、tsc、build 通過；Playwright 冒煙與獎勵系統驗證通過（1440／390／320）、0 簡體字、0 Terminus 禁詞。
+- 更新時間：12/05 14:34
+- 最新程式：全站換裝奇幻王國 Shellandia＋全套 67 件 16-bit 像素美術＋13 檔 16-bit 配樂音效＋全域 `tldr` 咒語小抄＋24 枚勳章殿堂與星露藥舖兌換＋三條路線第 1～2 章共 24 關
+- 可玩：UNIX 第 1～2 章（8 關）、Bash 第 1～2 章（8 關）、Git 第 1～2 章（8 關），共 24 關皆可 3 星過關。
+- 測試：vitest 216/216、tsc、build 通過；Playwright 冒煙與獎勵系統驗證通過（1440／390／320）、0 簡體字、0 Terminus 禁詞。
 - QA 待修進度：已修 `git-1-4` 誤提交 `.env` 時 `hint` 提醒「重新開始」、指令 `--help` 支援、過關視窗重複按鈕、長指令自動換行、`ls -l` 權限與大小欄位。
 - 展示文件：PITCH v4（奇幻王國版、作品簡介 1991 字）在 `C:\Users\user\OpenBot\Shared\haquaso-qa\PITCH.md`（本機共用資料夾，不在 repo）。
 - 本機預覽：`npx vite --port 5180`，網址 http://127.0.0.1:5180/
@@ -64,6 +64,7 @@
 直接推 `main`、不要 force push；推之前 `git pull --rebase`；每一版都要能 build；每加一個指令就加測試。
 
 ## 工作紀錄（新的在上面）
+- **12/05 14:34｜前端工程師**：完成小包 C 第一段「UNIX 第 2 章＋新指令引擎」。新增 `sort`（`-n`／`-r`／`-u`）與 `uniq`（`-c`／`-d`／`-u`／`-i`）兩個 Unix 指令（支援檔案參數與管線 stdin），補 `tldr sort`／`tldr uniq` 小抄與 `tests/shell.test.ts` 測試；依 `Shared\haquaso-story\UNIX.md` 新增 4 關：`unix-2-1` `grep -in` 抓紅霧、`unix-2-2` `head`／`tail`／`wc -l`、`unix-2-3` `sort | uniq -c` 抓偽裝者、`unix-2-4` `>`／`>>` 產出偵探戰報。vitest 216/216、tsc、build 全過。
 - **12/05 14:32｜前端工程師**：完成小包 B「Git 第 2 章＋Bash 第 2 章」。依 `Shared\haquaso-story\{GIT,BASH}.md` 新增 8 關：Git 第 2 章（`git-2-1` 開啟平行時間線、`git-2-2` 時間線融合與刪支線、`git-2-3` 親手化解合併衝突、`git-2-4` `git stash`／`stash pop`）與 Bash 第 2 章（`bash-2-1` `if`／`else`／`fi` 與 `[ -f ]`、`bash-2-2` `elif` 與 `-ge` 分級、`bash-2-3` `for` 批次蓋章、`bash-2-4` `while` 倒數與 `while read`）。每關都有劇情、3～4 層提示、參考解法與 quick 解法；`tests/levels.test.ts` 自動驗證全 20 關皆可照解法過關且開場不會直接過關。vitest 203/203、tsc、build 全過。
 - **12/05 14:26｜前端工程師**：完成小包 A「24 枚勳章殿堂＋星露藥舖兌換系統」。新增 `src/game/badges.ts`（24 枚勳章定義與自動解鎖、星塵幣規則：過關 +30、三星 +20、勳章 +50；12 項商品：4 藥水／4 火焰外觀／4 終端機主題）與 `tests/badges.test.ts`；`src/ui/app.ts` 加入首頁與遊戲頂部列入口、勳章／藥舖分頁介面、購買與即時套用（`setActiveFlame` 換游標火焰、`data-theme` 換終端機配色）、藥水效果（免費提示、三星步數 +3、場景還原、路線速查），過關結算顯示星塵幣與新勳章並播放 `badge_unlock` 音效；進度存 `localStorage`。vitest 179/179、tsc、build 全過；Playwright 1440／390／320 驗證 24 勳章、12 商品、`tldr` 解鎖 +50 幣、購買與使用藥水、無橫向捲動、0 JS 錯誤，全數通過。
 - **12/05 14:06｜前端工程師**：完成第一節點——全站清除舊版珍奶攤文案並完整換裝奇幻王國 Shellandia（`apprentice@shellandia`、7 位角色 16-bit 立繪、全套 67 件 WebP 美術入庫、任務面板場景底圖、指令｜咒語名並排顯示），補齊三路線第 1 章完整 12 關，並實作全域 `tldr <指令>` 隨身咒語小抄（支援無參數索引、單指令／git 子指令範例、拼字建議與游標提示音）。vitest 173/173、tsc、build 全過。下一步（第二節點）：實作中後段指令模擬（`find`/`sed`/`awk`/`jq`/`curl`/Dotfiles/YAML/`ssh`/Linux 系統指令）、新增對應章節關卡，以及 `BADGES.md` 勳章與星露藥舖系統。

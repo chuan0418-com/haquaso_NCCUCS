@@ -1,11 +1,71 @@
 /** UNIX／Linux 路線：探索指令王國 Shellandia（霧語村 → 守望塔 → 法典迴廊 → 迴聲礦坑）。 */
 import { HOME } from '../engine/path';
-import { H, ev, exists, fileHas, isDir, isFile } from './checks';
+import { H, ev, exists, fileHas, isDir, isFile, typed } from './checks';
 import type { Level } from './levels';
 import { shellandiaWorld } from './world';
 
 const WAREHOUSE_MAP = '霧語村 → 守望塔 → 法典迴廊 → 白塔城堡\n';
 const HERB_DRAFT = '藍螢花 5 朵、月光露 2 瓶\n';
+
+const PATROL_LOG = [
+  '[00:10] 守望塔換班，霧氣正常',
+  '[00:40] 北門巡邏回報：無異常',
+  '[01:05] ALERT redmist spotted at north_gate',
+  '[01:20] 南門燈火檢查完成',
+  '[01:45] 巡邏犬小黑補水',
+  '[02:14] ALERT REDMIST drifting near east_wall',
+  '[02:30] 東牆守衛加強警戒',
+  '[03:02] 霧氣濃度上升，能見度下降',
+  '[03:18] ALERT RedMist retreated into mistwood',
+  '[03:40] 西門哨兵回報：無異常',
+  '[04:05] 塔頂風向儀校正',
+  '[04:22] 補給車抵達南門',
+  '[04:50] 巡邏犬小黑休息',
+  '[05:10] 晨霧開始散去',
+  '[05:30] 換班完成',
+  '[05:55] 廚房爐火點燃',
+  '[06:20] 王國通知送達',
+  '[06:45] 日誌整理完畢',
+].join('\n') + '\n';
+
+const VISITORS_LOG = [
+  '黎明 藥師艾草',
+  '黎明 農夫小麥',
+  '黎明 送信員阿飛',
+  '清晨 鐵匠鋪學徒',
+  '清晨 巡林員小葉',
+  '上午 王國信差',
+  '上午 星符學院講師',
+  '上午 藥草商人',
+  '中午 城門守衛換班',
+  '中午 麵包店老闆',
+  '下午 白塔抄寫官',
+  '下午 礦坑工頭',
+  '下午 馬廄管理員',
+  '傍晚 酒館吟遊詩人',
+  '傍晚 巡夜人',
+  '傍晚 燈籠維修匠',
+  '夜間 守望塔哨兵',
+  '夜間 夜巡隊長',
+  '深夜 神秘披風旅人',
+  '深夜 城門關閉前最後一人',
+].join('\n') + '\n';
+
+const GATE_SCANS = [
+  'guard_lin',
+  'shadow_cloak',
+  'guard_kai',
+  'guard_lin',
+  'shadow_cloak',
+  'guard_mei',
+  'shadow_cloak',
+  'guard_kai',
+  'guard_lin',
+  'shadow_cloak',
+  'guard_mei',
+  'shadow_cloak',
+].join('\n') + '\n';
+
 
 export const UNIX_LEVELS: Level[] = [
   {
@@ -155,5 +215,124 @@ export const UNIX_LEVELS: Level[] = [
     outro: '倉房瞬間亮堂起來了！你已經完整掌握新手村的所有基礎咒語：`cp`（拓印術）、`mv`（移物術／更名術）、`rm`（消散術）。接下來準備往守望塔邁進吧！',
     solution: ['cp kingdom_map.txt backup/kingdom_map.txt', 'mv herb_draft.txt shelf/herb_list.txt', 'rm rotten_wood.txt'],
     quick: ['cp kingdom_map.txt backup/', 'mv herb_draft.txt shelf/herb_list.txt', 'rm rotten_wood.txt'],
+  },
+  {
+    id: 'unix-2-1',
+    stage: 'unix-2',
+    title: '在百行日誌裡抓出紅霧',
+    scene: 'var_log',
+    story: [
+      { who: 'bran', text: '學徒，來得正好！昨天半夜有股怪異的「紅霧」溜過城牆，但巡邏日誌 `patrol.log` 寫了幾十行，我盯到眼睛快脫窗還沒找齊！' },
+      { who: 'cursor', text: '別用肉眼一行一行找啦！快施放**尋跡術 `grep`**——只要給它關鍵字和檔名，它會像獵犬一樣把符合的那幾行通通叼出來！' },
+      { who: 'cursor', text: '如果怕大小寫不同漏抓，加上 `-i`（忽略大小寫）；想順便知道在第幾行，就加 `-n`！' },
+    ],
+    objectives: [
+      { text: '用 `grep redmist patrol.log` 先試試預設區分大小寫的搜尋結果', check: (s) => typed(s, /grep\s+redmist\s+patrol\.log/) },
+      { text: '用 `grep -i redmist patrol.log` 忽略大小寫，把全部 3 筆紅霧紀錄都找出來', check: (s) => typed(s, /grep\s+-[a-z]*i[a-z]*\s+redmist\s+patrol\.log/) },
+      {
+        text: '用 `grep -in redmist patrol.log` 印出每一筆紅霧紀錄的行號',
+        check: (s) => typed(s, /grep\s+-[a-z]*i[a-z]*n[a-z]*\s+redmist\s+patrol\.log/) || typed(s, /grep\s+-[a-z]*n[a-z]*i[a-z]*\s+redmist\s+patrol\.log/),
+      },
+    ],
+    hints: [
+      '輸入 grep redmist patrol.log，先看看預設（區分大小寫）抓到幾筆。',
+      '輸入 grep -i redmist patrol.log，-i 會忽略大小寫，三筆紅霧紀錄都會出現。',
+      '輸入 grep -in redmist patrol.log，把 -i 和 -n 合在一起，就會多印出行號。',
+    ],
+    setup: () => shellandiaWorld({ 'watchtower/patrol.log': PATROL_LOG }, H('watchtower')),
+    fog: true,
+    reveal: [HOME, H('watchtower')],
+    par: 3,
+    learned: ['grep', 'grep -i', 'grep -n'],
+    outro: '三筆紅霧的行號清清楚楚！以後面對幾萬行的系統紀錄，有 `grep -in` 就再也不用拿放大鏡看了！',
+    solution: ['grep redmist patrol.log', 'grep -i redmist patrol.log', 'grep -in redmist patrol.log'],
+    quick: ['grep redmist patrol.log', 'grep -i redmist patrol.log', 'grep -in redmist patrol.log'],
+  },
+  {
+    id: 'unix-2-2',
+    stage: 'unix-2',
+    title: '只看卷軸的頭與尾',
+    scene: 'var_log',
+    story: [
+      { who: 'bran', text: '守望塔每天都會收到厚得像磚頭的進出名冊 `visitors.log`。國王只想知道三件事：最早來的 3 位、最新進城的 3 位，還有今天總共來了幾個人。' },
+      { who: 'cursor', text: '這三題用三道超輕巧的咒語一秒解決：**窺首術 `head`** 看最前面幾行、**窺尾術 `tail`** 看最後面幾行、**點數術 `wc -l`** 數總共有幾行！' },
+      { who: 'note', text: '提示：`head -n 3` 與 `tail -n 3` 中的 `-n 3` 代表「剛好 3 行」（預設是 10 行）。' },
+    ],
+    objectives: [
+      { text: '用 `head -n 3 visitors.log` 查看今天最早進城的 3 筆紀錄', check: (s) => typed(s, /head\s+-n\s*3\s+visitors\.log/) },
+      { text: '用 `tail -n 3 visitors.log` 查看最近進城的 3 筆紀錄', check: (s) => typed(s, /tail\s+-n\s*3\s+visitors\.log/) },
+      { text: '用 `wc -l visitors.log` 數出名冊總共有幾行', check: (s) => typed(s, /wc\s+-l\s+visitors\.log/) },
+    ],
+    hints: [
+      '輸入 head -n 3 visitors.log，看最前面三行。',
+      '輸入 tail -n 3 visitors.log，看最後面三行。',
+      '輸入 wc -l visitors.log，-l 代表只數行數。',
+    ],
+    setup: () => shellandiaWorld({ 'watchtower/visitors.log': VISITORS_LOG }, H('watchtower')),
+    fog: true,
+    reveal: [HOME, H('watchtower')],
+    par: 3,
+    learned: ['head -n', 'tail -n', 'wc -l'],
+    outro: '看最後三行——那位戴兜帽的陌生旅人竟然混在關門前溜進城了！平常追系統最新錯誤時，`tail` 就是偵探最好的朋友。',
+    solution: ['head -n 3 visitors.log', 'tail -n 3 visitors.log', 'wc -l visitors.log'],
+    quick: ['head -n 3 visitors.log', 'tail -n 3 visitors.log', 'wc -l visitors.log'],
+  },
+  {
+    id: 'unix-2-3',
+    stage: 'unix-2',
+    title: '咒語連鎖抓出偽裝者',
+    scene: 'var_log',
+    story: [
+      { who: 'bran', text: '那名陌生旅人竟然冒充衛兵刷了好幾次城門通行石！`gate_scans.txt` 裡記滿了每次刷卡的名字，雜亂無章又重複一大堆。' },
+      { who: 'cursor', text: '單一咒語搞不定時，就用**咒語連鎖 `|`（管線）**把咒語接在一起！前一道咒語的輸出，會順著魔力導管直接流進下一道咒語。' },
+      { who: 'cursor', text: '小秘訣：**去重術 `uniq`** 只會合併「相鄰」的重複行，所以一定要先施放**列陣術 `sort`** 把同樣的名字排在一起，再接 `uniq -c` 統計每人刷了幾次！' },
+    ],
+    objectives: [
+      { text: '用 `sort gate_scans.txt` 先看看把名單排整齊的樣子', check: (s) => typed(s, /sort\s+gate_scans\.txt/) },
+      { text: '用管線 `sort gate_scans.txt | uniq` 列出所有不重複的刷卡者名單', check: (s) => typed(s, /sort\s+gate_scans\.txt\s*\|\s*uniq(?!\s*-c)/) },
+      { text: '用管線 `sort gate_scans.txt | uniq -c` 統計每個人各自刷了幾次城門', check: (s) => typed(s, /sort\s+gate_scans\.txt\s*\|\s*uniq\s+-c/) },
+    ],
+    hints: [
+      '輸入 sort gate_scans.txt，先把名字排在一起。',
+      '輸入 sort gate_scans.txt | uniq，管線左邊的結果會流進右邊的 uniq。',
+      '輸入 sort gate_scans.txt | uniq -c，-c 會在每一行前面加上出現次數。',
+    ],
+    setup: () => shellandiaWorld({ 'watchtower/gate_scans.txt': GATE_SCANS }, H('watchtower')),
+    fog: true,
+    reveal: [HOME, H('watchtower')],
+    par: 3,
+    learned: ['sort', 'uniq', 'uniq -c', '|'],
+    outro: '抓到了！`shadow_cloak` 一個人竟然刷了 5 次門！你看，`sort | uniq -c` 只要短短十幾個字，就把整份名單的秘密榨得乾乾淨淨。',
+    solution: ['sort gate_scans.txt', 'sort gate_scans.txt | uniq', 'sort gate_scans.txt | uniq -c'],
+    quick: ['sort gate_scans.txt', 'sort gate_scans.txt | uniq', 'sort gate_scans.txt | uniq -c'],
+  },
+  {
+    id: 'unix-2-4',
+    stage: 'unix-2',
+    title: '產出偵探戰報',
+    scene: 'var_log',
+    story: [
+      { who: 'bran', text: '快把剛才查到的線索整理成一份正式戰報 `report.txt`，送到白塔給國王過目！' },
+      { who: 'cursor', text: '把咒語連鎖的結果直接存進檔案，要用**封寫術 `>`**；想在檔案尾巴接著補寫而不蓋掉原本內容，就一定要用**續寫術 `>>`**！' },
+      { who: 'cursor', text: '千萬記住：單箭頭 `>` 會把舊內容整個清空重寫，雙箭頭 `>>` 才會乖乖排隊接在後面喔。' },
+    ],
+    objectives: [
+      { text: '用 `grep ALERT patrol.log > report.txt` 把所有警報行寫進新戰報', check: (s) => typed(s, /grep\s+ALERT\s+patrol\.log\s*>/) && fileHas(s, 'watchtower/report.txt', 'ALERT') },
+      { text: '用 `echo "--- 異常刷卡嫌疑人：shadow_cloak ---" >> report.txt` 在戰報尾巴補上結論（不能蓋掉警報行）', check: (s) => typed(s, /echo[^\n]*>>\s*report\.txt/) && fileHas(s, 'watchtower/report.txt', 'shadow_cloak') && fileHas(s, 'watchtower/report.txt', 'ALERT') },
+      { text: '用 `cat report.txt` 檢查戰報是否同時保留警報紀錄與嫌疑人結論', check: (s) => typed(s, /cat\s+report\.txt/) && fileHas(s, 'watchtower/report.txt', 'ALERT') && fileHas(s, 'watchtower/report.txt', 'shadow_cloak') },
+    ],
+    hints: [
+      '輸入 grep ALERT patrol.log > report.txt，單箭頭會建立新檔並寫入搜尋結果。',
+      '輸入 echo "--- 異常刷卡嫌疑人：shadow_cloak ---" >> report.txt，雙箭頭才是接在檔案尾巴。',
+      '輸入 cat report.txt，確認警報行和嫌疑人結論都在裡面。',
+    ],
+    setup: () => shellandiaWorld({ 'watchtower/patrol.log': PATROL_LOG, 'watchtower/gate_scans.txt': GATE_SCANS }, H('watchtower')),
+    fog: true,
+    reveal: [HOME, H('watchtower')],
+    par: 3,
+    learned: ['>', '>>', 'cat'],
+    outro: '這份戰報滴水不漏！你已經正式晉升為王國的「文字偵探」。接下來，該走出霧語村，認識整座指令王國的真實疆域地圖了！',
+    solution: ['grep ALERT patrol.log > report.txt', 'echo "--- 異常刷卡嫌疑人：shadow_cloak ---" >> report.txt', 'cat report.txt'],
+    quick: ['grep ALERT patrol.log > report.txt', 'echo "--- 異常刷卡嫌疑人：shadow_cloak ---" >> report.txt', 'cat report.txt'],
   },
 ];

@@ -466,6 +466,81 @@ export const COMMANDS: Record<string, Cmd> = {
     return code;
   },
 
+  sort(ctx, args) {
+    const { flags, rest, bad } = parseFlags(args, 'nru');
+    if (bad) return badFlag(ctx, 'sort', bad);
+    const sources: Array<{ name: string | null; text: string }> = [];
+    if (!rest.length) {
+      if (ctx.stdin === null) {
+        ctx.err.push(line('sort: 要給檔案，或接在 | 後面，例如：sort names.txt', 'err'));
+        return 1;
+      }
+      sources.push({ name: null, text: ctx.stdin });
+    } else {
+      let code = 0;
+      for (const f of rest) {
+        const p = resolvePath(ctx.world.cwd, f);
+        if (!ctx.world.fs.isFile(p)) {
+          ctx.err.push(line(`sort: ${f}：${ctx.world.fs.isDir(p) ? '是資料夾' : '沒有這個檔案或資料夾'}`, 'err'));
+          code = 1;
+          continue;
+        }
+        sources.push({ name: f, text: ctx.world.fs.read(p)! });
+      }
+      if (code) return code;
+    }
+    const cmp = flags.has('n')
+      ? (a: string, b: string) => (Number.parseFloat(a) || 0) - (Number.parseFloat(b) || 0) || (a < b ? -1 : a > b ? 1 : 0)
+      : (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
+    for (const s of sources) {
+      let lines = [...contentLines(s.text)].sort(cmp);
+      if (flags.has('r')) lines.reverse();
+      if (flags.has('u')) lines = [...new Set(lines)];
+      for (const l of lines) ctx.out.push(line(l));
+    }
+    return 0;
+  },
+
+  uniq(ctx, args) {
+    const { flags, rest, bad } = parseFlags(args, 'cdui');
+    if (bad) return badFlag(ctx, 'uniq', bad);
+    const sources: Array<{ name: string | null; text: string }> = [];
+    if (!rest.length) {
+      if (ctx.stdin === null) {
+        ctx.err.push(line('uniq: 要給檔案，或接在 | 後面，例如：sort names.txt | uniq', 'err'));
+        return 1;
+      }
+      sources.push({ name: null, text: ctx.stdin });
+    } else {
+      let code = 0;
+      for (const f of rest) {
+        const p = resolvePath(ctx.world.cwd, f);
+        if (!ctx.world.fs.isFile(p)) {
+          ctx.err.push(line(`uniq: ${f}：${ctx.world.fs.isDir(p) ? '是資料夾' : '沒有這個檔案或資料夾'}`, 'err'));
+          code = 1;
+          continue;
+        }
+        sources.push({ name: f, text: ctx.world.fs.read(p)! });
+      }
+      if (code) return code;
+    }
+    for (const s of sources) {
+      const groups: Array<{ line: string; count: number }> = [];
+      for (const l of contentLines(s.text)) {
+        const last = groups[groups.length - 1];
+        const same = last && (flags.has('i') ? last.line.toLowerCase() === l.toLowerCase() : last.line === l);
+        if (same) last.count++;
+        else groups.push({ line: l, count: 1 });
+      }
+      for (const g of groups) {
+        if (flags.has('d') && g.count < 2) continue;
+        if (flags.has('u') && g.count > 1) continue;
+        ctx.out.push(flags.has('c') ? line(`${String(g.count).padStart(7)} ${g.line}`) : line(g.line));
+      }
+    }
+    return 0;
+  },
+
   tree(ctx, args) {
     const { flags, rest, bad } = parseFlags(args, 'a');
     if (bad) return badFlag(ctx, 'tree', bad);

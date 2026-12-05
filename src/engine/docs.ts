@@ -146,6 +146,24 @@ export const COMMAND_DOCS: CommandDoc[] = [
     ],
   },
   {
+    group: 'unix', name: 'sort', spell: '列陣術', usage: 'sort [-n] [-r] [-u] [檔案]',
+    desc: '把每一行依字母順序排好；-n 依數字大小、-r 反序、-u 順便去重', example: 'sort gate_scans.txt',
+    tldr: [
+      { desc: '把名單依字母排序', cmd: 'sort gate_scans.txt' },
+      { desc: '排序後去除重複行', cmd: 'sort gate_scans.txt | uniq' },
+      { desc: '依數字大小由大到小排序', cmd: 'sort -nr scores.txt' },
+    ],
+  },
+  {
+    group: 'unix', name: 'uniq', spell: '去重術', usage: 'uniq [-c] [-d] [-u] [檔案]',
+    desc: '合併相鄰的重複行；-c 顯示出現次數（通常先 sort 再 uniq）', example: 'sort gate_scans.txt | uniq -c',
+    tldr: [
+      { desc: '去除相鄰的重複行', cmd: 'sort gate_scans.txt | uniq' },
+      { desc: '統計每一行出現幾次', cmd: 'sort gate_scans.txt | uniq -c' },
+      { desc: '只列出重複出現的行', cmd: 'sort names.txt | uniq -d' },
+    ],
+  },
+  {
     group: 'unix', name: 'tree', spell: '全景枝圖', usage: 'tree [-a] [資料夾]',
     desc: '用樹狀圖印出資料夾結構', example: 'tree',
     tldr: [
