@@ -83,6 +83,7 @@
 - 檔案：`src/ui/dock-tree.ts`（群組模型＋`dockToRoot`／`zoneAt`／`rootEdgeAt`）、`src/ui/dock.ts`、新增 `src/ui/dock.css`、`tests/dock.test.ts`（17 項）。存檔 key 改 `dockLayout.v2`（舊格式自動改用預設）。
 - 未動 `app.ts`／`styles.css`（另一個前端 session 正在改）。`styles.css` 檔尾的 `.dock-leaf` 規則已不再使用，等那邊提交後可清掉。
 - 驗證：乾淨 worktree 只套本次 4 檔：tsc、vitest 951 passed／16 skipped、build 全過；headless Chrome 實測停靠最下方、合併分頁、切換分頁、拖出分頁、拖到分隔線、最大化／還原、換路線隱藏分支圖、重整保留，0 錯誤。
+- 另修（重要）：上游合併 `ab24342` 讓 `styles.css` 多語系區塊少了兩個 `}`，之後所有規則（含桌機 dock 版面）都被吞進 `@media (max-width: 640px)`，桌機整頁被撐開捲動、拖曳失效；已補回。dock 的面板名稱／提示改為繁中／EN 雙語（沿用 `panel.*` key，切換語系自動重畫）。
 
 ### 12/05 21:20｜資安修補（Claude Code）｜假金鑰被部署金鑰掃描誤判：清掉原始碼裡的金鑰前綴字樣，並把規則寫進 AI 指引
 - 原因：`tests/security-network.test.ts` 的假金鑰雖已改成執行期拼接，AWS 前綴仍整段寫在一個字串裡；`src/engine/security.ts` 的偵測正規式與提示文字也直接寫出前綴，部署系統的金鑰掃描會誤判。

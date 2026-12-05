@@ -4,6 +4,7 @@
  *  - 分隔線拖拉調整長寬（方向鍵微調、雙擊平分）；雙擊標題列／分頁＝最大化，再雙擊還原。
  *  - 版面存在 localStorage；平板／手機（≤1100px）維持原本固定版面。 */
 import { load, save } from '../game/storage';
+import { getLocale, t } from '../i18n/locale';
 import { el, esc } from './dom';
 import {
   defaultLayout,
@@ -29,13 +30,36 @@ const MIN_PX = 120;
 const DRAG_START_PX = 5;
 const ROOT_SHARE = 0.3;
 
-const TITLES: Record<PanelId, string> = {
-  mission: '劇情與冒險筆記',
-  term: '終端機',
-  tree: '資料夾樹',
-  vars: '變數盒子',
-  graph: '分支圖',
-};
+/** 介面文字（繁中／EN）：面板名稱沿用 i18n 既有的 key，其餘是本模組專用字串 */
+const TEXT = {
+  'zh-TW': {
+    mission: '劇情與冒險筆記',
+    tabTip: '點一下切換；拖曳可移動或分割；雙擊最大化',
+    sash: '拖拉調整面板大小（方向鍵微調，雙擊平分）',
+    merge: '加入成為分頁',
+    left: '停靠到最左側',
+    right: '停靠到最右側',
+    top: '停靠到最上方',
+    bottom: '停靠到最下方',
+  },
+  en: {
+    mission: 'Story & Notes',
+    tabTip: 'Click to switch; drag to move or split; double-click to maximize',
+    sash: 'Drag to resize (arrow keys to nudge, double-click to split evenly)',
+    merge: 'Add as tab',
+    left: 'Dock to far left',
+    right: 'Dock to far right',
+    top: 'Dock to top',
+    bottom: 'Dock to bottom',
+  },
+} as const;
+
+const tx = (key: keyof (typeof TEXT)['en']): string => TEXT[getLocale() === 'en' ? 'en' : 'zh-TW'][key];
+
+function title(id: PanelId): string {
+  if (id === 'mission') return tx('mission');
+  return t(id === 'term' ? 'panel.terminal' : id === 'tree' ? 'panel.tree' : id === 'vars' ? 'panel.vars' : 'panel.graph');
+}
 
 type DropTarget =
   | { kind: 'root'; edge: Edge }
@@ -65,6 +89,10 @@ export class DockLayout {
     this.layout = isValidLayout(saved) ? saved : defaultLayout();
     this.media = typeof window.matchMedia === 'function' ? window.matchMedia(MEDIA) : null;
     this.media?.addEventListener('change', () => this.sync());
+    // 切換語系時（setLocale 會改 <html lang>）重畫分頁與標題文字
+    new MutationObserver(() => {
+      if (this.active) this.render();
+    }).observe(document.documentElement, { attributes: true, attributeFilter: ['lang'] });
     this.sync();
   }
 
@@ -159,22 +187,22 @@ export class DockLayout {
       const tabs = el('div', 'dock-tabs');
       tabs.setAttribute('role', 'tablist');
       for (const id of vis) {
-        const t = el('button', 'dock-tab', `<span>${esc(TITLES[id])}</span>`);
-        t.type = 'button';
-        t.dataset.panel = id;
-        t.setAttribute('role', 'tab');
-        t.setAttribute('aria-selected', String(id === shown));
-        t.title = '點一下切換；拖曳可移動或分割；雙擊最大化';
-        if (id === shown) t.classList.add('on');
-        t.addEventListener('click', () => {
+        const tab = el('button', 'dock-tab', `<span>${esc(title(id))}</span>`);
+        tab.type = 'button';
+        tab.dataset.panel = id;
+        tab.setAttribute('role', 'tab');
+        tab.setAttribute('aria-selected', String(id === shown));
+        tab.title = tx('tabTip');
+        if (id === shown) tab.classList.add('on');
+        tab.addEventListener('click', () => {
           if (id !== shown) this.commit(setActive(this.layout, id));
         });
-        tabs.append(t);
+        tabs.append(tab);
       }
       box.append(tabs);
     } else if (shown === 'mission') {
       // 劇情面板沒有自己的標題列，補一條可拖曳的
-      box.append(el('div', 'dock-bar panel-bar', `<span class="dock-grip" aria-hidden="true">⠿</span><span class="panel-title">${TITLES.mission}</span>`));
+      box.append(el('div', 'dock-bar panel-bar', `<span class="dock-grip" aria-hidden="true">⠿</span><span class="panel-title">${title('mission')}</span>`));
     }
     const body = el('div', 'dock-body');
     body.append(this.panels[shown]);
@@ -211,7 +239,7 @@ export class DockLayout {
     g.tabIndex = 0;
     g.setAttribute('role', 'separator');
     g.setAttribute('aria-orientation', horizontal ? 'vertical' : 'horizontal');
-    g.setAttribute('aria-label', '拖拉調整面板大小（方向鍵微調，雙擊平分）');
+    g.setAttribute('aria-label', tx('sash'));
     const apply = (): void => {
       a.elem.style.flex = `${node.sizes[a.index]} 1 0`;
       b.elem.style.flex = `${node.sizes[b.index]} 1 0`;
@@ -324,7 +352,7 @@ export class DockLayout {
       this.maximized = null;
       this.render();
     }
-    const ghost = el('div', 'dock-ghost', `<span class="dock-grip" aria-hidden="true">⠿</span>${esc(TITLES[src])}`);
+    const ghost = el('div', 'dock-ghost', `<span class="dock-grip" aria-hidden="true">⠿</span>${esc(title(src))}`);
     document.body.append(ghost);
     document.body.classList.add('dock-dragging');
     this.root.querySelector(`.dock-tab[data-panel="${src}"]`)?.classList.add('dock-src');
@@ -414,7 +442,7 @@ export class DockLayout {
             : e === 'top'
               ? { left: 0, top: 0, width: w, height: h * ROOT_SHARE }
               : { left: 0, top: h * (1 - ROOT_SHARE), width: w, height: h * ROOT_SHARE };
-      label = { left: '停靠到最左側', right: '停靠到最右側', top: '停靠到最上方', bottom: '停靠到最下方' }[e];
+      label = tx(e);
     } else if (d.target.kind === 'tab') {
       kind = 'line';
       const tabsEl = this.root.querySelector<HTMLElement>(`.dock-tab[data-panel="${d.target.panel}"]`)!.parentElement!;
@@ -432,7 +460,7 @@ export class DockLayout {
       if (z === 'right') rect.left += rect.width;
       if (z === 'top' || z === 'bottom') rect.height /= 2;
       if (z === 'bottom') rect.top += rect.height;
-      label = z === 'center' ? '加入成為分頁' : '';
+      label = z === 'center' ? tx('merge') : '';
     }
     Object.assign(this.indicator.style, { left: `${rect.left}px`, top: `${rect.top}px`, width: `${rect.width}px`, height: `${rect.height}px` });
     this.indicator.dataset.kind = kind;

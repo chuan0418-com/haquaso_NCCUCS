@@ -4453,6 +4453,9 @@ code {
 
   .lang-btn.top-lang .lang-short {
     display: inline;
+  }
+}
+
 /* ───── VS Code 式自由版面（桌機 >1100px，src/ui/dock.ts） ───── */
 
 .layout-reset {
