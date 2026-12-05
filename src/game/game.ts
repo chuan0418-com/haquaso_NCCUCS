@@ -1,4 +1,5 @@
 /** 一局遊戲的狀態：目前關卡、世界、事件紀錄、目標進度、迷霧和存檔。 */
+import { expandHistory } from '../engine/histexpand';
 import { HOME, isInside } from '../engine/path';
 import { parse, runLine, type RunResult } from '../engine/shell';
 import type { GameEvent, World, WorldJSON } from '../engine/types';
@@ -77,6 +78,8 @@ function crashResult(e: unknown): RunResult {
 export interface TurnResult extends RunResult {
   newlyDone: number[];
   completed: boolean;
+  /** 有用到 `!!`／`!$` 歷史展開時，展開後真正執行的指令 */
+  expanded?: string;
 }
 
 export class Game {
@@ -242,12 +245,19 @@ export class Game {
       return { ...res, ...this.afterEvents(res.events) };
     }
     const continuing = this.pending.length > 0;
+    // 歷史展開：`!!` 叫回上一條指令、`!$` 叫回上一條的最後一個參數（例如 `sudo !!`）
+    const hx = expandHistory(input, this.history);
+    if (hx.kind === 'error') {
+      return { lines: [{ text: hx.message, kind: 'err' }], events: [], effects: {}, ok: false, newlyDone: [], completed: false };
+    }
+    const expanded = hx.kind === 'ok' ? hx.text : undefined;
+    if (expanded !== undefined) input = expanded;
     const text = continuing ? [...this.pending, input].join('\n') : input.trim();
     this.world.history = [...this.history];
     const res = this.safeRun(text);
     if (res.incomplete) {
       this.pending.push(continuing ? input : input.trim());
-      return { ...res, newlyDone: [], completed: false };
+      return { ...res, newlyDone: [], completed: false, expanded };
     }
     this.pending = [];
     const full = text.trim();
@@ -255,7 +265,7 @@ export class Game {
       this.history.push(full);
       this.commandCount += countCommands(full);
     }
-    return { ...res, ...this.afterEvents(res.events) };
+    return { ...res, ...this.afterEvents(res.events), expanded };
   }
 
   /** 執行一行指令；模擬器內部出錯時印成錯誤訊息，不讓畫面卡住沒反應。 */

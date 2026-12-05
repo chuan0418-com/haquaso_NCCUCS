@@ -4658,3 +4658,93 @@ body.dock-dragging * {
     transition: none;
   }
 }
+
+/* ───── 鍵盤快速鍵：點外面關閉對話框、快速鍵說明 ───── */
+
+.overlay.closable {
+  cursor: pointer;
+}
+
+.overlay.closable > * {
+  cursor: auto;
+}
+
+.term-tip-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline dotted;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.term-tip-link:hover,
+.term-tip-link:focus-visible {
+  color: var(--accent);
+}
+
+.shortcuts-modal {
+  width: min(620px, 100%);
+}
+
+.shortcuts-body h3 {
+  margin: 16px 0 6px;
+  font-size: 14px;
+  color: var(--muted);
+}
+
+.shortcut-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+
+.shortcut-table th,
+.shortcut-table td {
+  padding: 7px 6px;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  vertical-align: top;
+}
+
+.shortcut-table code {
+  white-space: nowrap;
+}
+
+.shortcut-table th {
+  width: 38%;
+  font-weight: 400;
+  white-space: nowrap;
+}
+
+kbd {
+  display: inline-block;
+  min-width: 1.6em;
+  padding: 1px 6px;
+  border: 1px solid var(--line);
+  border-bottom-width: 2px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.06);
+  font-family: var(--mono);
+  font-size: 0.86em;
+  text-align: center;
+}
+
+.kbd-plus {
+  margin: 0 3px;
+  color: var(--muted);
+}
+
+.shortcuts-note {
+  margin: 14px 0 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+@media (max-width: 720px) {
+  .shortcut-table th {
+    white-space: normal;
+  }
+}

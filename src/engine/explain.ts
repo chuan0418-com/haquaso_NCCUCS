@@ -385,7 +385,7 @@ export function explainError(ctx: ExplainInput): ErrorExplanation | null {
         title: '需要系統最高權限（sudo）',
         why: '這個操作存取了最高管理者 `root` 的專屬區域（如 `/root`），或涉及變更擁有者／安裝系統套件，普通學徒身分無法直接執行。',
         concept: 'Linux 採最小權限原則：`/root` 預設權限為 `700`（`drwx------`），只有 `root`（UID 0）能進出；`chmod` 改的是檔案權限位元，而 `sudo` 則是暫時借用最高管理者身分執行單一指令。',
-        tryNext: '思考是否需要在指令前加上 `sudo` 提權，或輸入 `tldr sudo` 複習用法。',
+        tryNext: '思考是否需要在指令前加上 `sudo` 提權（小技巧：`sudo !!` 會把上一條指令借 root 權限重唸一次），或輸入 `tldr sudo` 複習用法。',
       };
     }
     if (/\.sh\b|不能執行/.test(input + stderr)) {

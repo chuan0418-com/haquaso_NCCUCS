@@ -30,11 +30,14 @@ export class Terminal {
   /** Ctrl+C 或按「取消」時呼叫；回傳 true 代表真的有東西被取消 */
   onCancel: () => boolean = () => false;
   onTab: (value: string) => { value: string; options: string[] } = (v) => ({ value: v, options: [] });
+  /** 點終端機標題列的「F1 快速鍵」時呼叫 */
+  onShortcuts: () => void = () => {};
 
   constructor() {
     this.root = el('section', 'term panel');
     this.root.setAttribute('aria-label', '終端機');
-    const bar = el('div', 'panel-bar term-bar', '<span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><span class="panel-title">終端機</span><span class="term-tip">Tab 補完・↑↓ 歷史指令・Ctrl+L 清除</span>');
+    const bar = el('div', 'panel-bar term-bar', '<span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><span class="panel-title">終端機</span><span class="term-tip"><span class="term-tip-text">Tab 補完・↑↓ 歷史指令・Ctrl+L 清除</span>・<button type="button" class="term-tip-link" title="打開鍵盤快速鍵表">F1 快速鍵</button></span>');
+    bar.querySelector('.term-tip-link')?.addEventListener('click', () => this.onShortcuts());
     this.output = el('div', 'term-out');
     this.output.setAttribute('role', 'log');
     this.output.setAttribute('aria-live', 'polite');
@@ -131,6 +134,11 @@ export class Terminal {
       e.preventDefault();
       this.cancel();
     }
+  }
+
+  /** `!!` 展開後，把剛存的原始輸入換成展開後的指令（↑ 叫回時跟真實 Bash 一樣）。 */
+  replaceLastHistory(cmd: string): void {
+    if (this.hist.length && cmd.trim()) this.hist[this.hist.length - 1] = cmd;
   }
 
   private historyPrev(): void {

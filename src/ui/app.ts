@@ -60,6 +60,8 @@ export class App {
   private readonly dock: DockLayout;
   private overlay: HTMLElement | null = null;
   private overlayKind: null | { kind: 'title' } | { kind: 'levels'; track: TrackId } | { kind: 'sandbox-picker' } | { kind: 'rewards'; tab: 'badges' | 'shop'; fromTitle: boolean } = null;
+  /** 目前對話框的關閉方式（null 代表這個對話框不能用 Esc／點外面關，例如首頁） */
+  private overlayClose: (() => void) | null = null;
   private vimView: VimView | null = null;
   private tab: Tab = 'mission';
   private readonly rewards = new RewardStore();
@@ -111,6 +113,10 @@ export class App {
     this.term.onSubmit = (cmd) => this.submit(cmd);
     this.term.onCancel = () => this.game.cancelPending();
     this.term.onTab = (value) => complete(this.game.world, value);
+    this.term.onShortcuts = () => {
+      if (!this.overlay) this.showShortcuts();
+    };
+    window.addEventListener('keydown', (e) => this.onGlobalKey(e));
 
     if (typeof document !== 'undefined') document.documentElement.lang = getLocale();
     this.applyAppearance();
@@ -135,8 +141,13 @@ export class App {
   private updatePanelTitles(): void {
     const termTitle = this.term.root.querySelector('.panel-title');
     if (termTitle) termTitle.textContent = t('panel.terminal');
-    const termTip = this.term.root.querySelector('.term-tip');
+    const termTip = this.term.root.querySelector('.term-tip-text');
     if (termTip) termTip.textContent = t('panel.termTip');
+    const tipLink = this.term.root.querySelector<HTMLElement>('.term-tip-link');
+    if (tipLink) {
+      tipLink.textContent = t('shortcuts.tipLink');
+      tipLink.title = t('shortcuts.tipLinkTitle');
+    }
     const treeTitle = this.tree.root.querySelector('.panel-title');
     if (treeTitle) treeTitle.textContent = t('panel.tree');
     const varsTitle = this.vars.root.querySelector('.panel-title');
@@ -607,6 +618,12 @@ export class App {
   private submit(cmd: string): void {
     this.term.echo(cmd);
     const res = this.game.run(cmd);
+    if (res.expanded !== undefined) {
+      // 跟真實 Bash 一樣，先印出 `!!` 展開後真正執行的指令；↑ 叫回的也是展開後的版本
+      this.term.print([{ text: res.expanded, kind: 'dim' }]);
+      this.term.replaceLastHistory(res.expanded);
+      cmd = res.expanded;
+    }
     this.term.setContinuation(!!res.incomplete);
     this.term.setConfirmMode(!!this.game.world.pendingRm?.queue.length);
     if (res.incomplete) return;
@@ -723,9 +740,105 @@ export class App {
     this.term.focus();
   }
 
+  // ───────────── 鍵盤快速鍵 ─────────────
+
+  /**
+   * 全頁快速鍵：Esc 關對話框、F1 快速鍵說明、Alt+H 提示、Alt+M 關卡選單、Alt+B 勳章與藥舖；
+   * 焦點不在任何輸入框時直接打字，會自動跳回終端機。Vim 開著時全部交給 Vim。
+   */
+  private onGlobalKey(e: KeyboardEvent): void {
+    if (e.isComposing || e.keyCode === 229 || e.defaultPrevented) return;
+    if (this.vimView) return;
+    const ov = this.overlay;
+    if (e.key === 'Escape') {
+      if (ov && this.overlayClose) {
+        e.preventDefault();
+        this.overlayClose();
+      }
+      return;
+    }
+    // 會開新對話框的快速鍵：只在沒有對話框、或停在首頁時才動作（不會蓋掉還沒存的編輯器）
+    const free = !ov || this.overlayClose === null;
+    const onTitle = !!ov && this.overlayClose === null;
+    if (e.key === 'F1' || ((e.ctrlKey || e.metaKey) && e.key === '/')) {
+      e.preventDefault();
+      if (free) this.showShortcuts(onTitle);
+      return;
+    }
+    if (e.altKey && !e.ctrlKey && !e.metaKey && free) {
+      // 用 e.code：Mac 按 Option+H 時 e.key 會變成特殊符號
+      if (e.code === 'KeyH' && !ov) {
+        e.preventDefault();
+        if (this.game.sandbox) this.term.print([{ text: '（自由沙盒沒有關卡目標，想查指令範例可輸入 tldr <指令> 或看左側手冊）', kind: 'dim' }]);
+        else this.showHint();
+        return;
+      }
+      if (e.code === 'KeyM') {
+        e.preventDefault();
+        if (this.game.sandbox && !onTitle) this.showSandboxPicker();
+        else this.showLevelSelect(trackOf(this.savedCampaignLevel ?? this.game.level).id);
+        return;
+      }
+      if (e.code === 'KeyB') {
+        e.preventDefault();
+        this.showRewardsModal('badges', onTitle);
+        return;
+      }
+    }
+    // 點到別處後直接打字：自動把焦點送回終端機，字也會打進去
+    if (!ov && e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      const t = e.target as HTMLElement | null;
+      if (t && (t.closest('input, textarea, select, [contenteditable="true"]') || t.isContentEditable)) return;
+      this.focusActiveInput();
+    }
+  }
+
+  private showShortcuts(fromTitle = false): void {
+    const box = el('div', 'modal shortcuts-modal');
+    const close = () => {
+      if (fromTitle) this.showTitle();
+      else this.closeOverlay(true);
+    };
+    const head = el('div', 'modal-head', `<h2>${esc(t('shortcuts.title'))}</h2>`);
+    head.append(button('icon-btn', ICONS.close, close, t('shortcuts.closeAria')));
+    const k = (...keys: string[]) => keys.map((x) => `<kbd>${esc(x)}</kbd>`).join('<span class="kbd-plus">+</span>');
+    const rows = (list: [string, string][]) => list.map(([keys, desc]) => `<tr><th>${keys}</th><td>${desc}</td></tr>`).join('');
+    const body = el(
+      'div',
+      'shortcuts-body',
+      `<h3>${esc(t('shortcuts.secGlobal'))}</h3><table class="shortcut-table">${rows([
+        [k('Esc'), t('shortcuts.esc')],
+        [`${k('F1')} ${esc(t('shortcuts.or'))} ${k('Ctrl', '/')}`, t('shortcuts.f1')],
+        [k('Alt', 'H'), t('shortcuts.altH')],
+        [k('Alt', 'M'), t('shortcuts.altM')],
+        [k('Alt', 'B'), t('shortcuts.altB')],
+        [esc(t('shortcuts.typeKey')), t('shortcuts.type')],
+      ])}</table>
+      <h3>${esc(t('shortcuts.secTerm'))}</h3><table class="shortcut-table">${rows([
+        [k('Enter'), t('shortcuts.enter')],
+        [k('Tab'), t('shortcuts.tab')],
+        [`${k('↑')} ${k('↓')}`, t('shortcuts.arrows')],
+        [k('Ctrl', 'C'), t('shortcuts.ctrlC')],
+        [k('Ctrl', 'L'), t('shortcuts.ctrlL')],
+      ])}</table>
+      <h3>${esc(t('shortcuts.secHistory'))}</h3><table class="shortcut-table">${rows([
+        ['<code>!!</code>', t('shortcuts.bang')],
+        ['<code>sudo !!</code>', t('shortcuts.sudoBang')],
+        ['<code>!$</code>', t('shortcuts.bangDollar')],
+      ])}</table>
+      <p class="shortcuts-note">${t('shortcuts.note')}</p>`,
+    );
+    box.append(head, body);
+    this.openOverlay(box, 'center', t('shortcuts.title'), true, close);
+  }
+
   // ───────────── 對話框 ─────────────
 
-  private openOverlay(node: HTMLElement, className: string, label: string, closable = true): void {
+  /**
+   * 開對話框。closable 為 true 時：按 Esc（焦點在哪都行）或點對話框外面的暗色背景都會關閉；
+   * onClose 可換成自訂的關法（例如回到首頁、或編輯器先確認要不要放棄修改）。
+   */
+  private openOverlay(node: HTMLElement, className: string, label: string, closable = true, onClose?: () => void): void {
     this.closeOverlay();
     this.tour.close(false);
     const ov = el('div', `overlay ${className}`);
@@ -733,8 +846,22 @@ export class App {
     ov.setAttribute('aria-modal', 'true');
     ov.setAttribute('aria-label', label);
     ov.append(node);
+    this.overlayClose = closable ? (onClose ?? (() => this.closeOverlay(true))) : null;
+    if (closable) {
+      ov.classList.add('closable');
+      ov.title = t('shortcuts.backdropTitle');
+      node.title = '';
+      // 要「按下和放開都在背景上」才關，避免在輸入框裡拖曳選字、滑到外面放開時誤關
+      let downOnBackdrop = false;
+      ov.addEventListener('pointerdown', (e) => {
+        downOnBackdrop = e.target === ov;
+      });
+      ov.addEventListener('click', (e) => {
+        if (e.target === ov && downOnBackdrop) this.overlayClose?.();
+        downOnBackdrop = false;
+      });
+    }
     ov.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape' && closable) this.closeOverlay(true);
       if (e.key === 'Tab') trapFocus(ov, e);
     });
     this.shell.append(ov);
@@ -750,6 +877,7 @@ export class App {
     this.overlay?.remove();
     this.overlay = null;
     this.overlayKind = null;
+    this.overlayClose = null;
     this.shell.classList.remove('has-overlay');
     if (focusTerm) this.focusActiveInput();
   }
@@ -988,7 +1116,15 @@ export class App {
       button('btn ghost', '取消', () => this.closeOverlay(true)),
     );
     box.append(ta, actions);
-    this.openOverlay(box, 'center', '編輯檔案');
+    // Esc／點外面關閉：有改過內容先確認，避免手滑把剛打的字丟掉
+    const cancel = () => {
+      if (ta.value !== content && !window.confirm(t('editor.discardConfirm'))) {
+        ta.focus();
+        return;
+      }
+      this.closeOverlay(true);
+    };
+    this.openOverlay(box, 'center', '編輯檔案', true, cancel);
   }
 
   private celebrate(): void {
@@ -1252,7 +1388,7 @@ export class App {
       );
     }
     box.append(body);
-    this.openOverlay(box, 'sheet', t('rewards.title'));
+    this.openOverlay(box, 'sheet', t('rewards.title'), true, close);
     this.overlayKind = { kind: 'rewards', tab, fromTitle };
   }
 

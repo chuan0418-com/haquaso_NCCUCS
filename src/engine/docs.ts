@@ -197,6 +197,7 @@ export const COMMAND_DOCS: CommandDoc[] = [
       { desc: '讀取國王寶庫裡的機密檔案', cmd: 'sudo cat /root/royal_edict.txt' },
       { desc: '變更檔案擁有者', cmd: 'sudo chown apprentice tower_key.txt' },
       { desc: '更新並安裝系統套件', cmd: 'sudo apt update && sudo apt install rune-radar' },
+      { desc: '上一條指令權限不足？用 !! 叫回它，借 root 權限重唸一次', cmd: 'sudo !!' },
     ],
   },
   {
@@ -287,7 +288,11 @@ export const COMMAND_DOCS: CommandDoc[] = [
   {
     group: 'unix', name: 'history', spell: '記憶回放', usage: 'history',
     desc: '列出你在終端機輸入過的歷史指令', example: 'history',
-    tldr: [{ desc: '查看最近輸入過的指令清單', cmd: 'history' }],
+    tldr: [
+      { desc: '查看最近輸入過的指令清單', cmd: 'history' },
+      { desc: '!! 代表上一條指令，原封不動再執行一次', cmd: '!!' },
+      { desc: '!$ 代表上一條指令的最後一個參數（例如剛建好的資料夾）', cmd: 'cd !$' },
+    ],
   },
   {
     group: 'unix', name: 'find', spell: '千里尋蹤', usage: 'find 路徑 -name "樣式" [-exec …]',
