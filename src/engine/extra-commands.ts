@@ -10,6 +10,32 @@ import { UnsafeRegex, userRegExp } from './regex';
 
 const TAR_MAGIC = '__SHELLQUEST_TAR_V1__\n';
 
+/** 解析封存檔 JSON 並檢查型別（dirs 是字串陣列、files 是「路徑 → 字串內容」）；不合格回傳 null。 */
+function parseTarData(json: string): { dirs: string[]; files: Array<[string, string]> } | null {
+  let raw: unknown;
+  try {
+    raw = JSON.parse(json);
+  } catch {
+    return null;
+  }
+  if (!raw || typeof raw !== 'object') return null;
+  const { dirs, files } = raw as { dirs?: unknown; files?: unknown };
+  if (!Array.isArray(dirs) || !dirs.every((d) => typeof d === 'string')) return null;
+  if (!files || typeof files !== 'object' || Array.isArray(files)) return null;
+  const entries = Object.entries(files as Record<string, unknown>);
+  if (!entries.every(([, c]) => typeof c === 'string')) return null;
+  return { dirs, files: entries as Array<[string, string]> };
+}
+
+/** 能不能寫到 p：已存在就看檔案本身，不存在就看最近一層已存在的上層資料夾。 */
+function tarWritable(ctx: Ctx, p: string): boolean {
+  const { fs } = ctx.world;
+  if (fs.exists(p)) return fs.can(p, 'w', ctx.world.user);
+  let anc = dirname(p);
+  while (anc !== '/' && !fs.exists(anc)) anc = dirname(anc);
+  return fs.isDir(anc) && fs.can(anc, 'w', ctx.world.user);
+}
+
 const VIRTUAL_HTTP: Record<string, string> = {
   'http://beacon.shellandia/api/status': JSON.stringify({
     kingdom: 'Shellandia',
@@ -1041,13 +1067,21 @@ export const EXTRA_COMMANDS: Record<string, Cmd> = {
         ctx.err.push(line('tar: 請指定要打包的檔案或資料夾，例如：tar -czf supply.tar.gz supply_pack', 'err'));
         return 1;
       }
-      const files: Record<string, string> = {};
+      // 沒有原型的物件：檔名叫 __proto__ 也只是普通的鍵
+      const files = Object.create(null) as Record<string, string>;
       const dirs: string[] = [];
       for (const t of targets) {
         const p = resolvePath(cwd, t);
         if (!fs.exists(p)) {
           ctx.err.push(line(`tar: ${t}：沒有這個檔案或資料夾`, 'err'));
           return 1;
+        }
+        // 讀不到的檔案不能打包（不然 tar 就成了偷看 /root 的後門）
+        const inside = fs.isFile(p) ? [p] : [...fs.files.keys()].filter((f) => isInside(f, p));
+        const unreadable = inside.find((f) => !fs.can(f, 'r', ctx.world.user));
+        if (unreadable || (fs.isDir(p) && !fs.can(p, 'r', ctx.world.user))) {
+          ctx.err.push(line(`tar: ${unreadable ?? t}：Permission denied（權限不足，無法讀取）`, 'err'));
+          return 2;
         }
         const baseName = t.replace(/\/+$/, '');
         if (fs.isFile(p)) {
@@ -1067,6 +1101,14 @@ export const EXTRA_COMMANDS: Record<string, Cmd> = {
           }
         }
       }
+      if (!tarWritable(ctx, archivePath)) {
+        ctx.err.push(line(`tar: ${archiveArg}：無法寫入：Permission denied（權限不足）`, 'err'));
+        return 2;
+      }
+      if (fs.exists(archivePath) && isProtectedFor(ctx.world, archivePath, 'overwrite')) {
+        ctx.err.push(line(protectMessage('tar', archiveArg, false, 'overwrite'), 'err'));
+        return 1;
+      }
       fs.write(archivePath, TAR_MAGIC + JSON.stringify({ dirs, files }));
       ctx.events.push({ type: 'write', path: archivePath, append: false });
       ctx.events.push({ type: 'extra', name: 'tar', args, ok: true });
@@ -1078,14 +1120,23 @@ export const EXTRA_COMMANDS: Record<string, Cmd> = {
         ctx.err.push(line(`tar: ${archiveArg}：找不到壓縮檔`, 'err'));
         return 1;
       }
+      if (!fs.can(archivePath, 'r', ctx.world.user)) {
+        ctx.err.push(line(`tar: ${archiveArg}：Permission denied（權限不足）`, 'err'));
+        return 2;
+      }
       const raw = fs.read(archivePath)!;
       if (!raw.startsWith(TAR_MAGIC)) {
         ctx.err.push(line(`tar: ${archiveArg}：不是有效的 tar 封存檔`, 'err'));
         return 1;
       }
-      const data = JSON.parse(raw.slice(TAR_MAGIC.length)) as { dirs: string[]; files: Record<string, string> };
+      // 封存檔是一般檔案，玩家可以自己用 echo 偽造：內容一律檢查型別再用
+      const data = parseTarData(raw.slice(TAR_MAGIC.length));
+      if (!data) {
+        ctx.err.push(line(`tar: ${archiveArg}：封存檔內容損毀，無法解開`, 'err'));
+        return 2;
+      }
       if (list) {
-        for (const f of Object.keys(data.files).sort()) ctx.out.push(line(f));
+        for (const f of data.files.map(([name]) => name).sort()) ctx.out.push(line(f));
         ctx.events.push({ type: 'extra', name: 'tar', args, ok: true });
         return 0;
       }
@@ -1094,12 +1145,24 @@ export const EXTRA_COMMANDS: Record<string, Cmd> = {
         ctx.err.push(line(`tar: ${changeDir}：沒有這個資料夾`, 'err'));
         return 2;
       }
-      for (const d of data.dirs) fs.mkdirp(resolvePath(extractBase, d));
-      for (const [rel, content] of Object.entries(data.files)) {
+      for (const d of data.dirs) {
+        const dp = resolvePath(extractBase, d);
+        if (fs.isDir(dp)) continue;
+        if (!tarWritable(ctx, dp)) {
+          ctx.err.push(line(`tar: ${d}：無法建立資料夾：Permission denied（權限不足）`, 'err'));
+          return 2;
+        }
+        fs.mkdirp(dp);
+      }
+      for (const [rel, content] of data.files) {
         const dest = resolvePath(extractBase, rel);
         if (fs.exists(dest) && isProtectedFor(ctx.world, dest, 'overwrite')) {
           ctx.err.push(line(protectMessage('tar', rel, false, 'overwrite'), 'err'));
           return 1;
+        }
+        if (fs.isDir(dest) || !tarWritable(ctx, dest)) {
+          ctx.err.push(line(`tar: ${rel}：無法寫入：Permission denied（權限不足）`, 'err'));
+          return 2;
         }
         fs.write(dest, content);
         ctx.events.push({ type: 'write', path: dest, append: false });
@@ -1173,6 +1236,11 @@ export const EXTRA_COMMANDS: Record<string, Cmd> = {
     let linkPath = rest[1] ? resolvePath(cwd, rest[1]) : join(cwd, basename(rawTarget));
     if (fs.isDir(linkPath) && !fs.isSymlink(linkPath)) {
       linkPath = join(linkPath, basename(rawTarget));
+    }
+    // 連結本身是建在 linkPath 所在的資料夾：那個資料夾要能寫
+    if (fs.isDir(dirname(linkPath)) && !fs.can(dirname(linkPath), 'w', ctx.world.user)) {
+      ctx.err.push(line(`ln: 無法建立符號連結 '${rest[1] ?? basename(rawTarget)}'：Permission denied（權限不足）`, 'err'));
+      return 1;
     }
     if (fs.exists(linkPath)) {
       if (!force) {
@@ -1683,8 +1751,19 @@ export const EXTRA_COMMANDS: Record<string, Cmd> = {
       }
     }
     const { fs } = ctx.world;
+    // -f／-t 可以指到任何地方：跟一般寫檔一樣檢查權限與文物保護
+    if (!tarWritable(ctx, keyPath) || !tarWritable(ctx, `${keyPath}.pub`)) {
+      ctx.err.push(line(`ssh-keygen: 無法寫入 '${keyPath}'：Permission denied（權限不足）`, 'err'));
+      return 1;
+    }
+    if ([keyPath, `${keyPath}.pub`].some((p) => fs.exists(p) && isProtectedFor(ctx.world, p, 'overwrite'))) {
+      ctx.err.push(line(protectMessage('ssh-keygen', keyPath, false, 'overwrite'), 'err'));
+      return 1;
+    }
+    // 只有新建的 .ssh 資料夾才設成 700，不去改既有資料夾的權限
+    const keyDirExisted = fs.isDir(dirname(keyPath));
     fs.mkdirp(dirname(keyPath));
-    fs.setMode(dirname(keyPath), 0o700);
+    if (!keyDirExisted) fs.setMode(dirname(keyPath), 0o700);
     // 遊戲內模擬金鑰檔案：刻意不含真實 PEM 私鑰關鍵字，避免任何平台上傳掃描誤報
     fs.write(keyPath, `# SHELLANDIA SIMULATED ${type.toUpperCase()} SECRET FILE (DEMO ONLY)\n# Not a real cryptographic key.\nKEY_ID=shellandia-demo-${type}\n`);
     fs.setMode(keyPath, 0o600);

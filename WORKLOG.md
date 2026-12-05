@@ -77,6 +77,14 @@
 
 ## 工作紀錄（新的在上面）
 
+### 12/05 21:10｜資安修補（Claude Code）｜第二輪：萬用字元卡死、展開爆量、權限繞過、偽造 tar、檔案系統總量
+- **卡死**：`[[ x == *a*a*a…b ]]`、`case`、`${x%…}`、`${x//…}`、`ls *a*a…`、`.gitignore` 原本把萬用字元轉成 RegExp，28 個字就要 4 秒、再長就卡死；改用 `src/engine/glob.ts` 線性比對（字串長 × 樣式長），`${x#…}`／`${x%…}` 一次掃描。`{a,b}{a,b}…` 大括號展開上限 10 萬個字。
+- **當掉**：整個檔案系統加總上限 2000 萬字（原本複製幾百份大檔後，存檔時 `JSON.stringify` 失敗，之後每個指令都丟例外）；`source`／`eval` 自己呼叫自己、括號太多層改成清楚說明。
+- **權限繞過**（以 `unix-3-1` 的 `/root`、`/etc/kingdom.conf` 實測）：`chmod` 只有擁有者或 root 可改；`cp`、`tar -c` 要能讀來源；`mkdir`、`ln -s`、`mv`、`tar -x`、`ssh-keygen -f` 要能寫目的地資料夾；`ssh-keygen` 不再把既有資料夾改成 700；tar 封存檔內容驗證型別。
+- **特殊名稱**：`__proto__`／`constructor` 當指令不再印出 `[object Object]`；資料夾樹遇到叫 `constructor` 的資料夾不會當掉（`fstree.ts`）。
+- 測試：新增 `tests/security-2.test.ts`（13 項）；`tsc`、vitest、build 全過，全 61 關參考解法仍三星。
+- 給後端：`src/engine/explain.ts` 第 327 行 `WINDOWS_ALIASES[lower]` 也要改成 `hasOwnProperty` 檢查（本機有人正在改這個檔，我沒動）。
+
 ### 12/05 22:20｜前端工程師（Claude Code）｜tldr 指令名可點擊，點了顯示該指令說明
 - `tldr`、`tldr git`、`tldr bash` 清單裡的指令名變成連結（虛線底線、hover 高亮、可 Tab 到再按 Enter），點了在終端機印出 `tldr <指令>` 的說明；不執行、不填入、不算嘗試。
 - 做法：`commands.ts` 把 tldr 抽成 `tldrLines()`／`findTldrDoc()`；`Seg` 加 `link`；`terminal.ts` 渲染 `data-tldr` 並提供 `onLink`；`app.ts` 的 `showTldr()` 接上。新測試 `tests/tldr-link.test.ts`。

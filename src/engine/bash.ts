@@ -8,7 +8,8 @@ import { COMMANDS, type Cmd } from './commands';
 import { COMMAND_DOCS, UNIX_COMMANDS, WINDOWS_ALIASES, suggest } from './docs';
 import { syncGitDir } from './gitcmd';
 import { HOME, basename, dirname, displayPath, isInside, join, resolvePath } from './path';
-import { MAX_INPUT_LEN, MAX_PRINTF_WIDTH, MAX_VAR_LEN, ResourceLimit } from './limits';
+import { compileGlob, type GlobMatcher } from './glob';
+import { MAX_BRACE_WORDS, MAX_INPUT_LEN, MAX_PATTERN_SUBJECT, MAX_PRINTF_WIDTH, MAX_VAR_LEN, ResourceLimit } from './limits';
 import { isProtectedFor, protectMessage, rmPromptText } from './protect';
 import { UnsafeRegex, userRegExp } from './regex';
 import type { Ctx, Effects, GameEvent, OutLine, ShellState, World } from './types';
@@ -881,31 +882,12 @@ function unescapeGlob(pat: string): string {
   return pat.replace(/\\(.)/g, '$1');
 }
 
-/** 萬用字元轉成正規表示式；anyChar：* 也比對 /（case、[[ ]]、${x%…} 用） */
-function globRegex(pat: string, anyChar: boolean): RegExp {
-  let re = '';
-  for (let i = 0; i < pat.length; i++) {
-    const c = pat[i];
-    if (c === '\\' && i + 1 < pat.length) {
-      re += pat[++i].replace(/[.*+?^${}()|[\]\\/-]/g, '\\$&');
-    } else if (c === '*') re += anyChar ? '[\\s\\S]*' : '[^/]*';
-    else if (c === '?') re += anyChar ? '[\\s\\S]' : '[^/]';
-    else if (c === '[') {
-      const end = pat.indexOf(']', i + 2);
-      if (end < 0) re += '\\[';
-      else {
-        let cls = pat.slice(i + 1, end);
-        if (cls.startsWith('!')) cls = '^' + cls.slice(1);
-        re += `[${cls.replace(/\\/g, '\\\\')}]`;
-        i = end;
-      }
-    } else re += c.replace(/[.*+?^${}()|[\]\\/-]/g, '\\$&');
-  }
-  try {
-    return new RegExp(`^${re}$`, 'u');
-  } catch {
-    return new RegExp(`^${unescapeGlob(pat).replace(/[.*+?^${}()|[\]\\/-]/g, '\\$&')}$`);
-  }
+/**
+ * 萬用字元比對器；anyChar：* 也比對 /（case、[[ ]]、${x%…} 用）。
+ * 不轉成 RegExp（`*a*a*a…` 會回溯到卡死），改用 glob.ts 的線性比對。
+ */
+function globRegex(pat: string, anyChar: boolean): GlobMatcher {
+  return compileGlob(pat, anyChar);
 }
 
 function globMatch(pat: string, s: string): boolean {
@@ -974,8 +956,13 @@ function expandBraces(s: string): string[] {
     if (!items) continue;
     const pre = s.slice(0, i);
     const tails = expandBraces(s.slice(j + 1));
+    const mids = items.flatMap((it) => expandBraces(it));
+    // {a,b}{a,b}{a,b}… 每多一組就翻倍：先算總數，太多就停下來，不要真的生出來
+    if (mids.length * tails.length > MAX_BRACE_WORDS) {
+      throw new ResourceLimit(`大括號展開會產生 ${(mids.length * tails.length).toLocaleString()} 個字，超過上限 ${MAX_BRACE_WORDS.toLocaleString()}`);
+    }
     const out: string[] = [];
-    for (const it of items) for (const mid of expandBraces(it)) for (const tail of tails) out.push(pre + mid + tail);
+    for (const mid of mids) for (const tail of tails) out.push(pre + mid + tail);
     return out;
   }
   return [s];
@@ -1524,40 +1511,43 @@ function formatPrintf(fmt: string, args: string[]): string {
   return out;
 }
 
+/** ${x#…}／${x##…}／${x%…}／${x%%…}：一次掃描找出所有符合的前綴（或尾巴），時間與字串長度成正比。 */
 function trimPattern(val: string, pat: string, op: string): string {
-  const re = globRegex(pat, true);
+  const matcher = globRegex(pat, true);
   const ch = [...val];
   const n = ch.length;
-  const prefix = (i: number) => ch.slice(0, i).join('');
-  const suffix = (i: number) => ch.slice(i).join('');
-  if (op === '#') {
-    for (let i = 0; i <= n; i++) if (re.test(prefix(i))) return suffix(i);
-  } else if (op === '##') {
-    for (let i = n; i >= 0; i--) if (re.test(prefix(i))) return suffix(i);
-  } else if (op === '%') {
-    for (let i = n; i >= 0; i--) if (re.test(suffix(i))) return prefix(i);
-  } else if (op === '%%') {
-    for (let i = 0; i <= n; i++) if (re.test(suffix(i))) return prefix(i);
+  // matchLengths 由小到大：最短取第一個、最長取最後一個
+  const pick = (lens: number[], longest: boolean): number => (lens.length ? lens[longest ? lens.length - 1 : 0] : -1);
+  if (op === '#' || op === '##') {
+    const k = pick(matcher.matchLengths(ch), op === '##');
+    return k < 0 ? val : ch.slice(k).join('');
+  }
+  if (op === '%' || op === '%%') {
+    // 字串和樣式都顛倒，就變成找前綴
+    const k = pick(matcher.reversed().matchLengths([...ch].reverse()), op === '%%');
+    return k < 0 ? val : ch.slice(0, n - k).join('');
   }
   return val;
 }
 
 function replacePattern(val: string, pat: string, rep: string, all: boolean): string {
   if (!pat) return val;
-  const re = globRegex(pat, true);
+  const matcher = globRegex(pat, true);
   const ch = [...val];
+  // 每個位置都要往後掃；樣式有 * 時最壞要掃到字串尾巴，字串太長就停下來
+  if (matcher.hasStar && ch.length > MAX_PATTERN_SUBJECT) {
+    throw new ResourceLimit(`\${變數//樣式/取代}：字串太長了（超過 ${MAX_PATTERN_SUBJECT.toLocaleString()} 個字），樣式有 * 時無法比對`);
+  }
   let out = '';
   let i = 0;
   let done = false;
   while (i < ch.length) {
     let hit = -1;
     if (!done) {
-      for (let j = ch.length; j > i; j--) {
-        if (re.test(ch.slice(i, j).join(''))) {
-          hit = j;
-          break;
-        }
-      }
+      // 從 i 開始最長的符合（長度至少 1）
+      const lens = matcher.matchLengths(ch, i);
+      const longest = lens.length ? lens[lens.length - 1] : 0;
+      if (longest > 0) hit = i + longest;
     }
     if (hit > 0) {
       out += rep;
@@ -2557,7 +2547,8 @@ class Interp {
       say(`${name}：找不到指令。要執行目前資料夾裡的檔案，前面要加 ./，例如：./${name}`);
       return 127;
     }
-    const win = WINDOWS_ALIASES[lower];
+    // 只看自己的鍵：不然 __proto__、constructor 會讀到 Object.prototype 上的東西
+    const win = Object.prototype.hasOwnProperty.call(WINDOWS_ALIASES, lower) ? WINDOWS_ALIASES[lower] : undefined;
     if (win) {
       say(`${name}：這是 Windows 的指令，UNIX 要用 ${win}`);
       return 127;
@@ -3371,6 +3362,13 @@ function wantsHelp(name: string, args: string[]): string[] | null {
 export const KNOWN_COMMANDS = [...new Set([...Object.keys(COMMANDS), ...Object.keys(BUILTINS)])].filter((c) => c !== '[' && c !== '.' && c !== ':');
 
 /** 執行使用者輸入的一行（或一整段腳本）。 */
+/** 資源上限或瀏覽器極限造成的錯誤，換成玩家看得懂的說明 */
+function limitMessage(e: Error): string {
+  if (e instanceof ResourceLimit) return e.message;
+  if (/call stack/i.test(e.message)) return '巢狀太深或自己呼叫自己停不下來（例如 source 自己、eval 自己、括號包太多層）';
+  return '產生的資料太大，超過瀏覽器能處理的上限';
+}
+
 export function runLine(world: World, input: string): RunResult {
   const res: RunResult = { lines: [], events: [], effects: {}, ok: true };
   if (world.pendingRm?.queue.length) {
@@ -3418,6 +3416,11 @@ export function runLine(world: World, input: string): RunResult {
       res.ok = false;
       return res;
     }
+    if (e instanceof RangeError) {
+      res.lines.push(line(`bash: ${limitMessage(e)}`, 'err'));
+      res.ok = false;
+      return res;
+    }
     throw e;
   }
   world.sh ??= defaultShell();
@@ -3432,7 +3435,7 @@ export function runLine(world: World, input: string): RunResult {
     } else if (e instanceof Signal) code = e.n;
     else if (e instanceof ResourceLimit || e instanceof RangeError) {
       // 例如字串長到超過瀏覽器上限：停下來並說明，不讓整個畫面沒反應
-      res.lines.push(line(`（停下來了：${e instanceof ResourceLimit ? e.message : '產生的資料太大，超過瀏覽器能處理的上限'}）`, 'err'));
+      res.lines.push(line(`（停下來了：${limitMessage(e)}）`, 'err'));
       code = 1;
     } else throw e;
   }

@@ -1,6 +1,13 @@
 # 資安修補（Claude Code）｜即時進度紀錄
 > 寫法見 [README.md](README.md)。新的寫在最上面。
 
+### 12/05 21:10｜✅ 完成｜第二輪資安修補：萬用字元卡死、展開爆量、權限繞過、偽造 tar、檔案系統總量
+- 做法：這次在獨立 worktree（`origin/main` 為底）修改與測試，**完全沒動主工作目錄**（裡面有前端未提交的半成品）。
+- 改了：`src/engine/glob.ts`（新）、`bash.ts`（萬用字元、`${x#%…}`、大括號展開上限、遞迴訊息、Windows 別名查表）、`ignore.ts`、`commands.ts`（chmod／mkdir／cp／mv 權限）、`extra-commands.ts`（tar／ln／ssh-keygen 權限與 tar 內容驗證）、`vfs.ts`（檔案系統總量）、`limits.ts`、`src/game/checks.ts`（codeView 快取）、`src/ui/fstree.ts`（一行：特殊檔名）、`tests/security-2.test.ts`（新，13 項）、README、WORKLOG。
+- 沒動：`app.ts`、`terminal.ts`、`game.ts`、`docs.ts`、`explain.ts`、dock 相關（前端／後端進行中）。bash.ts 只動萬用字元與展開相關函式，沒碰歷史展開。
+- 驗證：tsc 0 錯誤、vitest 968 passed／16 skipped、build 通過；全 61 關參考解法仍三星。
+- 待別人處理：`explain.ts:327` 的 `WINDOWS_ALIASES[lower]` 要加 `hasOwnProperty`（`__proto__` 會顯示 `[object Object]`）。
+
 ### 12/05 21:20｜✅ 完成｜假金鑰被部署金鑰掃描誤判，清掉前綴字樣並寫進 AI 指引
 - 改了：src/engine/security.ts（前綴改字元類別、提示文字不寫前綴）、tests/security-network.test.ts（假金鑰前綴也拆開）、CLAUDE.md／AGENTS.md／GEMINI.md（新增必守規則）、README、WORKLOG。
 - 驗證：tsc 0 錯誤、vitest 27 檔 955 passed／16 skipped、npm run build 通過；src／tests／dist 掃描 0 命中。

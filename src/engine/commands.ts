@@ -324,6 +324,14 @@ export const COMMANDS: Record<string, Cmd> = {
         code = 1;
         continue;
       }
+      // 跟 touch 一樣要有權限：最近一層已存在的上層資料夾要能寫
+      let anc = dirname(p);
+      while (anc !== '/' && !fs.exists(anc)) anc = dirname(anc);
+      if (fs.isDir(anc) && !fs.can(anc, 'w', ctx.world.user)) {
+        ctx.err.push(line(`mkdir: 無法建立資料夾 '${t}'：Permission denied（權限不足）`, 'err'));
+        code = 1;
+        continue;
+      }
       if (!fs.mkdirp(p)) {
         ctx.err.push(line(`mkdir: 無法建立資料夾 '${t}'：上層路徑不是資料夾`, 'err'));
         code = 1;
@@ -375,7 +383,13 @@ export const COMMANDS: Record<string, Cmd> = {
     }
     const [spec, ...targets] = rest;
     let code = 0;
+    const user = ctx.world.user ?? 'apprentice';
     const applyOne = (path: string, isDir: boolean): boolean => {
+      // 跟真的 UNIX 一樣：只有擁有者或 root 能改權限，不然 chmod 666 別人的檔案就能偷改
+      if (user !== 'root' && fs.owner(fs.resolveLink(path)) !== user) {
+        ctx.err.push(line(`chmod: 無法變更 '${displayPath(path)}' 的權限：Operation not permitted（只有擁有者或 root 可以改，需要的話在前面加 sudo）`, 'err'));
+        return false;
+      }
       const m = applyMode(fs.mode(path), spec, isDir);
       if (m === null) {
         ctx.err.push(line(`chmod: 看不懂權限 '${spec}'。可以寫 +x、u+x、go-w、a=r，或三個數字像 755、644`, 'err'));
@@ -1008,6 +1022,28 @@ function moveOrCopy(ctx: Ctx, rest: string[], name: 'mv' | 'cp', recursive: bool
     }
     if (!fs.isDir(dirname(target))) {
       ctx.err.push(line(`${name}: 無法${verb}到 '${dst}'：上層資料夾不存在`, 'err'));
+      code = 1;
+      continue;
+    }
+    // 權限：cp 要能讀來源（資料夾就是裡面每個檔案）；mv 要能改來源所在的資料夾；
+    // 目的地：cp 蓋掉既有檔案要能寫那個檔案，其他情況要能寫目的地資料夾
+    const user = ctx.world.user;
+    if (name === 'cp') {
+      const sources = fs.isDir(sp) ? [sp, ...[...fs.files.keys()].filter((f) => isInside(f, sp))] : [sp];
+      const unreadable = sources.find((f) => !fs.can(f, 'r', user));
+      if (unreadable) {
+        ctx.err.push(line(`cp: 無法開啟 '${displayPath(unreadable)}' 讀取：Permission denied（權限不足）`, 'err'));
+        code = 1;
+        continue;
+      }
+    } else if (!fs.can(dirname(sp), 'w', user)) {
+      ctx.err.push(line(`mv: 無法搬移 '${src}'：Permission denied（來源所在的資料夾沒有寫入權限）`, 'err'));
+      code = 1;
+      continue;
+    }
+    const overwriteFile = name === 'cp' && fs.isFile(target);
+    if (overwriteFile ? !fs.can(target, 'w', user) : !fs.can(dirname(target), 'w', user)) {
+      ctx.err.push(line(`${name}: 無法${verb}到 '${displayPath(target)}'：Permission denied（權限不足）`, 'err'));
       code = 1;
       continue;
     }

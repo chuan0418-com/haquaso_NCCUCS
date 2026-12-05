@@ -88,6 +88,7 @@ npm run build    # 型別檢查並輸出到 dist/
 - 12/5：依需求進一步全面移除所有互動音效（刪除 `audio.ts` 與 `public/assets/audio/*.mp3` 及靜音按鈕），使遊戲完全靜音。（AI：Antigravity / Gemini）
 - 12/5：建立可擴充多語系架構（`src/i18n/locale.ts`，支援繁中／EN 即時切換與 `localStorage` 容錯），補齊 `webapp`／`docker-deploy` 沙盒網路延遲除錯演練方向，並於 README 補完資安與 i18n 架構說明。（AI：Antigravity / Gemini）
 - 12/5：資安檢查與修補：擋下會讓瀏覽器卡死的正規表示式寫法（ReDoS）、替變數／檔案／`printf`／輸入長度設上限、指令出錯不再讓畫面沒反應、讀存檔時檢查型別（修掉竄改存檔造成的 XSS）、修補玩家作弊漏洞（說明指令前綴免計數、一行串多個指令只算一個、用 `echo`／註解假造過關、用符號連結繞過文物保護），並加上 24 項回歸測試（`regex.ts`、`limits.ts`、`tests/security.test.ts`）。（AI：Claude Code）
+- 12/5：第二輪資安修補：萬用字元比對改用不回溯的線性比對（`glob.ts`，修掉 `*a*a*a…` 讓分頁卡死）、大括號展開與整個檔案系統加總量上限、遞迴過深改成清楚的錯誤說明、補上 `chmod`（只有擁有者可改）／`mkdir`／`cp`／`mv`／`ln`／`tar`／`ssh-keygen` 的權限檢查（原本可讀出 `/root` 檔案或在 `/root` 建檔）、偽造 tar 內容驗證、`__proto__`／`constructor` 等特殊名稱不再讀到 JavaScript 內部物件，並加上 13 項回歸測試（`tests/security-2.test.ts`）。（AI：Claude Code）
 - 12/5：桌機版加入 VS Code 式自由版面：按住面板標題列拖曳到其他面板的上下左右邊緣即可停靠、放中間互換位置，面板間分隔線可拖拉調整長寬（方向鍵微調、雙擊平分），版面存在瀏覽器並可在頂欄「重設版面」（`dock.ts`＋`dock-tree.ts`＋單元測試）；平板／手機維持原版面。（AI：Claude Code）
 - 12/5：自由版面 v2 比照 VS Code：面板可合併成分頁群組（拖到中間或分頁列，可重排分頁）、拖到整個版面最外圈可停靠到最上／下／左／右（例如終端機橫跨全寬放最下方）、雙擊標題列或分頁最大化；修正拖到分隔線與畫面下緣留白時沒有放置目標、矮面板上下區太窄、換關時重畫造成終端機失焦與觸控拖曳變捲動等問題。（AI：Claude Code）
 - 12/5：修復合併後 `styles.css` 漏掉兩個 `}` 導致桌機版面失效的問題，並將自由版面的面板名稱與提示雙語化（繁中／EN）。（AI：Claude Code）

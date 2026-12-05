@@ -1,26 +1,11 @@
 /** .gitignore 規則（常用的子集合）：*、?、**、結尾 / 只比對資料夾、開頭 / 從根目錄算、! 反向。 */
+import { compileIgnoreGlob, type GlobMatcher } from './glob';
 
 interface Rule {
-  re: RegExp;
+  re: GlobMatcher;
   negate: boolean;
   dirOnly: boolean;
   anchored: boolean;
-}
-
-function globToRe(glob: string): string {
-  let out = '';
-  for (let i = 0; i < glob.length; i++) {
-    const c = glob[i];
-    if (c === '*') {
-      if (glob[i + 1] === '*') {
-        out += '.*';
-        i++;
-        if (glob[i + 1] === '/') i++;
-      } else out += '[^/]*';
-    } else if (c === '?') out += '[^/]';
-    else out += c.replace(/[.+^${}()|[\]\\]/g, '\\$&');
-  }
-  return out;
 }
 
 export function parseIgnore(text: string): Rule[] {
@@ -44,7 +29,7 @@ export function parseIgnore(text: string): Rule[] {
       anchored = true;
     }
     if (!raw) continue;
-    rules.push({ re: new RegExp(`^${globToRe(raw)}$`), negate, dirOnly, anchored });
+    rules.push({ re: compileIgnoreGlob(raw), negate, dirOnly, anchored });
   }
   return rules;
 }

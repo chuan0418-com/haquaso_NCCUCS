@@ -61,8 +61,24 @@ const COMMAND_PREFIX = new Set(['then', 'do', 'else', 'elif', 'if', 'while', 'un
  * - keepInert 為 false 時，echo／printf／:／true／false 的參數清掉，只留下 `$變數` 引用和導向（`>> report.txt`），
  *   所以 `echo "grep redmist patrol.log"` 不算下過 grep，但 `echo "$HERO" >> a.txt` 仍然看得到 `$HERO` 和導向。
  * 輸出的片段用空白相連、保留換行。
+ *
+ * 每個指令後都會對整份歷史重新判斷目標，所以結果快取起來（最多 2000 筆，滿了就清空重來）。
  */
 export function codeView(src: string, keepInert = false): string {
+  const cache = keepInert ? CODE_VIEW_TEXT : CODE_VIEW_CODE;
+  let v = cache.get(src);
+  if (v === undefined) {
+    if (cache.size >= 2000) cache.clear();
+    v = computeCodeView(src, keepInert);
+    cache.set(src, v);
+  }
+  return v;
+}
+
+const CODE_VIEW_CODE = new Map<string, string>();
+const CODE_VIEW_TEXT = new Map<string, string>();
+
+function computeCodeView(src: string, keepInert: boolean): string {
   const out: string[] = [];
   const n = src.length;
   let i = 0;

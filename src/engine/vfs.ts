@@ -1,4 +1,4 @@
-import { MAX_FILE_LEN, ResourceLimit } from './limits';
+import { MAX_FILE_LEN, MAX_TOTAL_FS_LEN, ResourceLimit } from './limits';
 import { dirname, isInside, join, normalize, relativeTo } from './path';
 
 export interface VfsJSON {
@@ -237,8 +237,27 @@ export class Vfs {
   write(p: string, content: string): void {
     if (content.length > MAX_FILE_LEN) throw new ResourceLimit(`檔案 ${p} 太大了（超過 ${MAX_FILE_LEN.toLocaleString()} 個字），沒有寫入`);
     const target = this.resolveLink(p);
+    this.ensureRoom(content.length - (this.files.get(target)?.length ?? 0));
     this.mkdirp(dirname(target));
     this.files.set(target, content);
+  }
+
+  /** 所有檔案內容加起來的長度（字元） */
+  totalSize(): number {
+    let n = 0;
+    for (const c of this.files.values()) n += c.length;
+    return n;
+  }
+
+  /**
+   * 再多 extra 個字會不會超過整個檔案系統的上限：單一檔案有上限，但複製幾百份一樣會把分頁記憶體吃光，
+   * 而且存檔時整個世界要轉成一個字串，太大會直接失敗、之後每個指令都存不了檔。
+   */
+  private ensureRoom(extra: number): void {
+    if (extra <= 0) return;
+    if (this.totalSize() + extra > MAX_TOTAL_FS_LEN) {
+      throw new ResourceLimit(`王國的儲存空間滿了（所有檔案加起來最多 ${MAX_TOTAL_FS_LEN.toLocaleString()} 個字），先刪掉一些大檔案吧`);
+    }
   }
 
   /** 刪除檔案，或刪除整個資料夾和裡面所有東西。 */
@@ -288,6 +307,7 @@ export class Vfs {
     }
     const dirs = [...this.dirs].filter((d) => isInside(d, src));
     const files = [...this.files.entries()].filter(([f]) => isInside(f, src));
+    this.ensureRoom(files.reduce((n, [, c]) => n + c.length, 0));
     this.mkdirp(dst);
     for (const d of dirs) this.dirs.add(join(dst, relativeTo(src, d)));
     for (const [f, c] of files) this.files.set(join(dst, relativeTo(src, f)), c);

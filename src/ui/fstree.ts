@@ -385,7 +385,8 @@ export class FsTreeView {
       ? `<span class="fs-caret" aria-hidden="true">${r.collapsed ? '▸' : '▾'}</span>`
       : '<span class="fs-caret spacer" aria-hidden="true"></span>';
     const icon = entry.dir ? (isCwd || !r.collapsed ? ICONS.folderOpen : ICONS.folder) : ICONS.file;
-    const note = NOTES[entry.name];
+    // 檔名是玩家取的：只看自己的鍵，`mkdir constructor` 才不會讀到 Object 的函式而讓畫面當掉
+    const note = Object.prototype.hasOwnProperty.call(NOTES, entry.name) ? NOTES[entry.name] : undefined;
     const badge = badges[entry.path];
     const collapsedCount =
       collapsible && r.collapsed && typeof r.childCount === 'number' && r.childCount > 0
