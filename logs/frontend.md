@@ -1,6 +1,11 @@
 # 前端工程師｜即時進度紀錄
 > 寫法見 [README.md](README.md)。新的寫在最上面。
 
+### 12/06｜🟡 進行中｜修分割視窗拉動怪怪的、莫名空白
+- 要做：重現並修分隔線拖拉（游標與分隔線脫節）和面板出現空白。
+- 會動：`src/ui/dock.ts`、`src/ui/dock.css`、`src/styles.css`（dock 段）。請先避開。
+- 程式在哪：獨立 worktree，完成後推 main。
+
 ### 12/06｜🟡 進行中｜PWA 新版本提示＋自動更新
 - 要做：定期檢查新版；有新版顯示「有新版本，點此更新」，不點的話在背景或閒置時自動重新載入（關卡進度會還原）。
 - 會動：`src/pwa.ts`、新檔 `src/pwa.css`、`scripts/sw-template.js`，可能加 `tests/pwa.test.ts`。**不動** `app.ts`／`styles.css`／`locale.ts`（帳號拆分進行中）。
