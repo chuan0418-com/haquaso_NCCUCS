@@ -1009,6 +1009,7 @@ export class App {
    * onClose 可換成自訂的關法（例如回到首頁、或編輯器先確認要不要放棄修改）。
    */
   private openOverlay(node: HTMLElement, className: string, label: string, closable = true, onClose?: () => void): void {
+    if (this.swapOverlay(node, className, label, closable, onClose)) return;
     this.closeOverlay(false, false);
     this.tour.close(false);
     const ov = el('div', `overlay ${className}`);
@@ -1047,6 +1048,50 @@ export class App {
     const first = node.querySelector<HTMLElement>('[data-autofocus]') ?? node.querySelector<HTMLElement>('button, textarea, input');
     first?.focus({ preventScroll: true });
     ov.scrollTop = 0;
+  }
+
+  /**
+   * 同一個對話框重畫（切分頁、買東西、切語系）時就地替換內容：不重播彈出動畫、
+   * 保留捲動位置，讓分頁列與按鈕留在原地。換了分頁時最多捲回到分頁列，分頁列不會跳。
+   */
+  private swapOverlay(node: HTMLElement, className: string, label: string, closable: boolean, onClose?: () => void): boolean {
+    const ov = this.overlay;
+    const old = ov?.firstElementChild as HTMLElement | null | undefined;
+    if (!ov || !old || !ov.isConnected || ov.className !== `overlay ${className}${closable ? ' closable' : ''}` || old.className !== node.className) return false;
+    const scrollers = (root: HTMLElement): HTMLElement[] => [root, ...root.querySelectorAll<HTMLElement>('*')].filter((x) => x.scrollTop > 0);
+    const saved = [ov, ...scrollers(old)].map((x) => ({ path: x === ov ? null : pathOf(old, x), top: x.scrollTop }));
+    const selected = (root: HTMLElement) => root.querySelector('[role="tab"][aria-selected="true"]')?.textContent ?? '';
+    const sameTab = selected(old) === selected(node);
+    const focusables = (root: HTMLElement) => [...root.querySelectorAll<HTMLElement>('button, input, textarea, select, [tabindex]')];
+    const active = document.activeElement as HTMLElement | null;
+    const wasTab = active?.getAttribute('role') === 'tab' && old.contains(active);
+    const focusIdx = active && old.contains(active) ? focusables(old).indexOf(active) : -1;
+
+    node.style.animation = 'none';
+    ov.replaceChildren(node);
+    ov.setAttribute('aria-label', label);
+    this.overlayClose = closable ? (onClose ?? (() => this.closeOverlay(true))) : null;
+    if (closable) node.title = '';
+    for (const s of saved) {
+      const target = s.path === null ? ov : nodeAt(node, s.path);
+      if (!target) continue;
+      let top = s.top;
+      if (!sameTab) {
+        // 換分頁：分頁列原本看得到就留在同一個位置；已捲過分頁列就停在分頁列
+        target.scrollTop = 0;
+        const bar = target.querySelector<HTMLElement>('[role="tablist"]');
+        const barTop = bar ? bar.getBoundingClientRect().top - target.getBoundingClientRect().top : 0;
+        top = Math.min(top, Math.max(0, barTop));
+      }
+      target.scrollTop = top;
+    }
+    const next = wasTab
+      ? node.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')
+      : focusIdx >= 0
+        ? (focusables(node)[focusIdx] ?? null)
+        : null;
+    (next ?? node.querySelector<HTMLElement>('[data-autofocus]') ?? focusables(node)[0])?.focus({ preventScroll: true });
+    return true;
   }
 
   /** animate 為 false：馬上換成下一個對話框，不播離場動畫（避免兩層暗色背景疊在一起）。 */
@@ -1698,6 +1743,22 @@ export class App {
       window.setTimeout(() => t.remove(), 800);
     }, 2200);
   }
+}
+
+/** 節點在 root 底下的子元素索引路徑（重畫後用同一條路徑找回對應的捲動容器） */
+function pathOf(root: Element, node: Element): number[] {
+  const path: number[] = [];
+  for (let n: Element | null = node; n && n !== root; n = n.parentElement) {
+    if (!n.parentElement) return [];
+    path.unshift([...n.parentElement.children].indexOf(n));
+  }
+  return path;
+}
+
+function nodeAt(root: Element, path: number[]): HTMLElement | null {
+  let n: Element | undefined = root;
+  for (const i of path) n = n?.children[i];
+  return (n as HTMLElement | undefined) ?? null;
 }
 
 function trapFocus(container: HTMLElement, e: KeyboardEvent): void {

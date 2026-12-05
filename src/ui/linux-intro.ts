@@ -284,6 +284,7 @@ export function buildLinuxIntroModal(opts: LinuxIntroOptions): HTMLElement {
     });
 
     contentHost.innerHTML = `<div class="li-card" data-card="${esc(card.id)}"><h3>${esc(card.title[lang])}</h3><p class="li-lead">${esc(card.lead[lang])}</p>${renderCardBody(card.id, lang)}</div>`;
+    contentHost.scrollTop = 0; // 換卡片從頂端讀起（視窗高度固定，分頁列與上下頁按鈕不動）
 
     foot.innerHTML = '';
     const dots = el(
