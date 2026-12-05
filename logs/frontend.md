@@ -6,9 +6,11 @@
 - 會動：`src/ui/cloud-view.ts`（帳號段）、`src/styles.css`（`/* ---- 雲端 */` 段）。請先避開。
 - 程式在哪：獨立 worktree，完成後推 main。
 
-### 12/06｜🟡 進行中｜關卡導覽也加聚光燈（抽出共用 spotlight）
-- 會動：新檔 `src/ui/spotlight.ts`、`src/ui/spotlight.css`、`tests/spotlight.test.ts`；`src/ui/tour.ts`、`src/ui/prologue.ts`、`src/ui/prologue.css`、`tests/prologue.test.ts`、`src/styles.css`（只刪 `.tour-focus` 一段）。
-- 程式在哪：獨立 worktree，完成後推 main。
+### 12/06｜✅ 完成｜關卡導覽也加聚光燈（抽出共用 spotlight）
+- 已做：關卡導覽四步都用聚光燈，與序章共用 `spotlight.ts`；洞裁在面板可見範圍內。細節見 WORKLOG。
+- 改了：`src/ui/spotlight.ts`、`src/ui/spotlight.css`、`tests/spotlight.test.ts`（皆新）、`src/ui/tour.ts`、`src/ui/prologue.ts`、`src/ui/prologue.css`、`tests/prologue.test.ts`、`src/styles.css`、README、WORKLOG。
+- 測試：tsc／vitest／build；headless Chrome 1440、390 量測對位。
+- 程式在哪：main（見本筆 commit）
 
 ### 12/06｜✅ 完成｜序章加聚光燈（暗幕挖洞聚焦路線卡與開始按鈕）
 - 已做：整片壓暗、只照亮目標並會滑動換位；手機路線卡太長時改照第一張。細節見 WORKLOG。

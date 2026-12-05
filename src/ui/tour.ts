@@ -2,6 +2,7 @@
 import { t, type I18nKey } from '../i18n/locale';
 import { cursorImg } from './art';
 import { button, el, esc } from './dom';
+import { Spotlight } from './spotlight';
 
 const TOUR_KEY = 'sq_tour_seen';
 
@@ -38,7 +39,8 @@ export function markTourSeen(): void {
 
 export class OnboardingTour {
   private card: HTMLElement | null = null;
-  private highlighted: HTMLElement | null = null;
+  /** 聚光燈：壓暗其他面板、只照亮這一步介紹的區塊（不擋點擊，照到的終端機可以直接打字）。 */
+  private spot: Spotlight | null = null;
   private step = 0;
   private onKeyBound: ((e: KeyboardEvent) => void) | null = null;
 
@@ -54,6 +56,8 @@ export class OnboardingTour {
   start(): void {
     this.close(false);
     this.step = 0;
+    this.spot = new Spotlight();
+    this.host.append(this.spot.root);
     this.card = el('aside', 'tour-card');
     this.card.setAttribute('role', 'region');
     this.card.setAttribute('aria-label', t('tour.aria'));
@@ -75,10 +79,8 @@ export class OnboardingTour {
 
   close(markSeen = true): void {
     if (markSeen) markTourSeen();
-    if (this.highlighted) {
-      this.highlighted.classList.remove('tour-focus');
-      this.highlighted = null;
-    }
+    this.spot?.destroy();
+    this.spot = null;
     if (this.card) {
       this.card.remove();
       this.card = null;
@@ -92,21 +94,12 @@ export class OnboardingTour {
   private render(): void {
     if (!this.card) return;
     const s = TOUR_STEPS[this.step];
-    if (this.highlighted) {
-      this.highlighted.classList.remove('tour-focus');
-      this.highlighted = null;
-    }
     if (s.mobileTab && window.innerWidth <= 720) {
       this.onSwitchMobileTab(s.mobileTab);
     }
     const target = this.host.querySelector<HTMLElement>(s.selector);
-    if (target) {
-      target.classList.add('tour-focus');
-      this.highlighted = target;
-      if (window.innerWidth > 720 || s.mobileTab === 'mission') {
-        target.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-      }
-    }
+    // 手機上終端機常駐、不用捲；其他區塊在任務分頁裡，要捲進畫面
+    this.spot?.focus(target, window.innerWidth > 720 || s.mobileTab === 'mission');
 
     const dots = TOUR_STEPS.map((_, i) => `<i class="${i === this.step ? 'on' : ''}"></i>`).join('');
     this.card.innerHTML = `<div class="tour-head">${cursorImg(32, 'happy')}<div class="tour-head-text"><span class="tour-kicker">${esc(t('tour.kicker', { cur: this.step + 1, total: TOUR_STEPS.length }))}</span><h3>${esc(t(s.titleKey))}</h3></div></div><p class="tour-body">${esc(t(s.bodyKey))}</p><div class="tour-foot"><div class="tour-dots" aria-hidden="true">${dots}</div><div class="tour-btns"></div></div>`;

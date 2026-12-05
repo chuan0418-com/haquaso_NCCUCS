@@ -6,6 +6,7 @@
 import { t, type I18nKey } from '../i18n/locale';
 import { cursorImg } from './art';
 import { button, el, esc } from './dom';
+import { Spotlight } from './spotlight';
 import './prologue.css';
 
 const PROLOGUE_KEY = 'sq_prologue_seen';
@@ -33,26 +34,6 @@ export function isLsSpell(input: string): boolean {
   return /^ls(\s|$)/.test(input.trim());
 }
 
-export interface Box {
-  top: number;
-  left: number;
-  width: number;
-  height: number;
-}
-
-/**
- * 聚光燈的洞：目標外擴 pad，再裁進畫面（留 margin）。沒有目標就縮成畫面正中央一個點，等於整片暗幕。
- * 目標比畫面高（手機的路線卡）時，洞只開在看得到的那一段。
- */
-export function spotBox(target: Box | null, vw: number, vh: number, pad = 8, margin = 4): Box {
-  if (!target) return { top: vh / 2, left: vw / 2, width: 0, height: 0 };
-  const top = Math.max(margin, target.top - pad);
-  const left = Math.max(margin, target.left - pad);
-  const bottom = Math.min(vh - margin, target.top + target.height + pad);
-  const right = Math.min(vw - margin, target.left + target.width + pad);
-  return { top, left, width: Math.max(0, right - left), height: Math.max(0, bottom - top) };
-}
-
 export function hasSeenPrologue(): boolean {
   try {
     return window.localStorage.getItem(PROLOGUE_KEY) === '1';
@@ -72,14 +53,9 @@ export function markPrologueSeen(): void {
 export class Prologue {
   private root: HTMLElement | null = null;
   private host: HTMLElement | null = null;
-  /** 聚光燈：一塊用超大 box-shadow 把四周壓暗的透明框，跨步驟保留，換步驟時滑到新目標。 */
-  private spot: HTMLElement | null = null;
+  /** 聚光燈跨步驟保留：步驟 1、2 整片暗，3、4 滑到目標上。 */
+  private spot: Spotlight | null = null;
   private layer: HTMLElement | null = null;
-  private target: HTMLElement | null = null;
-  private frame = 0;
-  private readonly onViewport = () => {
-    if (!this.frame) this.frame = window.requestAnimationFrame(() => this.place());
-  };
   private step = 0;
   private cast = false;
   private typing: number | null = null;
@@ -104,13 +80,10 @@ export class Prologue {
     this.root?.remove();
     this.host = host;
     this.root = el('div', 'prologue');
-    this.spot = el('div', 'prologue-spot');
-    this.spot.setAttribute('aria-hidden', 'true');
+    this.spot?.destroy();
+    this.spot = new Spotlight('prologue-spot');
     this.layer = el('div', 'prologue-layer');
-    this.root.append(this.spot, this.layer);
-    // 首頁會捲動、視窗會變大小：聚光燈跟著目標走
-    window.addEventListener('scroll', this.onViewport, true);
-    window.addEventListener('resize', this.onViewport);
+    this.root.append(this.spot.root, this.layer);
     this.root.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') {
         e.preventDefault();
@@ -125,23 +98,10 @@ export class Prologue {
   close(markSeen = true): void {
     if (markSeen) markPrologueSeen();
     this.stopTyping();
-    window.removeEventListener('scroll', this.onViewport, true);
-    window.removeEventListener('resize', this.onViewport);
-    if (this.frame) window.cancelAnimationFrame(this.frame);
-    this.frame = 0;
+    this.spot?.destroy();
     this.root?.remove();
-    this.root = this.spot = this.layer = this.target = null;
+    this.root = this.spot = this.layer = null;
     this.host = null;
-  }
-
-  /** 把聚光燈的洞對到目前目標（沒有目標就整片暗）。 */
-  private place(): void {
-    this.frame = 0;
-    if (!this.spot) return;
-    const r = this.target?.isConnected ? this.target.getBoundingClientRect() : null;
-    const b = spotBox(r, window.innerWidth, window.innerHeight);
-    Object.assign(this.spot.style, { top: `${b.top}px`, left: `${b.left}px`, width: `${b.width}px`, height: `${b.height}px` });
-    this.spot.classList.toggle('open', !!r);
   }
 
   private stopTyping(): void {
@@ -165,10 +125,8 @@ export class Prologue {
     if (target && s.compact && target.getBoundingClientRect().height > window.innerHeight * 0.6) {
       target = this.host.querySelector<HTMLElement>(s.compact) ?? target;
     }
-    this.target = target;
     root.classList.toggle('spot', !!target);
-    target?.scrollIntoView({ block: 'center', behavior: 'smooth' });
-    this.place();
+    this.spot?.focus(target);
 
     const dots = PROLOGUE_STEPS.map((_, i) => `<i class="${i === this.step ? 'on' : ''}"></i>`).join('');
     const mood = this.step === 0 ? 'normal' : 'happy';

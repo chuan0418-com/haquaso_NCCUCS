@@ -1,0 +1,59 @@
+/* ───────────── 聚光燈（序章、關卡導覽共用）───────────── */
+/*
+ * 透明框＋超大 box-shadow 壓暗四周。沒有目標時縮成正中央一點（整片暗幕），
+ * 有目標時張開並滑到目標上。不擋點擊：照到的按鈕、終端機可以直接操作。
+ */
+.spotlight {
+  --dim: rgba(6, 4, 18, 0.76);
+  position: fixed;
+  z-index: 59;
+  border-radius: 14px;
+  pointer-events: none;
+  box-shadow: 0 0 0 200vmax var(--dim);
+  transition:
+    top 0.4s cubic-bezier(0.22, 1, 0.36, 1),
+    left 0.4s cubic-bezier(0.22, 1, 0.36, 1),
+    width 0.4s cubic-bezier(0.22, 1, 0.36, 1),
+    height 0.4s cubic-bezier(0.22, 1, 0.36, 1);
+  animation: spotlightFade 0.25s ease both;
+}
+
+.spotlight.open {
+  animation: spotlightGlow 1.6s ease-in-out infinite;
+}
+
+@keyframes spotlightFade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes spotlightGlow {
+  from,
+  to {
+    box-shadow:
+      0 0 0 2.5px var(--amber, #ffc857),
+      0 0 26px 6px rgba(255, 200, 87, 0.45),
+      0 0 0 200vmax var(--dim);
+  }
+  50% {
+    box-shadow:
+      0 0 0 2.5px var(--amber, #ffc857),
+      0 0 8px 2px rgba(255, 200, 87, 0.2),
+      0 0 0 200vmax var(--dim);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spotlight {
+    animation: none;
+    transition: none;
+  }
+
+  .spotlight.open {
+    animation: none;
+    box-shadow:
+      0 0 0 2.5px var(--amber, #ffc857),
+      0 0 0 200vmax var(--dim);
+  }
+}

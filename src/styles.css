@@ -4220,14 +4220,6 @@ code {
 
 /* ───────────── 純新手第 1 關輕量互動導覽（Onboarding Tour）───────────── */
 
-.tour-focus {
-  position: relative;
-  z-index: 5;
-  box-shadow: 0 0 0 2.5px var(--amber), 0 0 22px rgba(255, 200, 87, 0.35) !important;
-  border-radius: 12px;
-  transition: box-shadow 0.25s ease;
-}
-
 .tour-card {
   position: fixed;
   right: 18px;

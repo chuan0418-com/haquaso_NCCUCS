@@ -76,6 +76,11 @@
 直接推 `main`、不要 force push；推之前 `git pull --rebase`；每一版都要能 build；每加一個指令就加測試。
 
 ## 工作紀錄（新的在上面）
+### 12/06｜前端（Claude Code）｜關卡導覽也加聚光燈（共用 spotlight）
+- 新檔 `src/ui/spotlight.ts`／`spotlight.css`：`Spotlight` 類別（透明框＋200vmax box-shadow 壓暗，跟著捲動、縮放、目標 ResizeObserver 重新對位，不擋點擊）＋純函式 `spotBox`、`clipBox`。洞會裁到目標所在的每層捲動容器內（手機上劇情比任務面板長時，不會連下面的終端機一起照亮）；目標沒有大小（分頁被收起）時整片暗。
+- `tour.ts` 改用聚光燈（四步：劇情、任務目標、終端機、提示按鈕），移除 `styles.css` 的 `.tour-focus`；序章改用同一個元件（`prologue.css` 只留 z-index 70）。
+- `tests/spotlight.test.ts`（8 項，spotBox 測試從 prologue 測試搬來）。
+- tsc／vitest／build；headless Chrome 1440、390：導覽四步對位、在終端機打字或 Esc 時導覽與暗幕一起收起、「導覽」重看正常；序章流程重跑通過；0 console 錯誤。
 ### 12/06｜前端（Claude Code）｜序章加聚光燈
 - `prologue.ts`：一塊常駐的 `.prologue-spot`（透明框＋200vmax box-shadow 壓暗），取代原本的暗幕與外框。步驟 1、2 縮成中央一點＝整片暗；步驟 3、4 張開滑到目標，跟著捲動／縮放用 rAF 重新定位。洞的計算抽成純函式 `spotBox`（外擴 8px、裁進畫面）。目標比畫面高 60% 以上時改照 `compact`（手機改照第一張路線卡）。不擋點擊、`prefers-reduced-motion` 時不動畫。
 - 改了：`src/ui/prologue.ts`、`src/ui/prologue.css`、`tests/prologue.test.ts`（+4）、README。
