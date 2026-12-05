@@ -80,6 +80,7 @@ export class VimView {
     this.root.addEventListener('mousedown', (e) => {
       const target = e.target as HTMLElement | null;
       if (target?.closest('button')) return;
+      e.preventDefault();
       const rowEl = target?.closest<HTMLElement>('[data-vim-row]');
       if (rowEl) {
         const r = Number(rowEl.dataset.vimRow);
@@ -92,7 +93,13 @@ export class VimView {
           this.render();
         }
       }
-      queueMicrotask(() => this.focus());
+      this.focus();
+    });
+
+    this.root.addEventListener('click', (e) => {
+      const target = e.target as HTMLElement | null;
+      if (target?.closest('button')) return;
+      this.focus();
     });
 
     this.sink.addEventListener('compositionstart', () => {

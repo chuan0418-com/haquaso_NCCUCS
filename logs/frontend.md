@@ -1,6 +1,15 @@
 # 前端工程師｜即時進度紀錄
 > 寫法見 [README.md](README.md)。新的寫在最上面。
 
+### 12/05 19:31｜✅ 完成｜資料夾樹效能優化＋進階沙盒 3 場景＋修復 Vim 提示失焦 P1
+- 改了：`src/ui/fstree.ts`、`src/game/sandbox.ts`、`src/ui/app.ts`、`src/ui/vim-view.ts`、`src/styles.css`、`tests/fstree.test.ts`（新）、`tests/sandbox.test.ts`、`README.md`、`WORKLOG.md`。未碰 `src/engine/extra-commands.ts`、`src/engine/types.ts`、`src/engine/docs.ts`、`src/engine/complete.ts`。
+- 內容：
+  1. 資料夾樹效能優化（`src/ui/fstree.ts`）：實作 `buildTreeModel` 與決定性快照簽章快取（唯讀指令 `pwd`/`echo`/`cat` 0 DOM 重繪）、資料夾點擊展開／折疊（`cwd` 與祖先強制展開、無關深層大目錄 `depth>=2 && children>=8` 預設折疊並顯示項目數）、單目錄超過 24 項分批顯示並附「顯示其餘 N 項」展開鈕、支援 `/srv/webapp`、`/srv/docker-app`、`/workspace` 根節點與符號連結提示。
+  2. 進階沙盒場景（`src/game/sandbox.ts`、`src/ui/app.ts`）：升級 `webapp`（`nginx.conf` 反向代理錯埠 9999、`api/app.conf`、`healthcheck.sh`、`start.sh`）、新增 `docker-deploy`（`/srv/docker-app` 含 `Dockerfile`、`docker-compose.yml`、`app.py`、`README.md`、離線 `curl` 健康端點與純閱讀 Docker 速查）、新增 `shell-auto`（`/workspace/inbox` 24 個混合檔與腳本歸檔挑戰，全站共 3 基礎路線＋5 實戰場景）。
+  3. 順手修復 P1 Vim 焦點問題（`app.ts`、`vim-view.ts`）：新增 `focusActiveInput()`，於 `showHint()`、`closeOverlay(focusTerm)`、勾選冒險筆記時自動把焦點還回開啟中的 `VimView`，並於 `VimView` 編輯區點擊時鎖定 `.vim-sink` 焦點。
+- 驗證：`npx tsc --noEmit` 0 錯誤、`npx vitest run` 22 檔 902 passed / 16 skipped（含 260 檔大目錄與 5 個實戰場景單元測試）、`npm run build` 通過；離線 `file://` Playwright 1440／390／320 實測 `verify-fstree-sandbox.js` 30/30 通過＋`verify-vim-focus.js` 10/10 通過（0 console 錯誤、0 外部請求、0 橫向捲動），截圖已目視確認（前端工作資料夾 `preview/sq/fstree-sandbox/`）；OpenCC 0 簡體字。
+- 下一步：依專案管理員指示待命。
+
 ### 12/05 19:07｜✅ 完成｜4 項體驗升級（深度錯誤分析接線＋成就視覺化＋沙盒實戰場景＋新手第 1 關導覽）
 - 改了：`src/ui/why.ts`、`src/ui/tour.ts`（新）、`src/ui/app.ts`、`src/styles.css`、`src/game/badges.ts`、`src/game/sandbox.ts`、`src/game/game.ts`、`src/engine/types.ts`、`src/engine/extra-commands.ts`（`curl` 支援沙盒專屬離線 `world.http`）、`tests/sandbox.test.ts`、`tests/ux-upgrades.test.ts`（新）、`README.md`、`WORKLOG.md`。未修改 `src/engine/explain.ts`。
 - 內容：

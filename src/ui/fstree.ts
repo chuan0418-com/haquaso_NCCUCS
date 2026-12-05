@@ -1,4 +1,4 @@
-/** 資料夾樹：把虛擬檔案系統畫成樹狀圖，標出你所在的位置；沒探索過的地方蓋上迷霧。 */
+/** 資料夾樹：把虛擬檔案系統畫成樹狀圖，具快照簽章快取、可展開折疊、大目錄分批顯示與迷霧標記。 */
 import { getStatus } from '../engine/git';
 import { isIgnored, parseIgnore } from '../engine/ignore';
 import { HOME, dirname, isInside, join } from '../engine/path';
@@ -7,6 +7,13 @@ import type { Entry } from '../engine/vfs';
 import type { Game } from '../game/game';
 import { ICONS, pearlSvg } from './art';
 import { el, esc } from './dom';
+
+/** 單一目錄預設最多一次顯示幾筆項目，超過改以「顯示其餘 N 項」按鈕分批展開。 */
+export const DIR_BATCH_LIMIT = 24;
+
+/** 首次載入時，與目前位置無關且項目數達此門檻的深層資料夾預設折疊。 */
+export const AUTO_COLLAPSE_DEPTH = 2;
+export const AUTO_COLLAPSE_CHILDREN = 8;
 
 const NOTES: Record<string, string> = {
   satchel: '行囊',
@@ -31,18 +38,45 @@ const NOTES: Record<string, string> = {
   bin: '咒語藏書閣',
   echomine: '迴聲礦坑',
   root: '國王寶庫',
+  webapp: 'Web 專案',
+  'docker-app': '容器應用',
+  workspace: '工作區',
+  inbox: '待整理收件匣',
   '.git': '時之書核心',
 };
 
-interface Row {
+export interface TreeRow {
   entry: Entry;
   depth: number;
   fog?: boolean;
+  /** 大目錄分批顯示的「顯示其餘 N 項」列 */
+  moreFor?: string;
+  moreCount?: number;
+  /** 資料夾是否目前為折疊狀態、以及內含可見子項數量 */
+  collapsed?: boolean;
+  childCount?: number;
+  symlink?: string;
   last: boolean;
 }
 
 export interface TreeBadges {
   [absPath: string]: { text: string; cls: string; title: string } | undefined;
+}
+
+export interface TreeModel {
+  treeRoot: string;
+  rootLabel: string;
+  rows: TreeRow[];
+  badges: TreeBadges;
+  signature: string;
+}
+
+export interface TreeBuildOptions {
+  /** 手動展開／折疊覆寫：true＝折疊、false＝展開 */
+  collapseOverrides?: ReadonlyMap<string, boolean>;
+  /** 已點開「顯示其餘 N 項」的目錄集合 */
+  expandedBatches?: ReadonlySet<string>;
+  batchLimit?: number;
 }
 
 /** Git 狀態標記：U 未追蹤、M 改過還沒 add、A／M（青色）已暫存、衝突、忽略；資料夾裡有變動就加一個點。 */
@@ -72,11 +106,146 @@ export function gitBadges(world: World): TreeBadges {
   return out;
 }
 
+/** 依目前所在目錄決定資料夾樹顯示的根節點。 */
+export function pickTreeRoot(cwd: string): string {
+  if (isInside(cwd, HOME)) return HOME;
+  if (isInside(cwd, '/opt/staracademy')) return '/opt/staracademy';
+  if (isInside(cwd, '/srv/whitetower')) return '/srv/whitetower';
+  if (isInside(cwd, '/mnt/echomine')) return '/mnt/echomine';
+  if (isInside(cwd, '/srv/webapp')) return '/srv/webapp';
+  if (isInside(cwd, '/srv/docker-app')) return '/srv/docker-app';
+  if (isInside(cwd, '/workspace')) return '/workspace';
+  return '/';
+}
+
+/** 純函式建構資料夾樹顯示模型與快照簽章（無 DOM 依賴，方便單元測試）。 */
+export function buildTreeModel(game: Game, rawBadges: TreeBadges = {}, opts: TreeBuildOptions = {}): TreeModel {
+  const { fs, cwd } = game.world;
+  const collapseOverrides = opts.collapseOverrides ?? new Map<string, boolean>();
+  const expandedBatches = opts.expandedBatches ?? new Set<string>();
+  const limit = opts.batchLimit ?? DIR_BATCH_LIMIT;
+
+  const treeRoot = pickTreeRoot(cwd);
+  const rootLabel = treeRoot === HOME ? '~' : treeRoot;
+  const rows: TreeRow[] = [];
+
+  const getShownChildren = (dir: string) => {
+    const all = fs.children(dir);
+    const revealed = game.isRevealed(dir);
+    const showHidden = game.showsHidden(dir);
+    const shown = all.filter((e) => {
+      if (game.isKnown(e.path)) return true;
+      if (!revealed) return false;
+      return !e.name.startsWith('.') || showHidden;
+    });
+    const unseen = all.length > shown.length && !revealed;
+    return { shown, unseen };
+  };
+
+  const isCollapsed = (dirPath: string, depth: number, childCount: number): boolean => {
+    // cwd 與其所有祖先一律強制展開
+    if (isInside(cwd, dirPath)) return false;
+    const ov = collapseOverrides.get(dirPath);
+    if (ov !== undefined) return ov;
+    // 無關的深層大目錄預設折疊以減少節點數
+    return depth >= AUTO_COLLAPSE_DEPTH && childCount >= AUTO_COLLAPSE_CHILDREN;
+  };
+
+  const visit = (dir: string, depth: number) => {
+    const { shown, unseen } = getShownChildren(dir);
+    const expandAll = expandedBatches.has(dir);
+    const cap = expandAll ? shown.length : Math.min(shown.length, limit);
+    const remaining = shown.length - cap;
+    const slice = shown.slice(0, cap);
+
+    // 若 cwd 剛好落在被折疊的剩餘項目中，自動確保該祖先節點出現在顯示名單裡
+    const extraAncestors =
+      remaining > 0
+        ? shown.slice(cap).filter((e) => e.dir && isInside(cwd, e.path))
+        : [];
+    const renderList = extraAncestors.length ? [...slice, ...extraAncestors] : slice;
+    const actualRemaining = shown.length - renderList.length;
+
+    renderList.forEach((e, i) => {
+      const isLast = i === renderList.length - 1 && !unseen && actualRemaining === 0;
+      const symlink = fs.readlink(e.path);
+      if (e.dir && e.name !== '.git') {
+        const sub = getShownChildren(e.path);
+        const subCount = sub.shown.length + (sub.unseen ? 1 : 0);
+        const collapsed = subCount > 0 && isCollapsed(e.path, depth, subCount);
+        rows.push({ entry: e, depth, collapsed, childCount: sub.shown.length, symlink, last: isLast });
+        if (!collapsed) visit(e.path, depth + 1);
+      } else {
+        rows.push({ entry: e, depth, symlink, last: isLast });
+      }
+    });
+
+    if (actualRemaining > 0) {
+      rows.push({
+        entry: { name: '', path: `${dir}/__more__`, dir: false },
+        depth,
+        moreFor: dir,
+        moreCount: actualRemaining,
+        last: !unseen,
+      });
+    }
+    if (unseen) {
+      rows.push({ entry: { name: '', path: dir + '/…', dir: false }, depth, fog: true, last: true });
+    }
+  };
+
+  visit(treeRoot, 1);
+
+  // chmod +x 過的檔案標上 x（Git 標記優先）
+  const badges: TreeBadges = { ...rawBadges };
+  for (const r of rows) {
+    if (!r.fog && !r.moreFor && !r.entry.dir && !badges[r.entry.path] && fs.isFile(r.entry.path) && fs.can(r.entry.path, 'x')) {
+      badges[r.entry.path] = { text: 'x', cls: 'b-exec', title: '可以執行（有執行權限 x），用 ./檔名 執行' };
+    }
+  }
+
+  // 產生決定性快照簽章（含 treeRoot、cwd、各可見節點路徑／型別／符號連結／權限／折疊／分批／標記）
+  const parts: string[] = [game.level.id, treeRoot, cwd];
+  const rootBadge = badges[treeRoot];
+  if (rootBadge) parts.push(`R:${rootBadge.cls}:${rootBadge.text}`);
+  for (const r of rows) {
+    if (r.fog) {
+      parts.push(`F:${r.depth}:${r.entry.path}`);
+      continue;
+    }
+    if (r.moreFor) {
+      parts.push(`M:${r.depth}:${r.moreFor}:${r.moreCount}`);
+      continue;
+    }
+    const b = badges[r.entry.path];
+    const mode = fs.exists(r.entry.path) ? fs.mode(r.entry.path) : 0;
+    parts.push(
+      `${r.entry.dir ? 'D' : 'f'}:${r.depth}:${r.entry.path}:${mode}:${r.symlink ?? ''}:${r.collapsed ? 'c' : 'o'}:${r.childCount ?? 0}:${b ? b.cls + '/' + b.text : ''}`,
+    );
+  }
+
+  return {
+    treeRoot,
+    rootLabel,
+    rows,
+    badges,
+    signature: parts.join('|'),
+  };
+}
+
 export class FsTreeView {
   readonly root: HTMLElement;
   private readonly body: HTMLElement;
   private readonly pathLabel: HTMLElement;
   private prev = new Set<string>();
+  private lastSig = '';
+  private lastLevelId = '';
+  private lastCwd = '';
+  private collapseOverrides = new Map<string, boolean>();
+  private expandedBatches = new Set<string>();
+  private lastGame: Game | null = null;
+  private lastRawBadges: TreeBadges = {};
+  private _renderCount = 0;
 
   constructor() {
     this.root = el('section', 'panel fs-panel');
@@ -86,81 +255,150 @@ export class FsTreeView {
     bar.append(this.pathLabel);
     this.body = el('div', 'fs-body');
     this.root.append(bar, this.body);
+
+    // 單一事件委派處理資料夾展開／折疊與「顯示其餘 N 項」
+    this.body.addEventListener('click', (e) => {
+      const target = e.target as HTMLElement | null;
+      if (!target || !this.lastGame) return;
+
+      const moreBtn = target.closest<HTMLButtonElement>('.fs-more-btn');
+      if (moreBtn) {
+        const dir = moreBtn.dataset.moreDir;
+        if (dir) {
+          this.expandedBatches.add(dir);
+          this.render(this.lastGame, this.lastRawBadges);
+        }
+        return;
+      }
+
+      const dirRow = target.closest<HTMLElement>('.fs-row.is-dir[data-dir-path]');
+      if (dirRow) {
+        const dirPath = dirRow.dataset.dirPath;
+        const currentlyCollapsed = dirRow.dataset.collapsed === '1';
+        if (dirPath && dirPath !== this.lastGame.world.cwd) {
+          // 若點擊的是目前 cwd 祖先則不折疊（保持你在這裡可見）
+          if (!isInside(this.lastGame.world.cwd, dirPath)) {
+            this.collapseOverrides.set(dirPath, !currentlyCollapsed);
+            this.render(this.lastGame, this.lastRawBadges);
+          }
+        }
+      }
+    });
+  }
+
+  /** 實際執行 DOM 重建的次數（簽章快取命中時不會增加）。 */
+  get renderCount(): number {
+    return this._renderCount;
   }
 
   render(game: Game, badges: TreeBadges = {}): void {
-    const { fs, cwd } = game.world;
-    const rows: Row[] = [];
-    const visit = (dir: string, depth: number) => {
-      const all = fs.children(dir);
-      const revealed = game.isRevealed(dir);
-      const showHidden = game.showsHidden(dir);
-      const shown = all.filter((e) => {
-        if (game.isKnown(e.path)) return true;
-        if (!revealed) return false;
-        return !e.name.startsWith('.') || showHidden;
-      });
-      const unseen = all.length > shown.length && !revealed;
-      shown.forEach((e, i) => {
-        rows.push({ entry: e, depth, last: i === shown.length - 1 && !unseen });
-        if (e.dir && e.name !== '.git') visit(e.path, depth + 1);
-      });
-      if (unseen) rows.push({ entry: { name: '', path: dir + '/…', dir: false }, depth, fog: true, last: true });
-    };
-    const treeRoot = isInside(cwd, HOME)
-      ? HOME
-      : isInside(cwd, '/opt/staracademy')
-        ? '/opt/staracademy'
-        : isInside(cwd, '/srv/whitetower')
-          ? '/srv/whitetower'
-          : isInside(cwd, '/mnt/echomine')
-            ? '/mnt/echomine'
-            : '/';
-    const rootLabel = treeRoot === HOME ? '~' : treeRoot;
-    visit(treeRoot, 1);
+    this.lastGame = game;
+    this.lastRawBadges = badges;
+    const { cwd } = game.world;
 
-    // chmod +x 過的檔案標上 x（Git 標記優先）
-    badges = { ...badges };
-    for (const r of rows) {
-      if (!r.fog && !r.entry.dir && !badges[r.entry.path] && fs.isFile(r.entry.path) && fs.can(r.entry.path, 'x')) {
-        badges[r.entry.path] = { text: 'x', cls: 'b-exec', title: '可以執行（有執行權限 x），用 ./檔名 執行' };
+    // 切換關卡或沙盒時清空手動折疊與分批展開快取
+    if (game.level.id !== this.lastLevelId) {
+      this.lastLevelId = game.level.id;
+      this.collapseOverrides.clear();
+      this.expandedBatches.clear();
+      this.prev.clear();
+      this.lastSig = '';
+    }
+
+    // 若 cwd 進入先前手動折疊的目錄，解除該目錄與祖先的折疊狀態
+    if (cwd !== this.lastCwd) {
+      this.lastCwd = cwd;
+      for (const dirPath of [...this.collapseOverrides.keys()]) {
+        if (isInside(cwd, dirPath) && this.collapseOverrides.get(dirPath) === true) {
+          this.collapseOverrides.delete(dirPath);
+        }
       }
     }
 
+    const model = buildTreeModel(game, badges, {
+      collapseOverrides: this.collapseOverrides,
+      expandedBatches: this.expandedBatches,
+    });
+
+    // 快照簽章完全一致 → 0 DOM 重繪
+    if (model.signature === this.lastSig) return;
+    this.lastSig = model.signature;
+    this._renderCount++;
+
     const visible = new Set<string>();
     const frag = document.createDocumentFragment();
-    frag.append(this.row({ entry: { name: rootLabel, path: treeRoot, dir: true }, depth: 0, last: true }, cwd === treeRoot, false, badges));
-    for (const r of rows) {
+    frag.append(
+      this.row(
+        { entry: { name: model.rootLabel, path: model.treeRoot, dir: true }, depth: 0, last: true },
+        cwd === model.treeRoot,
+        false,
+        model.badges,
+        true,
+      ),
+    );
+    for (const r of model.rows) {
       visible.add(r.entry.path);
-      const isNew = this.prev.size > 0 && !this.prev.has(r.entry.path) && !r.fog;
-      frag.append(this.row(r, r.entry.path === cwd, isNew, badges));
+      const isNew = this.prev.size > 0 && !this.prev.has(r.entry.path) && !r.fog && !r.moreFor;
+      frag.append(this.row(r, r.entry.path === cwd, isNew, model.badges, false));
     }
     this.body.replaceChildren(frag);
-    this.prev = visible.size ? visible : new Set([treeRoot]);
+    this.prev = visible.size ? visible : new Set([model.treeRoot]);
     this.pathLabel.textContent = isInside(cwd, HOME) ? cwd.replace(HOME, '~') : cwd;
     const here = this.body.querySelector<HTMLElement>('.fs-row.cwd');
     here?.scrollIntoView({ block: 'nearest' });
   }
 
-  private row(r: Row, isCwd: boolean, isNew: boolean, badges: TreeBadges): HTMLElement {
+  private row(r: TreeRow, isCwd: boolean, isNew: boolean, badges: TreeBadges, isRoot: boolean): HTMLElement {
     const { entry } = r;
     const node = el('div', 'fs-row');
     node.style.setProperty('--depth', String(r.depth));
+
     if (r.fog) {
       node.classList.add('fog');
-      node.innerHTML = `<span class="fs-icon">？</span><span class="fs-name">還沒看過，用 <code>ls</code> 探索</span>`;
+      node.innerHTML = '<span class="fs-icon">？</span><span class="fs-name">還沒看過，用 <code>ls</code> 探索</span>';
       return node;
     }
+
+    if (r.moreFor && r.moreCount) {
+      node.classList.add('fs-more');
+      const btn = el('button', 'fs-more-btn', `顯示其餘 ${r.moreCount} 項`);
+      btn.type = 'button';
+      btn.dataset.moreDir = r.moreFor;
+      node.append(btn);
+      return node;
+    }
+
     node.classList.add(entry.dir ? 'is-dir' : 'is-file');
     if (entry.name.startsWith('.') && entry.name !== '~') node.classList.add('hidden-file');
     if (isCwd) node.classList.add('cwd');
     if (isNew) node.classList.add('enter');
-    const icon = entry.dir ? (isCwd ? ICONS.folderOpen : ICONS.folder) : ICONS.file;
+
+    const collapsible = entry.dir && !isRoot && entry.name !== '.git';
+    if (collapsible) {
+      node.classList.add('is-collapsible');
+      node.dataset.dirPath = entry.path;
+      node.dataset.collapsed = r.collapsed ? '1' : '0';
+      node.setAttribute('aria-expanded', String(!r.collapsed));
+    }
+
+    const caret = collapsible
+      ? `<span class="fs-caret" aria-hidden="true">${r.collapsed ? '▸' : '▾'}</span>`
+      : '<span class="fs-caret spacer" aria-hidden="true"></span>';
+    const icon = entry.dir ? (isCwd || !r.collapsed ? ICONS.folderOpen : ICONS.folder) : ICONS.file;
     const note = NOTES[entry.name];
     const badge = badges[entry.path];
+    const collapsedCount =
+      collapsible && r.collapsed && typeof r.childCount === 'number' && r.childCount > 0
+        ? `<span class="fs-count">${r.childCount} 項</span>`
+        : '';
+    const linkHint = r.symlink ? `<span class="fs-link" title="符號連結指向 ${esc(r.symlink)}">→ ${esc(r.symlink)}</span>` : '';
+
     node.innerHTML =
+      caret +
       `<span class="fs-icon">${icon}</span><span class="fs-name">${esc(entry.name)}${entry.dir && entry.name !== '~' ? '/' : ''}</span>` +
       (note ? `<span class="fs-note">${esc(note)}</span>` : '') +
+      collapsedCount +
+      linkHint +
       (badge ? `<span class="fs-badge ${badge.cls}" title="${esc(badge.title)}">${esc(badge.text)}</span>` : '') +
       (isCwd ? `<span class="fs-here">${pearlSvg(22)}<span>你在這裡</span></span>` : '');
     node.title = entry.path;

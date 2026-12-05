@@ -284,7 +284,9 @@ export class App {
     const scenRow = el('div', 'sb-tracks sb-scenarios');
     scenRow.append(el('span', 'sb-group-lbl', '實戰場景'));
     const scenShort: Record<string, string> = {
-      webapp: '部署 Web',
+      webapp: 'Web 部署',
+      'docker-deploy': 'Docker 部署',
+      'shell-auto': 'Shell 自動化',
       incident: '事故排障',
       'git-team': 'Git 協作',
     };
@@ -314,6 +316,17 @@ export class App {
     docsSec.innerHTML = '<div class="notes-head"><h2>咒語速查手冊</h2><span class="notes-count">純閱讀・請親手輸入</span></div>';
     const list = el('div', 'sb-doc-list');
     const docs = COMMAND_DOCS.filter((d) => d.group === track || (track === 'bash' && d.group === 'unix') || d.group === 'game');
+    const seenDocNames = new Set(docs.map((d) => d.name));
+    if (preset.extraDocs?.length) {
+      for (const ed of preset.extraDocs) {
+        if (seenDocNames.has(ed.name)) continue;
+        const det = el('details', 'sb-doc');
+        const label = ed.spell ? `<code>${esc(ed.name)}</code> <span class="sb-spell">｜${esc(ed.spell)}</span>` : `<code>${esc(ed.name)}</code>`;
+        const exHtml = ed.examples.map((e) => `<div class="sb-ex"><small>${esc(e.desc)}</small><code>${esc(e.cmd)}</code></div>`).join('');
+        det.innerHTML = `<summary>${label}</summary><div class="sb-doc-body"><p>${esc(ed.desc)}</p>${exHtml}</div>`;
+        list.append(det);
+      }
+    }
     for (const d of docs) {
       const det = el('details', 'sb-doc');
       const label = d.spell ? `<code>${esc(d.name)}</code> <span class="sb-spell">｜${esc(d.spell)}</span>` : `<code>${esc(d.name)}</code>`;
@@ -477,6 +490,7 @@ export class App {
     else this.clueNotes.delete(i);
     this.saveClueNotes();
     this.updateClues();
+    if (this.vimView) this.vimView.focus();
   }
 
   private loadClueNotes(restarted: boolean): void {
@@ -599,6 +613,11 @@ export class App {
     }
   }
 
+  private focusActiveInput(): void {
+    if (this.vimView) this.vimView.focus();
+    else this.term.focus();
+  }
+
   private showHint(): void {
     const text = this.game.nextHint();
     const tag = this.game.lastHintLayer === 2 ? '<b class="hint-tag full">完整提示</b>' : '<b class="hint-tag">方向提示</b>';
@@ -609,6 +628,7 @@ export class App {
       box.innerHTML = `${ICONS.bulb}<p>${tag}${rich(text)}</p>`;
     }
     this.updateHintButton();
+    this.focusActiveInput();
   }
 
   private restartLevel(): void {
@@ -659,7 +679,7 @@ export class App {
     this.overlay?.remove();
     this.overlay = null;
     this.shell.classList.remove('has-overlay');
-    if (focusTerm) this.term.focus();
+    if (focusTerm) this.focusActiveInput();
   }
 
   private showTitle(): void {

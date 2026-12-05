@@ -69,6 +69,10 @@
 
 ## 工作紀錄（新的在上面）
 
+### 12/05 19:31｜前端工程師｜資料夾樹效能優化＋進階沙盒場景（Web／Docker／Shell 自動化）＋Vim 提示失焦 P1 修復
+- 做了：① `src/ui/fstree.ts` 新增快照簽章快取（唯讀指令 0 DOM 重繪）、資料夾展開折疊與超過 24 項分批顯示；② 升級 `webapp`（反向代理 `nginx.conf`＋`api/app.conf`＋`healthcheck.sh`）並新增 `docker-deploy` 與 `shell-auto`（24 檔自動化歸檔挑戰）沙盒場景；③ 新增 `focusActiveInput()` 修復開 Vim 後點提示／關彈窗失去鍵盤焦點的 P1 bug。未動 `src/engine/`。
+- 驗證：`tsc --noEmit` 0 錯誤、`vitest` 22 檔 902 passed / 16 skipped、`npm run build` 通過；Playwright 1440／390／320 實測 30/30＋Vim 焦點 10/10 全過並目視截圖。
+
 ### 12/05 19:07｜前端工程師｜4 項體驗升級（深度錯誤分析接線＋成就視覺化＋沙盒實戰場景＋新手導覽）
 - 做了：① `why.ts`/`app.ts` 接入 `env` 與「技術原理」列；② 實作成就解鎖動態橫幅（不搶焦點）＋殿堂總／分類／單枚進度條（`badgeProgress`/`badgeSummary`）；③ 擴充 3 個純離線沙盒實戰場景（部署 Web 伺服器／線上事故排障／Git 團隊協作衝突）；④ 新增純新手第 1 關 4 步非阻擋互動導覽（`src/ui/tour.ts`）與「導覽」重看按鈕。
 - 驗證：`tsc --noEmit` 0 錯誤、`vitest` 22 檔 900 passed / 16 skipped、`npm run build` 通過；Playwright 1440／390／320 實測 39/39 通過並目視截圖。

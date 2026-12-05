@@ -1,4 +1,4 @@
-/** 自由沙盒練習模式：三條基礎路線＋三個實戰演練場景（純離線、無任務目標、不算星、不給幣、不解勳章，隨時可重置）。 */
+/** 自由沙盒練習模式：三條基礎路線＋五個實戰演練場景（純離線、無任務目標、不算星、不給幣、不解勳章，隨時可重置）。 */
 import { HOME, join } from '../engine/path';
 import { runLine } from '../engine/shell';
 import type { World } from '../engine/types';
@@ -6,8 +6,15 @@ import { buildVfs } from '../engine/vfs';
 import type { Level, TrackId } from './levels';
 import { STAR_ACADEMY, WHITE_TOWER, shellandiaWorld } from './world';
 
-export type SandboxScenarioId = 'webapp' | 'incident' | 'git-team';
+export type SandboxScenarioId = 'webapp' | 'docker-deploy' | 'shell-auto' | 'incident' | 'git-team';
 export type SandboxId = TrackId | SandboxScenarioId;
+
+export interface SandboxExtraDoc {
+  name: string;
+  spell?: string;
+  desc: string;
+  examples: Array<{ desc: string; cmd: string }>;
+}
 
 export interface SandboxPreset {
   id: SandboxId;
@@ -19,13 +26,15 @@ export interface SandboxPreset {
   intro: string;
   /** 實戰場景建議練習方向（只描述目標，不洩漏完整指令） */
   goals?: string[];
+  /** 場景專屬補充速查（純閱讀，若全域 COMMAND_DOCS 已收錄則自動去重） */
+  extraDocs?: SandboxExtraDoc[];
   scene: string;
   vars: boolean;
   setup: () => World;
 }
 
 export const SANDBOX_TRACK_IDS: TrackId[] = ['unix', 'bash', 'git'];
-export const SANDBOX_SCENARIO_IDS: SandboxScenarioId[] = ['webapp', 'incident', 'git-team'];
+export const SANDBOX_SCENARIO_IDS: SandboxScenarioId[] = ['webapp', 'docker-deploy', 'shell-auto', 'incident', 'git-team'];
 
 function unixSandboxWorld(): World {
   const fs = buildVfs('/', {
@@ -104,12 +113,36 @@ function gitSandboxWorld(): World {
   return w;
 }
 
-/** 實戰場景 1：部署簡易 Web 伺服器 */
+/** 實戰場景 1（升級版）：複雜反向代理＋多檔 Web 伺服器部署 */
 function webappSandboxWorld(): World {
   const fs = buildVfs('/', {
-    'home/apprentice/README.txt': '實戰演練：請在 /srv/webapp 檢查設定檔、啟動腳本與伺服器日誌。\n',
+    'home/apprentice/README.txt': '實戰演練：請在 /srv/webapp 檢查反向代理設定、後端設定、啟動／健康檢查腳本與伺服器日誌。\n',
+    'srv/webapp/nginx.conf': [
+      '# Shellandia 反向代理設定檔',
+      'worker_processes auto;',
+      'server {',
+      '  listen 80;',
+      '  server_name portal.shellandia;',
+      '  root /srv/webapp/public;',
+      '  location / {',
+      '    # 注意：目前上游埠號設錯，導致 502，請核對 api/app.conf 修正',
+      '    proxy_pass http://127.0.0.1:9999;',
+      '  }',
+      '  location /health {',
+      '    proxy_pass http://127.0.0.1:9999/health;',
+      '  }',
+      '}',
+    ].join('\n') + '\n',
+    'srv/webapp/api/app.conf': [
+      '# 後端 API 服務設定',
+      'APP_NAME=ShellandiaPortal',
+      'PORT=8080',
+      'ENV=staging',
+      'DEBUG=true',
+      'WORKERS=2',
+    ].join('\n') + '\n',
     'srv/webapp/server.conf': [
-      '# Shellandia Web 伺服器設定',
+      '# 主伺服器相容設定（核心反向代理請同步核對 nginx.conf 與 api/app.conf）',
       'PORT=8080',
       'HOST=0.0.0.0',
       'ENV=staging',
@@ -118,43 +151,54 @@ function webappSandboxWorld(): World {
     ].join('\n') + '\n',
     'srv/webapp/deploy.env': [
       'APP_NAME=ShellandiaPortal',
-      'API_VERSION=v1',
+      'API_VERSION=v2',
       'HEALTH_URL=http://localhost:8080/health',
     ].join('\n') + '\n',
     'srv/webapp/start.sh': [
       '#!/bin/bash',
-      'echo "=== 啟動 Shellandia Web 伺服器 ==="',
-      'cat /srv/webapp/server.conf',
-      'echo "伺服器已於本機 8080 埠就緒（離線端點：http://localhost:8080/health）"',
+      'echo "=== 啟動 Shellandia 反向代理與後端服務 ==="',
+      'echo "[1/2] 檢查 nginx.conf 上游設定："',
+      'grep proxy_pass /srv/webapp/nginx.conf',
+      'echo "[2/2] 載入 api/app.conf："',
+      'cat /srv/webapp/api/app.conf',
+      'echo "服務已於 8080 埠就緒，可執行 ./healthcheck.sh 或用 curl 驗證健康端點"',
+    ].join('\n') + '\n',
+    'srv/webapp/healthcheck.sh': [
+      '#!/bin/bash',
+      'echo "正在檢查本機健康端點 http://localhost:8080/health ..."',
+      'curl -s http://localhost:8080/health',
+      'echo "健康檢查完成！"',
     ].join('\n') + '\n',
     'srv/webapp/public/index.html':
-      '<!DOCTYPE html>\n<html><body><h1>Shellandia Web Portal</h1><p>Status: Online</p></body></html>\n',
+      '<!DOCTYPE html>\n<html><body><h1>Shellandia Web Portal</h1><p>Reverse Proxy Ready</p></body></html>\n',
     'srv/webapp/logs/access.log': [
       '127.0.0.1 - [10:00:01] "GET / HTTP/1.1" 200 142 12ms',
       '127.0.0.1 - [10:00:05] "GET /health HTTP/1.1" 200 84 4ms',
       '127.0.0.1 - [10:01:12] "GET /api/orders HTTP/1.1" 502 68 3012ms',
       '127.0.0.1 - [10:01:18] "GET /assets/logo.png HTTP/1.1" 404 19 8ms',
-      '127.0.0.1 - [10:02:00] "GET /health HTTP/1.1" 200 84 3ms',
+      '127.0.0.1 - [10:02:00] "GET /health HTTP/1.1" 502 68 3001ms',
       '127.0.0.1 - [10:02:44] "POST /api/deploy HTTP/1.1" 502 68 3005ms',
     ].join('\n') + '\n',
     'srv/webapp/logs/error.log': [
-      '[10:00:02] WARN  DEBUG=true 仍在測試模式，正式上線前應關閉',
-      '[10:01:12] ERROR upstream timeout on /api/orders (3012ms)',
+      '[10:00:02] WARN  api/app.conf 中 DEBUG=true 仍在測試模式，正式上線前應關閉',
+      '[10:01:12] ERROR connect() failed (111: Connection refused) while connecting to upstream http://127.0.0.1:9999',
       '[10:01:18] WARN  missing static file /assets/logo.png',
-      '[10:02:44] ERROR upstream timeout on /api/deploy (3005ms)',
+      '[10:02:44] ERROR upstream http://127.0.0.1:9999 unreachable (502 Bad Gateway)',
     ].join('\n') + '\n',
   });
   fs.setMode('/srv/webapp/start.sh', 0o644);
+  fs.setMode('/srv/webapp/healthcheck.sh', 0o644);
   return {
     fs,
     cwd: '/srv/webapp',
     git: null,
     procs: [
       { pid: 101, user: 'root', cpu: 0.3, mem: 1.0, cmd: 'systemd_core', state: 'running' },
-      { pid: 305, user: 'apprentice', cpu: 4.2, mem: 6.5, cmd: 'nginx_worker', state: 'running' },
+      { pid: 305, user: 'apprentice', cpu: 4.2, mem: 6.5, cmd: 'nginx_proxy', state: 'running' },
+      { pid: 308, user: 'apprentice', cpu: 2.8, mem: 11.2, cmd: 'portal_api_8080', state: 'running' },
     ],
     http: {
-      'http://localhost:8080/': '<!DOCTYPE html><html><body><h1>Shellandia Web Portal</h1><p>Status: Online</p></body></html>',
+      'http://localhost:8080/': '<!DOCTYPE html><html><body><h1>Shellandia Web Portal</h1><p>Reverse Proxy Ready</p></body></html>',
       'http://localhost:8080/health': JSON.stringify({
         service: 'ShellandiaPortal',
         status: 'ok',
@@ -166,7 +210,118 @@ function webappSandboxWorld(): World {
   };
 }
 
-/** 實戰場景 2：線上事故排障救火 */
+/** 實戰場景 2：Docker 容器化部署 */
+function dockerDeploySandboxWorld(): World {
+  const fs = buildVfs('/', {
+    'home/apprentice/README.txt': '實戰演練：請在 /srv/docker-app 演練容器映像建置、背景執行、日誌查詢與多服務編排。\n',
+    'srv/docker-app/Dockerfile': [
+      'FROM python:3.12-slim',
+      'WORKDIR /app',
+      'COPY app.py /app/app.py',
+      'EXPOSE 8000',
+      'CMD ["python", "app.py"]',
+    ].join('\n') + '\n',
+    'srv/docker-app/docker-compose.yml': [
+      'services:',
+      '  web:',
+      '    build: .',
+      '    ports:',
+      '      - "8080:80"',
+      '    depends_on:',
+      '      - redis',
+      '  redis:',
+      '    image: redis:7-alpine',
+      '    ports:',
+      '      - "6379:6379"',
+    ].join('\n') + '\n',
+    'srv/docker-app/app.py': [
+      'from http.server import HTTPServer, BaseHTTPRequestHandler',
+      'import json',
+      '',
+      'class Handler(BaseHTTPRequestHandler):',
+      '    def do_GET(self):',
+      '        body = json.dumps({"app": "shellandia-docker", "status": "ok"}).encode()',
+      '        self.send_response(200)',
+      '        self.send_header("Content-Type", "application/json")',
+      '        self.end_headers()',
+      '        self.wfile.write(body)',
+      '',
+      'if __name__ == "__main__":',
+      '    HTTPServer(("0.0.0.0", 8000), Handler).serve_forever()',
+    ].join('\n') + '\n',
+    'srv/docker-app/README.md': [
+      '# Shellandia 容器化應用部署演練',
+      '',
+      '這個專案包含單容器建置檔（Dockerfile）與雙服務編排檔（docker-compose.yml：web + redis）。',
+      '請自由練習映像建置、背景啟動與埠號映射、查看容器狀態與日誌，以及用本機網址測試服務回應！',
+    ].join('\n') + '\n',
+  });
+  return {
+    fs,
+    cwd: '/srv/docker-app',
+    git: null,
+    procs: [
+      { pid: 101, user: 'root', cpu: 0.4, mem: 1.5, cmd: 'containerd', state: 'running' },
+    ],
+    http: {
+      'http://localhost:8080/': JSON.stringify({ app: 'shellandia-docker', status: 'ok', message: 'Welcome from container!' }),
+      'http://localhost:8080/health': JSON.stringify({ app: 'shellandia-docker', status: 'healthy', redis: 'connected' }),
+    },
+  };
+}
+
+/** 實戰場景 3：Shell Script 檔案自動化挑戰（/workspace/inbox 含 24 個混合檔案） */
+function shellAutoSandboxWorld(): World {
+  const files: Record<string, string> = {
+    'home/apprentice/README.txt': '實戰演練：請在 /workspace 撰寫自動化腳本整理 inbox 裡的 24 個檔案。\n',
+    'workspace/README.txt': [
+      '=== Shell Script 檔案自動化挑戰 ===',
+      'inbox/ 資料夾目前混雜了 24 個檔案（.log、.csv、.txt、.tmp）。',
+      '建議挑戰流程：',
+      '1. 寫一支整理腳本（例如用 vim 建立 .sh 檔），依副檔名分類建立資料夾並搬移歸檔',
+      '2. 清理所有 .tmp 暫存檔',
+      '3. 統計所有 .log 檔內的 ERROR 筆數，把結果輸出成 summary.txt',
+      '4. 將整理完的歸檔資料夾封箱成 .tar.gz 備份檔',
+      '執行腳本後，右側資料夾樹會即時呈現整理成果！',
+    ].join('\n') + '\n',
+    // 8 個 .log（不同日期與錯誤紀錄）
+    'workspace/inbox/2026-12-01_api.log': '[08:10] INFO boot ok\n[08:42] ERROR db timeout\n[09:05] WARN slow query\n',
+    'workspace/inbox/2026-12-01_auth.log': '[09:11] INFO login apprentice\n[10:03] ERROR invalid token\n',
+    'workspace/inbox/2026-12-02_api.log': '[11:20] INFO request 200\n[11:55] ERROR upstream 502\n[12:01] ERROR retry failed\n',
+    'workspace/inbox/2026-12-02_worker.log': '[13:00] INFO job #41 done\n[13:18] WARN queue 80%\n',
+    'workspace/inbox/2026-12-03_api.log': '[14:04] INFO request 200\n[14:30] ERROR connection reset\n',
+    'workspace/inbox/2026-12-03_cron.log': '[00:00] INFO nightly backup ok\n',
+    'workspace/inbox/2026-12-04_api.log': '[15:12] INFO health ok\n[15:40] ERROR timeout 3001ms\n',
+    'workspace/inbox/2026-12-04_guard.log': '[16:00] WARN fog rising\n[16:15] ERROR sensor offline\n',
+    // 6 個 .csv
+    'workspace/inbox/sales_2026_12_01.csv': 'item,qty,revenue\nstar_tea,18,720\nmoon_elixir,9,540\n',
+    'workspace/inbox/sales_2026_12_02.csv': 'item,qty,revenue\nstar_tea,22,880\nmoon_elixir,12,720\n',
+    'workspace/inbox/sales_2026_12_03.csv': 'item,qty,revenue\nstar_tea,15,600\nwind_syrup,10,450\n',
+    'workspace/inbox/metrics_cpu.csv': 'node,cpu_pct\nnorth,24\nsouth,61\n',
+    'workspace/inbox/metrics_mem.csv': 'node,mem_pct\nnorth,40\nsouth,73\n',
+    'workspace/inbox/inventory.csv': 'sku,stock\nrune_stone,42\nmana_flask,19\n',
+    // 6 個 .txt
+    'workspace/inbox/meeting_1201.txt': '12/01 會議重點：準備週末部署自動化腳本。\n',
+    'workspace/inbox/meeting_1202.txt': '12/02 會議重點：確認日誌錯誤統計格式。\n',
+    'workspace/inbox/todo_release.txt': '- 整理收件匣檔案\n- 產出錯誤報告\n- 打包備份\n',
+    'workspace/inbox/runbook_note.txt': '異常發生時優先檢查最近四天的 api.log。\n',
+    'workspace/inbox/changelog_draft.txt': 'v1.4 草稿：強化批次處理與日誌歸檔。\n',
+    'workspace/inbox/shift_roster.txt': '早班：艾琳\n晚班：布蘭\n',
+    // 4 個 .tmp 暫存垃圾檔
+    'workspace/inbox/cache_01.tmp': 'temp cache 1\n',
+    'workspace/inbox/cache_02.tmp': 'temp cache 2\n',
+    'workspace/inbox/upload_partial.tmp': 'incomplete upload\n',
+    'workspace/inbox/preview_old.tmp': 'stale preview\n',
+  };
+  const fs = buildVfs('/', files);
+  return {
+    fs,
+    cwd: '/workspace',
+    git: null,
+  };
+}
+
+/** 實戰場景 4：線上事故排障救火 */
 function incidentSandboxWorld(): World {
   const fs = buildVfs('/', {
     'home/apprentice/README.txt': '實戰演練：線上服務告警大響，請排查 /var/log 日誌、/etc/beacon 設定與異常行程。\n',
@@ -188,7 +343,6 @@ function incidentSandboxWorld(): World {
       '[14:05:02] WARN  /etc/beacon/secret.key permissions too open (0666)',
     ].join('\n') + '\n',
   });
-  // 建立斷裂符號連結（指向不存在的 v1_missing.conf）與過度開放權限的密鑰檔
   fs.symlink('/etc/beacon/current.conf', '/etc/beacon/v1_missing.conf');
   fs.setMode('/etc/beacon/secret.key', 0o666);
   return {
@@ -203,7 +357,7 @@ function incidentSandboxWorld(): World {
   };
 }
 
-/** 實戰場景 3：Git 團隊協作與衝突演練 */
+/** 實戰場景 5：Git 團隊協作與衝突演練 */
 function gitTeamSandboxWorld(): World {
   const dir = join(WHITE_TOWER, 'team-repo');
   const w = shellandiaWorld(
@@ -280,18 +434,65 @@ export const SANDBOX_PRESETS: Record<SandboxId, SandboxPreset> = {
     id: 'webapp',
     category: 'scenario',
     track: 'unix',
-    title: '實戰：部署簡易 Web 伺服器',
-    subtitle: '調整伺服器設定、賦予啟動權限、查看日誌並發送離線健康檢查',
-    intro: '你剛接手一台位於 `/srv/webapp` 的網站伺服器，目前還停在測試環境且啟動腳本無法直接執行。自由調整設定、試跑啟動流程並排查日誌！',
+    title: '實戰：反向代理與 Web 伺服器部署',
+    subtitle: '修復反向代理上游埠號、授權啟動與健康檢查腳本、排查 502 日誌與離線驗證',
+    intro: '你接手了位於 `/srv/webapp` 的反向代理與後端服務架構：目前日誌狂噴 502，且兩個維運腳本尚未開放執行權限。請核對設定檔、修正問題並驗證服務！',
     goals: [
-      '檢查伺服器設定檔，將環境從測試調整為正式並關閉除錯模式',
-      '為啟動腳本加上可執行權限並實際試跑確認輸出',
-      '從存取與錯誤日誌中找出 502 逾時與異常記錄',
-      '向本機健康檢查端點送出離線請求並解析回傳資料',
+      '比對反向代理設定檔與後端服務設定，修正錯誤的上游埠號與測試環境旗標',
+      '為啟動與健康檢查腳本補上可執行權限並依序試跑',
+      '從存取與錯誤日誌中確認 502 連線失敗原因',
+      '向本機健康檢查端點送出離線請求驗證服務回應',
     ],
     scene: 'bin_library',
     vars: false,
     setup: webappSandboxWorld,
+  },
+  'docker-deploy': {
+    id: 'docker-deploy',
+    category: 'scenario',
+    track: 'unix',
+    title: '實戰：Docker 容器化部署',
+    subtitle: '建置映像檔、背景啟動與埠號映射、檢視容器日誌與 Compose 多服務編排',
+    intro: '位於 `/srv/docker-app` 的專案已經準備好容器建置檔與多服務編排設定（網站服務與快取服務）。演練從建置映像、啟動容器、看日誌到多服務起停的完整流程！',
+    goals: [
+      '檢視容器建置檔與多服務編排設定，確認對外埠號與服務相依關係',
+      '建置應用程式映像檔，並在背景啟動容器與映射本機埠號',
+      '檢查容器執行狀態與輸出日誌，再用本機網址驗證服務回應',
+      '嘗試用編排工具一次啟動與停止多組容器服務',
+    ],
+    extraDocs: [
+      {
+        name: 'docker',
+        spell: '容器封裝術',
+        desc: '建置映像檔、啟動／停止隔離容器與檢視容器日誌（純閱讀速查）',
+        examples: [
+          { desc: '依目前目錄 Dockerfile 建置映像檔', cmd: 'docker build -t myapp:1.0 .' },
+          { desc: '背景啟動容器並映射本機 8080 埠', cmd: 'docker run -d -p 8080:80 --name web myapp:1.0' },
+          { desc: '查看執行中容器與輸出日誌', cmd: 'docker ps / docker logs web' },
+          { desc: '一次啟動或停止 Compose 多服務', cmd: 'docker compose up -d / docker compose down' },
+        ],
+      },
+    ],
+    scene: 'bin_library',
+    vars: false,
+    setup: dockerDeploySandboxWorld,
+  },
+  'shell-auto': {
+    id: 'shell-auto',
+    category: 'scenario',
+    track: 'bash',
+    title: '實戰：Shell Script 檔案自動化挑戰',
+    subtitle: '用腳本批次歸檔 24 個混雜檔案、清暫存、統計日誌錯誤並打包備份',
+    intro: '位於 `/workspace/inbox` 堆滿了 24 個未分類檔案（日誌、報表、筆記與暫存垃圾）！用 `vim` 撰寫自動化整理腳本並執行，立刻從右側資料夾樹驗收整理成果。',
+    goals: [
+      '撰寫一支自動化整理腳本，依副檔名建立分類資料夾並批次歸檔',
+      '自動清理收件匣內所有暫存垃圾檔，保持工作區整潔',
+      '統計所有日誌檔內的錯誤筆數，將彙整結果寫入報告檔',
+      '將歸檔後的資料夾封箱壓縮成備份檔，並從右側資料夾樹確認結果',
+    ],
+    scene: 'staracademy',
+    vars: true,
+    setup: shellAutoSandboxWorld,
   },
   incident: {
     id: 'incident',

@@ -115,4 +115,57 @@ describe('自由沙盒練習模式', () => {
       for (const g of p.goals ?? []) expect(g.includes('`')).toBe(false);
     }
   });
+  it('實戰場景（webapp 升級版）：含 nginx.conf、api/app.conf 與 healthcheck.sh，皆可修改執行並重置', () => {
+    const game = new Game('unix-1-1');
+    game.startSandbox('webapp');
+    expect(game.world.fs.isFile('/srv/webapp/nginx.conf')).toBe(true);
+    expect(game.world.fs.isFile('/srv/webapp/api/app.conf')).toBe(true);
+    expect(game.world.fs.isFile('/srv/webapp/healthcheck.sh')).toBe(true);
+    expect(game.world.fs.read('/srv/webapp/nginx.conf')).toContain('9999');
+
+    expect(game.run("sed -i 's/9999/8080/g' nginx.conf").ok).toBe(true);
+    expect(game.world.fs.read('/srv/webapp/nginx.conf')).toContain('8080');
+    expect(game.run('chmod +x healthcheck.sh').ok).toBe(true);
+    const hc = game.run('./healthcheck.sh');
+    expect(hc.ok).toBe(true);
+    expect(hc.lines.map((l) => l.text).join('\n')).toContain('ShellandiaPortal');
+  });
+
+  it('實戰場景（docker-deploy）：預建 Dockerfile、docker-compose.yml、app.py 與離線 curl 端點', () => {
+    const game = new Game('unix-1-1');
+    game.startSandbox('docker-deploy');
+    expect(game.world.cwd).toBe('/srv/docker-app');
+    expect(game.world.fs.read('/srv/docker-app/Dockerfile')).toContain('FROM python:3.12-slim');
+    expect(game.world.fs.read('/srv/docker-app/docker-compose.yml')).toContain('redis');
+    expect(game.world.fs.isFile('/srv/docker-app/app.py')).toBe(true);
+    expect(game.world.fs.isFile('/srv/docker-app/README.md')).toBe(true);
+
+    const hc = game.run('curl -s http://localhost:8080/health');
+    expect(hc.ok).toBe(true);
+    expect(hc.lines.map((l) => l.text).join('\n')).toContain('shellandia-docker');
+  });
+
+  it('實戰場景（shell-auto）：/workspace/inbox 含 24 個混合檔案，可用腳本整理歸檔並重置還原', () => {
+    const game = new Game('unix-1-1');
+    game.startSandbox('shell-auto');
+    expect(game.world.cwd).toBe('/workspace');
+    expect(game.world.fs.children('/workspace/inbox').length).toBe(24);
+    expect(game.world.fs.isFile('/workspace/README.txt')).toBe(true);
+
+    // 撰寫並執行簡易自動化整理腳本
+    game.world.fs.write(
+      '/workspace/organize.sh',
+      'mkdir -p archive/logs\nmv inbox/*.log archive/logs/\nrm inbox/*.tmp\ngrep ERROR archive/logs/*.log | wc -l > summary.txt\n',
+    );
+    const res = game.run('bash organize.sh');
+    expect(res.ok).toBe(true);
+    expect(game.world.fs.children('/workspace/archive/logs').length).toBe(8);
+    expect(game.world.fs.children('/workspace/inbox').some((e) => e.name.endsWith('.tmp'))).toBe(false);
+    expect(Number((game.world.fs.read('/workspace/summary.txt') ?? '').trim())).toBeGreaterThan(0);
+
+    // 重置完整還原 24 檔
+    game.startSandbox('shell-auto');
+    expect(game.world.fs.children('/workspace/inbox').length).toBe(24);
+    expect(game.world.fs.exists('/workspace/summary.txt')).toBe(false);
+  });
 });
