@@ -1,6 +1,13 @@
 # 後端工程師｜即時進度紀錄
 > 寫法見 [README.md](README.md)。新的寫在最上面。
 
+### 12/05 18:20｜🟡 進行中｜交接 36 項 QA 模擬器差異清單＋補齊 `explain.ts` 缺漏項目與測試
+- 已做：將 `qa/tests` rebase 對齊 `origin/main`（`5ed0407`，已透過 GitHub 確認為遠端最新）；核對 `logs/agy.md` 確認 agy 已於 `61d10c4`／`5ed0407` 建立初版 `src/engine/explain.ts`、`src/ui/why.ts` 與 `tests/explain.test.ts`（7 項）；重跑 vitest 18 檔 829 passed / 36 skipped。
+- 會動：`src/engine/explain.ts`、`tests/explain.test.ts`、`WORKLOG.md`、`logs/backend.md`（不碰 UI，完整保留 `5ed0407` 關卡保護卡片與 `why.ts` 介面）。
+- 要補齊：`explain.ts` 目前缺 `knownPaths` 近似檔名／大小寫建議、相對／絕對路徑與 `cwd` 說明、Git 子指令拼字建議、Git detached HEAD、區分「忘了 `git add`」與「沒有改動」、`fi`/`done` 漏寫、`$` 變數未加引號、`>` 與 `>>` 差別、`|` 後接不吃 stdin 的指令、以及游標口吻與完整分類測試。
+- 程式在哪：本機分支 `qa/tests` @ `5ed0407`（目前 `git fetch` 遇 Windows Schannel `SEC_E_UNTRUSTED_ROOT`，不繞過 SSL）。
+- 下一步：① 傳送 36 項模擬器差異清單給前端（副本專案管理員）；② 補齊 `src/engine/explain.ts` 與 `tests/explain.test.ts` 並完成全套驗證。
+
 ### 12/05 16:57｜✅ 完成第 1 項，停在這裡（額度將用完）｜第 2 項 explain.ts 尚未開始
 - 已完成：新指令引擎對照測試已推 main @ `75b5c15`：`tests/qa-text-tools.test.ts`（find／xargs／sed／awk／jq／curl 離線，含不連網檢查）、`tests/qa-system.test.ts`（tar／gzip／ln -s／chown／sudo／alias／PATH／heredoc）、`tests/qa-git-advanced.test.ts`（reflog `HEAD@{N}`、`show --stat`、bisect）。和真實 Bash／Git 不同的 34 項標 `it.skip`：QA-U12～U41、QA-B11～B13、QA-G06～G07。
 - 驗證：rebase 到最新 main 後 vitest 14 檔 809 passed／36 skipped、`tsc --noEmit`、`npm run build` 全過；7 個 `tests/qa-*.test.ts` OpenCC 0 簡體字。
