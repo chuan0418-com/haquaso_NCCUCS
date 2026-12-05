@@ -12,6 +12,7 @@ import { BADGES, RewardStore, SHOP_ITEMS, badgeProgress, badgeSummary, type Badg
 import { SANDBOX_PRESETS, SANDBOX_SCENARIO_IDS, SANDBOX_TRACK_IDS, type SandboxId } from '../game/sandbox';
 import { APOTHECARY_SCENE, HERO_BANNER, ICONS, SCENE_ART, STARDUST_COIN, TRACK_ART, characterImg, cursorImg, noteSvg, pearlSvg, setActiveFlame } from './art';
 import { getLocale, t, tRank, toggleLocale, type I18nKey } from '../i18n/locale';
+import { tLevelClue, tLevelOutro, tLevelStory, tLevelTitle, tPlayerTitle, tSpeaker, tStageSubtitle, tStageTitle } from '../i18n/levels-en';
 import { button, el, esc, rich } from './dom';
 import { installPressFeedback, popIn, popOut, shake } from './motion';
 import { FsTreeView, gitBadges } from './fstree';
@@ -208,7 +209,7 @@ export class App {
         )
       : button(
           'level-pill',
-          `${ICONS.map}<span class="pill-text"><small>${esc(track.name)}・${esc(stageOf(level).title)}</small><b>${esc(levelLabel(level))} ${esc(level.title)}</b></span>${ICONS.chevron}`,
+          `${ICONS.map}<span class="pill-text"><small>${esc(track.name)}・${esc(tStageTitle(stageOf(level)))}</small><b>${esc(levelLabel(level))} ${esc(tLevelTitle(level))}</b></span>${ICONS.chevron}`,
           () => this.showLevelSelect(track.id),
           t('header.openLevels'),
         );
@@ -231,7 +232,7 @@ export class App {
       layoutBtn,
       this.makeLangBtn('top-lang'),
       coinBtn,
-      el('span', 'player-title', `<small>${esc(t('header.trackTitle', { track: track.name }))}</small><b>${esc(this.game.titleFor(track.id))}</b>`),
+      el('span', 'player-title', `<small>${esc(t('header.trackTitle', { track: track.name }))}</small><b>${esc(tPlayerTitle(this.game.titleFor(track.id)))}</b>`),
     );
     this.header.append(brand, pill, right);
   }
@@ -294,7 +295,7 @@ export class App {
     const track = trackOf(level);
     this.term.printHtml(
       'banner',
-      `<div class="banner-chapter">${esc(track.name)} 路線・第 ${stage.no} 章 ${esc(stage.title)}<span class="rank" data-rank="${esc(stage.rank)}">${esc(stage.rank)}</span></div><div class="banner-title">${esc(levelLabel(level))} ${esc(level.title)}</div><div class="banner-tip">先讀左側 <b>STEP 1 劇情</b>認識咒語，再依 <b>STEP 2 冒險筆記</b>在下方 <code>$</code> 旁施法；查範例打 <code>tldr 指令</code>，卡關打 <code>hint</code>。</div>`,
+      `<div class="banner-chapter">${esc(t('mission.chapterTag', { track: track.name, no: stage.no, title: tStageTitle(stage) }))}<span class="rank" data-rank="${esc(stage.rank)}">${esc(tRank(stage.rank))}</span></div><div class="banner-title">${esc(levelLabel(level))} ${esc(tLevelTitle(level))}</div><div class="banner-tip">${t('mission.bannerTip')}</div>`,
     );
     if (this.game.history.length) {
       this.term.print([{ text: `（已載入這一關的進度：你下過 ${this.game.history.length} 個指令）`, kind: 'dim' }]);
@@ -466,7 +467,7 @@ export class App {
     const head = el(
       'div',
       'mission-head',
-      `${sceneSrc ? `<div class="mission-scene"><img class="pixel-art" src="${sceneSrc}" alt="" aria-hidden="true" decoding="async" /></div>` : ''}<div class="chapter-tag">${esc(t('mission.chapterTag', { track: track.name, no: stage.no, title: stage.title }))}<span class="rank" data-rank="${esc(stage.rank)}">${esc(tRank(stage.rank))}</span></div><h1 class="level-title"><span class="level-no">${esc(levelLabel(level))}</span>${esc(level.title)}</h1>`,
+      `${sceneSrc ? `<div class="mission-scene"><img class="pixel-art" src="${sceneSrc}" alt="" aria-hidden="true" decoding="async" /></div>` : ''}<div class="chapter-tag">${esc(t('mission.chapterTag', { track: track.name, no: stage.no, title: tStageTitle(stage) }))}<span class="rank" data-rank="${esc(stage.rank)}">${esc(tRank(stage.rank))}</span></div><h1 class="level-title"><span class="level-no">${esc(levelLabel(level))}</span>${esc(tLevelTitle(level))}</h1>`,
     );
     // 左側閱讀與遊玩順序導引：① 先讀劇情 → ② 照冒險筆記在終端機施法
     const guide = el(
@@ -479,28 +480,29 @@ export class App {
     const langNote = t('mission.storyLangNote');
     story.innerHTML = `<summary class="step-head"><span class="step-pill">STEP 1</span><span class="step-title">${esc(t('mission.step1Title'))}</span><span class="step-sub">${esc(t('mission.step1Sub'))}</span></summary>${langNote ? `<div class="story-lang-note">${esc(langNote)}</div>` : ''}`;
     const list = el('div', 'story-list');
-    for (const d of level.story) {
-      list.append(el('div', `say say-${d.who}`, `<div class="avatar">${AVATAR[d.who]()}</div><div class="bubble"><div class="who">${SPEAKER_NAME[d.who]}</div><p>${rich(d.text)}</p></div>`));
+    for (const d of tLevelStory(level)) {
+      list.append(el('div', `say say-${d.who}`, `<div class="avatar">${AVATAR[d.who]()}</div><div class="bubble"><div class="who">${esc(tSpeaker(d.who, SPEAKER_NAME[d.who]))}</div><p>${rich(d.text)}</p></div>`));
     }
     story.append(list);
     // 冒險筆記：只顯示劇情式線索（clue），絕不顯示含指令的 objective.text
     const notes = el('section', 'quest-notes');
     notes.setAttribute('aria-labelledby', 'notes-title');
-    notes.innerHTML = `<div class="notes-head"><span class="step-pill step-2">STEP 2</span><h2 id="notes-title">冒險筆記</h2><span class="notes-count"></span></div>`;
+    notes.innerHTML = `<div class="notes-head"><span class="step-pill step-2">STEP 2</span><h2 id="notes-title">${esc(t('mission.step2Title'))}</h2><span class="notes-count"></span></div>`;
     guide.querySelector('.flow-jump')?.addEventListener('click', () => {
       notes.scrollIntoView({ behavior: 'smooth', block: 'start' });
     });
     const ol = el('ol', 'clue-list');
-    level.objectives.forEach((o, i) => {
+    level.objectives.forEach((_o, i) => {
       const li = el('li', 'clue');
       const input = el('input', 'clue-check');
       input.type = 'checkbox';
       input.id = `clue-${i}`;
       input.dataset.i = String(i);
+      const clueText = tLevelClue(level, i);
       const row = el(
         'label',
         'clue-row',
-        `<span class="clue-mark" aria-hidden="true"></span><span class="clue-text">${o.clue?.trim() ? rich(o.clue.trim()) : '<span class="clue-unknown" aria-label="尚未揭曉的線索">？？？</span>'}</span><span class="clue-tag"></span>`,
+        `<span class="clue-mark" aria-hidden="true"></span><span class="clue-text">${clueText ? rich(clueText) : `<span class="clue-unknown">${esc(t('mission.clueUnknown'))}</span>`}</span><span class="clue-tag"></span>`,
       );
       row.htmlFor = input.id;
       li.append(input, row);
@@ -544,7 +546,7 @@ export class App {
       if (input) {
         input.checked = checked[i];
         input.disabled = verified;
-        input.title = verified ? '這條線索已經達成' : '自己勾選或取消，當作冒險筆記（不影響過關判定）';
+        input.title = verified ? t('mission.clueCheckDoneTitle') : t('mission.clueCheckNoteTitle');
       }
       li.classList.toggle('verified', verified);
       li.classList.toggle('noted', !verified && checked[i]);
@@ -680,18 +682,22 @@ export class App {
     if (newly.length) {
       const total = shown.length;
       const count = shown.filter(Boolean).length;
-      const clues = newly.map((i) => this.game.level.objectives[i].clue?.trim() ?? '');
+      const clues = newly.map((i) => tLevelClue(this.game.level, i));
       for (const clue of clues) {
         this.term.printHtml(
           'goal-done',
-          `<span class="spark" aria-hidden="true">✦</span><span>${clue ? `線索達成：<b>${rich(clue)}</b>` : '王國起了變化……'}（${count}/${total}）</span>`,
+          `<span class="spark" aria-hidden="true">✦</span><span>${clue ? t('mission.clueDoneLine', { clue: rich(clue) }) : esc(t('mission.worldChanged'))} (${count}/${total})</span>`,
         );
       }
       this.pingTab('mission');
       if (!res.completed) {
-        const plain = (t: string) => t.replace(/\*\*/g, '');
+        const plain = (s: string) => s.replace(/\*\*/g, '');
         this.toast(
-          newly.length > 1 ? `一次達成 ${newly.length} 條線索！（${count}/${total}）` : clues[0] ? `線索達成：${plain(clues[0])}` : `王國起了變化……（${count}/${total}）`,
+          newly.length > 1
+            ? t('mission.clueMultiToast', { n: newly.length, count, total })
+            : clues[0]
+              ? t('mission.clueDoneToast', { clue: plain(clues[0]) })
+              : `${t('mission.worldChanged')} (${count}/${total})`,
           'spark',
         );
       }
@@ -935,7 +941,7 @@ export class App {
       const art = TRACK_ART[tItem.id];
       const b = button(
         'track-card',
-        `<span class="track-art"><img class="pixel-art" src="${art.src}" alt="" aria-hidden="true" decoding="async" /><span class="track-place">${esc(t(`track.${tItem.id}.place` as I18nKey))}</span></span><span class="track-body"><span class="track-name">${esc(tItem.name)}</span><span class="track-tag">${esc(t(`track.${tItem.id}.tagline` as I18nKey))}</span><span class="track-desc">${esc(t(`track.${tItem.id}.desc` as I18nKey))}</span><span class="track-meta">${ready ? `${t('track.meta', { title: esc(this.game.titleFor(tItem.id)), done: p.done, total: p.total })}${ICONS.star}${p.stars}` : esc(t('track.wip'))}</span><span class="track-go">${esc(ready ? (p.done ? t('track.goContinue') : t('track.goStart')) : t('track.goSoon'))}${ICONS.chevron}</span></span>`,
+        `<span class="track-art"><img class="pixel-art" src="${art.src}" alt="" aria-hidden="true" decoding="async" /><span class="track-place">${esc(t(`track.${tItem.id}.place` as I18nKey))}</span></span><span class="track-body"><span class="track-name">${esc(tItem.name)}</span><span class="track-tag">${esc(t(`track.${tItem.id}.tagline` as I18nKey))}</span><span class="track-desc">${esc(t(`track.${tItem.id}.desc` as I18nKey))}</span><span class="track-meta">${ready ? `${t('track.meta', { title: esc(tPlayerTitle(this.game.titleFor(tItem.id))), done: p.done, total: p.total })}${ICONS.star}${p.stars}` : esc(t('track.wip'))}</span><span class="track-go">${esc(ready ? (p.done ? t('track.goContinue') : t('track.goStart')) : t('track.goSoon'))}${ICONS.chevron}</span></span>`,
         () => {
           const lv = this.game.nextInTrack(tItem.id);
           if (lv) this.startLevel(lv);
@@ -948,7 +954,7 @@ export class App {
     card.append(cards);
     const actions = el('div', 'title-actions');
     const resume = this.savedCampaignLevel ?? this.game.level;
-    const cont = button('btn primary', `${esc(t('app.continuePrefix'))}${esc(trackOf(resume).name)} ${esc(levelLabel(resume))} ${esc(resume.title)}`, () => {
+    const cont = button('btn primary', `${esc(t('app.continuePrefix'))}${esc(trackOf(resume).name)} ${esc(levelLabel(resume))} ${esc(tLevelTitle(resume))}`, () => {
       this.closeOverlay();
       if (this.game.sandbox) this.enterLevel(resume, false);
       else this.maybeStartTour();
@@ -999,7 +1005,7 @@ export class App {
       el(
         'div',
         'progress-card',
-        `<div class="progress-text"><span>${t('levels.progress', { track: esc(track.name), title: esc(this.game.titleFor(trackId)) })}</span><span>${esc(t('levels.doneCount', { done: p.done, total: p.total }))}${ICONS.star} ${p.stars}</span></div><div class="progress-bar" role="progressbar" aria-label="${esc(track.name)} 路線進度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><i style="width:${pct}%"></i></div>`,
+        `<div class="progress-text"><span>${t('levels.progress', { track: esc(track.name), title: esc(tPlayerTitle(this.game.titleFor(trackId))) })}</span><span>${esc(t('levels.doneCount', { done: p.done, total: p.total }))}${ICONS.star} ${p.stars}</span></div><div class="progress-bar" role="progressbar" aria-label="${esc(track.name)} 路線進度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><i style="width:${pct}%"></i></div>`,
       ),
     );
     const list = el('div', 'chapter-list');
@@ -1011,7 +1017,7 @@ export class App {
         el(
           'div',
           'chapter-head',
-          `<span class="chapter-no">${s.no}</span><div><h3>${esc(s.title)}<span class="rank" data-rank="${esc(s.rank)}">${esc(tRank(s.rank))}</span></h3><p>${esc(s.subtitle)}</p></div><span class="chapter-count">${levels.length ? `${cdone}/${levels.length}` : esc(t('levels.wip'))}</span>`,
+          `<span class="chapter-no">${s.no}</span><div><h3>${esc(tStageTitle(s))}<span class="rank" data-rank="${esc(s.rank)}">${esc(tRank(s.rank))}</span></h3><p>${esc(tStageSubtitle(s))}</p></div><span class="chapter-count">${levels.length ? `${cdone}/${levels.length}` : esc(t('levels.wip'))}</span>`,
         ),
       );
       const grid = el('div', 'level-grid');
@@ -1021,7 +1027,7 @@ export class App {
         const stars = r ? '★'.repeat(r.stars) + '☆'.repeat(3 - r.stars) : '';
         const b = button(
           `level-btn${r ? ' cleared' : ''}${cur ? ' current' : ''}`,
-          `<span class="lv-id">${esc(levelLabel(l))}</span><span class="lv-title">${esc(l.title)}</span><span class="lv-stars" aria-label="${r ? `${r.stars} 顆星` : '尚未完成'}">${stars}</span>`,
+          `<span class="lv-id">${esc(levelLabel(l))}</span><span class="lv-title">${esc(tLevelTitle(l))}</span><span class="lv-stars" aria-label="${r ? esc(t('levels.starsAria', { n: r.stars })) : esc(t('levels.unfinishedAria'))}">${stars}</span>`,
           () => this.startLevel(l),
         );
         if (cur) b.dataset.autofocus = '';
@@ -1042,7 +1048,7 @@ export class App {
     const stars = this.game.stars();
     const par = level.par + this.game.bonusPar;
     const next = nextLevel(level.id);
-    const newTitle = this.game.titleFor(track.id);
+    const newTitle = tPlayerTitle(this.game.titleFor(track.id));
     const card = el('div', 'term-win-card');
     card.setAttribute('role', 'status');
     card.setAttribute('aria-label', '過關');
@@ -1053,10 +1059,10 @@ export class App {
         return `<code>${esc(c)}${sp ? `｜${esc(sp)}` : ''}</code>`;
       })
       .join('');
-    card.innerHTML = `<div class="win-head"><div class="win-avatar">${cursorImg(52, 'happy', 'jump')}</div><div class="win-title-block"><div class="win-kicker">${esc(levelLabel(level))} ${esc(level.title)}</div><div class="win-heading-row"><h2 class="win-title">${esc(next ? t('win.title') : t('win.trackClear'))}</h2><div class="big-stars win-stars" aria-label="${stars} 顆星">${starsHtml}</div></div></div></div><p class="complete-stat win-stat">${t('win.stat', { count: this.game.commandCount, par })}${this.game.usedHint ? t('win.usedHint') : ''}</p><p class="star-rule win-rule">${esc(t('win.starRule', { par, par2: par * 2 }))}</p>${newTitle !== oldTitle && newTitle ? `<div class="new-title win-new-title">${t('win.newTitle', { track: esc(track.name), title: esc(newTitle) })}</div>` : ''}${this.renderCompleteRewards()}<p class="outro win-outro">${rich(level.outro)}</p><div class="learned win-learned">${learnedHtml}</div>`;
+    card.innerHTML = `<div class="win-head"><div class="win-avatar">${cursorImg(52, 'happy', 'jump')}</div><div class="win-title-block"><div class="win-kicker">${esc(levelLabel(level))} ${esc(tLevelTitle(level))}</div><div class="win-heading-row"><h2 class="win-title">${esc(next ? t('win.title') : t('win.trackClear'))}</h2><div class="big-stars win-stars" aria-label="${esc(t('levels.starsAria', { n: stars }))}">${starsHtml}</div></div></div></div><p class="complete-stat win-stat">${t('win.stat', { count: this.game.commandCount, par })}${this.game.usedHint ? t('win.usedHint') : ''}</p><p class="star-rule win-rule">${esc(t('win.starRule', { par, par2: par * 2 }))}</p>${newTitle !== oldTitle && newTitle ? `<div class="new-title win-new-title">${t('win.newTitle', { track: esc(track.name), title: esc(newTitle) })}</div>` : ''}${this.renderCompleteRewards()}<p class="outro win-outro">${rich(tLevelOutro(level))}</p><div class="learned win-learned">${learnedHtml}</div>`;
     const actions = el('div', 'win-actions');
     const primary = next
-      ? button('btn primary', esc(t('win.nextBtn', { label: levelLabel(next), title: next.title })), () => this.goNext())
+      ? button('btn primary', esc(t('win.nextBtn', { label: levelLabel(next), title: tLevelTitle(next) })), () => this.goNext())
       : button('btn primary', esc(t('win.backMapBtn')), () => this.showLevelSelect(track.id));
     actions.append(
       primary,

@@ -1,6 +1,14 @@
 # Sean 另一台電腦（agy／Antigravity）｜即時進度紀錄
 > 寫法見 [README.md](README.md)。新的寫在最上面。開工前先 `git pull --rebase origin main`，看其他 log 最上面一筆，避開別人 `🟡 進行中` 的檔案。
 
+### 12/05 21:35｜✅ 完成｜英文版全 61 關劇情、關卡名稱、章節名稱、冒險筆記線索與過關結語完整英文化
+- 改了：`src/i18n/levels-en-types.ts`（新）、`src/i18n/levels-en-unix.ts`（新，30 關）、`src/i18n/levels-en-bash.ts`（新，15 關）、`src/i18n/levels-en-git.ts`（新，16 關）、`src/i18n/levels-en.ts`（新，彙整＋15 章節／7 角色／18 稱號雙語函式）、`src/i18n/locale.ts`、`src/game/hints.ts`、`src/ui/app.ts`、`tests/i18n.test.ts`、`WORKLOG.md`、`README.md`。
+- 內容：
+  - 補齊英文版（`en`）全部 **15 章 61 關**（UNIX 30 關含 3 關 Vim、Bash 15 關、Git 16 關）的關卡標題、對話劇情、冒險筆記線索（無洩題符號）、過關結語，以及全部章節名稱／副標、7 位角色名與 18 項路線稱號。
+  - 清除英文版「劇情仍為繁中」提示，補齊 `app.ts`（頂欄關卡鈕、終端機橫幅、STEP 1/2 面板、關卡選單、首頁「繼續上次」、過關卡、線索達成回饋）與 `hints.ts` 第 1 層方向提示的英文切換。
+  - 新增自動化測試驗證 61 關／15 章節／角色／稱號全覆蓋、筆數 1:1 一致、渲染無殘留 `**` 且線索無洩題。
+- 驗證：`tsc --noEmit` 0 錯誤、vitest 1003 passed / 16 skipped（含子資料夾共 1071 passed）、`npm run build` 通過、金鑰前綴掃描 `src`/`tests`/`dist` 0 命中。
+
 ### 12/05 18:01｜✅ 完成｜實作 WORKLOG 0.5：關卡檔案與資料夾保護機制＋互動式 `rm -i`／`rm -r` 風險提醒
 - 改了：`src/engine/types.ts`、`src/engine/protect.ts`（新）、`src/engine/commands.ts`、`src/engine/bash.ts`、`src/engine/extra-commands.ts`、`src/engine/gitcmd.ts`、`src/engine/explain.ts`、`src/game/levels.ts`、`src/game/protect-rules.ts`（新）、`src/game/game.ts`、`src/ui/terminal.ts`、`src/ui/app.ts`、`tests/protect.test.ts`（新）、`WORKLOG.md`、`README.md`。
 - 避開：未動 `src/game/levels-bash.ts`、`src/game/levels-git.ts`（敘事設計師 🟡 進行中）。

@@ -77,6 +77,11 @@
 
 ## 工作紀錄（新的在上面）
 
+### 12/05 21:35｜Antigravity AI 助手（agy）｜英文版全 61 關劇情、關卡名稱、章節與冒險筆記線索完整翻譯
+- 新增 `src/i18n/levels-en-types.ts`、`levels-en-unix.ts`（30 關含 3 關 Vim）、`levels-en-bash.ts`（15 關）、`levels-en-git.ts`（16 關）與 `levels-en.ts`（含 15 章節名稱／副標、7 角色名、18 項路線稱號與雙語查詢函式）。
+- 串接至 `src/ui/app.ts`、`src/i18n/locale.ts`（移除英文版「劇情仍為繁中」提示，補齊終端機橫幅／STEP 2 標題／線索達成回饋雙語）與 `src/game/hints.ts`（第 1 層方向提示雙語）；切換 `中文 / EN` 即時更新所有關卡名稱、劇情、冒險筆記、選單與過關卡。
+- 於 `tests/i18n.test.ts` 新增 61 關全覆蓋自動測試（驗證筆數 1:1、零殘留 `**`、線索無洩題）。驗證：`tsc --noEmit`、vitest（專案 31 檔 1003 passed / 16 skipped）、`npm run build` 全過，金鑰掃描 `src`/`tests`/`dist` 0 命中。
+
 ### 12/05 22:55｜前端工程師（Claude Code）｜help 與 man 清單的指令也可以點
 - `help`、`man git`、`man bash` 每一行的用法都是連結，點了在終端機顯示 `man <指令>`；man 頁最後加一行「看更多範例：tldr <指令>」可再點。只顯示，不執行、不算嘗試，也不觸發關卡的 `man` 目標。
 - 做法：`commands.ts` 把 man 抽成 `manLines()`，清單行共用 `docListLine()`（用法太長時至少留一格空白）；`Seg` 加 `via`；`terminal.ts` 的 `onLink(name, via)`；`app.ts` 的 `showDocLink()`。

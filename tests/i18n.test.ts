@@ -1,4 +1,19 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { LEVELS, STAGES, TRACKS, type Speaker } from '../src/game/levels';
+import {
+  LEVELS_EN,
+  PLAYER_TITLES_EN,
+  SPEAKER_EN,
+  STAGES_EN,
+  tLevelClue,
+  tLevelOutro,
+  tLevelStory,
+  tLevelTitle,
+  tPlayerTitle,
+  tSpeaker,
+  tStageSubtitle,
+  tStageTitle,
+} from '../src/i18n/levels-en';
 import {
   LOCALE_STORAGE_KEY,
   getLocale,
@@ -9,6 +24,7 @@ import {
   toggleLocale,
   type I18nKey,
 } from '../src/i18n/locale';
+import { rich } from '../src/ui/dom';
 
 describe('多語系架構（src/i18n/locale.ts）', () => {
   beforeEach(() => {
@@ -37,7 +53,7 @@ describe('多語系架構（src/i18n/locale.ts）', () => {
     expect(store.get(LOCALE_STORAGE_KEY)).toBe('en');
     expect(t('mission.step1Title')).toBe('Read Story');
     expect(t('mission.step2Title')).toBe('Adventure Notes');
-    expect(t('mission.storyLangNote')).toContain('Traditional Chinese');
+    expect(t('mission.storyLangNote')).toBe('');
 
     // 重新初始化快取後能從 localStorage 讀回 en
     resetLocaleCache();
@@ -81,5 +97,55 @@ describe('多語系架構（src/i18n/locale.ts）', () => {
     expect(() => setLocale('en')).not.toThrow();
     expect(getLocale()).toBe('en');
     expect(t('app.sandboxEntry')).toBe('Sandbox Labs');
+  });
+
+  it('全 61 關、15 章節、角色名與路線稱號皆有完整英文翻譯，且劇情／線索長度一致、無殘留 ** 或洩題符號', () => {
+    // 1. 全部 15 章節
+    for (const st of STAGES) {
+      expect(STAGES_EN[st.id], `缺少章節英文翻譯：${st.id}`).toBeDefined();
+      expect(tStageTitle(st, 'en')).not.toBe(st.title);
+      expect(tStageSubtitle(st, 'en').length).toBeGreaterThan(0);
+    }
+
+    // 2. 全部角色名與路線稱號
+    const speakers: Speaker[] = ['cursor', 'king', 'bran', 'elin', 'baldo', 'mog', 'note'];
+    for (const sp of speakers) {
+      expect(SPEAKER_EN[sp].length).toBeGreaterThan(0);
+      expect(tSpeaker(sp, '測試', 'en')).toBe(SPEAKER_EN[sp]);
+    }
+    for (const tr of TRACKS) {
+      for (const title of tr.titles) {
+        expect(PLAYER_TITLES_EN[title], `缺少稱號英文翻譯：${title}`).toBeDefined();
+        expect(tPlayerTitle(title, 'en')).toBe(PLAYER_TITLES_EN[title]);
+      }
+    }
+
+    // 3. 全部 61 關卡名稱、劇情、冒險筆記線索與過關結語
+    expect(LEVELS.length).toBe(61);
+    for (const lv of LEVELS) {
+      const en = LEVELS_EN[lv.id];
+      expect(en, `缺少關卡英文翻譯：${lv.id}`).toBeDefined();
+      expect(en.title.trim().length, `${lv.id} 英文標題不可為空`).toBeGreaterThan(0);
+      expect(tLevelTitle(lv, 'en')).toBe(en.title);
+      expect(tLevelTitle(lv, 'zh-TW')).toBe(lv.title);
+      expect(en.story.length, `${lv.id} 英文劇情筆數需與原關卡一致`).toBe(lv.story.length);
+      expect(en.clues.length, `${lv.id} 英文線索筆數需與目標數一致`).toBe(lv.objectives.length);
+      expect(en.outro.trim().length, `${lv.id} 英文過關結語不可為空`).toBeGreaterThan(0);
+      expect(tLevelOutro(lv, 'en')).toBe(en.outro);
+
+      const enStory = tLevelStory(lv, 'en');
+      for (const d of enStory) {
+        expect(d.text.trim().length).toBeGreaterThan(0);
+        expect(rich(d.text), `${lv.id} 英文劇情渲染後不可殘留 **`).not.toContain('**');
+      }
+      expect(rich(en.outro), `${lv.id} 英文結語渲染後不可殘留 **`).not.toContain('**');
+
+      lv.objectives.forEach((_o, idx) => {
+        const clue = tLevelClue(lv, idx, 'en');
+        expect(clue.length, `${lv.id}#${idx} 英文線索不可為空`).toBeGreaterThan(0);
+        expect(clue, `${lv.id}#${idx} 英文線索不可含反引號或旗標`).not.toMatch(/`|--|\/|\||>|\$/);
+        expect(rich(clue), `${lv.id}#${idx} 英文線索渲染後不可殘留 **`).not.toContain('**');
+      });
+    }
   });
 });

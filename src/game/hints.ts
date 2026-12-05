@@ -1,5 +1,7 @@
 /** 分層提示：第 1 層只給方向（目前子任務的劇情線索＋可以查哪一本 tldr 小抄，只有指令名、不帶參數），第 2 層才給關卡原本的完整提示。 */
 import { COMMAND_DOCS } from '../engine/docs';
+import { tLevelClue } from '../i18n/levels-en';
+import { getLocale } from '../i18n/locale';
 import type { Level } from './levels';
 
 const DOC_NAMES = new Set(COMMAND_DOCS.map((d) => d.name));
@@ -51,8 +53,18 @@ export interface DirectionOptions {
 
 /** 第 1 層提示（不扣星）：目前線索＋可以翻的 tldr。 */
 export function directionHint(level: Level, index: number, opts: DirectionOptions): string {
-  const clue = level.objectives[index]?.clue?.trim();
+  const clue = tLevelClue(level, index);
   const topic = tldrTopicFor(level, index);
+  if (getLocale() === 'en') {
+    const head = clue ? `Current clue: "${clue}". ` : 'Re-read the story carefully to see where to go and what to do. ';
+    const look = topic ? `Forgot how the spell works? Try \`tldr ${topic}\`. ` : 'Forgot a spell? Type `tldr` to browse the spell index. ';
+    const next = opts.usedFull
+      ? 'Still stuck? Press Hint again for the full walkthrough.'
+      : opts.free
+        ? 'Still stuck? Press Hint again for the full walkthrough (Clarity Potion active: free!).'
+        : 'Still stuck? Press Hint again for the full walkthrough (−1★ for this level).';
+    return `${head}${look}${next}`;
+  }
   const head = clue ? `目前的線索是「${clue}」。` : '先回頭讀一遍劇情，想想王國現在需要你去哪裡、做什麼。';
   const look = topic ? `想不起咒語怎麼唸？可以翻翻 \`tldr ${topic}\`。` : '想不起咒語怎麼唸？輸入 `tldr` 翻翻咒語索引。';
   const next = opts.usedFull

@@ -86,6 +86,13 @@ const ZH_TW = {
   'mission.tour': '導覽',
   'mission.tourAria': '重看新手互動導覽',
   'mission.restartedToast': '已重新開始這一關',
+  'mission.bannerTip': '先讀左側 <b>STEP 1 劇情</b>認識咒語，再依 <b>STEP 2 冒險筆記</b>在下方 <code>$</code> 旁施法；查範例打 <code>tldr 指令</code>，卡關打 <code>hint</code>。',
+  'mission.clueDoneLine': '線索達成：<b>{clue}</b>',
+  'mission.clueDoneToast': '線索達成：{clue}',
+  'mission.clueMultiToast': '一次達成 {n} 條線索！（{count}/{total}）',
+  'mission.worldChanged': '王國起了變化……',
+  'mission.clueCheckDoneTitle': '這條線索已經達成',
+  'mission.clueCheckNoteTitle': '自己勾選或取消，當作冒險筆記（不影響過關判定）',
 
   // 終端機與視覺化面板標題
   'panel.terminal': '終端機',
@@ -294,7 +301,7 @@ const EN: Record<I18nKey, string> = {
   'mission.flow2': 'Follow Adventure Notes',
   'mission.step1Title': 'Read Story',
   'mission.step1Sub': 'Lore & new spells are here',
-  'mission.storyLangNote': 'Story & clues currently in Traditional Chinese (zh-TW)',
+  'mission.storyLangNote': '',
   'mission.step2Title': 'Adventure Notes',
   'mission.notesTip': 'Type commands in the terminal on the right; completed clues check off automatically, or tick items manually as notes.',
   'mission.clueDone': 'Done',
@@ -309,6 +316,13 @@ const EN: Record<I18nKey, string> = {
   'mission.tour': 'Tour',
   'mission.tourAria': 'Replay Onboarding Tour',
   'mission.restartedToast': 'Level restarted',
+  'mission.bannerTip': 'Read <b>STEP 1 Story</b> on the left for spells, then follow <b>STEP 2 Adventure Notes</b> at the <code>$</code> prompt below; try <code>tldr &lt;cmd&gt;</code> for examples or <code>hint</code> if stuck.',
+  'mission.clueDoneLine': 'Clue cleared: <b>{clue}</b>',
+  'mission.clueDoneToast': 'Clue cleared: {clue}',
+  'mission.clueMultiToast': '{n} clues cleared at once! ({count}/{total})',
+  'mission.worldChanged': 'The kingdom shifts…',
+  'mission.clueCheckDoneTitle': 'This clue is already completed',
+  'mission.clueCheckNoteTitle': 'Check or uncheck as your personal note (does not affect level completion)',
 
   // Panel headers
   'panel.terminal': 'Terminal',
