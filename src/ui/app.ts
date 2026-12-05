@@ -112,6 +112,9 @@ export class App {
   private lastShown: boolean[] = [];
   /** 玩家自己勾選的冒險筆記（只影響畫面，過關仍只看 check） */
   private clueNotes = new Set<number>();
+  /** 任務清單是否在任務區可見範圍內（可見時「目前目標」列淡出，避免同一件事顯示兩次） */
+  private notesInView = false;
+  private notesObserver: IntersectionObserver | null = null;
   /** 進入自由沙盒前的正式關卡，離開沙盒時可直接返回 */
   private savedCampaignLevel: Level | null = null;
 
@@ -451,6 +454,8 @@ export class App {
     const track = preset.track;
     this.mission.innerHTML = '';
     this.hintBtn = null;
+    this.notesObserver?.disconnect();
+    this.notesObserver = null;
     const sceneSrc = SCENE_ART[preset.scene];
     const sbTitle = this.sandboxTitle(id);
     const badgeTag = tRank(preset.category === 'scenario' ? '實戰演練' : '無目標');
@@ -660,6 +665,16 @@ export class App {
       'flow-guide',
       `<span class="flow-step active"><b>①</b> ${esc(t('mission.flow1'))}</span><span class="flow-arrow" aria-hidden="true">→</span><button type="button" class="flow-step flow-jump"><b>②</b> ${esc(t('mission.flow2'))}</button>`,
     );
+    // 「怎麼玩」的說明（導覽、Linux 簡介）跟玩法導引放在一起；底部操作列只留遊戲中會用到的提示與重來
+    const help = el('div', 'flow-help', `<span class="flow-help-label">${esc(t('mission.helpLabel'))}</span>`);
+    help.append(
+      button('flow-help-btn tour-replay-btn', `${ICONS.compass}<span>${esc(t('mission.tour'))}</span>`, () => this.tour.start(), t('mission.tourAria')),
+      button('flow-help-btn intro-replay-btn', `${ICONS.terminal}<span>${esc(t('mission.linuxIntro'))}</span>`, () => this.showLinuxIntro('none', 0, false), t('mission.linuxIntroAria')),
+    );
+    guide.append(help);
+    // 目前目標：讀劇情時固定在任務區頂端，隨時知道下一步要做什麼；捲到任務清單時自動隱藏
+    const nowGoal = button('now-goal', '', () => notes.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+    nowGoal.hidden = true;
     const story = el('details', 'story');
     story.open = true;
     const langNote = t('mission.storyLangNote');
@@ -697,12 +712,7 @@ export class App {
     notes.append(ol, el('p', 'notes-tip', esc(t('mission.notesTip'))));
     const actions = el('div', 'mission-actions mission-sticky');
     this.hintBtn = button('btn hint-btn', '', () => this.showHint());
-    actions.append(
-      this.hintBtn,
-      button('btn ghost', `${ICONS.restart}<span>${esc(t('mission.restart'))}</span>`, () => this.restartLevel()),
-      button('btn ghost tour-replay-btn', `${ICONS.compass}<span>${esc(t('mission.tour'))}</span>`, () => this.tour.start(), t('mission.tourAria')),
-      button('btn ghost intro-replay-btn', `${ICONS.terminal}<span>${esc(t('mission.linuxIntro'))}</span>`, () => this.showLinuxIntro('none', 0, false), t('mission.linuxIntroAria')),
-    );
+    actions.append(this.hintBtn, button('btn ghost', `${ICONS.restart}<span>${esc(t('mission.restart'))}</span>`, () => this.restartLevel()));
     const hintBox = el('div', 'hint-box');
     hintBox.hidden = true;
     // 純新手首次進 UNIX 1-1：不阻擋、不強迫的輕量 Linux 環境介紹引導條
@@ -728,8 +738,20 @@ export class App {
       nudgeNodes.push(nudge);
     }
     // 自然閱讀順序：關卡標題 → 步驟導引 →（可選新手環境介紹條）→ STEP 1 劇情 → STEP 2 冒險筆記 → 提示框 → 固定底部操作列
-    this.mission.append(head, guide, ...nudgeNodes, story, notes, hintBox, actions);
+    this.mission.append(head, guide, ...nudgeNodes, nowGoal, story, notes, hintBox, actions);
     this.mission.scrollTop = 0;
+    this.notesObserver?.disconnect();
+    this.notesInView = false;
+    if (typeof IntersectionObserver !== 'undefined') {
+      this.notesObserver = new IntersectionObserver(
+        ([entry]) => {
+          this.notesInView = !!entry?.isIntersecting;
+          this.updateNowGoal();
+        },
+        { root: this.mission, threshold: 0.15 },
+      );
+      this.notesObserver.observe(notes);
+    }
     this.lastShown = this.game.shownDone();
     this.updateClues();
     this.updateHintButton();
@@ -772,6 +794,26 @@ export class App {
     const count = this.mission.querySelector('.notes-count');
     if (count) count.textContent = `${shown.filter(Boolean).length}/${shown.length}`;
     this.lastShown = shown;
+    this.updateNowGoal();
+  }
+
+  /** 「目前目標」列：顯示第一個還沒完成的線索；全部完成就收起，任務清單在畫面上時淡出（不改版面高度）。 */
+  private updateNowGoal(): void {
+    const box = this.mission.querySelector<HTMLButtonElement>('.now-goal');
+    if (!box || this.game.sandbox) return;
+    const shown = this.game.shownDone();
+    const cur = shown.findIndex((v, i) => !v && !this.clueNotes.has(i));
+    if (cur < 0 || this.game.completed) {
+      box.hidden = true;
+      return;
+    }
+    const clue = tLevelClue(this.game.level, cur);
+    const done = shown.filter(Boolean).length;
+    box.hidden = false;
+    box.classList.toggle('away', this.notesInView);
+    box.tabIndex = this.notesInView ? -1 : 0;
+    box.innerHTML = `<span class="now-goal-label">${esc(t('mission.nowGoal'))}</span><span class="now-goal-no">${cur + 1}</span><span class="now-goal-text">${clue ? rich(clue) : esc(t('mission.clueUnknown'))}</span><span class="now-goal-count">${done}/${shown.length}</span>`;
+    box.setAttribute('aria-label', `${t('mission.nowGoal')} ${cur + 1}: ${(clue ?? '').replace(/\*\*/g, '')} (${done}/${shown.length})`);
   }
 
   private onClueToggle(e: Event): void {
@@ -1258,6 +1300,40 @@ export class App {
       </div>`;
     hero.append(this.makeLangBtn('title-lang'));
     card.append(hero);
+    // 首頁閱讀順序：標題 → 最主要的一步（開始／繼續）→ 選路線 → 其他功能。手機一打開就看得到開始按鈕
+    const resume = this.savedCampaignLevel ?? this.game.level;
+    const fresh = !Object.keys(this.game.progress.completed).length && !this.game.history.length && !this.game.sandbox;
+    // 這一關已經過關：主按鈕直接帶去下一關，不再「繼續」一個做完的關卡
+    const upNext = !this.game.sandbox && this.game.completed ? nextLevel(resume.id) : undefined;
+    const goTo = upNext ?? resume;
+    const goName = `${trackOf(goTo).name} ${levelLabel(goTo)} ${tLevelTitle(goTo)}`;
+    const start = el('div', 'title-start');
+    const cont = button(
+      'btn primary title-go',
+      `${ICONS.play}<span>${esc(fresh ? t('app.startPrefix') : upNext ? t('app.nextPrefix') : t('app.continuePrefix'))}${esc(goName)}</span>`,
+      () => {
+        if (upNext) {
+          this.startLevel(upNext);
+          return;
+        }
+        this.closeOverlay();
+        if (this.game.sandbox) this.enterLevel(resume, false);
+        else this.maybeStartTour();
+        this.term.focus();
+      },
+    );
+    cont.dataset.autofocus = '';
+    const placementBtn = button(
+      `btn placement-entry${fresh && !loadPlacement() ? ' suggested' : ''}`,
+      `${ICONS.quiz}<span>${esc(fresh ? t('app.placementFresh') : placementLabel())}</span>`,
+      () => {
+        this.showPlacement();
+      },
+    );
+    start.append(cont);
+    // 新玩家：程度測驗緊跟在開始按鈕旁（「已經會一點？」），老玩家收進下面的「更多」
+    if (fresh) start.append(placementBtn);
+    card.append(start, el('p', 'title-section', esc(t('app.pickTrack'))));
     const cards = el('div', 'track-cards');
     for (const tItem of TRACKS) {
       const p = this.game.trackProgress(tItem.id);
@@ -1276,36 +1352,19 @@ export class App {
       cards.append(b);
     }
     card.append(cards);
+    // 其他功能依「練習 → 收藏 → 帳號」排成一列次要按鈕
     const actions = el('div', 'title-actions');
-    const resume = this.savedCampaignLevel ?? this.game.level;
-    const cont = button('btn primary', `${ICONS.play}<span>${esc(t('app.continuePrefix'))}${esc(trackOf(resume).name)} ${esc(levelLabel(resume))} ${esc(tLevelTitle(resume))}</span>`, () => {
-      this.closeOverlay();
-      if (this.game.sandbox) this.enterLevel(resume, false);
-      else this.maybeStartTour();
-      this.term.focus();
-    });
-    cont.dataset.autofocus = '';
     actions.append(
-      cont,
       button('btn', `${ICONS.map}<span>${esc(t('app.levelSelect'))}</span>`, () => {
         this.showLevelSelect(trackOf(resume).id);
       }),
-      button(`btn placement-entry${!loadPlacement() && !Object.keys(this.game.progress.completed).length ? ' suggested' : ''}`, `${ICONS.quiz}<span>${esc(placementLabel())}</span>`, () => {
-        this.showPlacement();
-      }),
+      ...(fresh ? [] : [placementBtn]),
       button('btn', `${ICONS.box}<span>${esc(t('app.sandboxEntry'))}</span>`, () => {
         this.showSandboxPicker();
       }),
       button('btn dev-entry', `${ICONS.tools}<span>${esc(devToolsLabel())}</span>`, () => {
         this.showDevTools('dry', true);
       }),
-      ...(cloudEnabled
-        ? [
-            button('btn cloud-entry', `${ICONS.trophy}<span>${esc(cloudLabel())}</span>${cloud.signedIn ? `<span class="cloud-who">${esc(cloud.name)}</span>` : ''}`, () => {
-              this.showCloud();
-            }),
-          ]
-        : []),
       button(
         'btn',
         `<img class="pixel-art coin-icon" src="${STARDUST_COIN}" width="18" height="18" alt="" aria-hidden="true" /><span>${esc(t('app.rewardsEntry', { got: this.rewards.state.unlocked.length, total: BADGES.length }))}</span>`,
@@ -1313,8 +1372,15 @@ export class App {
           this.showRewardsModal('badges', true);
         },
       ),
+      ...(cloudEnabled
+        ? [
+            button('btn cloud-entry', `${ICONS.trophy}<span>${esc(cloudLabel())}</span>${cloud.signedIn ? `<span class="cloud-who">${esc(cloud.name)}</span>` : ''}`, () => {
+              this.showCloud();
+            }),
+          ]
+        : []),
     );
-    card.append(actions);
+    card.append(el('p', 'title-section', esc(t('app.moreLabel'))), actions);
     const wrap = el('div', 'title-wrap');
     wrap.append(card);
     this.openOverlay(wrap, 'title-screen', `Shell Quest · ${t('app.subtitle')}`, false);

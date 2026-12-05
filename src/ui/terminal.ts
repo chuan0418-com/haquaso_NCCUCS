@@ -122,6 +122,7 @@ export class Terminal {
     if (cmd.trim()) {
       this.hist.push(cmd);
       if (this.hist.length > 200) this.hist.shift();
+      if (this.hist.length === 1) this.updatePlaceholder();
     }
     this.histIdx = -1;
     this.onSubmit(cmd);
@@ -222,7 +223,12 @@ export class Terminal {
         ? en
           ? 'Continue typing next line (done / fi / EOF)'
           : '繼續輸入下一行（done / fi / EOF）'
-        : '';
+        : this.hist.length
+          ? ''
+          : // 還沒下過任何指令：告訴新手這裡就是輸入處、卡住怎麼辦
+            en
+            ? 'Type a command and press Enter (stuck? type hint)'
+            : '輸入指令後按 Enter（不知道打什麼？輸入 hint）';
   }
 
   /** 切換「繼續輸入」模式：提示字元變成 >，顯示取消按鈕 */
