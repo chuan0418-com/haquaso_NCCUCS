@@ -139,6 +139,18 @@
 
 </details>
 
+## 10 個綜合實戰沙盒與開發者工具（Build for Builders）
+
+除了 15 章 61 關劇情教學（另附 UNIX  -0 Linux 環境介紹 與首頁「程度測驗」），作品內建 **10 個 100% 離線綜合實戰沙盒**與 **4 項開發者實用工具**：
+
+- **10 個實戰沙盒**：
+  - 基礎自由練習：UNIX 自由沙盒、Bash 腳本沙盒、Git 倉庫沙盒
+  - 修復壞掉的伺服器與維運：webapp（修復 
+ginx.conf 反向代理錯埠與健康檢查）、incident（線上事故排障）、docker-deploy（離線 docker build/un/compose＋curl localhost 驗證）、log-forensics（40 行真實伺服器 ccess.log/error.log 事故鑑識）
+  - 工程實務與自動化：yaml-repair（修復 3 份損壞 CI/部署 YAML 並以 yamllint 驗證）、git-team（團隊協作真實 Git 合併衝突演練）、shell-auto（24 檔批次分類自動化腳本）
+- **進階指令模擬**：支援 curl（-v 延遲拆解、-m 逾時、--retry 自動重試、/health／/slow／/unstable／/metrics）、docker／docker compose、yamllint、互動式 im（含中文注音組字預覽）、grep -E／sed／wk／jq／ssh，並內建防誤輸真實金鑰 [REDACTED] 遮罩。
+- **開發者工具 4 件套**：危險指令預演室（沙盒試跑看影響）、88 指令總表（已用自動亮起）、指令拆解器、Markdown 小抄匯出。
+- **視覺化與動態擴充**：支援可點擊執行真實 cd 的「王國地圖」、全站繁體中文／English 即時切換，以及 **JSON 動態場景載入器**（支援 public/packs/extra-scenarios.json 與自訂 .json 場景包匯入，免重編譯即可擴展新關卡與沙盒）。
 ## 怎麼玩
 
 1. 在標題畫面選一條路線。
