@@ -1,6 +1,18 @@
 # 測試和部署工程師｜即時進度紀錄
 > 寫法見 [README.md](README.md)。新的寫在最上面。
 
+### 12/05 16:55｜🟡 進行中｜第五輪驗收 1926db6／c181f54（58 關）＋新保底包
+- 已做：
+  - 唯讀 `git archive` 匯出到 `Shared\haquaso-qa\wt-1926db6`、`wt-c181f54`（沒動桌面資料夾、沒改 src）。
+  - 兩版都：`tsc` 0 錯、`vitest` 334/334、`npm run build` 過。
+  - 繳交規範 `qa-tools\check_submission.mjs`：1926db6 擋下假私鑰標頭（FAIL）；c181f54 9/9 PASS、1 WARN（`beacon.shellandia` 是 curl 模擬用的虛構網址字串，不是資源載入）。
+  - 金鑰掃描已加強：`BEGIN…PRIVATE KEY`、`sk-`、`ghp_`、`AKIA`、`AIza`、`xox`、`glpat-`；`pack_zip.py` 打包前掃描，命中就不產生 zip。
+  - OpenCC s2tw：0 個真正簡體字（命中的都是台灣正體異體：台、游標、發霉、占用、干預、宣布、神祕、和弦、不准）。Terminus 禁詞：src／dist／README／PROJECT 0 命中（只在 `docs/story/WORLD.md` 的「禁用清單」裡出現，docs 不進 zip）；沒有 `less` 指令。
+  - Playwright `file://` 桌機 1440：58/58 關照參考解法過關、58 關全三星、0 console 錯誤、0 外部請求、0 載入失敗、0 次載入 `bgm_*.mp3`；勳章 23/24（只差 tldr 彩蛋）、4050 星塵幣、藥舖 12 項可買。
+- 改了：只改 `Shared\haquaso-qa\qa-tools\`（check_submission.mjs、pack_zip.py、新增 text_scan.py、dump_levels.mjs、qa_full58.mjs）。
+- 程式在哪：驗收對象 main @ c181f54（= 1926db6 ＋ 假金鑰修正）。
+- 下一步：390／320 逐關（跑中）→ 行內輸入專項（聚焦、Tab、↑↓、多行、長指令、手機鍵盤）→ 每路線 2 關真人式試玩截圖 → 打包 `builds\ShellQuest_c181f54_<時間>.zip` 並解壓實測 → bug 傳前端（副本 PM）→ 更新 QA_LOG。
+
 ### 12/05 16:50｜🟡 進行中（專案管理員代記，派工內容）｜58 關版驗收＋重新打包
 - 已有：專案管理員用 c181f54 打的上傳測試包 `Shared\haquaso-qa\builds\ShellQuest_c181f54_20261205_1637.zip`（金鑰掃描 0 命中，但尚未逐關驗收）。
 - 要做：
