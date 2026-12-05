@@ -4,12 +4,16 @@
 > 規則：**每完成一段就在「工作紀錄」最上面加一筆**（時間、誰、做了什麼、commit、下一步）。新的寫在上面。
 
 ## 目前狀態（每次更新時一併改這段）
-- 更新時間：12/05 14:34
+- 更新時間：12/05 15:10
 - 最新程式：全站換裝奇幻王國 Shellandia＋全套 67 件 16-bit 像素美術＋13 檔 16-bit 配樂音效＋全域 `tldr` 咒語小抄＋24 枚勳章殿堂與星露藥舖兌換＋三條路線第 1～2 章共 24 關
 - 可玩：UNIX 第 1～2 章（8 關）、Bash 第 1～2 章（8 關）、Git 第 1～2 章（8 關），共 24 關皆可 3 星過關。
 - 測試：vitest 216/216、tsc、build 通過；Playwright 冒煙與獎勵系統驗證通過（1440／390／320）、0 簡體字、0 Terminus 禁詞。
 - QA 待修進度：已修 `git-1-4` 誤提交 `.env` 時 `hint` 提醒「重新開始」、指令 `--help` 支援、過關視窗重複按鈕、長指令自動換行、`ls -l` 權限與大小欄位。
 - 展示文件：PITCH v4（奇幻王國版、作品簡介 1991 字）在 `C:\Users\user\OpenBot\Shared\haquaso-qa\PITCH.md`（本機共用資料夾，不在 repo）。
+- 後端 QA：獨立 worktree 額外 QA 測試 322 項通過（後端工程師本機分支 `qa/tests` `c723d19`，尚未併入 main）。
+- 保底繳交包：三路線 9 關版 `C:\Users\user\OpenBot\Shared\haquaso-qa\builds\ShellQuest_b055fac_20261205_1335.zip`（0.20 MB，已實測）；24 關＋美術音效版待重新打包。
+- Higgsfield Plus 點數：音訊 38.85 點、67 件像素美術 107.75 點，帳號尚餘 **439.0 點**。
+- 推送狀態：本機 main 已 rebase 到 `origin/main` 之上（最新 `97811db`），本機命令列 `git push` 受 Windows Schannel 憑證（`SEC_E_UNTRUSTED_ROOT`）擋住，需由 Sean 在自己的 PowerShell 執行 `git push origin main`。
 - 本機預覽：`npx vite --port 5180`，網址 http://127.0.0.1:5180/
 
 ## 已定案的決定（不要再改）
@@ -24,33 +28,28 @@
 - 不加後端、不用 SQLite：進度存 localStorage（沒有也不能壞）。
 - 作品必須註明 AI 協助：README 的「AI 使用說明」。
 
-## 交接給下一位開發者／AI 的具體清單（12/05 14:10，基準 commit `74020d2`）
+## 交接給下一位開發者／AI 的具體清單（12/05 15:10，基準本機 `97811db`）
 
 ### 已全部就位、可直接使用的資源（不需重做）
-- **全套 67 件 16-bit 像素美術**：已全部複製進 `public/assets/images/`（`banners/`、`tracks/`、`characters/`、`scenes/`、`badges/`、`items/`），對照清冊原檔在 `C:\Users\user\OpenBot\Shared\haquaso-assets\images\ASSET_MANIFEST.json`。
-- **全套 13 檔 16-bit 配樂與音效**：已全部複製進 `public/assets/audio/`，並由 `src/ui/audio.ts` 完成播放管理、自動解鎖與靜音開關。
-- **完整 15 章 58 關劇本與勳章設定**：位於 `C:\Users\user\OpenBot\Shared\haquaso-story\`（`WORLD.md`、`UNIX.md`、`BASH.md`、`GIT.md`、`BADGES.md`）。
-- **已實作可玩關卡（12 關）**：UNIX 第 1 章 4 關（`src/game/levels-unix.ts`）、Bash 第 1 章 4 關（`src/game/levels-bash.ts`）、Git 第 1 章 4 關（`src/game/levels-git.ts`）；全域 `tldr` 指令已上線（`src/engine/commands.ts`、`src/engine/docs.ts`）。
-- **本機尚未推送的 6 筆 commit**：`b055fac`、`388abea`、`d4eab87`、`7a4fe49`、`21acfe1`、`74020d2`（外加本交接紀錄），均建在 `e8235af` 之上；待 Windows Schannel 憑證問題（`SEC_E_UNTRUSTED_ROOT`）排除後執行 `git pull --rebase` 與 `git push origin main`。
+- **全套 67 件 16-bit 像素美術**：`public/assets/images/`（`banners/`、`tracks/`、`characters/`、`scenes/`、`badges/`、`items/`），清冊原檔 `C:\Users\user\OpenBot\Shared\haquaso-assets\images\ASSET_MANIFEST.json`。
+- **全套 13 檔 16-bit 配樂與音效**：`public/assets/audio/`，由 `src/ui/audio.ts` 管理播放、自動解鎖與靜音開關。
+- **完整 15 章 58 關劇本與勳章設定**：GitHub `docs/story/`（`WORLD.md`、`UNIX.md`、`BASH.md`、`GIT.md`、`BADGES.md`），本機共用副本 `C:\Users\user\OpenBot\Shared\haquaso-story\`。
+- **已實作可玩關卡（24 關）**：UNIX、Bash、Git 各第 1～2 章（`src/game/levels-unix.ts`、`levels-bash.ts`、`levels-git.ts`）；全域 `tldr`；`sort`／`uniq` 引擎。
+- **24 枚勳章殿堂與星露藥舖**：已完成（`src/game/badges.ts`、`tests/badges.test.ts`），12 項商品與星塵幣規則，進度存 `localStorage`。
 
 ### 下一步待接手開發項目（照優先順序）
 1. **中後段與專家指令引擎（純前端離線，零外網）**：建議新增 `src/engine/extra-commands.ts` 掛進 `src/engine/commands.ts` 與 `src/engine/bash.ts`：
-   - 文字與資料：`sort`、`uniq`、`find`、`sed`、`awk`、`jq`、離線 `curl`（對虛擬法塔回傳 JSON 供 `curl | jq` 串接）
+   - 文字與資料：`find`、`sed`、`awk`、`jq`、離線 `curl`（對虛擬法塔回傳 JSON 供 `curl | jq` 串接）
    - Linux 系統：`sudo`（讀取 `/root`）、`ps`／`kill`（暴走魔像）、`tar`、`ln -s`、`uname`、`df`、`du`
-   - 環境與設定：`.bashrc`／`alias`（搭配現有 `source`）、YAML 縮排與語法驗證指令、`ssh-keygen`／`ssh`／`scp` 模擬
-2. **擴充第 2～4 章關卡**：依 `haquaso-story/{UNIX,BASH,GIT}.md` 補上 UNIX 第 2～4 章（文字偵探、Linux 目錄與權限程序、專家四神器與星橋）、Bash 第 2～4 章（條件迴圈、`.sh` 卷軸、YAML／Dotfiles）、Git 第 2～4 章（分支合併衝突、密鑰搶救、`rebase`/`reflog`），可同步將關卡抽成 JSON（build 時 import，勿執行期 fetch）。
-3. **24 枚勳章殿堂與星露藥舖**：素材已全在 `public/assets/images/badges/` 與 `public/assets/images/items/`、`scenes/scene_apothecary.webp`（音效 `sfx_badge_unlock.mp3`、`sfx_potion_drink.mp3` 已在 `src/ui/audio.ts` 註冊），實作 `src/game/badges.ts` 與兌換介面（游標火焰外觀、符文石板主題、魔法藥水），進度存 `localStorage`。
-
-## 開發優先順序
-1. 三條路線都有可玩的新手關（已完成：UNIX 1-1、Bash 1-1～1-4、Git 1-1～1-4）
-2. 套用奇幻王國劇情（以 JSON 關卡資料改寫）
-3. UNIX：Linux ①～③、find／sed／awk
-4. 各路線往專家關加深；Linux ④～⑦；勳章與兌換
+   - 環境與設定：`.bashrc`／`alias`（搭配現有 `source`）、YAML 縮排與語法驗證、`ssh-keygen`／`ssh`／`scp` 模擬
+2. **擴充後續章節**：UNIX 第 3～7 章、Bash 第 3～4 章（`.sh` 卷軸、YAML／Dotfiles）、Git 第 3～4 章（密鑰搶救、`rebase`/`cherry-pick`/`bisect`/`reflog`），依 `docs/story/*.md`。
+3. **併入後端 QA 測試**：後端工程師 `qa/tests` 分支（`c723d19`）的 `tests/qa-*.test.ts`，仍有 `it.skip` 項目（QA-G01～G05、QA-U01/U03/U04/U06 等）待修。
+4. **測試工程師**：重驗 24 關版並打包新版保底 zip、更新 PITCH 截圖。
 
 ## 時程
 | 時間 | 目標 |
 | --- | --- |
-| 12/5 18:00 | 三條路線各有可玩新手關 |
+| 12/5 18:00 | 三條路線各有可玩新手關（已提前達成） |
 | 12/5 23:00 | 各路線中段完成、手機可玩 |
 | 12/6 12:00 | 介紹稿、截圖、作品簡介定稿 |
 | 12/6 15:30 | **最後一版推上、停止改程式** |
@@ -64,10 +63,13 @@
 直接推 `main`、不要 force push；推之前 `git pull --rebase`；每一版都要能 build；每加一個指令就加測試。
 
 ## 工作紀錄（新的在上面）
+- **12/05 15:10｜專案管理員**：把前端三個小包（勳章殿堂＋藥舖、Git／Bash 第 2 章、UNIX 第 2 章）rebase 到 `origin/main` 之上（`97811db`），解掉 WORKLOG 衝突並補回被覆蓋的紀錄；vitest 216/216、build 通過。全隊模型換成 Claude Opus 5.5（High）。下一步：Sean 在自己的 PowerShell 執行 `git push origin main`；前端續做中後段指令引擎。
 - **12/05 14:34｜前端工程師**：完成小包 C 第一段「UNIX 第 2 章＋新指令引擎」。新增 `sort`（`-n`／`-r`／`-u`）與 `uniq`（`-c`／`-d`／`-u`／`-i`）兩個 Unix 指令（支援檔案參數與管線 stdin），補 `tldr sort`／`tldr uniq` 小抄與 `tests/shell.test.ts` 測試；依 `Shared\haquaso-story\UNIX.md` 新增 4 關：`unix-2-1` `grep -in` 抓紅霧、`unix-2-2` `head`／`tail`／`wc -l`、`unix-2-3` `sort | uniq -c` 抓偽裝者、`unix-2-4` `>`／`>>` 產出偵探戰報。vitest 216/216、tsc、build 全過。
 - **12/05 14:32｜前端工程師**：完成小包 B「Git 第 2 章＋Bash 第 2 章」。依 `Shared\haquaso-story\{GIT,BASH}.md` 新增 8 關：Git 第 2 章（`git-2-1` 開啟平行時間線、`git-2-2` 時間線融合與刪支線、`git-2-3` 親手化解合併衝突、`git-2-4` `git stash`／`stash pop`）與 Bash 第 2 章（`bash-2-1` `if`／`else`／`fi` 與 `[ -f ]`、`bash-2-2` `elif` 與 `-ge` 分級、`bash-2-3` `for` 批次蓋章、`bash-2-4` `while` 倒數與 `while read`）。每關都有劇情、3～4 層提示、參考解法與 quick 解法；`tests/levels.test.ts` 自動驗證全 20 關皆可照解法過關且開場不會直接過關。vitest 203/203、tsc、build 全過。
 - **12/05 14:26｜前端工程師**：完成小包 A「24 枚勳章殿堂＋星露藥舖兌換系統」。新增 `src/game/badges.ts`（24 枚勳章定義與自動解鎖、星塵幣規則：過關 +30、三星 +20、勳章 +50；12 項商品：4 藥水／4 火焰外觀／4 終端機主題）與 `tests/badges.test.ts`；`src/ui/app.ts` 加入首頁與遊戲頂部列入口、勳章／藥舖分頁介面、購買與即時套用（`setActiveFlame` 換游標火焰、`data-theme` 換終端機配色）、藥水效果（免費提示、三星步數 +3、場景還原、路線速查），過關結算顯示星塵幣與新勳章並播放 `badge_unlock` 音效；進度存 `localStorage`。vitest 179/179、tsc、build 全過；Playwright 1440／390／320 驗證 24 勳章、12 商品、`tldr` 解鎖 +50 幣、購買與使用藥水、無橫向捲動、0 JS 錯誤，全數通過。
+- **12/05 14:21｜專案管理員**：`1bfbd8f` 已推送至 `origin/main`（含奇幻王國換裝、67 件像素美術、13 檔配樂音效、12 關與 `tldr`），同步更新全隊進度與交接清單。
 - **12/05 14:06｜前端工程師**：完成第一節點——全站清除舊版珍奶攤文案並完整換裝奇幻王國 Shellandia（`apprentice@shellandia`、7 位角色 16-bit 立繪、全套 67 件 WebP 美術入庫、任務面板場景底圖、指令｜咒語名並排顯示），補齊三路線第 1 章完整 12 關，並實作全域 `tldr <指令>` 隨身咒語小抄（支援無參數索引、單指令／git 子指令範例、拼字建議與游標提示音）。vitest 173/173、tsc、build 全過。下一步（第二節點）：實作中後段指令模擬（`find`/`sed`/`awk`/`jq`/`curl`/Dotfiles/YAML/`ssh`/Linux 系統指令）、新增對應章節關卡，以及 `BADGES.md` 勳章與星露藥舖系統。
+- **12/05 13:56｜遊戲美術總監**：完成全套 67 件 16-bit 像素復古 RPG WebP 美術（總體積 3.69 MB，零文字亂碼、零簡體字、零 Terminus 重疊），含主視覺／大地圖／通關橫幅、三路線卡、游標 4 表情＋6 NPC＋魔像、全 10 Linux 地圖景點＋星露藥舖、24 枚勳章、12 項道具與圖示；耗費 Higgsfield 107.75 點（尚餘 439.0 點）。
 - **12/05 13:52｜前端工程師**：接入 16-bit 像素復古 RPG 美術（`hero_banner.webp`、`victory_banner.webp`、三條路線卡、小火精「游標」4 表情，套用 `image-rendering: pixelated`）與全套 13 檔 16-bit 配樂／音效（新增 `src/ui/audio.ts`，含首次互動解鎖、頂部與首頁靜音開關、localStorage 記憶），並更新 `README.md` Higgsfield AI 使用說明。
 - **12/05 13:46｜前端工程師**：修完第三輪 QA 回報的 4 項 UI／UX 問題（手機首頁改 `focus({ preventScroll: true })`＋`scrollTop = 0` 不再切掉標題、目標完成 toast 合併單張並改位置避免遮住變數盒子與手機頂部頁籤、Bash 路線手機頁籤改標「資料夾／變數」、320 窄機變數盒子底部 `$?` 完整顯示不裁切）。Playwright 1440／390／320 實測 5/5 通過並目視截圖，vitest 164/164、tsc、build 全過。
 - **12/05 13:42｜前端工程師**：修完後端工程師第二批 Bash QA 清單全部 10 項 bug（`QA-B01` 算術短路求值、`QA-B02` `export -n`／`local x` 未定義、`QA-B03` `set -e` 搭配 `&&`／子 shell、`QA-B04` 管線子 shell 隔離、`QA-B05` 指令前 `+=` 與反序還原、`QA-B06` 模式未引號變數保留萬用字元、`QA-B07` `[[ ]]` 短路延遲展開、`QA-B08` `exit`／`return` 非數字參數回傳 2、`QA-B09` `< /dev/null`、`QA-B10` `chmod -R` 遞迴）並補 10 項回歸測試，vitest 164/164、tsc、build 全過。
