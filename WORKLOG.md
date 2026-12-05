@@ -4,10 +4,12 @@
 > 規則：**每完成一段就在「工作紀錄」最上面加一筆**（時間、誰、做了什麼、commit、下一步）。新的寫在上面。
 
 ## 目前狀態（每次更新時一併改這段）
-- 更新時間：12/05 12:55
-- 最新 commit：`9e99135`（Git 模擬引擎、分支圖、Git 第 1 章）
+- 更新時間：12/05 13:00
+- 最新程式 commit：`9e99135`（Git 模擬引擎、分支圖、Git 第 1 章）
 - 可玩：UNIX 1-1、Git 第 1 章（4 關）。Bash 路線還是「製作中」。
 - 測試：vitest 68/68、tsc、build 通過；Playwright 冒煙測試（1440／390／320、file://、沙箱 iframe）通過。
+- QA（12/05 13:00，`21553a6`）：Git 1-1～1-4 在 1440／390／320 離線都能過關、0 主控台錯誤。**待修**：git-1-4 先 `git add .` 把 `.env` 提交就會卡關，hint 沒提示要重新開始；`ls --help` 不支援。
+- 展示文件：PITCH v4（奇幻王國版、作品簡介 1991 字）在 `C:\Users\user\OpenBot\Shared\haquaso-qa\PITCH.md`（本機共用資料夾，不在 repo）。
 - 本機預覽：`npx vite --port 5180`，網址 http://127.0.0.1:5180/
 
 ## 已定案的決定（不要再改）
@@ -45,6 +47,7 @@
 直接推 `main`、不要 force push；推之前 `git pull --rebase`；每一版都要能 build；每加一個指令就加測試。
 
 ## 工作紀錄（新的在上面）
+- **12/05 13:00｜測試和部署工程師**：試玩 `21553a6`（含 Git 第 1 章 4 關）：tsc、vitest 68/68、build PASS；1440／390／320 用 `file://` 離線逐關過關、3 星、0 錯誤。找到 1 個卡關 bug（git-1-4 `.env` 被提交後無法過關、hint 沒說要重新開始），已回報前端。PITCH 改成 v4 奇幻王國版，加入 Linux 內容與 Terminus 原創性檢查清單。AGENTS.md、CLAUDE.md 加上「接手前先讀 PROJECT.md 和 WORKLOG.md」。詳細紀錄：`Shared\haquaso-qa\QA_LOG.md`。下一步：前端推下一版（Bash 新手關／奇幻劇情）後重跑試玩並預先打包 zip。
 - **12/05 12:55｜專案管理員**：建立本檔，整理到目前為止的所有決定。下一步：前端工程師做 Bash 新手關，接著套奇幻王國劇情。
 - **12/05 12:48｜前端工程師**：`9e99135` Git 模擬引擎（commit／branch／merge／衝突／stash／reset／revert／cherry-pick／rebase／reflog／bisect）、分支圖、Git 第 1 章 4 關。
 - **12/05 12:23｜前端工程師**：`6ede56a` 遊戲骨架、三條路線卡、UNIX 1-1、終端機（引號、管線、重新導向、&&、萬用字元、Tab 補完）、資料夾樹迷霧。
