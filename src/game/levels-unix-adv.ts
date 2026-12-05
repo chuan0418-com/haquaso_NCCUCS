@@ -81,15 +81,15 @@ export const UNIX_ADV_LEVELS: Level[] = [
     title: '根源聖域、法典迴廊與咒語庫',
     scene: 'root_sanctum',
     story: [
-      { who: 'king', text: '歡迎來到世界樹的根部 `/`——**根源聖域**！整座指令王國的每個地點，都是從這條斜線 `/` 往下長出來的。' },
-      { who: 'cursor', text: '在真實 Linux 裡，每個頂層資料夾都有固定分工：`/etc` 放王國法典與系統設定、`/bin` 放基礎咒語工具、`/home` 才是大家住的地方。' },
-      { who: 'king', text: '先去 `/etc` 讀一下王國公告 `motd` 與設定 `kingdom.conf`，再順路看一眼 `/bin` 咒語藏書閣吧！' },
+      { who: 'king', text: '歡迎來到世界樹的根部 `/`——**根源聖域**！整座指令王國的每個地點，都是從這條斜線 `/` 往下長出來的。先環顧四周，看看聖域底下長出了哪些區域吧。' },
+      { who: 'cursor', text: '在真實 Linux 裡，每個頂層資料夾都有固定分工：`/etc` 放王國法典與系統設定、`/bin` 放基礎咒語工具、`/home` 才是大家住的地方。以 `/` 開頭的路徑叫「絕對路徑」，站在哪裡都能直接用！' },
+      { who: 'king', text: '接著到法典迴廊 `/etc`，把裡面的兩份文件——王國每日公告和王國核心設定——都讀一遍，最後再順路看看 `/bin` 咒語藏書閣收了哪些咒語。' },
     ],
     objectives: [
-      { text: '用 `ls /` 一覽根源聖域下的王國全貌', check: (s) => ev(s, 'ls', (e) => e.path === '/') },
-      { text: '用 `cat /etc/motd` 閱讀王國今日公告', check: (s) => ev(s, 'read', (e) => e.path === '/etc/motd') },
-      { text: '用 `cat /etc/kingdom.conf` 閱讀王國核心設定檔', check: (s) => ev(s, 'read', (e) => e.path === '/etc/kingdom.conf') },
-      { text: '用 `ls /bin` 看看王國咒語藏書閣裡收錄了哪些基礎指令', check: (s) => ev(s, 'ls', (e) => e.path === '/bin') },
+      { text: '用 `ls /` 一覽根源聖域下的王國全貌', clue: '環顧根源聖域的王國全貌', check: (s) => ev(s, 'ls', (e) => e.path === '/') },
+      { text: '用 `cat /etc/motd` 閱讀王國今日公告', clue: '讀出法典迴廊的每日公告', check: (s) => ev(s, 'read', (e) => e.path === '/etc/motd') },
+      { text: '用 `cat /etc/kingdom.conf` 閱讀王國核心設定檔', clue: '讀出王國的核心設定檔', check: (s) => ev(s, 'read', (e) => e.path === '/etc/kingdom.conf') },
+      { text: '用 `ls /bin` 看看王國咒語藏書閣裡收錄了哪些基礎指令', clue: '看看咒語藏書閣的收藏', check: (s) => ev(s, 'ls', (e) => e.path === '/bin') },
     ],
     hints: [
       '輸入 ls / 就能看到根目錄底下的 etc、bin、home、var、tmp、root。',
@@ -114,12 +114,12 @@ export const UNIX_ADV_LEVELS: Level[] = [
     story: [
       { who: 'bran', text: '王國所有會持續變動的紀錄，統一存放在 `/var/log`——這就是**守望塔日誌庫**！' },
       { who: 'cursor', text: '`var` 是 variable（會變動的資料）的縮寫。每次城門開關、魔像報錯、或是有外人敲門，系統都會自動寫進 `/var/log` 底下的 `.log` 檔。' },
-      { who: 'bran', text: '剛才南門的結界閃了一下，快去 `/var/log` 查查 `gate.log` 的最新 5 行，再把裡面的 `ERROR` 揪出來！' },
+      { who: 'bran', text: '剛才南門的結界閃了一下！你親自走進日誌庫，先看看裡面有哪些日誌，再翻開城門日誌的最後 5 行看最新動靜，最後把所有標著 `ERROR` 的報錯行揪出來！' },
     ],
     objectives: [
-      { text: '用 `cd /var/log` 走到守望塔日誌庫並用 `ls` 查看日誌清單', check: (s) => ev(s, 'cd', (e) => e.path === '/var/log') && ev(s, 'ls', (e) => e.path === '/var/log') },
-      { text: '用 `tail -n 5 gate.log` 查看南門最近發生的 5 筆事件', check: (s) => typed(s, /\btail\b.*gate\.log/) && ev(s, 'read', (e) => e.path === '/var/log/gate.log') },
-      { text: '用 `grep ERROR gate.log` 精準列出報錯紀錄', check: (s) => ev(s, 'grep', (e) => e.pattern.includes('ERROR') && e.hits >= 1) },
+      { text: '用 `cd /var/log` 走到守望塔日誌庫並用 `ls` 查看日誌清單', clue: '走進日誌庫查看日誌清單', check: (s) => ev(s, 'cd', (e) => e.path === '/var/log') && ev(s, 'ls', (e) => e.path === '/var/log') },
+      { text: '用 `tail -n 5 gate.log` 查看南門最近發生的 5 筆事件', clue: '查看城門日誌最新的動靜', check: (s) => typed(s, /\btail\b.*gate\.log/) && ev(s, 'read', (e) => e.path === '/var/log/gate.log') },
+      { text: '用 `grep ERROR gate.log` 精準列出報錯紀錄', clue: '揪出城門日誌裡的報錯紀錄', check: (s) => ev(s, 'grep', (e) => e.pattern.includes('ERROR') && e.hits >= 1) },
     ],
     hints: [
       '先輸入 cd /var/log 移動到日誌庫，再輸入 ls 看看有哪些檔案。',
@@ -141,19 +141,21 @@ export const UNIX_ADV_LEVELS: Level[] = [
     title: '搶救晨露營地 /tmp 的重要卷軸',
     scene: 'tmp_camp',
     story: [
-      { who: 'mog', text: '喂，學徒！你是不是把新畫好的礦坑藍圖 `mine_blueprint.txt` 忘在**晨露營地 `/tmp`** 裡了？' },
+      { who: 'mog', text: '喂，學徒！你是不是把新畫好的礦坑藍圖忘在**晨露營地 `/tmp`** 裡了？' },
       { who: 'cursor', text: '糟糕！`/tmp`（temporary）是暫存目錄，只要王國一到黎明重新開機，清風就會把 `/tmp` 裡的東西全部掃光光！' },
-      { who: 'mog', text: '天快亮了！快把藍圖從 `/tmp` 搬回你安全的家目錄 `~/satchel/`，順手把 `/tmp/junk_note.tmp` 清掉！' },
+      { who: 'mog', text: '天快亮了！先看看營地裡還留著哪些東西，把藍圖搬回你家目錄的冒險行囊裡，再把那張被露水淋濕的廢紙清掉。' },
+      { who: 'cursor', text: '搬完別忘了打開行囊看一眼，確認藍圖真的平安到家！' },
     ],
     objectives: [
-      { text: '用 `ls /tmp` 確認晨露營地裡有哪些暫存檔', check: (s) => ev(s, 'ls', (e) => e.path === '/tmp') },
+      { text: '用 `ls /tmp` 確認晨露營地裡有哪些暫存檔', clue: '看看晨露營地留了什麼', check: (s) => ev(s, 'ls', (e) => e.path === '/tmp') },
       {
         text: '用 `mv /tmp/mine_blueprint.txt ~/satchel/` 把藍圖搶救回行囊',
+        clue: '把礦坑藍圖搶救回行囊',
         check: (s) => !s.world.fs.exists('/tmp/mine_blueprint.txt') && (s.world.fs.read(H('satchel/mine_blueprint.txt')) ?? '').includes('星銅支架'),
         live: true,
       },
-      { text: '用 `rm /tmp/junk_note.tmp` 清理掉營地裡的廢紙', check: (s) => !s.world.fs.exists('/tmp/junk_note.tmp'), live: true },
-      { text: '用 `ls ~/satchel` 確認藍圖已經平安到家', check: (s) => evSeq(s, (e) => e.type === 'mv', (e) => e.type === 'ls' && e.path === H('satchel')) },
+      { text: '用 `rm /tmp/junk_note.tmp` 清理掉營地裡的廢紙', clue: '清掉營地裡的濕廢紙', check: (s) => !s.world.fs.exists('/tmp/junk_note.tmp'), live: true },
+      { text: '用 `ls ~/satchel` 確認藍圖已經平安到家', clue: '打開行囊確認藍圖到家', check: (s) => evSeq(s, (e) => e.type === 'mv', (e) => e.type === 'ls' && e.path === H('satchel')) },
     ],
     hints: [
       '先輸入 ls /tmp 查看暫存區裡有什麼。',
@@ -184,14 +186,15 @@ export const UNIX_ADV_LEVELS: Level[] = [
     title: '解開 Permission denied 封印',
     scene: 'king_vault',
     story: [
-      { who: 'bran', text: '這份封印卷軸 `sealed_map.txt` 怎麼打不開？一唸 `cat` 就被石板彈回紅字 `Permission denied`！' },
+      { who: 'bran', text: '這份封印地圖怎麼打不開？一唸詠讀術就被石板彈回紅字 `Permission denied`！' },
       { who: 'cursor', text: '快用**詳查術 `ls -l`** 看左邊那串像密碼的符號：`r` 讀、`w` 寫、`x` 執行！三組分別管**擁有者（u）、公會群組（g）、其他路人（o）**。' },
-      { who: 'cursor', text: '這張地圖現在權限是全鎖死的 `000`，旁邊還有一顆開門法珠 `open_gate.sh` 少了執行權限 `x`。快用**解封術 `chmod`** 解開它們吧！' },
+      { who: 'cursor', text: '看出來了嗎？地圖的三組權限全被鎖死，旁邊那顆開門法珠（一份 `.sh` 卷軸）也少了執行權限 `x`。**解封術 `chmod`** 用 `+` 加上權限、`-` 拿掉權限，後面再接檔名就行！' },
+      { who: 'bran', text: '先替地圖解開讀取封印，把密道線索讀給我聽；再替開門法珠加上執行權限，寶庫外門就靠它了！' },
     ],
     objectives: [
-      { text: '先試著 `cat sealed_map.txt` 體驗 `Permission denied`，並用 `ls -l` 查看權限', check: (s) => ev(s, 'ls', (e) => e.long) },
-      { text: '用 `chmod +r sealed_map.txt`（或 `chmod 644`）解封，再 `cat sealed_map.txt` 讀出密道線索', check: (s) => s.world.fs.can(H('vault_gate/sealed_map.txt'), 'r') && ev(s, 'read', (e) => e.path === H('vault_gate/sealed_map.txt')) },
-      { text: '用 `chmod +x open_gate.sh` 替開門法珠加上執行權限', check: (s) => s.world.fs.can(H('vault_gate/open_gate.sh'), 'x'), live: true },
+      { text: '先試著 `cat sealed_map.txt` 體驗 `Permission denied`，並用 `ls -l` 查看權限', clue: '查看封印卷軸的權限狀態', check: (s) => ev(s, 'ls', (e) => e.long) },
+      { text: '用 `chmod +r sealed_map.txt`（或 `chmod 644`）解封，再 `cat sealed_map.txt` 讀出密道線索', clue: '解開地圖封印並讀出線索', check: (s) => s.world.fs.can(H('vault_gate/sealed_map.txt'), 'r') && ev(s, 'read', (e) => e.path === H('vault_gate/sealed_map.txt')) },
+      { text: '用 `chmod +x open_gate.sh` 替開門法珠加上執行權限', clue: '替開門法珠解開執行封印', check: (s) => s.world.fs.can(H('vault_gate/open_gate.sh'), 'x'), live: true },
     ],
     hints: [
       '先輸入 cat sealed_map.txt 看看權限不足錯誤，再輸入 ls -l 觀察權限欄。',
@@ -224,15 +227,16 @@ export const UNIX_ADV_LEVELS: Level[] = [
     title: '向阿爾文國王借王璽：sudo 與 su',
     scene: 'king_vault',
     story: [
-      { who: 'king', text: '學徒，朕的 `/root/royal_edict.txt` 只有最高管理者 **`root`** 才能碰，普通學徒硬闖只會吃閉門羹。' },
-      { who: 'cursor', text: '先用**顯名術 `whoami`** 和**驗印術 `id`** 確認身分。想臨時執行一次國王等級的咒語，在指令最前面加上**借璽術 `sudo`**！' },
-      { who: 'king', text: '也可以用**化身術 `su guard`** 體驗切換身分，再用 `exit` 安全切回 `apprentice`——平常別一直頂著 `root` 到處亂晃喔！' },
+      { who: 'king', text: '學徒，朕的密令卷軸收在國王寶庫 `/root` 裡，只有最高管理者 **`root`** 才能碰，普通學徒硬闖只會吃閉門羹。' },
+      { who: 'cursor', text: '先用**顯名術 `whoami`** 和**驗印術 `id`** 確認自己現在的身分。想臨時執行一次國王等級的咒語，就在整句咒語最前面加上**借璽術 `sudo`**！' },
+      { who: 'king', text: '讀完密令，再試試**化身術 `su`**：後面接上成員名稱，就能化身成那個人。去當一下守望衛兵 `guard`，確認身分真的變了，再用 `exit` 安全變回學徒——平常別一直頂著別人的身分到處亂晃喔！' },
     ],
     objectives: [
-      { text: '用 `whoami` 與 `id` 確認目前登入身分為 `apprentice`', check: (s) => ev(s, 'cmd', (e) => e.name === 'whoami' && e.code === 0) && ev(s, 'extra', (e) => e.name === 'id' && e.ok) },
-      { text: '用 `sudo cat /root/royal_edict.txt` 借用王璽成功讀出國王密令', check: (s) => ev(s, 'extra', (e) => e.name === 'sudo' && e.ok) && ev(s, 'read', (e) => e.path === '/root/royal_edict.txt') },
+      { text: '用 `whoami` 與 `id` 確認目前登入身分為 `apprentice`', clue: '確認自己目前的身分', check: (s) => ev(s, 'cmd', (e) => e.name === 'whoami' && e.code === 0) && ev(s, 'extra', (e) => e.name === 'id' && e.ok) },
+      { text: '用 `sudo cat /root/royal_edict.txt` 借用王璽成功讀出國王密令', clue: '借用王璽讀出國王密令', check: (s) => ev(s, 'extra', (e) => e.name === 'sudo' && e.ok) && ev(s, 'read', (e) => e.path === '/root/royal_edict.txt') },
       {
         text: '用 `su guard` 切換身分體驗（可打 `whoami` 確認），再用 `exit` 安全切回 `apprentice`',
+        clue: '化身衛兵後安全變回學徒',
         check: (s) => ev(s, 'extra', (e) => e.name === 'su' && e.ok) && ev(s, 'extra', (e) => e.name === 'su-exit' && e.ok) && (s.world.user ?? 'apprentice') === 'apprentice',
         live: true,
       },
@@ -257,15 +261,17 @@ export const UNIX_ADV_LEVELS: Level[] = [
     title: '移交鑰匙與封緊密函袋：chown 與 .env',
     scene: 'king_vault',
     story: [
-      { who: 'bran', text: '兩件大事：第一，守望塔鑰匙 `tower_key.txt` 目前擁有者寫錯成 `root`，請用**易主術 `sudo chown apprentice tower_key.txt`** 交回給自己。' },
-      { who: 'bran', text: '第二，機密設定檔 `.env` 現在大家都能偷看（`644`），請立刻用 `chmod 600 .env` 鎖成只有擁有者能讀寫，再把 `KINGDOM_ENV=production` 用 `export` 銘刻起來！' },
-      { who: 'cursor', text: '加上 `export` 變成**環境變數**後，之後啟動的子卷軸跟工具通通都能讀得到它喔！' },
+      { who: 'bran', text: '兩件大事！第一，守望塔鑰匙的擁有者被登記成 `root`，請把它交回給你自己（`apprentice`）。' },
+      { who: 'cursor', text: '這要用**易主術 `chown`**，格式是「`chown 新主人 檔名`」；不過更改所有權是國王等級的事，記得先借王璽！' },
+      { who: 'bran', text: '第二，這裡藏著一個機密密函袋 `.env`，現在誰都能偷看。請把它鎖成「只有擁有者能讀寫、其他人什麼都不能做」，再把袋子裡記載的王國執行環境 `KINGDOM_ENV` 用 `export` 銘刻成環境變數，最後喚出來給我看看有沒有生效！' },
+      { who: 'cursor', text: '數字權限口訣：讀 `4`、寫 `2`、執行 `1`，加起來就是一組權限，三個數字依序管擁有者、群組、其他人。變數前面加 `$` 就能喚出它的值，配上回聲術就唸得出來！' },
     ],
     objectives: [
-      { text: '用 `sudo chown apprentice tower_key.txt` 把鑰匙所有權改回 `apprentice`', check: (s) => s.world.fs.owner(H('vault_gate/tower_key.txt')) === 'apprentice', live: true },
-      { text: '用 `chmod 600 .env` 把密函袋權限鎖成 `600`（`-rw-------`）', check: (s) => s.world.fs.mode(H('vault_gate/.env')) === 0o600, live: true },
+      { text: '用 `sudo chown apprentice tower_key.txt` 把鑰匙所有權改回 `apprentice`', clue: '把守望塔鑰匙交回自己', check: (s) => s.world.fs.owner(H('vault_gate/tower_key.txt')) === 'apprentice', live: true },
+      { text: '用 `chmod 600 .env` 把密函袋權限鎖成 `600`（`-rw-------`）', clue: '把密函袋鎖成只有自己能讀', check: (s) => s.world.fs.mode(H('vault_gate/.env')) === 0o600, live: true },
       {
         text: '用 `export KINGDOM_ENV=production` 匯出環境變數，並用 `echo $KINGDOM_ENV` 驗證',
+        clue: '銘刻環境氣場並確認生效',
         check: (s) => s.world.sh?.vars.KINGDOM_ENV === 'production' && !!s.world.sh?.exported.includes('KINGDOM_ENV') && ev(s, 'expand', (e) => e.name === 'KINGDOM_ENV'),
       },
     ],
@@ -301,20 +307,23 @@ export const UNIX_ADV_LEVELS: Level[] = [
     scene: 'etc_codex',
     story: [
       { who: 'elin', text: '每次重開符文石板，設好的快捷咒語就忘光了好煩對吧？所以每個資深法師都會把個人習慣縫進家目錄的隱藏檔 **`~/.bashrc`**（法袍內襯）裡！' },
-      { who: 'cursor', text: '這關學兩招超爽的個人化設定：**咒徑 `PATH`** 告訴石板去哪裡找你的自訂工具（`~/my_tools/greet`）；**咒語捷徑 `alias`** 幫落落長的指令取超短綽號，像是 `alias ll=\'ls -la\'`！' },
-      { who: 'elin', text: '改完 `~/.bashrc` 後記得施放 **`source ~/.bashrc`** 讓設定立刻生效喔！' },
+      { who: 'cursor', text: '**咒徑 `PATH`** 是石板找咒語時會翻的資料夾清單，用冒號 `:` 隔開；想多加一個資料夾，就寫成 `export PATH="新資料夾:$PATH"`，把它排在最前面。' },
+      { who: 'cursor', text: '**咒語捷徑 `alias`** 能幫落落長的咒語取個超短綽號，格式是 `alias 綽號=\'原本的咒語\'`。' },
+      { who: 'elin', text: '你的自訂法器放在家目錄的工具箱資料夾裡。請在法袍內襯尾巴補上兩項設定：把那個工具箱（用 `$HOME` 開頭寫）加進咒徑、替 `ls -la` 取個綽號叫 `ll`。可以用續寫術 `>>` 追加，也可以用 `edit` 打開內建編輯器直接寫。' },
+      { who: 'elin', text: '寫好後用 `source` 把法袍內襯重新載入，設定才會立刻生效；最後直接喊出 `ll` 和法器的名字，兩個都要能動喔！' },
     ],
     objectives: [
       {
         text: '把 `export PATH="$HOME/my_tools:$PATH"` 與 `alias ll=\'ls -la\'` 追加進 `~/.bashrc`',
+        clue: '把咒徑和咒語捷徑縫進內襯',
         check: (s) => {
           const c = s.world.fs.read(H('.bashrc')) ?? '';
           return c.includes('my_tools') && c.includes('PATH') && c.includes('alias ll=');
         },
         live: true,
       },
-      { text: '用 `source ~/.bashrc` 重新載入個人設定', check: (s) => ev(s, 'script', (e) => e.via === 'source' && e.path === H('.bashrc')) },
-      { text: '直接輸入 `ll` 測試別名，並直接輸入 `greet` 呼叫 `~/my_tools` 裡的自訂工具', check: (s) => ev(s, 'extra', (e) => e.name === 'alias-run' && e.args[0] === 'll' && e.ok) && ev(s, 'script', (e) => e.path === H('my_tools/greet') && e.code === 0) },
+      { text: '用 `source ~/.bashrc` 重新載入個人設定', clue: '讓法袍內襯的新設定生效', check: (s) => ev(s, 'script', (e) => e.via === 'source' && e.path === H('.bashrc')) },
+      { text: '直接輸入 `ll` 測試別名，並直接輸入 `greet` 呼叫 `~/my_tools` 裡的自訂工具', clue: '試用新捷徑和自訂法器', check: (s) => ev(s, 'extra', (e) => e.name === 'alias-run' && e.args[0] === 'll' && e.ok) && ev(s, 'script', (e) => e.path === H('my_tools/greet') && e.code === 0) },
     ],
     hints: [
       '先 cat ~/.bashrc 看原檔，再用 >> 追加兩行：echo \'export PATH="$HOME/my_tools:$PATH"\' >> ~/.bashrc 與 echo "alias ll=\'ls -la\'" >> ~/.bashrc。',
@@ -356,12 +365,13 @@ export const UNIX_ADV_LEVELS: Level[] = [
     story: [
       { who: 'bran', text: '警報！鑄造場裡的魔像集體冒煙了，王國魔力負載飆到 99%，石板都快卡頓啦！' },
       { who: 'cursor', text: '正在執行的每個程式都叫「程序（Process）」，每一隻都有獨一無二的編號 **`PID`**！' },
-      { who: 'cursor', text: '快施放**靈視術 `ps aux`** 列出所有程序，再用**全景靈視 `top`** 揪出 CPU 飆破 90% 的暴走魔像 PID，寫進通報單 `target_pid.txt`！' },
+      { who: 'cursor', text: '快施放**靈視術 `ps`**（加上 `aux` 連別人的魔像也一併列出），再用**全景靈視 `top`** 看看是誰在狂吃魔力（CPU）。' },
+      { who: 'bran', text: '找到 CPU 飆破 90% 的暴走魔像後，把牠的 PID 數字寫進通報單 `target_pid.txt`，我好派人去處理！' },
     ],
     objectives: [
-      { text: '用 `ps aux` 列出所有正在運作的程序與它們的 PID', check: (s) => ev(s, 'extra', (e) => e.name === 'ps' && e.ok) },
-      { text: '用 `top` 觀察魔力消耗排行，找出暴走魔像的 PID', check: (s) => ev(s, 'extra', (e) => e.name === 'top' && e.ok) },
-      { text: '把暴走魔像 PID（`418`）記進通報單：`echo "418" > target_pid.txt`', check: (s) => fileHas(s, 'foundry/target_pid.txt', '418'), live: true },
+      { text: '用 `ps aux` 列出所有正在運作的程序與它們的 PID', clue: '列出所有運作中的魔像', check: (s) => ev(s, 'extra', (e) => e.name === 'ps' && e.ok) },
+      { text: '用 `top` 觀察魔力消耗排行，找出暴走魔像的 PID', clue: '觀察魔力消耗排行榜', check: (s) => ev(s, 'extra', (e) => e.name === 'top' && e.ok) },
+      { text: '把暴走魔像 PID（`418`）記進通報單：`echo "418" > target_pid.txt`', clue: '把暴走魔像編號寫進通報單', check: (s) => fileHas(s, 'foundry/target_pid.txt', '418'), live: true },
     ],
     hints: [
       '輸入 ps aux 列出所有正在運作的魔像程序。',
@@ -392,14 +402,15 @@ export const UNIX_ADV_LEVELS: Level[] = [
     title: '停機印與強制封印：kill 與 kill -9',
     scene: 'echomine',
     story: [
-      { who: 'bran', text: '鑄造場裡同時有兩隻失控魔像：`PID 418`（輕度當機的 `runaway_golem`）和 `PID 666`（完全卡死的 `stubborn_golem`）！' },
-      { who: 'cursor', text: '一般情況先有禮貌地施放**停機印 `kill 418`**（`SIGTERM`），讓魔像收好資料自己關機。' },
-      { who: 'cursor', text: '如果魔像卡死完全聽不見，才使出終極的**強制封印 `kill -9 666`**（`SIGKILL`），直接拔掉它的魔力核心！' },
+      { who: 'bran', text: '鑄造場裡同時有兩隻失控魔像：輕度當機的 `runaway_golem`，和完全卡死、誰都不理的 `stubborn_golem`！牠們的 PID 都抄在警報單上，用靈視術也查得到。' },
+      { who: 'cursor', text: '一般情況先有禮貌地施放**停機印 `kill`**，後面接 PID，送出 `SIGTERM` 請魔像收好資料自己關機。' },
+      { who: 'cursor', text: '如果魔像卡死到完全聽不見，才在停機印後面加上 `-9`，使出終極的**強制封印**（`SIGKILL`），直接拔掉牠的魔力核心！' },
+      { who: 'bran', text: '兩隻都停下來之後，再用靈視術複查一次，確認現場真的清淨了！' },
     ],
     objectives: [
-      { text: '用 `kill 418` 溫和停止 `runaway_golem`', check: (s) => s.world.procs?.find((p) => p.pid === 418)?.state === 'stopped', live: true },
-      { text: '用 `kill -9 666` 強制封印卡死的 `stubborn_golem`', check: (s) => s.world.procs?.find((p) => p.pid === 666)?.state === 'stopped' && ev(s, 'extra', (e) => e.name === 'kill' && e.args.some((a) => a.includes('9'))), live: true },
-      { text: '兩隻魔像都停止後，再用 `ps aux` 複查現場已恢復清淨', check: (s) => evSeq(s, (e) => e.type === 'extra' && e.name === 'kill' && e.args.includes('666'), (e) => e.type === 'extra' && e.name === 'ps') },
+      { text: '用 `kill 418` 溫和停止 `runaway_golem`', clue: '讓輕度當機的魔像安全停機', check: (s) => s.world.procs?.find((p) => p.pid === 418)?.state === 'stopped', live: true },
+      { text: '用 `kill -9 666` 強制封印卡死的 `stubborn_golem`', clue: '強制封印卡死的頑固魔像', check: (s) => s.world.procs?.find((p) => p.pid === 666)?.state === 'stopped' && ev(s, 'extra', (e) => e.name === 'kill' && e.args.some((a) => a.includes('9'))), live: true },
+      { text: '兩隻魔像都停止後，再用 `ps aux` 複查現場已恢復清淨', clue: '複查現場是否恢復清淨', check: (s) => evSeq(s, (e) => e.type === 'extra' && e.name === 'kill' && e.args.includes('666'), (e) => e.type === 'extra' && e.name === 'ps') },
     ],
     hints: [
       '輸入 kill 418 讓輕度當機的 418 號魔像安全停機。',
@@ -429,14 +440,15 @@ export const UNIX_ADV_LEVELS: Level[] = [
     title: '分身施法：背景工作 & 與 jobs',
     scene: 'echomine',
     story: [
-      { who: 'elin', text: '有時候某道咒語要跑好幾十秒（像掃描整片霧語森林 `mist_scan`），如果傻傻等它跑完，你就什麼別的事都不能做了！' },
+      { who: 'elin', text: '有時候某道咒語要跑好幾十秒（像掃描整片霧語森林的 `mist_scan`），如果傻傻等它跑完，你就什麼別的事都不能做了！' },
       { who: 'cursor', text: '只要在指令最後面多加一個 **`&`**（**分身施法**），石板就會派分身去背景慢慢跑，立刻把輸入列還給你！' },
-      { who: 'elin', text: '想偷看分身們跑得怎麼樣，隨時唸**分身名冊 `jobs`** 就能一目了然！' },
+      { who: 'elin', text: '把霧氣掃描交給分身去背景跑，再唸**分身名冊 `jobs`** 偷看分身們的工作狀況。' },
+      { who: 'elin', text: '趁分身在背景忙，你在前景寫一張巡檢備忘 `memo.txt`，隨手記一句「背景掃描進行中」之類的進度就好。' },
     ],
     objectives: [
-      { text: '用 `mist_scan &` 把霧氣掃描丟到背景執行', check: (s) => ev(s, 'extra', (e) => e.name === 'bg' && e.args[0] === 'mist_scan') },
-      { text: '用 `jobs` 查看正在背景工作的分身清單', check: (s) => ev(s, 'extra', (e) => e.name === 'jobs' && e.ok) },
-      { text: '同時在前景建立一張巡檢備忘：`echo "背景掃描進行中" > memo.txt`', check: (s) => (s.world.fs.read(H('foundry/memo.txt')) ?? '').trim().length > 0, live: true },
+      { text: '用 `mist_scan &` 把霧氣掃描丟到背景執行', clue: '派分身到背景掃描霧氣', check: (s) => ev(s, 'extra', (e) => e.name === 'bg' && e.args[0] === 'mist_scan') },
+      { text: '用 `jobs` 查看正在背景工作的分身清單', clue: '查看分身名冊的工作狀況', check: (s) => ev(s, 'extra', (e) => e.name === 'jobs' && e.ok) },
+      { text: '同時在前景建立一張巡檢備忘：`echo "背景掃描進行中" > memo.txt`', clue: '在前景寫好巡檢備忘', check: (s) => (s.world.fs.read(H('foundry/memo.txt')) ?? '').trim().length > 0, live: true },
     ],
     hints: [
       '輸入 mist_scan &（結尾加 &）把掃描派去背景執行。',
@@ -459,14 +471,14 @@ export const UNIX_ADV_LEVELS: Level[] = [
     title: '工坊召喚：用 apt 安裝新法器',
     scene: 'bin_library',
     story: [
-      { who: 'mog', text: '學徒，想進迴聲礦坑修符文石碑，光靠內建咒語可不夠，還少了一套「地脈掃描儀（`rune-radar`）」！' },
-      { who: 'cursor', text: '在 Ubuntu／Debian 系的 Linux 王國裡，裝新工具不用到處找網頁下載，只要向官方工坊唸出**工坊召喚 `apt`**！' },
-      { who: 'mog', text: '先用 `sudo apt update` 更新最新型錄，再用 `sudo apt install rune-radar` 一鍵召喚到位，最後跑一下 `rune-radar` 測試！' },
+      { who: 'mog', text: '學徒，想進迴聲礦坑修符文石碑，光靠內建咒語可不夠，還少了一套地脈掃描儀 `rune-radar`！' },
+      { who: 'cursor', text: '在 Ubuntu／Debian 系的 Linux 王國裡，裝新工具不用到處找網頁下載，只要向官方工坊唸出**工坊召喚 `apt`**：`update` 更新工坊型錄、`install 套件名` 把法器召喚到位。' },
+      { who: 'mog', text: '動到工坊是國王等級的事，記得借王璽！先更新型錄再召喚，裝好後直接喊法器的名字試跑一次，看看靈不靈！' },
     ],
     objectives: [
-      { text: '用 `sudo apt update` 更新王國官方工坊清單', check: (s) => !!s.world.aptUpdated },
-      { text: '用 `sudo apt install rune-radar` 安裝地脈掃描儀', check: (s) => !!s.world.pkgs?.includes('rune-radar') },
-      { text: '執行剛裝好的 `rune-radar` 測試法器', check: (s) => ev(s, 'extra', (e) => e.name === 'rune-radar' && e.ok) },
+      { text: '用 `sudo apt update` 更新王國官方工坊清單', clue: '更新王國工坊的型錄', check: (s) => !!s.world.aptUpdated },
+      { text: '用 `sudo apt install rune-radar` 安裝地脈掃描儀', clue: '召喚地脈掃描儀到位', check: (s) => !!s.world.pkgs?.includes('rune-radar') },
+      { text: '執行剛裝好的 `rune-radar` 測試法器', clue: '試跑新法器看看靈不靈', check: (s) => ev(s, 'extra', (e) => e.name === 'rune-radar' && e.ok) },
     ],
     hints: [
       '輸入 sudo apt update 更新套件型錄。',
@@ -488,14 +500,14 @@ export const UNIX_ADV_LEVELS: Level[] = [
     title: '行囊封箱術：tar 與 gzip',
     scene: 'bin_library',
     story: [
-      { who: 'mog', text: '礦坑補給隊急著要三份卷軸，零散帶著太容易掉，請用**行囊封箱術 `tar`** 配壓縮把整個 `supply_pack/` 壓成 `.tar.gz` 魔法膠囊！' },
-      { who: 'cursor', text: '`tar` 參數口訣超好背：`-c` 打包、`-x` 解包、`-z` 用 gzip 壓縮、`-f` 指定檔名。所以打包就是 **`-czf`**，解包就是 **`-xzf`**！' },
-      { who: 'mog', text: '打完包後搬到 `deliver/` 裡解壓驗證，確認三份補給卷軸一份都沒少！' },
+      { who: 'mog', text: '礦坑補給隊急著要補給箱裡的三份卷軸，零散帶著太容易掉，請用**行囊封箱術 `tar`** 把整個補給箱資料夾壓成一顆 `.tar.gz` 魔法膠囊，名字隨你取！' },
+      { who: 'cursor', text: '`tar` 參數口訣超好背：`-c` 打包、`-x` 解包、`-z` 用 gzip 壓縮、`-f` 指定檔名。打包是「`tar -czf 膠囊名 要打包的資料夾`」，解包是「`tar -xzf 膠囊名`」！' },
+      { who: 'mog', text: '打好包後把膠囊搬進出貨區拆開驗證，再清點一次，確認三份補給卷軸一份都沒少！' },
     ],
     objectives: [
-      { text: '用 `tar -czf supply.tar.gz supply_pack` 打包壓縮補給箱', check: (s) => ev(s, 'extra', (e) => e.name === 'tar' && e.ok && e.args.some((a) => a.includes('c'))) },
-      { text: '把 `supply.tar.gz` 搬進 `deliver/` 並用 `tar -xzf supply.tar.gz` 解包', check: (s) => ['torch.txt', 'rope.txt', 'ration.txt'].every((f) => s.world.fs.isFile(H(`workshop/deliver/supply_pack/${f}`))), live: true },
-      { text: '用 `ls supply_pack` 確認解包後的三份卷軸完好無缺', check: (s) => ev(s, 'ls', (e) => e.path === H('workshop/deliver/supply_pack')) },
+      { text: '用 `tar -czf supply.tar.gz supply_pack` 打包壓縮補給箱', clue: '把補給卷軸封箱壓縮', check: (s) => ev(s, 'extra', (e) => e.name === 'tar' && e.ok && e.args.some((a) => a.includes('c'))) },
+      { text: '把 `supply.tar.gz` 搬進 `deliver/` 並用 `tar -xzf supply.tar.gz` 解包', clue: '在出貨區拆箱還原補給', check: (s) => ['torch.txt', 'rope.txt', 'ration.txt'].every((f) => s.world.fs.isFile(H(`workshop/deliver/supply_pack/${f}`))), live: true },
+      { text: '用 `ls supply_pack` 確認解包後的三份卷軸完好無缺', clue: '清點拆箱後的三份卷軸', check: (s) => ev(s, 'ls', (e) => e.path === H('workshop/deliver/supply_pack')) },
     ],
     hints: [
       '輸入 tar -czf supply.tar.gz supply_pack 打包壓縮。',
@@ -526,18 +538,19 @@ export const UNIX_ADV_LEVELS: Level[] = [
     title: '在迴聲礦坑架設傳送門：ln -s',
     scene: 'echomine',
     story: [
-      { who: 'mog', text: '每次要看礦坑深處的 `/mnt/echomine/level3/deep_shaft/ore_config.txt` 都要打一長串路徑，手指快抽筋啦！' },
-      { who: 'cursor', text: '不需要把檔案複製兩份（會不同步），只要施放**傳送門咒 `ln -s`**（符號連結 Symbolic Link）！' },
-      { who: 'cursor', text: '在工坊門口架一道叫 `quick_ore.txt` 的傳送門指向深處本尊——以後讀寫 `quick_ore.txt` 魔力會直接穿透到礦坑深處！' },
+      { who: 'mog', text: '每次要看礦坑深處的設定檔，都得打一長串路徑，手指快抽筋啦！完整地址我抄在工坊的說明牌上了。' },
+      { who: 'cursor', text: '不需要把檔案複製兩份（會不同步），只要施放**傳送門咒 `ln -s`**（符號連結 Symbolic Link）！格式是「`ln -s 本尊的完整路徑 傳送門名稱`」。' },
+      { who: 'cursor', text: '在工坊門口架一道叫 `quick_ore.txt` 的傳送門指向深處本尊，再用詳查術單獨看看這道傳送門（開頭會多一個 `l`，還有箭頭 `->`），最後穿過它讀出設定內容！' },
     ],
     objectives: [
       {
         text: '用 `ln -s /mnt/echomine/level3/deep_shaft/ore_config.txt quick_ore.txt` 建立符號連結',
+        clue: '在工坊架好通往礦坑的傳送門',
         check: (s) => s.world.fs.readlink(H('workshop/quick_ore.txt')) === '/mnt/echomine/level3/deep_shaft/ore_config.txt',
         live: true,
       },
-      { text: '用 `ls -l quick_ore.txt` 觀察開頭的 `l` 與箭頭 `->` 指向', check: (s) => ev(s, 'ls', (e) => e.long && e.path === H('workshop/quick_ore.txt')) },
-      { text: '透過 `cat quick_ore.txt` 直接讀出礦坑深處的設定內容', check: (s) => ev(s, 'read', (e) => e.path === H('workshop/quick_ore.txt')) },
+      { text: '用 `ls -l quick_ore.txt` 觀察開頭的 `l` 與箭頭 `->` 指向', clue: '詳查傳送門指向哪裡', check: (s) => ev(s, 'ls', (e) => e.long && e.path === H('workshop/quick_ore.txt')) },
+      { text: '透過 `cat quick_ore.txt` 直接讀出礦坑深處的設定內容', clue: '穿過傳送門讀出礦坑設定', check: (s) => ev(s, 'read', (e) => e.path === H('workshop/quick_ore.txt')) },
     ],
     hints: [
       '輸入 ln -s /mnt/echomine/level3/deep_shaft/ore_config.txt quick_ore.txt。',
@@ -563,15 +576,15 @@ export const UNIX_ADV_LEVELS: Level[] = [
     title: '王國大體檢與大百科：df、du、uname、history、man',
     scene: 'etc_codex',
     story: [
-      { who: 'king', text: '學徒，王國倉庫最近好像快塞滿了！替朕做一次全面體檢，順便學會自己查百科全書。' },
-      { who: 'cursor', text: '五道日常神咒一次收進口袋：**倉儲量測 `df -h`** 看整顆硬碟剩餘空間、**重量秤 `du -sh *`** 看哪個資料夾最胖、**王國銘牌 `uname -a`** 查核心版本！' },
-      { who: 'cursor', text: '忘記打過什麼咒語唸**記憶回放 `history`**，查完整手冊翻**大百科 `man <指令>`**（想三秒看範例則是 `tldr <指令>`）！' },
+      { who: 'king', text: '學徒，王國倉庫最近好像快塞滿了！替朕做一次全面體檢：整座王國還剩多少空間、這間工坊哪個房間最胖、王國核心是什麼版本，都要查清楚。' },
+      { who: 'cursor', text: '三道日常神咒：**倉儲量測 `df`**（加 `-h` 換成好讀的 MB／GB）、**重量秤 `du`**（加 `-sh` 把每個房間秤成一個總數，配上 `*` 一次秤全部）、**王國銘牌 `uname`**（加 `-a` 印出完整資訊）！' },
+      { who: 'cursor', text: '最後兩件事：用**記憶回放 `history`** 回顧你唸過的咒語，再翻開**大百科 `man`** 查一道你常用的咒語（想三秒看範例則是 `tldr`）——學會自己查，游標不在身邊也不怕！' },
     ],
     objectives: [
-      { text: '用 `df -h` 檢查王國磁碟剩餘空間', check: (s) => ev(s, 'extra', (e) => e.name === 'df' && e.ok) },
-      { text: '用 `du -sh *` 秤出目前目錄下哪個資料夾最占空間', check: (s) => ev(s, 'extra', (e) => e.name === 'du' && e.ok) },
-      { text: '用 `uname -a` 查看王國核心系統版本', check: (s) => ev(s, 'extra', (e) => e.name === 'uname' && e.ok) },
-      { text: '用 `history` 回放咒語紀錄，並用 `man grep` 翻開大百科', check: (s) => ev(s, 'extra', (e) => e.name === 'history' && e.ok) && ev(s, 'extra', (e) => e.name === 'man' && e.ok) },
+      { text: '用 `df -h` 檢查王國磁碟剩餘空間', clue: '量測王國倉儲剩餘空間', check: (s) => ev(s, 'extra', (e) => e.name === 'df' && e.ok) },
+      { text: '用 `du -sh *` 秤出目前目錄下哪個資料夾最占空間', clue: '秤出最占空間的房間', check: (s) => ev(s, 'extra', (e) => e.name === 'du' && e.ok) },
+      { text: '用 `uname -a` 查看王國核心系統版本', clue: '查看王國核心的銘牌', check: (s) => ev(s, 'extra', (e) => e.name === 'uname' && e.ok) },
+      { text: '用 `history` 回放咒語紀錄，並用 `man grep` 翻開大百科', clue: '回顧咒語紀錄並翻開大百科', check: (s) => ev(s, 'extra', (e) => e.name === 'history' && e.ok) && ev(s, 'extra', (e) => e.name === 'man' && e.ok) },
     ],
     hints: [
       '輸入 df -h 查看整體磁碟剩餘空間。',
@@ -603,15 +616,17 @@ export const UNIX_ADV_LEVELS: Level[] = [
     title: '千里尋蹤與連鎖投遞：find 與 xargs',
     scene: 'echomine',
     story: [
-      { who: 'mog', text: '礦坑塌方後，三顆珍貴的星晶卷軸（結尾都是 `.rune`）掉進錯綜複雜的分支坑道裡了！每一顆都寫著啟動密碼碎片！' },
-      { who: 'cursor', text: '一層一層 `cd` 下去找到明年都找不完！快施放**千里尋蹤 `find . -name "*.rune"`**，它會鑽遍所有子目錄一口氣揪出來！' },
-      { who: 'cursor', text: '找到名單後接上**連鎖投遞術 `xargs`**（或 `find ... -exec cat {} +`），直接把找出的每顆卷軸送去 `cat`，一行集齊密碼！' },
+      { who: 'mog', text: '礦坑塌方後，三顆珍貴的星晶卷軸（檔名結尾都是 `.rune`）掉進錯綜複雜的分支坑道裡了！每一顆都寫著一片啟動密碼。' },
+      { who: 'cursor', text: '一層一層 `cd` 下去找到明年都找不完！快施放**千里尋蹤 `find`**，格式是「`find 從哪裡找 -name "檔名樣式"`」，樣式裡的 `*` 代表任意文字，記得用引號包好；`.` 代表「就從這裡」。' },
+      { who: 'cursor', text: '找到名單後，用咒語連鎖接上**連鎖投遞術 `xargs`**，它會把名單上的每個檔案交給下一道咒語，例如交給詠讀術一次讀完（`find` 自己的 `-exec` 也做得到）。' },
+      { who: 'mog', text: '三片密碼集齊後，全部存進礦坑入口的 `all_keys.txt`，我好拼出完整的啟動密碼！' },
     ],
     objectives: [
-      { text: '用 `find . -name "*.rune"` 找出迴聲礦坑底下所有的 `.rune` 檔案', check: (s) => ev(s, 'extra', (e) => e.name === 'find' && e.ok && e.args.some((a) => a.includes('.rune'))) },
-      { text: '用 `xargs` 或 `find ... -exec` 批次讀出三片密碼', check: (s) => ev(s, 'extra', (e) => e.name === 'xargs' && e.ok) || ev(s, 'extra', (e) => e.name === 'find' && e.args.includes('-exec') && e.ok) },
+      { text: '用 `find . -name "*.rune"` 找出迴聲礦坑底下所有的 `.rune` 檔案', clue: '找出散落坑道的星晶卷軸', check: (s) => ev(s, 'extra', (e) => e.name === 'find' && e.ok && e.args.some((a) => a.includes('.rune'))) },
+      { text: '用 `xargs` 或 `find ... -exec` 批次讀出三片密碼', clue: '一口氣讀出三片密碼碎片', check: (s) => ev(s, 'extra', (e) => e.name === 'xargs' && e.ok) || ev(s, 'extra', (e) => e.name === 'find' && e.args.includes('-exec') && e.ok) },
       {
         text: '把三片密碼導向存進 `all_keys.txt`（同時包含 `STAR`、`FORGE`、`2026`）',
+        clue: '把三片密碼集中存檔',
         check: (s) => {
           const c = s.world.fs.read('/mnt/echomine/all_keys.txt') ?? '';
           return c.includes('STAR') && c.includes('FORGE') && c.includes('2026');
@@ -649,15 +664,17 @@ export const UNIX_ADV_LEVELS: Level[] = [
     title: '流光改字術與星紋匹配：sed 與 Regex',
     scene: 'echomine',
     story: [
-      { who: 'elin', text: '古代符文石板 `ancient_spells.txt` 上面把「暗影（shadow）」錯刻成「陰影（shade）」，還混雜了雜訊行！我們需要用**星紋匹配（Regex）**挑出以 `SPELL-` 接三位數字開頭的真咒語！' },
+      { who: 'elin', text: '古代符文石板上把「暗影（shadow）」錯刻成「陰影（shade）」，還混雜了雜訊行！我們需要用**星紋匹配（Regex）**挑出以 `SPELL-` 接三位數字開頭的真咒語！' },
       { who: 'cursor', text: '不想手動改幾十處，交給**流光改字術 `sed`**！`sed \'s/舊字/新字/g\'` 會把所有舊字瞬間換成新字。' },
-      { who: 'cursor', text: '而正規表示式裡，`^` 代表「行首」、`[0-9]{3}` 代表「剛好三位數字」，配 `grep -E` 再用管線接 `sed`，一行過濾兼校正！' },
+      { who: 'cursor', text: '正規表示式裡，`^` 代表「行首」、`[0-9]{3}` 代表「剛好三位數字」，配上 `grep -E` 就能用星紋過濾，再用咒語連鎖交給 `sed` 校正！' },
+      { who: 'elin', text: '先確認星紋只挑得出 3 行真咒語，再試試改字的效果，最後把「過濾＋校正」後的乾淨咒語存進新石板 `clean_spells.txt`。' },
     ],
     objectives: [
-      { text: '用 `grep -E \'^SPELL-[0-9]{3}\' ancient_spells.txt` 挑出正規咒語行', check: (s) => typed(s, /grep\s+-[a-zA-Z]*E/) && ev(s, 'grep', (e) => e.hits === 3) },
-      { text: '用 `sed \'s/shade/shadow/g\'` 把 `shade` 全部修正為 `shadow`', check: (s) => ev(s, 'extra', (e) => e.name === 'sed' && e.ok) },
+      { text: '用 `grep -E \'^SPELL-[0-9]{3}\' ancient_spells.txt` 挑出正規咒語行', clue: '用星紋挑出三行真咒語', check: (s) => typed(s, /grep\s+-[a-zA-Z]*E/) && ev(s, 'grep', (e) => e.hits === 3) },
+      { text: '用 `sed \'s/shade/shadow/g\'` 把 `shade` 全部修正為 `shadow`', clue: '用流光改字術把陰影改回暗影', check: (s) => ev(s, 'extra', (e) => e.name === 'sed' && e.ok) },
       {
         text: '將過濾並修正後的 3 行咒語存進 `clean_spells.txt`（全為 `shadow`，不含 `shade`、`NOTE`、`FAKE`）',
+        clue: '把乾淨的咒語存成新石板',
         check: (s) => {
           const c = s.world.fs.read('/mnt/echomine/archive/clean_spells.txt') ?? '';
           const lines = c.trim().split('\n').filter(Boolean);
@@ -701,15 +718,17 @@ export const UNIX_ADV_LEVELS: Level[] = [
     title: '分欄煉金術：用 awk 結算礦石帳本',
     scene: 'echomine',
     story: [
-      { who: 'mog', text: '礦坑出產表 `ore_ledger.txt` 是一欄一欄排好的：第 1 欄礦石名、第 2 欄產區、第 3 欄重量（公斤）。我想只挑第 1 與第 3 欄，還要一口氣算出總重量！' },
-      { who: 'cursor', text: '面對像試算表一樣的文字，就請出**分欄煉金術 `awk`**！`$1` 是第 1 欄、`$2` 是第 2 欄、`$3` 是第 3 欄（記得用單引號包起來避免被 Shell 展開）。' },
-      { who: 'cursor', text: '更猛的是它還能邊讀邊累加：`awk \'{sum += $3} END {print sum}\'`——全部讀完後，`END` 區塊直接吐出總和！' },
+      { who: 'mog', text: '礦坑出產帳本是一欄一欄排好的：第 1 欄礦石名、第 2 欄產區、第 3 欄重量（公斤）。' },
+      { who: 'mog', text: '我要三樣東西：只看礦石名和重量兩欄的清單、重量至少 100 公斤的大礦石名單，還有全部礦石的總重量——總重量請寫進 `total_ore.txt`，我要拿去報帳！' },
+      { who: 'cursor', text: '面對像試算表一樣的文字，就請出**分欄煉金術 `awk`**！`$1` 是第 1 欄、`$2` 是第 2 欄，規則要用單引號包起來，例如 `awk \'{print $2}\' 檔名` 會印出第 2 欄。' },
+      { who: 'cursor', text: '規則前面還能加條件，例如 `$2 == "shaft_a"` 只處理 A 坑道；想邊讀邊累加就寫 `{sum += $欄位}`，再用 `END {print sum}` 在全部讀完後吐出總和！' },
     ],
     objectives: [
-      { text: '用 `awk \'{print $1, $3}\' ore_ledger.txt` 只印出礦石名稱與重量兩欄', check: (s) => ev(s, 'extra', (e) => e.name === 'awk' && e.ok && e.args.some((a) => a.includes('$1') && a.includes('$3'))) },
-      { text: '用 `awk \'$3 >= 100 {print $1}\' ore_ledger.txt` 篩選重量 ≥ 100 公斤的礦石', check: (s) => ev(s, 'extra', (e) => e.name === 'awk' && e.ok && e.args.some((a) => a.includes('100'))) },
+      { text: '用 `awk \'{print $1, $3}\' ore_ledger.txt` 只印出礦石名稱與重量兩欄', clue: '只列出礦石名和重量', check: (s) => ev(s, 'extra', (e) => e.name === 'awk' && e.ok && e.args.some((a) => a.includes('$1') && a.includes('$3'))) },
+      { text: '用 `awk \'$3 >= 100 {print $1}\' ore_ledger.txt` 篩選重量 ≥ 100 公斤的礦石', clue: '挑出百公斤以上的大礦石', check: (s) => ev(s, 'extra', (e) => e.name === 'awk' && e.ok && e.args.some((a) => a.includes('100'))) },
       {
         text: '用 `awk \'{sum += $3} END {print sum}\' ore_ledger.txt > total_ore.txt` 結算總重量（`500`）',
+        clue: '結算礦石總重量並存檔',
         check: (s) => (s.world.fs.read('/mnt/echomine/archive/total_ore.txt') ?? '').trim() === '500',
         live: true,
       },
@@ -749,15 +768,17 @@ export const UNIX_ADV_LEVELS: Level[] = [
     title: '信鴿傳訊與晶石解析：curl ＋ jq',
     scene: 'echomine',
     story: [
-      { who: 'elin', text: '遠方哨站的觀測資料不會自己飛到你桌前——用**信鴿傳訊術 `curl -s`** 向王國離線虛擬觀測法塔 `http://beacon.shellandia/api/status` 拿回即時 **JSON**！' },
-      { who: 'cursor', text: '拿到 JSON 千萬別硬用 `grep` 亂切，直接用管線接給文本四神器的第四位王者——**晶石解析術 `jq`**！' },
-      { who: 'elin', text: '先用 `jq \'.\'` 美化看結構，再用 `jq -r \'.beacons[] | select(.status == "warning") | .name\'` 揪出所有亮警告燈的魔法燈塔存進 `alert_beacons.txt`！' },
+      { who: 'elin', text: '遠方哨站的觀測資料不會自己飛到你桌前——用**信鴿傳訊術 `curl`**（加 `-s` 關掉進度雜訊）向王國的離線觀測法塔 `http://beacon.shellandia/api/status` 要回最新的 **JSON** 回報！' },
+      { who: 'cursor', text: '拿到 JSON 千萬別硬用 `grep` 亂切，直接用咒語連鎖接給文本四神器的第四位王者——**晶石解析術 `jq`**！`jq \'.\'` 會把 JSON 排得整整齊齊，先看清楚結構。' },
+      { who: 'cursor', text: '`jq` 小技巧：`.欄位` 取出欄位、`.陣列[]` 把陣列逐一展開、`select(.欄位 == "值")` 只留下符合的項目，中間用 `|` 串起來；再加 `-r` 就會拿掉字串外面的引號。' },
+      { who: 'elin', text: '請把所有狀態是 `warning` 的燈塔名稱挑出來，一行一個存進維修清單 `alert_beacons.txt`，不要帶引號！' },
     ],
     objectives: [
-      { text: '用 `curl -s http://beacon.shellandia/api/status` 取得虛擬法塔 JSON 回報', check: (s) => ev(s, 'extra', (e) => e.name === 'curl' && e.ok) },
-      { text: '用管線 `curl -s http://beacon.shellandia/api/status | jq \'.\'` 美化 JSON 結構', check: (s) => ev(s, 'pipe', (e) => e.commands.includes('curl') && e.commands.includes('jq')) && ev(s, 'extra', (e) => e.name === 'jq' && e.ok) },
+      { text: '用 `curl -s http://beacon.shellandia/api/status` 取得虛擬法塔 JSON 回報', clue: '向觀測法塔要回最新回報', check: (s) => ev(s, 'extra', (e) => e.name === 'curl' && e.ok) },
+      { text: '用管線 `curl -s http://beacon.shellandia/api/status | jq \'.\'` 美化 JSON 結構', clue: '把回報整理成好讀的結構', check: (s) => ev(s, 'pipe', (e) => e.commands.includes('curl') && e.commands.includes('jq')) && ev(s, 'extra', (e) => e.name === 'jq' && e.ok) },
       {
         text: '用 `jq -r` 篩出 `warning` 燈塔名稱寫入 `alert_beacons.txt`（僅含 `mist_beacon` 與 `echo_tower`，不含引號）',
+        clue: '列出亮警告燈的燈塔名單',
         check: (s) => {
           const c = s.world.fs.read('/mnt/echomine/archive/alert_beacons.txt') ?? '';
           const lines = c.trim().split('\n').filter(Boolean);
@@ -801,17 +822,20 @@ export const UNIX_ADV_LEVELS: Level[] = [
     title: '星橋遠聯：SSH 雙鑰與跨城傳卷',
     scene: 'king_vault',
     story: [
-      { who: 'king', text: '最後一道試煉！剛才 `jq` 揪出遠方的**星界觀星台（`10.0.7.42`）**魔力偏低，你得跨過加密星橋把修復卷軸 `repair_patch.txt` 送過去！' },
-      { who: 'cursor', text: '遠端連線用 **`ssh`**、跨城傳檔用 **`scp`**（或增量同步 **`rsync`**）！先用**雙鑰鍛造 `ssh-keygen -t ed25519`** 鑄出公鑰（`.pub`，可貼到遠端或 GitHub）與私鑰（絕不外流）！' },
-      { who: 'king', text: '再把別名 `star` 寫進 **`~/.ssh/config`**，就能用 `scp repair_patch.txt star:/srv/beacon/` 傳卷，並以 `ssh star` 免密碼直達觀星台！' },
+      { who: 'king', text: '最後一道試煉！剛才 `jq` 揪出遠方的**星界觀星台**魔力偏低，你得跨過加密星橋，把小屋裡的修復卷軸送進觀星台的 `/srv/beacon/` 資料夾。觀星台位址是 `10.0.7.42`，帳號跟你一樣是 `apprentice`。' },
+      { who: 'cursor', text: '先施放**雙鑰鍛造 `ssh-keygen`**，用 `-t ed25519` 指定現代鍛造法，鑄出一對鑰匙：公鑰（`.pub`，可以掛在遠端城堡或貼到 GitHub）和私鑰（絕不外流）。鑄好後讀讀看公鑰長什麼樣子！' },
+      { who: 'cursor', text: '接著把觀星台登記進**星橋名冊 `~/.ssh/config`**，取個別名 `star`：每項一行，依序寫 `Host 別名`、`HostName 位址`、`User 帳號`、`IdentityFile 私鑰路徑`。用 `edit` 打開內建編輯器來寫最方便。' },
+      { who: 'king', text: '名冊寫好後，就能用**星橋傳卷 `scp`**（或增量同步 `rsync`）把卷軸送過去，格式是「`scp 檔案 別名:遠端路徑`」；最後用**星橋遠聯 `ssh`** 連上觀星台，親眼確認卷軸已經送達！' },
     ],
     objectives: [
       {
         text: '用 `ssh-keygen -t ed25519` 鍛造公私鑰對，並用 `cat ~/.ssh/id_ed25519.pub` 查看公鑰',
+        clue: '鍛造星橋雙鑰並查看公鑰',
         check: (s) => s.world.fs.isFile(H('.ssh/id_ed25519')) && s.world.fs.isFile(H('.ssh/id_ed25519.pub')) && ev(s, 'read', (e) => e.path === H('.ssh/id_ed25519.pub')),
       },
       {
         text: '在 `~/.ssh/config` 建立星橋別名 `Host star`（含 `HostName 10.0.7.42` 與 `IdentityFile`）',
+        clue: '把觀星台登記進星橋名冊',
         check: (s) => {
           const c = s.world.fs.read(H('.ssh/config')) ?? '';
           return /Host\s+star\b/.test(c) && c.includes('10.0.7.42') && c.includes('IdentityFile');
@@ -820,11 +844,13 @@ export const UNIX_ADV_LEVELS: Level[] = [
       },
       {
         text: '用 `scp`（或 `rsync`）把 `repair_patch.txt` 傳送到 `star:/srv/beacon/`',
+        clue: '把修復卷軸送到觀星台',
         check: (s) => !!s.world.remotes?.star?.files['/srv/beacon/repair_patch.txt']?.includes('MANA_BOOST'),
         live: true,
       },
       {
         text: '透過 `ssh star` 免密碼連線驗證遠端檔案已送達',
+        clue: '連上觀星台確認卷軸送達',
         check: (s) => ev(s, 'extra', (e) => e.name === 'ssh' && e.ok && e.args[0] === 'star') && (ev(s, 'read', (e) => e.path.includes('repair_patch.txt')) || evSeq(s, (e) => e.type === 'extra' && e.name === 'ssh', readNamed('repair_patch.txt'))),
       },
     ],
