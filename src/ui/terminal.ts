@@ -26,6 +26,7 @@ export class Terminal {
   /** 多行指令還沒打完：提示字元變成 > */
   private continuing = false;
   private confirmMode = false;
+  private idlePlaceholder = '';
   onSubmit: (cmd: string) => void = () => {};
   /** Ctrl+C 或按「取消」時呼叫；回傳 true 代表真的有東西被取消 */
   onCancel: () => boolean = () => false;
@@ -170,13 +171,27 @@ export class Terminal {
     this.setConfirmMode(false);
   }
 
+  private updatePlaceholder(): void {
+    this.input.placeholder = this.confirmMode
+      ? '輸入 y 確認刪除，或 n／Enter 取消'
+      : this.continuing
+        ? '繼續輸入下一行（done / fi / EOF）'
+        : this.idlePlaceholder;
+  }
+
+  /** 設定一般待命時的輸入列提示字（例如過關後提示輸入 next）。 */
+  setIdlePlaceholder(text: string): void {
+    this.idlePlaceholder = text;
+    this.updatePlaceholder();
+  }
+
   /** 切換「繼續輸入」模式：提示字元變成 >，顯示取消按鈕 */
   setContinuation(on: boolean): void {
     if (this.continuing === on) return;
     this.continuing = on;
     this.live.classList.toggle('continuing', on || this.confirmMode);
     this.cancelBtn.hidden = !(on || this.confirmMode);
-    this.input.placeholder = on ? '繼續輸入下一行（done / fi / EOF）' : this.confirmMode ? '輸入 y 確認刪除，或 n／Enter 取消' : '';
+    this.updatePlaceholder();
     this.prompt.innerHTML = this.promptHtml(this.promptInfo);
     this.scrollBottom();
   }
@@ -187,7 +202,7 @@ export class Terminal {
     this.confirmMode = on;
     this.live.classList.toggle('continuing', on || this.continuing);
     this.cancelBtn.hidden = !(on || this.continuing);
-    this.input.placeholder = on ? '輸入 y 確認刪除，或 n／Enter 取消' : this.continuing ? '繼續輸入下一行（done / fi / EOF）' : '';
+    this.updatePlaceholder();
     this.prompt.innerHTML = this.promptHtml(this.promptInfo);
     this.scrollBottom();
   }
@@ -235,6 +250,14 @@ export class Terminal {
   /** 插入一段 HTML（劇情、提示之類的訊息框）。 */
   printHtml(className: string, html: string): void {
     this.append(el('div', `line ${className}`, html));
+  }
+
+  /** 插入互動式 DOM 卡片（例如行內過關卡片），插入後自動捲到底部。 */
+  printNode(className: string, node: HTMLElement): void {
+    const wrap = el('div', `line ${className}`);
+    wrap.append(node);
+    this.append(wrap);
+    requestAnimationFrame(() => this.scrollBottom());
   }
 
   private append(node: HTMLElement): void {

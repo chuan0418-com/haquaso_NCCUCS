@@ -3,12 +3,13 @@ import { complete } from '../engine/complete';
 import { currentBranch, headId } from '../engine/git';
 import { displayPath } from '../engine/path';
 import { Game, type TurnResult } from '../game/game';
+import { parseNavCommand } from '../game/nav-cmd';
 import { LEVELS, STAGES, TRACKS, levelLabel, levelsOfStage, levelsOfTrack, nextLevel, stageOf, trackOf, type Level, type Speaker, type TrackId } from '../game/levels';
 import { load, save } from '../game/storage';
 import { COMMAND_DOCS, spellName } from '../engine/docs';
 import { BADGES, RewardStore, SHOP_ITEMS, type BadgeDef, type ShopItem } from '../game/badges';
 import { SANDBOX_PRESETS } from '../game/sandbox';
-import { APOTHECARY_SCENE, HERO_BANNER, ICONS, SCENE_ART, STARDUST_COIN, TRACK_ART, VICTORY_BANNER, characterImg, cursorImg, noteSvg, pearlSvg, setActiveFlame } from './art';
+import { APOTHECARY_SCENE, HERO_BANNER, ICONS, SCENE_ART, STARDUST_COIN, TRACK_ART, characterImg, cursorImg, noteSvg, pearlSvg, setActiveFlame } from './art';
 import { button, el, esc, rich } from './dom';
 import { FsTreeView, gitBadges } from './fstree';
 import { GraphView } from './graph';
@@ -446,8 +447,28 @@ export class App {
 
   private submit(cmd: string): void {
     this.term.echo(cmd);
-    if (this.game.completed && !this.game.pending.length && cmd.trim() === 'next') {
-      this.goNext();
+    const nav = parseNavCommand(cmd, {
+      completed: this.game.completed,
+      sandbox: this.game.sandbox !== null,
+      pending: this.game.pending.length > 0 || !!this.game.world.pendingRm?.queue.length,
+    });
+    if (nav) {
+      if (nav.kind === 'next') {
+        this.goNext();
+        return;
+      }
+      if (nav.kind === 'replay') {
+        this.restartLevel();
+        return;
+      }
+      if (nav.kind === 'map') {
+        this.showLevelSelect(trackOf(this.game.level).id);
+        return;
+      }
+      this.term.printHtml(
+        'hint-line',
+        `${cursorImg(24, 'thinking')}<span>本關尚未完成，請先完成左側 <b>STEP 2 冒險筆記</b>再輸入 <code>next</code>！</span>`,
+      );
       return;
     }
     const res = this.game.run(cmd);
@@ -517,10 +538,10 @@ export class App {
     }
     this.refresh();
     if (res.completed) {
+      const oldTitle = this.header.querySelector('.player-title b')?.textContent ?? '';
       this.lastReward = this.rewards.onLevelClear(this.game.level, this.game.stars(), this.game.usedHint, this.game.progress.completed);
       this.buildHeader();
-      this.term.printHtml('level-clear', `${cursorImg(28, 'happy')}<span>過關！輸入 <code>next</code> 或按畫面上的按鈕前往下一關。</span>`);
-      window.setTimeout(() => this.showComplete(), 650);
+      this.showCompleteInline(oldTitle);
     }
   }
 
@@ -705,42 +726,40 @@ export class App {
     this.openOverlay(box, 'sheet', '關卡選單');
   }
 
-  private showComplete(): void {
+  private showCompleteInline(oldTitle: string): void {
     const { level } = this.game;
     const track = trackOf(level);
     const stars = this.game.stars();
     const par = level.par + this.game.bonusPar;
     const next = nextLevel(level.id);
-    const box = el('div', 'modal complete');
-    const oldTitle = this.header.querySelector('.player-title b')?.textContent ?? '';
     const newTitle = this.game.titleFor(track.id);
-    box.innerHTML = `
-      <div class="complete-banner"><img class="pixel-art" src="${VICTORY_BANNER}" alt="" aria-hidden="true" decoding="async" /></div>
-      <div class="complete-pearl">${cursorImg(88, 'happy', 'jump')}</div>
-      <div class="big-stars" aria-label="${stars} 顆星">${[0, 1, 2].map((i) => `<span class="${i < stars ? 'on' : ''}">${ICONS.star}</span>`).join('')}</div>
-      <h2>過關！</h2>
-      <p class="complete-stat">你用了 <b>${this.game.commandCount}</b> 個指令（三星目標：${par} 個以內）${this.game.usedHint ? '・看過完整提示 <b>−1★</b>' : ''}</p>
-      <p class="star-rule">星數規則：${par} 個指令內 3 星、${par * 2} 個內 2 星，其餘 1 星；看過「完整提示」少 1 星（最低 1 星），只看「方向提示」不扣星。</p>
-      <p class="outro">${rich(level.outro)}</p>
-      <div class="learned">${level.learned.map((c) => { const sp = spellName(c); return `<code>${esc(c)}${sp ? `｜${esc(sp)}` : ''}</code>`; }).join('')}</div>
-      ${newTitle !== oldTitle ? `<div class="new-title">獲得 ${esc(track.name)} 新稱號：<b>${esc(newTitle)}</b></div>` : ''}
-      ${this.renderCompleteRewards()}`;
-    const actions = el('div', 'modal-actions');
+    const card = el('div', 'term-win-card');
+    card.setAttribute('role', 'status');
+    card.setAttribute('aria-label', '過關');
+    const starsHtml = [0, 1, 2].map((i) => `<span class="${i < stars ? 'on' : ''}">${ICONS.star}</span>`).join('');
+    const learnedHtml = level.learned
+      .map((c) => {
+        const sp = spellName(c);
+        return `<code>${esc(c)}${sp ? `｜${esc(sp)}` : ''}</code>`;
+      })
+      .join('');
+    const nextTipHtml = next
+      ? `輸入 <code>next</code> 前往下一關：<b>${esc(levelLabel(next))} ${esc(next.title)}</b>（也可輸入 <code>replay</code> 重玩、<code>map</code> 開選單，或繼續自由探索）`
+      : `${esc(track.name)} 路線全部通關！輸入 <code>next</code> 或 <code>map</code> 回到關卡選單，或輸入 <code>replay</code> 再玩一次。`;
+    card.innerHTML = `<div class="win-head"><div class="win-avatar">${cursorImg(52, 'happy', 'jump')}</div><div class="win-title-block"><div class="win-kicker">${esc(levelLabel(level))} ${esc(level.title)}</div><div class="win-heading-row"><h2 class="win-title">${next ? '過關！' : '路線全破！'}</h2><div class="big-stars win-stars" aria-label="${stars} 顆星">${starsHtml}</div></div></div></div><p class="complete-stat win-stat">你用了 <b>${this.game.commandCount}</b> 個指令（三星目標：${par} 個以內）${this.game.usedHint ? '・看過完整提示 <b>−1★</b>' : ''}</p><p class="star-rule win-rule">星數規則：${par} 個指令內 3 星、${par * 2} 個內 2 星，其餘 1 星；看過「完整提示」少 1 星（最低 1 星），只看「方向提示」不扣星。</p>${newTitle !== oldTitle && newTitle ? `<div class="new-title win-new-title">獲得 ${esc(track.name)} 新稱號：<b>${esc(newTitle)}</b></div>` : ''}${this.renderCompleteRewards()}<p class="outro win-outro">${rich(level.outro)}</p><div class="learned win-learned">${learnedHtml}</div><div class="win-next-hint">${nextTipHtml}</div>`;
+    const actions = el('div', 'win-actions');
     const primary = next
       ? button('btn primary', `下一關：${esc(levelLabel(next))} ${esc(next.title)}`, () => this.goNext())
       : button('btn primary', '回到關卡選單', () => this.showLevelSelect(track.id));
-    primary.dataset.autofocus = '';
     actions.append(
       primary,
       ...(next ? [button('btn', '關卡選單', () => this.showLevelSelect(track.id))] : []),
-      button('btn ghost', '再玩一次', () => {
-        this.closeOverlay();
-        this.restartLevel();
-      }),
+      button('btn ghost', '再玩一次', () => this.restartLevel()),
     );
-    box.append(actions);
-    this.buildHeader();
-    this.openOverlay(box, 'center', '過關');
+    card.append(actions);
+    this.term.printNode('win-card-line', card);
+    this.term.setIdlePlaceholder(next ? '輸入 next 前往下一關（或繼續自由探索）' : '輸入 next / map 回到關卡選單，或輸入 replay 再玩一次');
+    this.term.focus();
     this.celebrate();
   }
 

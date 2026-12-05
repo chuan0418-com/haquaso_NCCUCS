@@ -1,6 +1,15 @@
 # 前端工程師｜即時進度紀錄
 > 寫法見 [README.md](README.md)。新的寫在最上面。
 
+### 12/05 18:43｜✅ 完成｜過關改為終端機行內卡片＋支援輸入 `next`／`replay`／`map`
+- 改了：`src/game/nav-cmd.ts`（新）、`src/ui/terminal.ts`、`src/ui/app.ts`、`src/styles.css`、`tests/nav-cmd.test.ts`（新）、`WORKLOG.md`。未碰 `src/engine/` 核心指令模擬邏輯。
+- 內容：
+  - 取消全螢幕過關彈窗（modal），過關時立即在終端機輸出底部以進場動畫冒出行內卡片（`.term-win-card`），保留小火精開心頭像、星數、指令數與星數規則、新稱號、星塵幣／新勳章、結語與學到的咒語，自動捲到底部並維持 `#term-input` 聚焦。
+  - 卡片內醒目提示「輸入 `next` 前往下一關（也可輸入 `replay` 重玩、`map` 開選單，或繼續自由探索）」，同時保留可點擊的「下一關」「關卡選單」「再玩一次」按鈕，且終端機待命 placeholder 同步提示輸入 `next`。
+  - 新增 `parseNavCommand`：未過關打 `next` 給友善提示不跳關、不觸發錯誤卡；過關後打 `next`（不分大小寫、忽略空白）進下一關（最後一關開關卡選單），並支援 `replay` 與 `map`；過關後仍可輸入其他指令自由探索。
+- 驗證：`npx tsc --noEmit` 0 錯誤、`npx vitest run` 20 檔 862 passed / 16 skipped、`npm run build` 通過；離線 `file://` Playwright 1440／390／320 全項目 24/24 通過（0 JS/console 錯誤、0 失敗請求、無橫向捲動），截圖已目視確認（前端工作資料夾 `preview/sq/inline-win/`）。
+- 下一步：依專案管理員指示待命。
+
 ### 12/05 18:28｜✅ 完成｜1440／390／320 實測 agy 最新改動（@5ed0407）並修復 3 項 UI/UX 問題
 - 改了：`src/ui/why.ts`、`src/styles.css`、`src/ui/app.ts`（另清理本機過期 `dist/assets/audio/` 並重建 `dist/`）。未碰 `src/game/levels-bash.ts`、`src/game/levels-git.ts`、`tests/qa-*.test.ts`。
 - 實測與修復：
