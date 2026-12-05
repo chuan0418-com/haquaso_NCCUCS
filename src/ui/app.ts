@@ -31,6 +31,7 @@ import { DockLayout } from './dock';
 import { DevToolsView, devToolsLabel, learnedToastText, type DevTab } from './devtools-view';
 import { recordLearned, seedLearnedFromLevels } from '../game/devtools';
 import { PlacementView, placementLabel } from './placement-view';
+import { loadPlacement } from '../game/placement';
 
 type Tab = 'mission' | 'tree' | 'graph';
 
@@ -1130,7 +1131,7 @@ export class App {
       button('btn intro-entry', `<span aria-hidden="true">📖</span><span>${esc(t('app.linuxIntro'))}</span>`, () => {
         this.showLinuxIntro(true, 0, false);
       }),
-      button('btn placement-entry', `<span aria-hidden="true">📝</span><span>${esc(placementLabel())}</span>`, () => {
+      button(`btn placement-entry${!loadPlacement() && !Object.keys(this.game.progress.completed).length ? ' suggested' : ''}`, `<span aria-hidden="true">📝</span><span>${esc(placementLabel())}</span>`, () => {
         this.showPlacement();
       }),
       button('btn', `<span>${esc(t('app.sandboxEntry'))}</span>`, () => {

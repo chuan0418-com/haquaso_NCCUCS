@@ -22,7 +22,7 @@ export interface PlacementQuestion {
   explain: Bi;
 }
 
-const UNSURE: Bi = { zh: '不確定／還沒學過', en: "Not sure / haven't learned it" };
+const UNSURE: Bi = { zh: '不確定', en: 'Not sure' };
 
 export const PLACEMENT_QUESTIONS: PlacementQuestion[] = [
   // ── UNIX ──

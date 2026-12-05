@@ -1,16 +1,17 @@
-/** 程度測驗畫面：一次一題，答完立刻看說明，最後顯示各路線程度與建議起點。 */
-import { getLocale, t, tRank } from '../i18n/locale';
+/** 程度測驗畫面：一次一題，答完顯示解說，最後顯示各路線程度與建議起點。按 A–D／1–4 作答。 */
+import { getLocale, tRank } from '../i18n/locale';
 import { tStageTitle } from '../i18n/levels-en';
 import { bilingual } from '../i18n/copy';
 import { STAGES, TRACKS, levelsOfStage, type Level } from '../game/levels';
-import { PLACEMENT_QUESTIONS, savePlacement, scorePlacement, type Bi, type PlacementResult } from '../game/placement';
+import { PLACEMENT_QUESTIONS, PLACEMENT_TRACKS, savePlacement, scorePlacement, type Bi, type PlacementResult } from '../game/placement';
 import { button, el, esc, rich } from './dom';
 import { ICONS } from './art';
 
 const pick = (b: Bi): string => (getLocale() === 'en' ? b.en : b.zh);
+const letter = (i: number): string => String.fromCharCode(65 + i);
 
 export function placementLabel(): string {
-  return bilingual('程度測驗', 'Skill check');
+  return bilingual('程度測驗', 'Skill Check');
 }
 
 export class PlacementView {
@@ -23,85 +24,85 @@ export class PlacementView {
     private readonly onClose: () => void,
     private readonly onStart: (level: Level) => void,
   ) {
+    this.root.addEventListener('keydown', (e) => this.onKey(e));
     this.render();
-  }
-
-  get finished(): boolean {
-    return this.result !== null;
   }
 
   render(): void {
     this.root.replaceChildren();
     const head = el('div', 'modal-head', `<h2>${esc(placementLabel())}</h2>`);
-    head.append(button('icon-btn', ICONS.close, this.onClose, bilingual('關閉程度測驗', 'Close skill check')));
+    head.append(button('icon-btn', ICONS.close, this.onClose, bilingual('關閉', 'Close')));
     this.root.append(head);
     if (this.result) this.renderResult(this.result);
     else this.renderQuestion();
-    const focus = this.root.querySelector<HTMLElement>('[data-autofocus]');
-    focus?.focus({ preventScroll: true });
+    this.root.querySelector<HTMLElement>('[data-autofocus]')?.focus({ preventScroll: true });
+  }
+
+  /** A–D 或 1–4 選答案（Enter 由已聚焦的「下一題」按鈕處理） */
+  private onKey(e: KeyboardEvent): void {
+    if (this.result || e.ctrlKey || e.metaKey || e.altKey) return;
+    const q = PLACEMENT_QUESTIONS[this.index];
+    const k = e.key.toLowerCase();
+    let i = -1;
+    if (k.length === 1 && k >= 'a' && k <= 'z') i = k.charCodeAt(0) - 97;
+    else if (/^[1-9]$/.test(k)) i = Number(k) - 1;
+    if (i >= 0 && i < q.options.length && this.answers[this.index] == null) {
+      e.preventDefault();
+      this.choose(i);
+    }
+  }
+
+  /** 分路線的進度格：答對、答錯、目前、未作答 */
+  private stepper(): HTMLElement {
+    const box = el('div', 'placement-steps');
+    box.setAttribute('aria-label', `${this.index + 1} / ${PLACEMENT_QUESTIONS.length}`);
+    for (const tr of PLACEMENT_TRACKS) {
+      const name = TRACKS.find((x) => x.id === tr)!.name;
+      const cur = PLACEMENT_QUESTIONS[this.index].track === tr;
+      const cells = PLACEMENT_QUESTIONS.map((q, i) => ({ q, i }))
+        .filter((x) => x.q.track === tr)
+        .map(({ q, i }) => {
+          const a = this.answers[i];
+          const st = a == null ? (i === this.index ? 'now' : '') : a === q.answer ? 'ok' : 'bad';
+          return `<i class="${st}"></i>`;
+        })
+        .join('');
+      const g = el('div', `placement-step${cur ? ' on' : ''}`, `<span>${esc(name)}</span><span class="cells" aria-hidden="true">${cells}</span>`);
+      g.dataset.track = tr;
+      box.append(g);
+    }
+    return box;
   }
 
   private renderQuestion(): void {
     const total = PLACEMENT_QUESTIONS.length;
     const q = PLACEMENT_QUESTIONS[this.index];
     const chosen = this.answers[this.index] ?? null;
-    const track = TRACKS.find((x) => x.id === q.track)!;
-    const pct = Math.round((this.index / total) * 100);
-    if (this.index === 0 && chosen === null) {
-      this.root.append(
-        el(
-          'p',
-          'placement-intro',
-          esc(
-            bilingual(
-              `${total} 題選擇題，UNIX、Bash、Git 各 ${total / 3} 題，由淺到深。不會就選「不確定」，結果會更準。答完會建議每條路線從哪一章開始。`,
-              `${total} multiple-choice questions, ${total / 3} each for UNIX, Bash and Git, from easy to hard. Pick "Not sure" when you don't know; it makes the result more accurate. At the end you'll get a suggested starting chapter for each track.`,
-            ),
-          ),
-        ),
-      );
-    }
-    const meta = el(
-      'div',
-      'placement-meta',
-      `<span class="placement-track" data-track="${q.track}">${esc(track.name)}</span><span>${esc(bilingual(`第 ${this.index + 1} / ${total} 題`, `Question ${this.index + 1} of ${total}`))}</span>`,
-    );
-    const bar = el(
-      'div',
-      'progress-bar',
-      `<i style="width:${pct}%"></i>`,
-    );
-    bar.setAttribute('role', 'progressbar');
-    bar.setAttribute('aria-label', bilingual('測驗進度', 'Quiz progress'));
-    bar.setAttribute('aria-valuemin', '0');
-    bar.setAttribute('aria-valuemax', String(total));
-    bar.setAttribute('aria-valuenow', String(this.index));
-    const prompt = el('p', 'placement-q', rich(pick(q.q)));
+    const prompt = el('p', 'placement-q', `<span class="placement-count">${this.index + 1} / ${total}</span>${rich(pick(q.q))}`);
     const opts = el('div', 'placement-options');
     opts.setAttribute('role', 'group');
-    opts.setAttribute('aria-label', bilingual('選項', 'Choices'));
     q.options.forEach((o, i) => {
       let cls = 'placement-opt';
       if (chosen !== null) {
         if (i === q.answer) cls += ' right';
         else if (i === chosen) cls += ' wrong';
       }
-      const b = button(cls, `<span class="opt-key">${String.fromCharCode(65 + i)}</span><span>${rich(pick(o))}</span>`, () => this.choose(i));
+      const b = button(cls, `<kbd class="opt-key">${letter(i)}</kbd><span>${rich(pick(o))}</span>`, () => this.choose(i));
       b.disabled = chosen !== null;
       if (chosen === null && i === 0) b.dataset.autofocus = '';
       opts.append(b);
     });
-    this.root.append(meta, bar, prompt, opts);
+    this.root.append(this.stepper(), prompt, opts);
     if (chosen !== null) {
       const ok = chosen === q.answer;
       const fb = el(
         'div',
         `placement-feedback ${ok ? 'ok' : 'bad'}`,
-        `<strong>${esc(ok ? bilingual('答對了！', 'Correct!') : bilingual(`答案是 ${String.fromCharCode(65 + q.answer)}。`, `The answer is ${String.fromCharCode(65 + q.answer)}.`))}</strong> ${rich(pick(q.explain))}`,
+        `<strong>${esc(ok ? bilingual('正確', 'Correct') : bilingual(`正確答案：${letter(q.answer)}`, `Correct answer: ${letter(q.answer)}`))}</strong>${rich(pick(q.explain))}`,
       );
       fb.setAttribute('role', 'status');
       const last = this.index === total - 1;
-      const next = button('btn primary', esc(last ? bilingual('看結果', 'See results') : bilingual('下一題', 'Next question')), () => this.next());
+      const next = button('btn primary', `<span>${esc(last ? bilingual('查看結果', 'View results') : bilingual('下一題', 'Next'))}</span>${ICONS.chevron}`, () => this.next());
       next.dataset.autofocus = '';
       const actions = el('div', 'modal-actions');
       actions.append(next);
@@ -137,11 +138,11 @@ export class PlacementView {
       el(
         'div',
         'placement-summary',
-        `<span class="placement-score">${r.correct}<small>/${r.total}</small></span><span>${esc(bilingual('整體程度：', 'Overall level: '))}<span class="rank" data-rank="${esc(r.rank)}">${esc(tRank(r.rank))}</span></span>`,
+        `<span class="placement-score">${r.correct}<small> / ${r.total}</small></span><span class="rank" data-rank="${esc(r.rank)}">${esc(tRank(r.rank))}</span>`,
       ),
     );
     const list = el('div', 'placement-results');
-    let firstBtn = true;
+    let first = true;
     for (const tp of r.tracks) {
       const track = TRACKS.find((x) => x.id === tp.track)!;
       const stage = STAGES.find((s) => s.id === tp.stage)!;
@@ -153,33 +154,28 @@ export class PlacementView {
         el(
           'div',
           'placement-row-head',
-          `<strong>${esc(track.name)}</strong><span class="rank" data-rank="${esc(tp.rank)}">${esc(tRank(tp.rank))}</span><span class="placement-row-score">${tp.correct}/${tp.total}</span>`,
+          `<strong>${esc(track.name)}</strong><span class="rank" data-rank="${esc(tp.rank)}">${esc(tRank(tp.rank))}</span><span class="placement-row-score">${tp.correct} / ${tp.total}</span>`,
         ),
         el('div', 'progress-bar', `<i style="width:${pct}%"></i>`),
-        el(
-          'p',
-          'placement-rec',
-          esc(bilingual(`建議從第 ${stage.no} 章「${tStageTitle(stage)}」開始`, `Suggested start: Chapter ${stage.no} "${tStageTitle(stage)}"`)),
-        ),
+      );
+      const foot = el(
+        'div',
+        'placement-rec',
+        `<span><small>${esc(bilingual('建議起點', 'Suggested start'))}</small>${esc(bilingual(`第 ${stage.no} 章　${tStageTitle(stage)}`, `Ch. ${stage.no} · ${tStageTitle(stage)}`))}</span>`,
       );
       if (level) {
-        const go = button('btn', `<span>${esc(bilingual(`從第 ${stage.no} 章開始`, `Start Chapter ${stage.no}`))}</span>${ICONS.chevron}`, () => this.onStart(level));
-        if (firstBtn) go.dataset.autofocus = '';
-        firstBtn = false;
-        row.append(go);
+        const go = button('btn', `<span>${esc(bilingual('開始', 'Start'))}</span>${ICONS.chevron}`, () => this.onStart(level));
+        go.setAttribute('aria-label', `${track.name} ${bilingual(`第 ${stage.no} 章`, `Chapter ${stage.no}`)}`);
+        if (first) go.dataset.autofocus = '';
+        first = false;
+        foot.append(go);
       }
+      row.append(foot);
       list.append(row);
     }
     this.root.append(list);
-    this.root.append(
-      el(
-        'p',
-        'placement-note',
-        esc(bilingual(`所有關卡都可以自由選，這只是建議。覺得太簡單或太難，隨時從「${t('app.levelSelect')}」換。`, `Every level stays open; this is only a suggestion. Switch any time from "${t('app.levelSelect')}".`)),
-      ),
-    );
     const actions = el('div', 'modal-actions');
-    actions.append(button('btn', esc(bilingual('重新測驗', 'Retake')), () => this.restart()), button('btn', esc(bilingual('回首頁', 'Back to title')), this.onClose));
+    actions.append(button('btn', `${ICONS.restart}<span>${esc(bilingual('重新測驗', 'Retake'))}</span>`, () => this.restart()), button('btn', esc(bilingual('返回', 'Back')), this.onClose));
     this.root.append(actions);
   }
 }

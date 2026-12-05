@@ -1,9 +1,11 @@
 ﻿# 前端工程師｜即時進度紀錄
 > 寫法見 [README.md](README.md)。新的寫在最上面。
 
-### 12/06 00:45｜🟡 進行中｜程度測驗：用介面引導、精簡文字
-- 要做：拿掉測驗的說明段落，改用一般專業用語；加鍵盤操作（A–D／1–4 選答、Enter 下一題）、分路線進度條；首頁新玩家時突顯「程度測驗」按鈕。題目與解說（教學內容）保留。
-- 會動：`src/ui/placement-view.ts`、`src/game/placement.ts`（選項文字）、`src/ui/app.ts`（首頁按鈕）、`src/styles.css` 程度測驗段落。
+### 12/06 00:58｜✅ 完成｜程度測驗：用介面引導、精簡文字
+- 已做：拿掉說明段與備註、改一般專業用語；分路線進度格、A–D／1–4 作答、Enter 下一題；新玩家首頁突顯「程度測驗」按鈕。題目與解說保留。
+- 改了：`src/ui/placement-view.ts`、`src/game/placement.ts`、`src/ui/app.ts`、`src/styles.css`（程度測驗段）、README、WORKLOG。
+- 測試：tsc／vitest 1141 passed／build；headless Chrome 1280／390 0 錯誤、0 溢位；金鑰掃描 0 命中。
+- 程式在哪：main（見本筆 commit）
 
 ### 12/06 00:35｜✅ 完成｜首頁「程度測驗」：新玩家確認自己的程度
 - 已做：首頁「📝 程度測驗」；UNIX／Bash／Git 各 4 題（含「不確定」），答完看解說，結果頁顯示各路線程度與建議起點章節、一鍵開始、可重測；中英雙語，結果存 localStorage `placement`。
