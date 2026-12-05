@@ -1,6 +1,12 @@
 # 前端工程師｜即時進度紀錄
 > 寫法見 [README.md](README.md)。新的寫在最上面。
 
+### 12/06｜✅ 完成｜PWA 補 512×512 PNG 圖示
+- 已做：`public/icons/` 192／512／maskable 512 三張 PNG，manifest 與 apple-touch-icon 改用；細節見 WORKLOG。
+- 改了：`public/icons/`（新）、`public/manifest.webmanifest`、`index.html`、README、WORKLOG。
+- 測試：tsc／vitest／build；dist/sw.js 含三張圖示。
+- 程式在哪：main（見本筆 commit）
+
 ### 12/06｜✅ 完成｜PWA：可安裝、離線也能玩
 - 已做：manifest、建置時自動產生的 service worker（預先快取全部 76 個檔案）、`src/main.ts` 註冊（只在 http(s)）；細節見 WORKLOG。
 - 改了：`vite.config.ts`、`index.html`、`src/main.ts`、`src/pwa.ts`（新）、`public/manifest.webmanifest`（新）、`scripts/pwa-plugin.mjs`／`.d.mts`／`sw-template.js`（新）、`firebase.json`、README、WORKLOG。

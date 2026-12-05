@@ -238,6 +238,7 @@ npm run build    # 型別檢查並輸出到 dist/
 | OpenBot Agent「遊戲敘事與音訊設計師」 | 撰寫奇幻王國劇本與關卡劇情（最終版已依需求移除全部背景音樂與音效） |
 
 ### 開發紀錄
+- 12/6：PWA 補 PNG 圖示：由原本 256×256 像素風 App 圖示用最近鄰放大成 512×512（保持像素銳利）、縮成 192×192，另做一張深色底留安全邊距的 maskable 圖示給 Android 自適應圖示與 iOS 主畫面（`public/icons/`）。（AI：Claude Code，用 headless Chrome canvas 產生）
 - 12/6：改成 PWA：加 `manifest.webmanifest` 與 service worker，建置時自動列出所有檔案預先快取，第一次連線開啟後離線也能玩、可安裝到桌面或手機主畫面；導覽用「先連網、離線用快取」拿最新版，圖片與程式用快取優先；雲端 API 與登入頁不經過快取。（AI：Claude Code，用 headless Chrome 實測：載入一次後關掉伺服器重新整理，遊戲、圖片與擴充關卡包都正常）
 - 12/6：介面動線人性化：首頁先給「開始／繼續」再選路線，其他功能收進「更多」；過關後首頁主按鈕直接帶到下一關；關卡任務區加固定的「目前目標」列；終端機第一次輸入時顯示操作提示。（AI：Claude Code，用 headless Chrome 走完流程截圖檢查）
 - 12/6：設定 GitHub Actions 自動部署：推到 main 自動測試、建置並部署到 Firebase Hosting，PR 自動產生預覽網址。（AI：Claude Code，Firebase CLI 產生基礎設定）

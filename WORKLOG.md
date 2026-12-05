@@ -76,6 +76,10 @@
 直接推 `main`、不要 force push；推之前 `git pull --rebase`；每一版都要能 build；每加一個指令就加測試。
 
 ## 工作紀錄（新的在上面）
+### 12/06｜前端（Claude Code）｜PWA 補 512×512 PNG 圖示
+- `public/icons/`：`icon-512.png`（app_icon.webp 最近鄰 2 倍放大）、`icon-192.png`、`icon-maskable-512.png`（#14112b 底、圖示 384px 置中，落在 maskable 安全區內）。
+- `manifest.webmanifest` 換成這三張 PNG（保留 favicon.svg）；`index.html` 的 apple-touch-icon 改用 maskable 版（不透明底，iOS 不會把透明角變黑）。sw.js 預先快取清單自動包含。
+
 ### 12/06｜前端（Claude Code）｜PWA：可安裝、離線也能玩
 - 新增 `public/manifest.webmanifest`（名稱、主題色、favicon.svg／app_icon 圖示）、`index.html` 加 manifest 與 apple-touch-icon。
 - `scripts/pwa-plugin.mjs`（Vite 外掛，`vite.config.ts` 引用）在建置時用 `scripts/sw-template.js` 產生 `dist/sw.js`：預先快取 public/ 全部檔案與這次建置的輸出（含帶 `?v=` 的 app.js／style.css 網址），快取名稱帶 BUILD_ID，新版啟用時刪舊快取。外掛寫成 .mjs 是因為專案沒有 `@types/node`，型別在 `pwa-plugin.d.mts`。
