@@ -2,7 +2,7 @@
 > 寫法見 [README.md](README.md)。新的寫在最上面。
 
 ### 12/05 23:44｜✅ 完成｜開發者工具四分頁補齊英文（預演範例 chips、指令總表、拆解與預演結果、Markdown 匯出）
-- 分支：`frontend/devtools-en`（自 `main @ 40e2ab4` 開），commit `6c2cf7c`。未推 `main`、未部署、未發外部請求。
+- 分支：`frontend/devtools-en`（自 `main @ 40e2ab4` 開），commit `22bb86a`。未推 `main`、未部署、未發外部請求。
 - 改了：`src/i18n/devtools.ts`（新）、`src/engine/cmdexplain.ts`、`src/engine/dryrun.ts`、`src/game/devtools.ts`、`src/ui/devtools-view.ts`、`tests/devtools.test.ts`、`logs/frontend.md`。未動 `src/ui/app.ts`、引擎其他檔、關卡與沙盒。
 - 內容：
   1. 新增 `src/i18n/devtools.ts`：`devText([zh, en])`、指令名稱（`變數`/`引號`/`函式`/`腳本`）、分類名稱、指令用法與說明、範例說明的英文對照；英文缺資料時沿用 `src/i18n/sandbox-en.ts` 既有翻譯。
