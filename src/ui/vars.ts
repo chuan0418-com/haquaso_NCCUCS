@@ -40,7 +40,7 @@ export class VarsView {
     const status = sh?.status ?? 0;
     const frag = document.createDocumentFragment();
     if (!vars.length && !funcs.length) {
-      frag.append(el('div', 'vars-empty', '還沒有變數。試試輸入 <code>SHOP=阿嬤珍奶</code>'));
+      frag.append(el('div', 'vars-empty', '還沒有符文變數。試試輸入 <code>HERO=見習法師</code>'));
     } else {
       const list = el('ul', 'vars-list');
       for (const [k, v] of vars) {

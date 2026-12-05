@@ -1,166 +1,241 @@
-/** Bash 路線：變數與引號 → 條件與迴圈 → 函式與參數 → 專家（自動化腳本）。 */
-import { HOME } from '../engine/path';
-import { H, ev, evSeq, fileNamed, readNamed, shVar, typed, typedAll, varSet, wroteNamed } from './checks';
+/** Bash 路線：星符學院・卷軸課（符文匣與引號 → 條件與迴圈 → 函式與腳本 → 自動化塔）。 */
+import { join } from '../engine/path';
+import { ev, evSeq, fileNamed, readNamed, shVar, typed, typedAll, varSet, wroteNamed } from './checks';
 import type { Level } from './levels';
-import { grandmaComputer } from './world';
+import { STAR_ACADEMY, shellandiaWorld } from './world';
 
-/** 今天的點單：一行一杯，珍珠奶茶 7 杯 */
-export const ORDERS = [
-  '珍珠奶茶 大杯 半糖',
-  '紅茶拿鐵 中杯 無糖',
-  '珍珠奶茶 中杯 全糖',
-  '冬瓜檸檬 大杯 少冰',
-  '珍珠奶茶 大杯 微糖',
-  '珍珠奶茶 中杯 半糖',
-  '紅茶拿鐵 大杯 半糖',
-  '珍珠奶茶 大杯 無糖',
-  '冬瓜檸檬 中杯 去冰',
-  '珍珠奶茶 中杯 少糖',
-  '紅茶拿鐵 中杯 微糖',
-  '珍珠奶茶 大杯 全糖',
+const WORKSHOP = join(STAR_ACADEMY, 'workshop');
+const PANTRY = join(WORKSHOP, 'pantry');
+
+/** 星光祭預訂單：共 10 行，月光藥水 6 瓶 */
+export const STAR_ORDERS = [
+  '月光藥水',
+  '星露草茶',
+  '月光藥水',
+  '月光藥水',
+  '微風糖漿',
+  '月光藥水',
+  '星露草茶',
+  '月光藥水',
+  '微風糖漿',
+  '月光藥水',
 ].join('\n') + '\n';
 
-const BASH_REVEAL = [HOME, H('stall')];
+function academyWorld(extra: Record<string, string | null> = {}, cwd = WORKSHOP) {
+  return shellandiaWorld(
+    {
+      'workshop/syllabus.txt': '星符學院第一課：變數賦值不要留空白，例如 ITEM=星塵。\n',
+      ...extra,
+    },
+    cwd,
+    STAR_ACADEMY,
+  );
+}
 
 export const BASH_LEVELS: Level[] = [
-  // ───── 第 1 章：變數與引號 ─────
   {
     id: 'bash-1-1',
     stage: 'bash-1',
-    title: '會記住東西的盒子',
+    title: '第一個符文匣',
+    scene: 'staracademy',
     story: [
-      { who: 'pearl', text: '歡迎來到 Bash 路線！下面黑色的視窗是「終端機」：在輸入框打一行指令，按 Enter，電腦就會照做。' },
-      { who: 'pearl', text: '你打的字是交給一個叫 Bash 的程式去讀的。它除了執行指令，還會記東西、做判斷、重複做事——其實就是一個小小的程式語言。' },
-      { who: 'grandma', text: '乖孫，攤位招牌每天都要寫上店名和價錢，我老是寫錯字……' },
-      { who: 'pearl', text: '那就交給「變數」！變數像貼了名字的盒子：`SHOP=阿嬤珍奶` 會把「阿嬤珍奶」放進叫 `SHOP` 的盒子。要拿出來時，在名字前面加 `$`。' },
+      { who: 'elin', text: '歡迎來到星符學院！我是院長艾琳。每次開門都要把一樣的咒語材料重打一遍，不覺得手很酸嗎？' },
+      { who: 'cursor', text: '這就是**變數（符文匣）**派上用場的時候！打 `POTION=星露水`，石板就會變出一個貼著 `POTION` 標籤的魔法盒子，把「星露水」裝進去。' },
+      { who: 'elin', text: '想拿出來用時，在標籤前面加上魔力記號 `$`，寫成 `$POTION` 就行。切記：**等號兩邊絕對不能加空白**，否則石板會以為你在唸別的咒語！' },
     ],
     objectives: [
-      { text: '先輸入 `echo 你好`：echo 會把後面的字印出來', check: (s) => ev(s, 'cmd', (e) => e.name === 'echo' && e.code === 0) },
-      { text: '用 `SHOP=阿嬤珍奶` 把店名放進變數（等號兩邊不能有空格）', check: (s) => varSet(s, 'SHOP') },
-      { text: '用 `echo $SHOP` 把盒子裡的店名拿出來', check: (s) => ev(s, 'expand', (e) => e.name === 'SHOP' && e.value !== '') },
+      { text: '建立變數 `HERO`，填入你的學徒稱號（例如 `HERO=見習法師`，等號兩邊不能有空格）', check: (s) => varSet(s, 'HERO') },
+      { text: '建立變數 `SPELL=火球術`', check: (s) => shVar(s, 'SPELL') === '火球術' },
       {
-        text: '再存 `PRICE=55`，用 `echo "$SHOP 的珍奶一杯 $PRICE 元"` 印出招牌',
-        check: (s) => varSet(s, 'SHOP') && varSet(s, 'PRICE') && typedAll(s, /\$\{?SHOP\b/, /\$\{?PRICE\b/),
+        text: '用 `echo "$HERO 施放了 $SPELL"` 喚出兩個符文匣裡的內容',
+        check: (s) => varSet(s, 'HERO') && shVar(s, 'SPELL') === '火球術' && typedAll(s, /\$\{?HERO\b/, /\$\{?SPELL\b/) && ev(s, 'cmd', (e) => e.name === 'echo' && e.code === 0),
       },
     ],
     hints: [
-      '輸入 echo 你好 再按 Enter。echo 是「回聲」：你給它什麼字，它就印出什麼。',
-      '輸入 SHOP=阿嬤珍奶。等號兩邊不能有空格：寫成 SHOP = 阿嬤珍奶 的話，Bash 會以為 SHOP 是一個指令。變數名稱習慣用大寫英文。',
-      '輸入 echo $SHOP。$ 的意思是「打開這個盒子」：Bash 會先把 $SHOP 換成「阿嬤珍奶」，再交給 echo 印出來。',
-      '先輸入 PRICE=55，再輸入 echo "$SHOP 的珍奶一杯 $PRICE 元"。整句用雙引號包起來，裡面的 $SHOP 和 $PRICE 都會換成盒子裡的值。',
+      '輸入 HERO=見習法師。等號兩邊不能有空格：寫成 HERO = 見習法師 的話，Bash 會以為 HERO 是一個指令。',
+      '輸入 SPELL=火球術。看看右邊的「變數盒子」，兩個符文匣都亮起來囉！',
+      '輸入 echo "$HERO 施放了 $SPELL"。雙引號裡的 $HERO 和 $SPELL 會在執行前自動換成盒子裡的值。',
     ],
-    setup: () => grandmaComputer(),
+    setup: () => academyWorld(),
     fog: true,
-    reveal: BASH_REVEAL,
-    par: 5,
-    learned: ['echo', '名稱=值', '$名稱'],
-    outro: '變數就是有名字的盒子：`名稱=值` 放進去，`$名稱` 拿出來。Bash 會在執行指令「之前」先把 `$名稱` 換成值，這叫做「變數展開」。右邊的「變數盒子」隨時看得到你存了什麼。',
-    solution: ['echo 你好', 'SHOP=阿嬤珍奶', 'echo $SHOP', 'PRICE=55', 'echo "$SHOP 的珍奶一杯 $PRICE 元"'],
-    quick: ['echo 你好', 'SHOP=阿嬤珍奶', 'echo $SHOP', 'PRICE=55', 'echo "$SHOP 的珍奶一杯 $PRICE 元"'],
+    reveal: [STAR_ACADEMY, WORKSHOP],
+    vars: true,
+    par: 3,
+    learned: ['變數', 'echo'],
+    outro: '很好！看右邊的符文匣亮起來了嗎？裝進去的材料可以重複用一百次，想換材料也只要改盒子裡的值，不用把整張卷軸重寫！',
+    solution: ['HERO=見習法師', 'SPELL=火球術', 'echo "$HERO 施放了 $SPELL"'],
+    quick: ['HERO=見習法師', 'SPELL=火球術', 'echo "$HERO 施放了 $SPELL"'],
   },
   {
     id: 'bash-1-2',
     stage: 'bash-1',
-    title: '單引號和雙引號',
+    title: '凍結引號與活字引號',
+    scene: 'staracademy',
     story: [
-      { who: 'grandma', text: '今天的推薦飲料是「珍珠 奶茶」，中間要空一格，招牌上看起來比較大氣。' },
-      { who: 'pearl', text: '值裡面有空白，就要用引號包起來：`DRINK="珍珠 奶茶"`。沒有引號的話，Bash 一看到空白，就以為後面的「奶茶」是另一個指令。' },
-      { who: 'pearl', text: '引號有兩種：雙引號 `"…"` 裡的 `$變數` 會換成值；單引號 `\'…\'` 裡的字原封不動，連 `$` 也照樣印出來。' },
+      { who: 'elin', text: '剛剛有位新生想把 `星露草 3 束` 裝進盒子，結果忘了加引號，石板把後面的「3」當成了未知咒語直接卡住。' },
+      { who: 'cursor', text: '只要文字裡面有空白，就要用引號把它包成一體！但**單引號 `\'...\'`** 和**雙引號 `"..."`** 個性完全不同喔。' },
+      { who: 'elin', text: '單引號是**凍結引號**，裡面的 `$` 會被凍住、照字面印出來；雙引號是**活字引號**，裡面的 `$符文` 照樣能展開！試著做兩張不同效果的標籤吧。' },
     ],
     objectives: [
-      { text: '用 `DRINK="珍珠 奶茶"` 把有空白的飲料名稱存進變數', check: (s) => /\S\s+\S/.test(shVar(s, 'DRINK') ?? '') },
-      { text: "用 `echo '$DRINK'` 看看單引號會印出什麼", check: (s) => typed(s, /echo\s+(-\w+\s+)?'[^']*\$\{?DRINK/) },
-      { text: '再用 `echo "$DRINK"` 看看雙引號有什麼不同', check: (s) => typed(s, /echo\s+(-\w+\s+)?"[^"]*\$\{?DRINK/) && ev(s, 'expand', (e) => e.name === 'DRINK' && e.value !== '') },
+      { text: '設定 `ITEM="月光藥水"` 與 `PRICE=50`', check: (s) => shVar(s, 'ITEM') === '月光藥水' && shVar(s, 'PRICE') === '50' },
       {
-        text: '用 `echo "今日推薦：$DRINK" > sign.txt` 寫好招牌，再用 `cat sign.txt` 檢查',
-        check: (s) => {
-          const drink = shVar(s, 'DRINK') ?? '';
-          return drink.trim() !== '' && fileNamed(s, 'sign.txt', (t) => t.includes(drink)) !== undefined && evSeq(s, wroteNamed('sign.txt'), readNamed('sign.txt'));
-        },
+        text: '用雙引號寫進招牌：`echo "$ITEM 每瓶 $PRICE 枚星塵幣" > shop_sign.txt`',
+        check: (s) => !!fileNamed(s, 'shop_sign.txt', (c) => c.includes('月光藥水') && c.includes('50') && !c.includes('$PRICE')),
+      },
+      {
+        text: "用單引號保留字面寫進筆記：`echo '價格變數寫法是 $PRICE' > note.txt`",
+        check: (s) => !!fileNamed(s, 'note.txt', (c) => c.includes('$PRICE')),
+      },
+      {
+        text: '用 `cat shop_sign.txt` 與 `cat note.txt` 比較兩者差異',
+        check: (s) => evSeq(s, wroteNamed('shop_sign.txt'), readNamed('shop_sign.txt')) && evSeq(s, wroteNamed('note.txt'), readNamed('note.txt')),
       },
     ],
     hints: [
-      '輸入 DRINK="珍珠 奶茶"。如果打成 DRINK=珍珠 奶茶（沒有引號），Bash 會去找一個叫「奶茶」的指令，當然找不到。',
-      "輸入 echo '$DRINK'。單引號裡的字一個都不會變，所以印出來就是 $DRINK 這幾個字。",
-      '輸入 echo "$DRINK"。雙引號裡的 $DRINK 會換成「珍珠 奶茶」。記法：雙引號比較寬鬆，讓變數進來；單引號比較嚴格，什麼都不換。',
-      '輸入 echo "今日推薦：$DRINK" > sign.txt，> 會把 echo 印出來的字寫進 sign.txt（畫面上就不會出現）。再輸入 cat sign.txt 看看檔案內容。',
+      '依序輸入 ITEM="月光藥水" 與 PRICE=50。',
+      '想讓變數展開用雙引號：echo "$ITEM 每瓶 $PRICE 枚星塵幣" > shop_sign.txt。',
+      "想讓 $PRICE 原封不動保留字面用單引號：echo '價格變數寫法是 $PRICE' > note.txt。",
+      '分別輸入 cat shop_sign.txt 和 cat note.txt 看看差別！',
     ],
-    setup: () => grandmaComputer(),
+    setup: () =>
+      academyWorld({
+        'workshop/label_sample.txt': '活字標籤要印出真實價格；教學招牌要印出字面上的 $PRICE 給新生看。\n',
+      }),
     fog: true,
-    reveal: BASH_REVEAL,
-    par: 5,
-    learned: ['"雙引號"', "'單引號'", '> 檔案'],
-    outro: '引號告訴 Bash「這是同一串字」。雙引號：變數會展開、空白會保留；單引號：完全照字面。好習慣：用到變數的地方都加上雙引號，像 `"$DRINK"`，可以避開很多奇怪的錯誤。',
-    solution: ['DRINK="珍珠 奶茶"', "echo '$DRINK'", 'echo "$DRINK"', 'echo "今日推薦：$DRINK" > sign.txt', 'cat sign.txt'],
-    quick: ['DRINK="珍珠 奶茶"', "echo '$DRINK'", 'echo "$DRINK"', 'echo "今日推薦：$DRINK" > sign.txt', 'cat sign.txt'],
+    reveal: [STAR_ACADEMY, WORKSHOP],
+    vars: true,
+    par: 6,
+    learned: ['引號', 'echo', '>'],
+    outro: '差別一眼就看懂對吧？記住口訣：**雙引號會展開 `$`，單引號全部凍成純文字**。以後寫卷軸遇到怪結果，九成都是引號選錯了！',
+    solution: [
+      'ITEM="月光藥水"',
+      'PRICE=50',
+      'echo "$ITEM 每瓶 $PRICE 枚星塵幣" > shop_sign.txt',
+      "echo '價格變數寫法是 $PRICE' > note.txt",
+      'cat shop_sign.txt',
+      'cat note.txt',
+    ],
+    quick: [
+      'ITEM="月光藥水"',
+      'PRICE=50',
+      'echo "$ITEM 每瓶 $PRICE 枚星塵幣" > shop_sign.txt',
+      "echo '價格變數寫法是 $PRICE' > note.txt",
+      'cat shop_sign.txt',
+      'cat note.txt',
+    ],
   },
   {
     id: 'bash-1-3',
     stage: 'bash-1',
-    title: '成功了嗎？',
+    title: '施法成敗的暗號',
+    scene: 'staracademy',
     story: [
-      { who: 'grandma', text: '開店前要確認材料夠不夠。上次黑糖用完了都不知道，客人等了好久……' },
-      { who: 'pearl', text: '每個指令做完，都會偷偷留下一個數字叫「結束狀態」：`0` 代表成功，其他數字代表失敗。`echo $?` 可以看上一個指令的結束狀態。' },
-      { who: 'pearl', text: '有了它就能讓指令互相配合：`A && B` 是「A 成功才做 B」，`A || B` 是「A 失敗才做 B」。' },
+      { who: 'elin', text: '學院的自動配藥機昨天炸了——因為上一步找藥材明明失敗了，它還傻傻接著點火！' },
+      { who: 'cursor', text: '每唸完一道咒語，石板都會記下結束狀態暗號 **`$?`**：`0` 代表成功，**不是 `0`** 就代表失敗！' },
+      { who: 'elin', text: '把暗號串起來就有兩條魔鍊：**順承鍊 `&&`**（前面成功才做後面）與**備援鍊 `||`**（前面失敗才補救）。來修復配藥流程吧！' },
     ],
     objectives: [
-      { text: '用 `cat stall/storage/cups.txt` 看杯子庫存，馬上用 `echo $?` 看結束狀態', check: (s) => ev(s, 'expand', (e) => e.name === '?' && e.value === '0') },
-      { text: '用 `cat stall/storage/sugar.txt` 找黑糖（找不到！），再用 `echo $?` 看看失敗的結束狀態', check: (s) => ev(s, 'expand', (e) => e.name === '?' && e.value !== '0') },
-      { text: '用 `cd stall && echo 開店囉`：成功走進攤位才喊開店', check: (s) => typed(s, /&&/) && ev(s, 'cd', (e) => e.path === H('stall')) },
       {
-        text: '用 `cat storage/sugar.txt || echo 黑糖 >> shopping.txt`：找不到黑糖，就記到購物清單',
-        check: (s) => typed(s, /\|\|/) && fileNamed(s, 'shopping.txt', (t) => t.includes('黑糖')) !== undefined,
+        text: '先 `cat pantry/crystal.txt` 再立刻 `echo $?` 看看成功的暗號（0）',
+        check: (s) => ev(s, 'expand', (e) => e.name === '?' && e.value === '0'),
+      },
+      {
+        text: '試著 `cat pantry/phoenix_ash.txt` 再立刻 `echo $?` 看看失敗的暗號（非 0）',
+        check: (s) => ev(s, 'expand', (e) => e.name === '?' && e.value !== '0' && e.value !== ''),
+      },
+      {
+        text: '用順承鍊 `cd pantry && echo "材料庫開門成功"`：確定進得了倉庫才回報',
+        check: (s) => typed(s, /&&/) && ev(s, 'cd', (e) => e.path === PANTRY),
+      },
+      {
+        text: '用備援鍊 `cat phoenix_ash.txt || echo "鳳凰灰" >> missing.txt`：找不到就自動補記缺料',
+        check: (s) => typed(s, /\|\|/) && !!fileNamed(s, 'missing.txt', (c) => c.includes('鳳凰灰')),
       },
     ],
     hints: [
-      '輸入 cat stall/storage/cups.txt，看到杯子數量後，馬上輸入 echo $?。印出 0 代表上一個指令成功。',
-      '輸入 cat stall/storage/sugar.txt，會說「沒有這個檔案」。接著輸入 echo $?，這次是 1：不是 0 就是失敗。$? 只記得「上一個」指令，所以要馬上看。',
-      '輸入 cd stall && echo 開店囉。&& 的意思是「而且」：前面成功，才做後面。可以試試 cd nowhere && echo 開店囉，什麼都不會印。',
-      '輸入 cat storage/sugar.txt || echo 黑糖 >> shopping.txt。|| 的意思是「不然就」：前面失敗，才做後面。最後用 cat shopping.txt 看看清單。',
+      '輸入 cat pantry/crystal.txt，接著立刻輸入 echo $?（右邊變數盒子下方也會亮出 0 成功）。',
+      '輸入 cat pantry/phoenix_ash.txt（找不到檔案是正常的），接著立刻輸入 echo $?，應該看到非 0 數字。',
+      '輸入 cd pantry && echo "材料庫開門成功"。&& 表示前面成功才執行後面。',
+      '輸入 cat phoenix_ash.txt || echo "鳳凰灰" >> missing.txt。|| 表示前面失敗才執行補救。',
     ],
-    setup: () => grandmaComputer({ 'stall/storage/tea.txt': '阿薩姆紅茶 2 包\n' }),
+    setup: () =>
+      academyWorld({
+        'workshop/pantry/crystal.txt': '魔力水晶 4 顆\n',
+      }),
     fog: true,
-    reveal: BASH_REVEAL,
+    reveal: [STAR_ACADEMY, WORKSHOP, PANTRY],
+    vars: true,
     par: 6,
-    learned: ['$?', '&&', '||'],
-    outro: '結束狀態是指令之間的暗號：0 成功、不是 0 就是失敗。`&&` 和 `||` 靠它決定要不要繼續，下一章的 `if` 也是。寫腳本時常見的寫法：`cd 資料夾 || exit`（進不去就停下來，免得在錯的地方亂刪檔案）。',
-    solution: ['cat stall/storage/cups.txt', 'echo $?', 'cat stall/storage/sugar.txt', 'echo $?', 'cd stall && echo 開店囉', 'cat storage/sugar.txt || echo 黑糖 >> shopping.txt'],
-    quick: ['cat stall/storage/cups.txt', 'echo $?', 'cat stall/storage/sugar.txt', 'cd stall && echo 開店囉', 'cat storage/sugar.txt || echo 黑糖 >> shopping.txt'],
+    learned: ['$?', '&&'],
+    outro: '太俐落了！`0` 成功、非 `0` 失敗，這是整個 UNIX 與 Bash 世界共通的暗號。下一章學 `if` 條件結界時，背後靠的也是這個機制！',
+    solution: [
+      'cat pantry/crystal.txt',
+      'echo $?',
+      'cat pantry/phoenix_ash.txt',
+      'echo $?',
+      'cd pantry && echo "材料庫開門成功"',
+      'cat phoenix_ash.txt || echo "鳳凰灰" >> missing.txt',
+    ],
+    quick: [
+      'cat pantry/crystal.txt',
+      'echo $?',
+      'cat pantry/phoenix_ash.txt',
+      'cd pantry && echo "材料庫開門成功"',
+      'cat phoenix_ash.txt || echo "鳳凰灰" >> missing.txt',
+    ],
   },
   {
     id: 'bash-1-4',
     stage: 'bash-1',
-    title: '讓電腦幫你算帳',
+    title: '星算術：自動清點藥劑庫存',
+    scene: 'staracademy',
     story: [
-      { who: 'grandma', text: '今天賣了幾杯珍珠奶茶？我每天晚上都數到眼花。點單記在 `orders.txt`，一行就是一杯。' },
-      { who: 'pearl', text: '`$(指令)` 會把指令印出來的結果「放進來」，例如 `CUPS=$(grep 珍珠奶茶 orders.txt | wc -l)`，杯數就存進 `CUPS` 了。' },
-      { who: 'pearl', text: '`$((算式))` 可以算整數，例如 `$((CUPS * 55))`。在兩層括號裡，變數前面的 `$` 可以省略。' },
+      { who: 'elin', text: '今晚學院要舉辦星光祭，倉庫的訂單卷軸 `orders.txt` 一行記著一瓶預訂藥水。用眼睛一筆一筆數，數到天亮都算不完！' },
+      { who: 'cursor', text: '快祭出**擷果術 `$(指令)`**！它會先把括號裡的咒語跑完，再把結果直接塞進變數裡，例如 `COUNT=$(grep 月光藥水 orders.txt | wc -l)`。' },
+      { who: 'cursor', text: '再搭配**星算術 `$((算式))`** 就能直接算整數，像是 `$((COUNT * 50))`——在兩層括號裡，變數前的 `$` 還能省掉呢！' },
     ],
     objectives: [
-      { text: '用 `cat orders.txt` 看看今天的點單', check: (s) => ev(s, 'read', (e) => e.path === H('stall/orders.txt')) },
-      { text: '用 `CUPS=$(grep 珍珠奶茶 orders.txt | wc -l)` 把珍珠奶茶的杯數存進變數', check: (s) => (shVar(s, 'CUPS') ?? '').trim() === '7' },
+      { text: '用 `cat orders.txt` 看看星光祭的預訂單', check: (s) => ev(s, 'read', (e) => e.path.endsWith('/orders.txt')) },
       {
-        text: '用 `echo $((CUPS * 55))` 算出珍珠奶茶的營業額',
-        check: (s) => (shVar(s, 'CUPS') ?? '').trim() === '7' && ev(s, 'syntax', (e) => e.kind === 'arith') && typedAll(s, /\(\(/, /CUPS/),
+        text: '用 `COUNT=$(grep 月光藥水 orders.txt | wc -l)` 把月光藥水的瓶數存進 `COUNT`',
+        check: (s) => (shVar(s, 'COUNT') ?? '').trim() === '6' && ev(s, 'syntax', (e) => e.kind === 'subst'),
       },
       {
-        text: '把結果寫進日報：`echo "今天賣了 $CUPS 杯珍奶，共 $((CUPS * 55)) 元" > report.txt`',
-        check: (s) => fileNamed(s, 'report.txt', (t) => t.includes('385')) !== undefined,
+        text: '用 `echo $((COUNT * 50))` 算出總共需要多少枚星塵幣（每瓶 50 枚）',
+        check: (s) => (shVar(s, 'COUNT') ?? '').trim() === '6' && ev(s, 'syntax', (e) => e.kind === 'arith'),
+      },
+      {
+        text: '把結果寫進日報：`echo "今日預訂 $COUNT 瓶月光藥水，共 $((COUNT * 50)) 枚星塵幣" > daily_report.txt`',
+        check: (s) => !!fileNamed(s, 'daily_report.txt', (c) => c.includes('6') && c.includes('300')),
       },
     ],
     hints: [
-      '輸入 cat orders.txt。每一行是一杯飲料，用眼睛數很累吧？',
-      '輸入 CUPS=$(grep 珍珠奶茶 orders.txt | wc -l)。grep 找出含有珍珠奶茶的行，wc -l 數有幾行，$( ) 把結果放進 CUPS。不放心的話用 echo $CUPS 看看，應該是 7。',
-      '輸入 echo $((CUPS * 55))。* 是乘號，一杯 55 元。',
-      '輸入 echo "今天賣了 $CUPS 杯珍奶，共 $((CUPS * 55)) 元" > report.txt，再用 cat report.txt 檢查。',
+      '輸入 cat orders.txt 看看總共有幾瓶月光藥水。',
+      '輸入 COUNT=$(grep 月光藥水 orders.txt | wc -l)。grep 篩出月光藥水，wc -l 數行數，$( ) 把結果存進 COUNT（應為 6）。',
+      '輸入 echo $((COUNT * 50))，兩層括號會算出 300。',
+      '輸入 echo "今日預訂 $COUNT 瓶月光藥水，共 $((COUNT * 50)) 枚星塵幣" > daily_report.txt，寫完可用 cat daily_report.txt 確認。',
     ],
-    setup: () => grandmaComputer({ 'stall/orders.txt': ORDERS }, H('stall')),
+    setup: () =>
+      academyWorld({
+        'workshop/orders.txt': STAR_ORDERS,
+      }),
     fog: true,
-    reveal: BASH_REVEAL,
+    reveal: [STAR_ACADEMY, WORKSHOP],
+    vars: true,
     par: 4,
-    learned: ['$(指令)', '$((算式))', '| wc -l'],
-    outro: '`$( )` 把指令的輸出變成文字，`$(( ))` 做整數計算。它們和變數一樣，都會在指令執行前先被「展開」。把它們組合起來，電腦就能替你數數、算錢、寫日報——這就是自動化的第一步！',
-    solution: ['cat orders.txt', 'CUPS=$(grep 珍珠奶茶 orders.txt | wc -l)', 'echo $((CUPS * 55))', 'echo "今天賣了 $CUPS 杯珍奶，共 $((CUPS * 55)) 元" > report.txt'],
-    quick: ['cat orders.txt', 'CUPS=$(grep 珍珠奶茶 orders.txt | wc -l)', 'echo $CUPS', 'echo $((CUPS * 55))', 'echo "今天賣了 $CUPS 杯珍奶，共 $((CUPS * 55)) 元" > report.txt'],
+    learned: ['$( )', '$(( ))', '|'],
+    outro: '三百枚星塵幣，分毫不差！把指令結果存進變數、再自己算完寫成報告——恭喜你跨出「自動化」的第一步！',
+    solution: [
+      'cat orders.txt',
+      'COUNT=$(grep 月光藥水 orders.txt | wc -l)',
+      'echo $((COUNT * 50))',
+      'echo "今日預訂 $COUNT 瓶月光藥水，共 $((COUNT * 50)) 枚星塵幣" > daily_report.txt',
+    ],
+    quick: [
+      'cat orders.txt',
+      'COUNT=$(grep 月光藥水 orders.txt | wc -l)',
+      'echo $((COUNT * 50))',
+      'echo "今日預訂 $COUNT 瓶月光藥水，共 $((COUNT * 50)) 枚星塵幣" > daily_report.txt',
+    ],
   },
 ];

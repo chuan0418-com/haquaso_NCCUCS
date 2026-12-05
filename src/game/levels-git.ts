@@ -1,180 +1,234 @@
-/** Git 路線：基礎 → 分支與衝突 → 補救 → 專家。專案在 ~/recipes（阿嬤的食譜）。 */
+/** Git 路線：白塔城堡・時之書（開啟時之書 → 平行時間線與衝突 → 時光補救術 → 時光編織大師）。 */
 import { isIgnored, parseIgnore } from '../engine/ignore';
+import { join } from '../engine/path';
 import { runLine } from '../engine/shell';
 import type { World } from '../engine/types';
-import { H, anyCommitHas, ev, evSeq, fileHas, gitOk, headFile, indexFile, wrote } from './checks';
+import { anyCommitHas, commitCount, ev, evSeq, gitOk, headFile, repo } from './checks';
 import type { Level } from './levels';
-import { grandmaComputer } from './world';
+import { WHITE_TOWER, shellandiaWorld } from './world';
 
-export const RECIPES: Record<string, string> = {
-  'recipes/milk-tea.txt': '【珍珠奶茶】\n阿薩姆紅茶 300ml\n鮮奶 150ml\n黑糖珍珠 一大匙\n',
-  'recipes/winter-melon.txt': '【冬瓜檸檬】\n冬瓜茶 350ml\n檸檬 半顆\n冰塊 少許\n',
-  'recipes/menu.txt': '珍珠奶茶 55\n紅茶拿鐵 50\n冬瓜檸檬 45\n',
-};
+const CHRONICLE = join(WHITE_TOWER, 'chronicle');
+
+const EDICT_V1 = '雪蘭迪亞法典第一條：凡施放消散術者，須先確認目標名稱。\n';
+const ROSTER = '值班名單：布蘭、艾琳、巴爾多\n';
+const FESTIVAL = '星光祭典流程：19:00 點燈、20:00 煙火咒語表演\n';
+const DOODLE = '下午茶點心草稿：蜂蜜鬆餅？還是蘋果派？\n';
+
+function chronicleWorld(extra: Record<string, string | null> = {}): World {
+  return shellandiaWorld(
+    {
+      'chronicle/edict.txt': EDICT_V1,
+      'chronicle/roster.txt': ROSTER,
+      ...extra,
+    },
+    CHRONICLE,
+    WHITE_TOWER,
+  );
+}
 
 type Step = string | ((w: World) => void);
 
-/** 用真的指令把關卡前情（提交、分支）先跑一遍，保證和玩家看到的行為一致。 */
-export function scripted(steps: Step[], extra: Record<string, string | null> = {}, cwd = H('recipes')): World {
-  const w = grandmaComputer({ ...RECIPES, ...extra }, H('recipes'));
-  for (const step of steps) {
-    if (typeof step === 'function') {
-      step(w);
-      continue;
-    }
-    const r = runLine(w, step);
-    if (!r.ok) throw new Error(`關卡設定失敗：${step}\n${r.lines.map((l) => l.text).join('\n')}`);
+function scripted(steps: Step[]): World {
+  const w = chronicleWorld();
+  for (const s of steps) {
+    if (typeof s === 'string') {
+      const r = runLine(w, s);
+      if (!r.ok) throw new Error(`關卡初始化失敗：${s}\n${r.lines.map((l) => l.text).join('\n')}`);
+    } else s(w);
   }
-  w.cwd = cwd;
   return w;
 }
 
-const put = (rel: string, text: string) => (w: World) => w.fs.write(H(rel), text);
+const put = (rel: string, content: string) => (w: World) => w.fs.write(join(CHRONICLE, rel), content);
 
-const FIRST = ['git init', 'git add .', 'git commit -m "阿嬤的食譜"'];
-const MILK_200 = '【珍珠奶茶】\n阿薩姆紅茶 300ml\n鮮奶 200ml\n黑糖珍珠 一大匙\n';
-const MINT = '【冬瓜檸檬】\n冬瓜茶 350ml\n檸檬 半顆\n冰塊 少許\n薄荷 三片（試做中）\n';
-const SECOND = [...FIRST, put('recipes/milk-tea.txt', MILK_200), 'git commit -am "奶茶加鮮奶"'];
+const FIRST: Step[] = ['git init', 'git add edict.txt', 'git commit -m "封存第一條法典"'];
+const SECOND: Step[] = [...FIRST, 'echo "第二條：每日黎明清掃晨露營地。" >> edict.txt', 'git add edict.txt', 'git commit -m "新增晨露營地清掃條文"'];
 
 export const GIT_LEVELS: Level[] = [
-  // ───── 第 1 章：基礎 ─────
   {
     id: 'git-1-1',
     stage: 'git-1',
-    title: '第一個存檔點',
+    title: '封存第一個時刻',
+    scene: 'whitetower',
     story: [
-      { who: 'pearl', text: '歡迎來到 Git 路線！先教你用終端機：在下面的輸入框打一行指令，按 Enter，電腦就會照做。' },
-      { who: 'grandma', text: '乖孫，阿嬤的食譜都放在 `recipes` 資料夾。我常常改一改又後悔，想找回上一版卻找不到……' },
-      { who: 'pearl', text: 'Git 就像遊戲的存檔系統：每 `commit` 一次就多一個存檔點，之後隨時可以回去看。' },
-      { who: 'pearl', text: '存檔分兩步：先用 `git add` 把要存的檔案放進「暫存區」（像把東西放進紙箱），再用 `git commit` 封箱、貼上說明。' },
+      { who: 'baldo', text: '歡迎來到白塔城堡！我是首席史官巴爾多。看看桌上這些草稿——`spellbook_v1.txt`、`spellbook_final.txt`、`spellbook_final_really.txt`……改壞了根本找不到哪一份才對！' },
+      { who: 'cursor', text: '這就是為什麼白塔要用**時之書（Git）**！只要用 `git init` 開啟時之書，以後同一個檔案每次改完，蓋上火漆印就能存成一個「時刻」，永遠不怕改壞！' },
+      { who: 'baldo', text: '封存分成兩步：先把要保存的卷軸擺上封存台（`git add`），再正式封存並寫下紀錄（`git commit -m "說明"`）。開始你的第一頁歷史吧！' },
     ],
     objectives: [
-      { text: '用 `cd recipes` 走進食譜資料夾', check: (s) => ev(s, 'cd', (e) => e.path === H('recipes')) || s.world.cwd === H('recipes') },
-      { text: '輸入 `git init`，在這裡啟用 Git', check: (s) => s.world.git !== null },
-      { text: '用 `git add milk-tea.txt` 把奶茶配方放進暫存區', check: (s) => indexFile(s, 'milk-tea.txt') !== undefined },
-      { text: '用 `git commit -m "第一版奶茶配方"` 建立第一個存檔點', check: (s) => headFile(s, 'milk-tea.txt') !== undefined },
+      { text: '用 `git init` 在史料桌開啟一本新的時之書', check: (s) => repo(s) !== null },
+      { text: '用 `git status` 翻閱現況，看看哪些卷軸還沒被追蹤', check: (s) => ev(s, 'git', (e) => e.sub === 'status' && e.ok) },
+      { text: '用 `git add edict.txt` 把王國法典擺上封存台', check: (s) => ev(s, 'git', (e) => e.sub === 'add' && e.ok) },
+      { text: '用 `git commit -m "封存第一條法典"` 蓋下第一個時間火漆印', check: (s) => commitCount(s) >= 1 && headFile(s, 'edict.txt') !== undefined },
     ],
     hints: [
-      '輸入 cd recipes 再按 Enter。cd 是 change directory（換資料夾）。成功後，提示字元會變成 ~/recipes。',
-      '輸入 git init。Git 會在這裡建立一個隱藏的 .git 資料夾，所有存檔都放在裡面。',
-      '輸入 git add milk-tea.txt。檔名打到一半可以按 Tab 自動補完。',
-      '輸入 git commit -m "第一版奶茶配方"。-m 後面是這個存檔點的說明，有空白時要用引號包起來。',
+      '輸入 git init，這會在目前資料夾建立隱藏的 .git 時之書核心。',
+      '輸入 git status，看看目前有哪些未追蹤的卷軸。',
+      '輸入 git add edict.txt，把王國法典放到封存台（暫存區）。',
+      '輸入 git commit -m "封存第一條法典"，-m 後面寫下這個版本的紀錄說明。',
     ],
-    setup: () => grandmaComputer(RECIPES),
+    setup: () => chronicleWorld(),
     fog: true,
-    reveal: [H('recipes')],
+    reveal: [WHITE_TOWER, CHRONICLE],
     par: 4,
-    learned: ['git init', 'git add', 'git commit -m'],
-    outro: '你建立了第一個存檔點！右邊的分支圖長出一顆珍珠，標籤 `main` 是分支名稱，標籤上的小珍珠就是 HEAD，代表「你現在在這裡」。口訣：改檔案 → `git add` → `git commit`。',
-    solution: ['cd recipes', 'git init', 'git add milk-tea.txt', 'git commit -m "第一版奶茶配方"'],
-    quick: ['cd recipes', 'git init', 'git add milk-tea.txt', 'git commit -m "第一版奶茶配方"', 'git status'],
+    learned: ['git init', 'git status', 'git add', 'git commit'],
+    outro: '看右邊的分支圖！第一個光點亮起來了——這就是你的第一次 `commit`（封存時刻）。以後再也不用存一堆 `final_v2_final` 檔名啦！',
+    solution: ['git init', 'git status', 'git add edict.txt', 'git commit -m "封存第一條法典"'],
+    quick: ['git init', 'git status', 'git add edict.txt', 'git commit -m "封存第一條法典"'],
   },
   {
     id: 'git-1-2',
     stage: 'git-1',
-    title: '暫存區：只存準備好的',
+    title: '改寫法典與比對差異',
+    scene: 'whitetower',
     story: [
-      { who: 'grandma', text: '我昨天改了兩份食譜：奶茶多加了鮮奶，客人都說讚；冬瓜檸檬加了薄荷，還在試做，不知道好不好喝。' },
-      { who: 'pearl', text: '那就只存奶茶！`git status` 會列出哪些檔案改過；`git add` 只會把你指定的檔案放進暫存區，沒放進去的就不會被存檔。' },
-      { who: 'pearl', text: '資料夾樹上的 `M` 代表「改過了、還沒 add」，加進暫存區之後會變成青色。' },
+      { who: 'king', text: '巴爾多、見習生，替朕在法典裡加一條新規定：「每日黎明清掃晨露營地」。' },
+      { who: 'cursor', text: '改完檔案後先別急著封存！用**比對差異 `git diff`** 看一眼紅紅綠綠的變動，就像寄信前先檢查有沒有寫錯字。' },
+      { who: 'baldo', text: '封存完成後，再用**翻閱史冊 `git log --oneline`** 欣賞一下你親手寫下的兩頁歷史吧！' },
     ],
     objectives: [
-      { text: '輸入 `git status`，看看哪些檔案改過了', check: (s) => ev(s, 'git', (e) => e.sub === 'status' && e.ok) },
-      { text: '只把 `milk-tea.txt` 加入暫存區（冬瓜檸檬還在試做，先不要）', check: (s) => !!indexFile(s, 'milk-tea.txt')?.includes('200ml') },
       {
-        text: '用 `git commit -m "奶茶加鮮奶"` 提交（薄荷不能一起存進去）',
-        check: (s) => !!headFile(s, 'milk-tea.txt')?.includes('200ml') && !headFile(s, 'winter-melon.txt')?.includes('薄荷'),
+        text: '用 `echo "第二條：每日黎明清掃晨露營地。" >> edict.txt` 在法典末尾續寫新條文（用兩個 `>>` 才不會蓋掉第一條）',
+        check: (s) => {
+          const c = s.world.fs.read(join(CHRONICLE, 'edict.txt')) ?? '';
+          return c.includes('第一條') && c.includes('晨露營地');
+        },
+        live: true,
       },
-      { text: '用 `git log` 看看存檔紀錄', check: (s) => evSeq(s, gitOk('commit'), gitOk('log')) },
+      {
+        text: '用 `git diff` 比對剛剛新增了哪一行',
+        check: (s) => evSeq(s, (e) => e.type === 'write' && e.path.endsWith('/edict.txt'), gitOk('diff')),
+      },
+      {
+        text: '用 `git add edict.txt` 和 `git commit -m "新增晨露營地清掃條文"` 封存第二個時刻',
+        check: (s) => commitCount(s) >= 2 && !!headFile(s, 'edict.txt')?.includes('晨露營地') && !!headFile(s, 'edict.txt')?.includes('第一條'),
+        live: true,
+      },
+      {
+        text: '用 `git log --oneline` 翻閱簡潔版史冊',
+        check: (s) => evSeq(s, gitOk('commit'), gitOk('log')),
+      },
     ],
     hints: [
-      '輸入 git status。紅色的是改過但還沒放進暫存區的檔案。',
-      '輸入 git add milk-tea.txt。如果不小心把冬瓜檸檬也加進去了，用 git restore --staged winter-melon.txt 把它拿出來。',
-      '輸入 git commit -m "奶茶加鮮奶"。不小心把薄荷也提交了？按「重新開始」再來一次就好。',
-      '輸入 git log。最上面是最新的存檔點，每個存檔點都有一串編號（提交編號）。',
+      '輸入 echo "第二條：每日黎明清掃晨露營地。" >> edict.txt。如果不小心只打了一個 > 蓋掉第一條，用 git restore edict.txt 就能救回來！',
+      '輸入 git diff，綠色 + 開頭的就是剛新增的那一行。',
+      '依序輸入 git add edict.txt 與 git commit -m "新增晨露營地清掃條文"。',
+      '最後輸入 git log --oneline 看看你的兩頁歷史紀錄。',
     ],
-    setup: () => scripted([...FIRST, put('recipes/milk-tea.txt', MILK_200), put('recipes/winter-melon.txt', MINT)]),
+    setup: () => scripted(FIRST),
     fog: true,
-    reveal: [H('recipes')],
-    par: 4,
-    learned: ['git status', 'git add 檔名', 'git log'],
-    outro: '暫存區讓你挑選「這次要存哪些改動」。還沒準備好的（冬瓜檸檬）留在工作目錄，下次再存。`git log` 則能看到所有存檔點和說明。',
-    solution: ['git status', 'git add milk-tea.txt', 'git commit -m "奶茶加鮮奶"', 'git log'],
-    quick: ['git status', 'git add milk-tea.txt', 'git commit -m "奶茶加鮮奶"', 'git log'],
+    reveal: [WHITE_TOWER, CHRONICLE],
+    par: 5,
+    learned: ['>>', 'git diff', 'git log'],
+    outro: '這就是最經典的日常節奏：**改檔 → `git diff` 檢查 → `git add` 挑進來 → `git commit` 封存**！右邊的分支圖也長出第二顆時間節點囉。',
+    solution: [
+      'echo "第二條：每日黎明清掃晨露營地。" >> edict.txt',
+      'git diff',
+      'git add edict.txt',
+      'git commit -m "新增晨露營地清掃條文"',
+      'git log --oneline',
+    ],
+    quick: [
+      'echo "第二條：每日黎明清掃晨露營地。" >> edict.txt',
+      'git diff',
+      'git add edict.txt',
+      'git commit -m "新增晨露營地清掃條文"',
+      'git log --oneline',
+    ],
   },
   {
     id: 'git-1-3',
     stage: 'git-1',
-    title: '改了什麼？',
+    title: '挑選要封存的卷軸',
+    scene: 'whitetower',
     story: [
-      { who: 'grandma', text: '冬天到了，攤位要推新品「芋頭鮮奶」，一杯 60 元。幫我加到菜單 `menu.txt` 的最後一行。' },
-      { who: 'pearl', text: '`echo "文字" >> 檔案` 會把文字接在檔案最後面。注意是兩個 `>`！只打一個 `>` 會把整個檔案蓋掉。' },
-      { who: 'pearl', text: '改完先別急著存，用 `git diff` 看看改了哪裡：綠色的 `+` 是新增的行，紅色的 `-` 是刪掉的行。' },
+      { who: 'baldo', text: '見習生，桌上同時多了兩份新文件：`festival_plan.txt`（星光祭計畫，已經定案）和 `rough_doodle.txt`（我隨手塗鴉的下午茶清單，還沒寫好）。' },
+      { who: 'cursor', text: '很多人剛學 Git 時會好奇：為什麼一定要先 `git add` 再 `git commit`，不能合在一起嗎？' },
+      { who: 'baldo', text: '因為**封存台（暫存區）**讓你能精準挑選！這回我們只把定案的 `festival_plan.txt` 封存起來，把還沒寫完的塗鴉留在工作桌上。' },
     ],
     objectives: [
-      { text: '用 `echo "芋頭鮮奶 60" >> menu.txt` 把新品加到菜單最後', check: (s) => fileHas(s, 'recipes/menu.txt', '芋頭鮮奶') && fileHas(s, 'recipes/menu.txt', '珍珠奶茶') },
-      { text: '用 `git diff` 看看改了什麼', check: (s) => evSeq(s, wrote('recipes/menu.txt'), gitOk('diff')) },
-      { text: '用 `git add` 和 `git commit` 把新菜單存檔', check: (s) => !!headFile(s, 'menu.txt')?.includes('芋頭鮮奶') && !!headFile(s, 'menu.txt')?.includes('珍珠奶茶') },
-      { text: '用 `git log --oneline` 看看所有存檔點（一行一個）', check: (s) => evSeq(s, gitOk('commit'), gitOk('log', (a) => a.includes('--oneline'))) },
+      { text: '用 `git status` 確認桌上有哪兩份未追蹤的卷軸', check: (s) => ev(s, 'git', (e) => e.sub === 'status' && e.ok) },
+      { text: '只把 `festival_plan.txt` 放上封存台（`git add festival_plan.txt`）', check: (s) => ev(s, 'git', (e) => e.sub === 'add' && e.ok) },
+      {
+        text: '用 `git commit -m "封存星光祭典流程"` 只封存定案計畫（`rough_doodle.txt` 不能被封存且仍留在桌上）',
+        check: (s) =>
+          headFile(s, 'festival_plan.txt') !== undefined &&
+          !anyCommitHas(s, 'rough_doodle.txt') &&
+          s.world.fs.isFile(join(CHRONICLE, 'rough_doodle.txt')),
+        live: true,
+      },
+      {
+        text: '封存後再用 `git status` 確認 `rough_doodle.txt` 依然安全留在桌上',
+        check: (s) => evSeq(s, gitOk('commit'), gitOk('status')),
+      },
     ],
     hints: [
-      '輸入 echo "芋頭鮮奶 60" >> menu.txt，再用 cat menu.txt 檢查。不小心用了一個 > 把菜單蓋掉了？用 git restore menu.txt 可以把檔案救回上一個存檔點的樣子。',
-      '輸入 git diff。最後一行前面有綠色的 +，代表新增了這一行。',
-      '先 git add menu.txt，再 git commit -m "新增芋頭鮮奶"。',
-      '輸入 git log --oneline。每個存檔點縮成一行：前面是提交編號，後面是說明。',
+      '先輸入 git status 看看兩份未追蹤的新卷軸。',
+      '輸入 git add festival_plan.txt（不要用 git add .，否則會把塗鴉也加進去；如果不小心加了，可用 git restore --staged rough_doodle.txt 移出來）。',
+      '輸入 git commit -m "封存星光祭典流程"。',
+      '最後再輸入一次 git status 確認 rough_doodle.txt 還在未追蹤清單裡。',
     ],
-    setup: () => scripted(SECOND),
+    stuckHint: (s) =>
+      anyCommitHas(s, 'rough_doodle.txt')
+        ? '你已經把下午茶塗鴉 rough_doodle.txt 封存進時之書了！請按「重新開始」，只對 festival_plan.txt 執行 git add 和 git commit。'
+        : null,
+    setup: () => scripted([...SECOND, put('festival_plan.txt', FESTIVAL), put('rough_doodle.txt', DOODLE)]),
     fog: true,
-    reveal: [H('recipes')],
-    par: 5,
-    learned: ['echo >>', 'git diff', 'git log --oneline'],
-    outro: '`git diff` 讓你在存檔前確認改了什麼，不會把打錯的東西存進去。`git log --oneline` 一行一個存檔點，看起來清爽多了。',
-    solution: ['echo "芋頭鮮奶 60" >> menu.txt', 'git diff', 'git add menu.txt', 'git commit -m "新增芋頭鮮奶"', 'git log --oneline'],
-    quick: ['echo "芋頭鮮奶 60" >> menu.txt', 'git diff', 'git add menu.txt', 'git commit -m "新增芋頭鮮奶"', 'git log --oneline'],
+    reveal: [WHITE_TOWER, CHRONICLE],
+    par: 4,
+    learned: ['git status', 'git add', 'git commit'],
+    outro: '這就是暫存區的優雅之處！一次只封存「同一件相關的改動」，史冊才會乾淨好讀——以後要找問題或回溯時，你會感謝現在細心的自己！',
+    solution: ['git status', 'git add festival_plan.txt', 'git commit -m "封存星光祭典流程"', 'git status'],
+    quick: ['git status', 'git add festival_plan.txt', 'git commit -m "封存星光祭典流程"', 'git status'],
   },
   {
     id: 'git-1-4',
     stage: 'git-1',
-    title: '秘密不能存進去',
+    title: '王室密鑰絕不能寫進時之書',
+    scene: 'whitetower',
     story: [
-      { who: 'grandma', text: '收銀機廠商給了我一把「金鑰」，我放在 `.env` 裡了。這個絕對不能外流！還有一份進貨筆記 `notes.txt` 要存檔。' },
-      { who: 'pearl', text: '如果把 `.env` 存進 Git、又上傳到網路，全世界都看得到你的金鑰。要用 `.gitignore` 告訴 Git：「這些檔案不要管」。' },
-      { who: 'pearl', text: '`.env` 是點開頭的隱藏檔，`ls` 看不到，要用 `ls -a` 才看得到。' },
+      { who: 'king', text: '差點忘了提醒！朕把國王寶庫的通關密鑰放在隱藏袋 `.env` 裡，就在史料桌上——那個**絕對不能**封存進時之書，不然王國公開史冊一印出來，全大陸都看光光了！' },
+      { who: 'cursor', text: '這招超重要！先用真視術 `ls -a` 確認隱藏的 `.env` 在哪，再寫一張**隱匿清單 `.gitignore`**，把 `.env` 填進去，時之書就會自動對它視而不見！' },
+      { who: 'baldo', text: '設好隱匿清單後，請把 `.gitignore` 和今天的新公告 `guild_log.txt` 一起安全封存吧！' },
     ],
     objectives: [
-      { text: '用 `ls -a` 找出隱藏的 `.env`', check: (s) => ev(s, 'ls', (e) => e.all && e.path === H('recipes')) },
-      { text: '用 `echo ".env" > .gitignore` 建立忽略清單', check: (s) => isIgnored(parseIgnore(s.world.fs.read(H('recipes/.gitignore')) ?? ''), '.env') },
-      { text: '再用 `git status` 確認 `.env` 不見了', check: (s) => evSeq(s, wrote('recipes/.gitignore'), gitOk('status')) },
+      { text: '用 `ls -a` 找出藏在桌上的隱藏檔 `.env`', check: (s) => ev(s, 'ls', (e) => e.all && e.path === CHRONICLE) },
       {
-        text: '把 `.gitignore` 和 `notes.txt` 提交（`.env` 不能進任何存檔）',
-        check: (s) => headFile(s, '.gitignore') !== undefined && headFile(s, 'notes.txt') !== undefined && !anyCommitHas(s, '.env'),
+        text: '用 `echo ".env" > .gitignore` 建立隱匿清單',
+        check: (s) => isIgnored(parseIgnore(s.world.fs.read(join(CHRONICLE, '.gitignore')) ?? ''), '.env'),
+      },
+      {
+        text: '用 `git status` 確認 `.env` 已經從未追蹤清單消失',
+        check: (s) => evSeq(s, (e) => e.type === 'write' && e.path.endsWith('/.gitignore'), gitOk('status')),
+      },
+      {
+        text: '把 `.gitignore` 與 `guild_log.txt` 封存進時之書（`.env` 不能出現在任何 commit 裡）',
+        check: (s) => headFile(s, '.gitignore') !== undefined && headFile(s, 'guild_log.txt') !== undefined && !anyCommitHas(s, '.env'),
         live: true,
       },
     ],
     hints: [
-      '輸入 ls -a。-a 是 all，連點開頭的隱藏檔也列出來。',
-      '輸入 echo ".env" > .gitignore。.gitignore 裡每一行是一個要忽略的檔名或規則。',
-      '輸入 git status。.env 不在「未追蹤的檔案」裡了，表示 Git 已經忽略它。',
-      '輸入 git add .gitignore notes.txt，再 git commit -m "加入忽略清單和進貨筆記"。就算用 git add .，被忽略的 .env 也不會被加進去。',
+      '輸入 ls -a，-a 會連點開頭的隱藏檔 .env 一起列出來。',
+      '輸入 echo ".env" > .gitignore 建立隱匿清單。',
+      '輸入 git status 確認 .env 已經不在未追蹤清單裡了。',
+      '輸入 git add .gitignore guild_log.txt，再輸入 git commit -m "加入隱匿清單與王國公告"。',
     ],
     stuckHint: (s) =>
       anyCommitHas(s, '.env')
-        ? '你已經不小心把 .env 存進 Git 的存檔裡了！金鑰一旦提交就會留在歷史紀錄裡，請按「重新開始」，先建立 .gitignore 再 git add 和 git commit。'
+        ? '你已經不小心把 .env 封存進時之書裡了！密鑰一旦提交就會留在歷史紀錄中，請按「重新開始」，先建立 .gitignore 再 git add 和 git commit。'
         : null,
     setup: () =>
       scripted([
         ...SECOND,
-        'echo "芋頭鮮奶 60" >> menu.txt',
-        'git commit -am "新增芋頭鮮奶"',
-        put('recipes/.env', '# 收銀機金鑰（遊戲裡的假資料）\nPOS_API_KEY=demo-0000-ama-stall\n'),
-        put('recipes/notes.txt', '週一：進紅茶葉 2 包\n週四：進黑糖 3 包\n'),
+        put('.env', '# 遊戲模擬用假密鑰，切勿提交真實金鑰\nROYAL_VAULT_KEY=demo-shellandia-0000\n'),
+        put('guild_log.txt', '今日王國和平無事，霧語森林通行正常。\n'),
       ]),
     fog: true,
-    reveal: [H('recipes')],
+    reveal: [WHITE_TOWER, CHRONICLE],
     par: 5,
-    learned: ['ls -a', '.gitignore', 'git add .'],
-    outro: '`.gitignore` 是專案的「不要管清單」：金鑰、密碼、`node_modules` 這類東西都該放進去。記住：金鑰一旦被提交，就算之後刪掉，舊的存檔裡還是看得到——第 3 章會教你怎麼補救。',
-    solution: ['ls -a', 'echo ".env" > .gitignore', 'git status', 'git add .gitignore notes.txt', 'git commit -m "加入忽略清單和進貨筆記"'],
-    quick: ['ls -a', 'echo ".env" > .gitignore', 'git status', 'git add .', 'git commit -m "加入忽略清單"'],
+    learned: ['ls -a', '.gitignore', 'git add'],
+    outro: '`.gitignore` 是每個公開專案必備的「隱匿清單」：密鑰、密碼、`node_modules` 都要放進去。記住：密鑰一旦提交進歷史，之後刪檔也還看得到——第 3 章會教你怎麼搶救！',
+    solution: ['ls -a', 'echo ".env" > .gitignore', 'git status', 'git add .gitignore guild_log.txt', 'git commit -m "加入隱匿清單與王國公告"'],
+    quick: ['ls -a', 'echo ".env" > .gitignore', 'git status', 'git add .', 'git commit -m "加入隱匿清單與王國公告"'],
   },
 ];

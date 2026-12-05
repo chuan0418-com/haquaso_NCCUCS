@@ -1,4 +1,4 @@
-/** 分支圖：每個提交是一顆珍珠，每條分支一種顏色；HEAD 是標籤上的小珍珠。 */
+/** 時之書分支圖：每個提交是一顆時間節點，每條分支一種顏色；HEAD 標示目前所在的時刻。 */
 import { ancestors, currentBranch, getStatus, headId, type GitData } from '../engine/git';
 import type { Game } from '../game/game';
 import { ICONS, pearlSvg } from './art';
@@ -218,7 +218,7 @@ export class GraphView {
   constructor() {
     this.root = el('section', 'panel graph-panel');
     this.root.setAttribute('aria-label', '分支圖');
-    this.root.append(el('div', 'panel-bar', `<span class="panel-icon">${ICONS.branch}</span><span class="panel-title">分支圖</span><span class="graph-legend">一顆珍珠＝一個提交</span>`));
+    this.root.append(el('div', 'panel-bar', `<span class="panel-icon">${ICONS.branch}</span><span class="panel-title">分支圖</span><span class="graph-legend">一顆光點＝一個時刻</span>`));
     this.body = el('div', 'graph-body');
     this.empty = el('div', 'graph-empty');
     this.canvas = svg('svg', { role: 'img', 'aria-label': '提交分支圖' }, 'graph-svg');
@@ -244,7 +244,7 @@ export class GraphView {
     this.lastGame = game;
     const g = game.world.git;
     if (!g) {
-      this.showEmpty(`${pearlSvg(56)}<p><b>還沒有 Git 儲存庫</b></p><p>輸入 <code>git init</code> 建立儲存庫。之後每次 <code>git commit</code>，這裡就會長出一顆新的珍珠。</p>`);
+      this.showEmpty(`${pearlSvg(56)}<p><b>還沒有 Git 儲存庫</b></p><p>輸入 <code>git init</code> 建立儲存庫。之後每次 <code>git commit</code>，這裡就會點亮一顆新的時間節點。</p>`);
       this.info.innerHTML = '';
       return;
     }
@@ -253,7 +253,7 @@ export class GraphView {
     if (!Object.keys(g.commits).length) {
       const staged = st.staged.length;
       this.showEmpty(
-        `${pearlSvg(56)}<p><b>儲存庫建立好了，還沒有任何提交</b></p><p>${staged ? `暫存區已經有 ${staged} 個檔案，輸入 <code>git commit -m "說明"</code> 就會長出第一顆珍珠！` : '先用 <code>git add 檔名</code> 把檔案放進暫存區，再 <code>git commit</code>。'}</p>`,
+        `${pearlSvg(56)}<p><b>儲存庫建立好了，還沒有任何提交</b></p><p>${staged ? `暫存區已經有 ${staged} 個檔案，輸入 <code>git commit -m "說明"</code> 就會點亮第一顆時間節點！` : '先用 <code>git add 檔名</code> 把檔案放進暫存區，再 <code>git commit</code>。'}</p>`,
       );
       this.renderInfo(game);
       return;
@@ -301,7 +301,7 @@ export class GraphView {
     this.seenEdges = newEdges;
     this.edges.replaceChildren(edgeFrag);
 
-    // 珍珠
+    // 時間節點
     for (const c of Object.values(g.commits)) {
       const p = L.pos.get(c.id)!;
       let node = this.nodes.get(c.id);

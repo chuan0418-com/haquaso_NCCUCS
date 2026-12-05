@@ -12,12 +12,27 @@ export const TRACK_ART: Record<TrackId, { src: string; place: string }> = {
   git: { src: './assets/images/tracks/track_git.webp', place: '白塔城堡・時之書殿堂' },
 };
 
+export const SCENE_ART: Record<string, string> = {
+  root_sanctum: './assets/images/scenes/scene_root_sanctum.webp',
+  home_mistwood: './assets/images/scenes/scene_home_mistwood.webp',
+  etc_codex: './assets/images/scenes/scene_etc_codex.webp',
+  var_log: './assets/images/scenes/scene_var_log.webp',
+  tmp_camp: './assets/images/scenes/scene_tmp_camp.webp',
+  bin_library: './assets/images/scenes/scene_bin_library.webp',
+  staracademy: './assets/images/scenes/scene_staracademy.webp',
+  whitetower: './assets/images/scenes/scene_whitetower.webp',
+  echomine: './assets/images/scenes/scene_echomine.webp',
+  king_vault: './assets/images/scenes/scene_king_vault.webp',
+  apothecary: './assets/images/scenes/scene_apothecary.webp',
+};
+
 const NPC_ART: Record<string, string> = {
   king: './assets/images/characters/npc_king.webp',
   bran: './assets/images/characters/npc_bran.webp',
   elin: './assets/images/characters/npc_elin.webp',
   baldo: './assets/images/characters/npc_baldo.webp',
   mog: './assets/images/characters/npc_mog.webp',
+  note: './assets/images/characters/npc_note.webp',
   golem: './assets/images/characters/golem_rogue.webp',
 };
 

@@ -55,7 +55,7 @@ describe('UNIX 指令', () => {
     expect(w.cwd).toBe(HOME + '/dir');
     runLine(w, 'cd ..');
     expect(w.cwd).toBe(HOME);
-    runLine(w, 'cd /home/you/dir');
+    runLine(w, `cd ${HOME}/dir`);
     expect(w.cwd).toBe(HOME + '/dir');
     runLine(w, 'cd');
     expect(w.cwd).toBe(HOME);
@@ -224,5 +224,22 @@ describe('UNIX 指令', () => {
     expect(out(w, 'echo "a\\nb"')).toBe('a\\nb');
     runLine(w, 'echo -n hi > n.txt');
     expect(w.fs.read(HOME + '/n.txt')).toBe('hi');
+  });
+
+  it('tldr：全域隨身咒語小抄（無參數、單指令、git 子指令、查無指令建議）', () => {
+    const w = world();
+    expect(out(w, 'tldr')).toContain('隨身咒語小抄');
+    const g = runLine(w, 'tldr grep');
+    expect(g.ok).toBe(true);
+    expect(g.effects.tldr).toBe(true);
+    const gText = g.lines.map((l) => l.text).join('\n');
+    expect(gText).toContain('尋跡術');
+    expect(gText).toContain('$ grep');
+    const gc = out(w, 'tldr git commit');
+    expect(gc).toContain('封存時刻');
+    expect(gc).toContain('git commit -m');
+    const bad = runLine(w, 'tldr grpe');
+    expect(bad.ok).toBe(false);
+    expect(bad.lines.map((l) => l.text).join('\n')).toContain('tldr grep');
   });
 });

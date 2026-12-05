@@ -10,7 +10,8 @@ function play(id: string, cmds: string[]): Game {
 }
 
 describe('關卡資料', () => {
-  it('關卡編號不重複，章節都存在', () => {
+  it('三條路線第 1 章共 12 關，編號不重複，章節都存在', () => {
+    expect(LEVELS.length).toBeGreaterThanOrEqual(12);
     const ids = LEVELS.map((l) => l.id);
     expect(new Set(ids).size).toBe(ids.length);
     for (const l of LEVELS) {
@@ -21,15 +22,16 @@ describe('關卡資料', () => {
 });
 
 describe('走錯路不會誤判過關', () => {
-  it('git-1-2：把試做的薄荷一起提交不算', () => {
-    const game = play('git-1-2', ['git status', 'git add .', 'git commit -m "全部"', 'git log']);
-    expect(game.done[2]).toBe(false);
-    expect(game.allDone()).toBe(false);
+  it('git-1-2：用一個 > 把第一條法典蓋掉不算', () => {
+    const game = play('git-1-2', ['echo "第二條：每日黎明清掃晨露營地。" > edict.txt']);
+    expect(game.done[0]).toBe(false);
   });
 
-  it('git-1-3：用一個 > 把菜單蓋掉不算', () => {
-    const game = play('git-1-3', ['echo "芋頭鮮奶 60" > menu.txt']);
-    expect(game.done[0]).toBe(false);
+  it('git-1-3：把下午茶塗鴉一起提交不算，而且提示會叫玩家重新開始', () => {
+    const game = play('git-1-3', ['git status', 'git add .', 'git commit -m "全部"', 'git status']);
+    expect(game.done[2]).toBe(false);
+    expect(game.allDone()).toBe(false);
+    expect(game.nextHint()).toContain('重新開始');
   });
 
   it('git-1-4：.env 進過存檔就不算，而且提示會叫玩家重新開始', () => {
@@ -51,48 +53,43 @@ describe('走錯路不會誤判過關', () => {
   });
 
   it('bash-1-1：= 兩邊有空格不算設定變數', () => {
-    const game = play('bash-1-1', ['echo 你好', 'SHOP = 阿嬤珍奶']);
-    expect(game.done[1]).toBe(false);
+    const game = play('bash-1-1', ['HERO = 見習法師']);
+    expect(game.done[0]).toBe(false);
   });
 
-  it('bash-1-2：沒加引號的 DRINK=珍珠 奶茶 不算', () => {
-    const game = play('bash-1-2', ['DRINK=珍珠 奶茶']);
+  it('bash-1-2：沒加引號的 ITEM=月光 藥水 不算', () => {
+    const game = play('bash-1-2', ['ITEM=月光 藥水']);
     expect(game.done[0]).toBe(false);
   });
 
   it('bash-1-3：只用分號不算學會 && 和 ||', () => {
-    const game = play('bash-1-3', ['cd stall; echo 開店囉', 'echo 黑糖 >> shopping.txt']);
+    const game = play('bash-1-3', ['cd pantry; echo 開門', 'echo 鳳凰灰 >> missing.txt']);
     expect(game.done[2]).toBe(false);
     expect(game.done[3]).toBe(false);
   });
 
-  it('bash-1-4：杯數算錯不算', () => {
-    const game = play('bash-1-4', ['cat orders.txt', 'CUPS=$(wc -l < orders.txt)', 'echo $((CUPS * 55))']);
+  it('bash-1-4：瓶數算錯不算', () => {
+    const game = play('bash-1-4', ['cat orders.txt', 'COUNT=$(wc -l < orders.txt)', 'echo $((COUNT * 50))']);
     expect(game.done[1]).toBe(false);
     expect(game.done[2]).toBe(false);
   });
 
   it('多行指令：還沒打完不算一個指令，打完才執行', () => {
     const game = play('bash-1-1', []);
-    expect(game.run('for t in 紅茶 綠茶').incomplete).toBe(true);
+    expect(game.run('for t in 星露 月光').incomplete).toBe(true);
     expect(game.run('do').incomplete).toBe(true);
     expect(game.run('  echo $t').incomplete).toBe(true);
     const res = game.run('done');
-    expect(res.lines.map((l) => l.text)).toEqual(['紅茶', '綠茶']);
+    expect(res.lines.map((l) => l.text)).toEqual(['星露', '月光']);
     expect(game.commandCount).toBe(1);
-    expect(game.history).toEqual(['for t in 紅茶 綠茶\ndo\n  echo $t\ndone']);
+    expect(game.history).toEqual(['for t in 星露 月光\ndo\n  echo $t\ndone']);
   });
 
   it('變數會存進存檔，重新載入還在', () => {
-    const game = play('bash-1-1', ['SHOP=阿嬤珍奶']);
+    const game = play('bash-1-1', ['HERO=見習法師']);
     const again = new Game('bash-1-1');
-    expect(again.world.sh?.vars.SHOP).toBe('阿嬤珍奶');
-    expect(game.world.sh?.vars.SHOP).toBe('阿嬤珍奶');
-  });
-
-  it('git-1-1：在家目錄 git init 也能繼續玩', () => {
-    const game = play('git-1-1', ['git init', 'cd recipes', 'git add milk-tea.txt', 'git commit -m "第一版"']);
-    expect(game.allDone()).toBe(true);
+    expect(again.world.sh?.vars.HERO).toBe('見習法師');
+    expect(game.world.sh?.vars.HERO).toBe('見習法師');
   });
 });
 

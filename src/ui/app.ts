@@ -5,7 +5,8 @@ import { displayPath } from '../engine/path';
 import { Game, type TurnResult } from '../game/game';
 import { LEVELS, STAGES, TRACKS, levelLabel, levelsOfStage, levelsOfTrack, nextLevel, stageOf, trackOf, type Level, type Speaker, type TrackId } from '../game/levels';
 import { save } from '../game/storage';
-import { HERO_BANNER, ICONS, TRACK_ART, VICTORY_BANNER, characterImg, cursorImg, grandmaSvg, noteSvg, pearlSvg } from './art';
+import { spellName } from '../engine/docs';
+import { HERO_BANNER, ICONS, SCENE_ART, TRACK_ART, VICTORY_BANNER, characterImg, cursorImg, noteSvg, pearlSvg } from './art';
 import { AudioManager } from './audio';
 import { button, el, esc, rich } from './dom';
 import { FsTreeView, gitBadges } from './fstree';
@@ -16,12 +17,24 @@ import { VarsView } from './vars';
 type Tab = 'mission' | 'tree' | 'graph';
 
 const AVATAR: Record<Speaker, () => string> = {
-  pearl: () => characterImg('cursor', 42) ?? pearlSvg(40),
-  grandma: () => grandmaSvg(40),
-  note: () => noteSvg(40),
+  cursor: () => characterImg('cursor', 42) ?? pearlSvg(40),
+  king: () => characterImg('king', 42) ?? pearlSvg(40),
+  bran: () => characterImg('bran', 42) ?? pearlSvg(40),
+  elin: () => characterImg('elin', 42) ?? pearlSvg(40),
+  baldo: () => characterImg('baldo', 42) ?? pearlSvg(40),
+  mog: () => characterImg('mog', 42) ?? pearlSvg(40),
+  note: () => characterImg('note', 42) ?? noteSvg(40),
 };
 
-const SPEAKER_NAME: Record<Speaker, string> = { pearl: '游標', grandma: '阿嬤', note: '卷軸' };
+const SPEAKER_NAME: Record<Speaker, string> = {
+  cursor: '游標',
+  king: '阿爾文國王',
+  bran: '守望隊長布蘭',
+  elin: '大魔導師艾琳',
+  baldo: '首席史官巴爾多',
+  mog: '老石匠莫格',
+  note: '王國卷軸',
+};
 
 export class App {
   private game: Game;
@@ -157,7 +170,7 @@ export class App {
     const track = trackOf(level);
     this.term.printHtml(
       'banner',
-      `<div class="banner-chapter">${esc(track.name)} 路線・第 ${stage.no} 章 ${esc(stage.title)}<span class="rank" data-rank="${esc(stage.rank)}">${esc(stage.rank)}</span></div><div class="banner-title">${esc(levelLabel(level))} ${esc(level.title)}</div><div class="banner-tip">輸入 <code>help</code> 看所有指令，卡關時輸入 <code>hint</code> 或按「提示」。</div>`,
+      `<div class="banner-chapter">${esc(track.name)} 路線・第 ${stage.no} 章 ${esc(stage.title)}<span class="rank" data-rank="${esc(stage.rank)}">${esc(stage.rank)}</span></div><div class="banner-title">${esc(levelLabel(level))} ${esc(level.title)}</div><div class="banner-tip">輸入 <code>tldr 指令</code> 查咒語小抄，<code>help</code> 看全部指令，卡關輸入 <code>hint</code> 問游標。</div>`,
     );
     if (this.game.history.length) {
       this.term.print([{ text: `（已載入這一關的進度：你下過 ${this.game.history.length} 個指令）`, kind: 'dim' }]);
@@ -176,10 +189,11 @@ export class App {
     const stage = stageOf(level);
     const track = trackOf(level);
     this.mission.innerHTML = '';
+    const sceneSrc = level.scene ? SCENE_ART[level.scene] : undefined;
     const head = el(
       'div',
       'mission-head',
-      `<div class="chapter-tag">${esc(track.name)}・第 ${stage.no} 章 ${esc(stage.title)}<span class="rank" data-rank="${esc(stage.rank)}">${esc(stage.rank)}</span></div><h1 class="level-title"><span class="level-no">${esc(levelLabel(level))}</span>${esc(level.title)}</h1>`,
+      `${sceneSrc ? `<div class="mission-scene"><img class="pixel-art" src="${sceneSrc}" alt="" aria-hidden="true" decoding="async" /></div>` : ''}<div class="chapter-tag">${esc(track.name)}・第 ${stage.no} 章 ${esc(stage.title)}<span class="rank" data-rank="${esc(stage.rank)}">${esc(stage.rank)}</span></div><h1 class="level-title"><span class="level-no">${esc(levelLabel(level))}</span>${esc(level.title)}</h1>`,
     );
     const story = el('details', 'story');
     story.open = true;
@@ -236,6 +250,7 @@ export class App {
     if (res.effects.clear) this.term.clear();
     this.term.print(res.lines);
     if (res.effects.hint) this.showHint();
+    if (res.effects.tldr) this.audio.play('cursor_chirp');
     if (res.effects.edit) this.openEditor(res.effects.edit);
     if (!res.ok) this.audio.play('syntax_error');
     else if (res.events.some((e) => e.type === 'git' && e.ok && (e.sub === 'commit' || e.sub === 'merge'))) this.audio.play('git_commit');
@@ -455,7 +470,7 @@ export class App {
       <h2>過關！</h2>
       <p class="complete-stat">你用了 <b>${this.game.commandCount}</b> 個指令（三星目標：${level.par} 個以內）</p>
       <p class="outro">${rich(level.outro)}</p>
-      <div class="learned">${level.learned.map((c) => `<code>${esc(c)}</code>`).join('')}</div>
+      <div class="learned">${level.learned.map((c) => { const sp = spellName(c); return `<code>${esc(c)}${sp ? `｜${esc(sp)}` : ''}</code>`; }).join('')}</div>
       ${newTitle !== oldTitle ? `<div class="new-title">獲得 ${esc(track.name)} 新稱號：<b>${esc(newTitle)}</b></div>` : ''}`;
     const actions = el('div', 'modal-actions');
     const primary = next

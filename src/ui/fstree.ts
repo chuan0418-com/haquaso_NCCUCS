@@ -9,18 +9,29 @@ import { ICONS, pearlSvg } from './art';
 import { el, esc } from './dom';
 
 const NOTES: Record<string, string> = {
-  stall: '攤位',
-  storage: '倉庫',
-  kitchen: '廚房',
-  downloads: '下載',
-  boxes: '箱子',
-  'old-box': '舊箱子',
-  logs: '紀錄',
-  pos: '收銀機',
-  scripts: '腳本',
-  recipes: '食譜',
-  backup: '備份',
-  '.git': 'Git 的資料',
+  satchel: '行囊',
+  village: '霧語村',
+  mistwood: '霧語森林',
+  lantern_path: '提燈小徑',
+  hollow: '耳語樹洞',
+  empty_lot: '空地',
+  potion_shed: '見習藥棚',
+  warehouse: '補給倉房',
+  backup: '備份區',
+  shelf: '藥草架',
+  staracademy: '星符學院',
+  workshop: '符文工坊',
+  pantry: '材料庫',
+  whitetower: '白塔城堡',
+  chronicle: '時之書史料桌',
+  etc: '王國法典',
+  var: '王國紀錄',
+  log: '守望日誌庫',
+  tmp: '晨露營地',
+  bin: '咒語藏書閣',
+  echomine: '迴聲礦坑',
+  root: '國王寶庫',
+  '.git': '時之書核心',
 };
 
 interface Row {
@@ -96,7 +107,15 @@ export class FsTreeView {
       });
       if (unseen) rows.push({ entry: { name: '', path: dir + '/…', dir: false }, depth, fog: true, last: true });
     };
-    visit(HOME, 1);
+    const treeRoot = isInside(cwd, HOME)
+      ? HOME
+      : isInside(cwd, '/opt/staracademy')
+        ? '/opt/staracademy'
+        : isInside(cwd, '/srv/whitetower')
+          ? '/srv/whitetower'
+          : '/';
+    const rootLabel = treeRoot === HOME ? '~' : treeRoot;
+    visit(treeRoot, 1);
 
     // chmod +x 過的檔案標上 x（Git 標記優先）
     badges = { ...badges };
@@ -108,15 +127,15 @@ export class FsTreeView {
 
     const visible = new Set<string>();
     const frag = document.createDocumentFragment();
-    frag.append(this.row({ entry: { name: '~', path: HOME, dir: true }, depth: 0, last: true }, cwd === HOME, false, badges));
+    frag.append(this.row({ entry: { name: rootLabel, path: treeRoot, dir: true }, depth: 0, last: true }, cwd === treeRoot, false, badges));
     for (const r of rows) {
       visible.add(r.entry.path);
       const isNew = this.prev.size > 0 && !this.prev.has(r.entry.path) && !r.fog;
       frag.append(this.row(r, r.entry.path === cwd, isNew, badges));
     }
     this.body.replaceChildren(frag);
-    this.prev = visible.size ? visible : new Set([HOME]);
-    this.pathLabel.textContent = cwd.replace(HOME, '~');
+    this.prev = visible.size ? visible : new Set([treeRoot]);
+    this.pathLabel.textContent = isInside(cwd, HOME) ? cwd.replace(HOME, '~') : cwd;
     const here = this.body.querySelector<HTMLElement>('.fs-row.cwd');
     here?.scrollIntoView({ block: 'nearest' });
   }

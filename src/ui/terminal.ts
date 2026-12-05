@@ -162,7 +162,7 @@ export class Terminal {
   private promptHtml(info: PromptInfo): string {
     if (this.continuing) return '<span class="p-cont" title="指令還沒打完，繼續輸入下一行">&gt;</span>';
     const branch = info.branch ? ` <span class="p-branch">(${esc(info.branch)})</span>` : '';
-    return `<span class="p-user">you@ama-pc</span><span class="p-sep">:</span><span class="p-path">${esc(info.path)}</span>${branch}<span class="p-dollar">$</span>`;
+    return `<span class="p-user">apprentice@shellandia</span><span class="p-sep">:</span><span class="p-path">${esc(info.path)}</span>${branch}<span class="p-dollar">$</span>`;
   }
 
   /** 把輸入的指令連同提示字元印出來。 */

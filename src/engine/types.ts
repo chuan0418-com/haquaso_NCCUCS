@@ -72,6 +72,7 @@ export interface Effects {
   edit?: string;
   help?: boolean;
   hint?: boolean;
+  tldr?: boolean;
 }
 
 /** 把一行加到輸出：上一行沒有換行（nl: false）時接在它後面。 */

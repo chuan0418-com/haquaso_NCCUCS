@@ -68,7 +68,7 @@ describe('變數與引號', () => {
   });
 
   it('預設的環境變數', () => {
-    expect(run('echo $USER $HOME')).toBe(`you ${HOME}`);
+    expect(run('echo $USER $HOME')).toBe(`apprentice ${HOME}`);
   });
 });
 

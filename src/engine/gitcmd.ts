@@ -466,7 +466,7 @@ const SUBS: Record<string, Sub> = {
       } else {
         ctx.out.push(segs({ text: `commit ${c.id}`, cls: 'hash' }, ...(deco ? [{ text: ` (${deco})`, cls: 'deco' }] : [])));
         if (c.parents.length > 1) out(ctx, `Merge: ${c.parents.map(short).join(' ')}`);
-        out(ctx, '作者：you <you@ama-pc>', 'dim');
+        out(ctx, '作者：apprentice <apprentice@shellandia>', 'dim');
         out(ctx, '');
         for (const l of c.message.split('\n')) out(ctx, `    ${l}`);
         out(ctx, '');
@@ -1109,7 +1109,7 @@ const SUBS: Record<string, Sub> = {
   config(_g, ctx, args) {
     const keys = args.filter((a) => !a.startsWith('--'));
     if (keys[0] === 'user.name' || keys[0] === 'user.email') {
-      if (keys.length === 1) out(ctx, keys[0] === 'user.name' ? 'you' : 'you@ama-pc');
+      if (keys.length === 1) out(ctx, keys[0] === 'user.name' ? 'apprentice' : 'apprentice@shellandia');
       else ctx.err.push(line('（遊戲裡的作者固定是 you，這個設定只是示範，在真正的電腦上才會生效）', 'dim'));
       return 0;
     }

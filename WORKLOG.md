@@ -4,10 +4,10 @@
 > 規則：**每完成一段就在「工作紀錄」最上面加一筆**（時間、誰、做了什麼、commit、下一步）。新的寫在上面。
 
 ## 目前狀態（每次更新時一併改這段）
-- 更新時間：12/05 13:42
-- 最新程式：Bash 直譯器、變數盒子面板、Bash 第 1 章（4 關），並已修完後端工程師兩批共 23 項模擬器 QA bug（QA-G01～G05、QA-U01～U10、QA-B01～B10）
-- 可玩：三條路線皆有可玩新手關——UNIX 1-1、Bash 第 1 章（4 關）、Git 第 1 章（4 關），共 9 關。
-- 測試：vitest 164/164、tsc、build 通過；Playwright 冒煙測試（bash-1-1、bash-1-4，1440／390／320、file://、沙箱 iframe）各 9/9 通過。
+- 更新時間：12/05 14:06
+- 最新程式：全站換裝奇幻王國 Shellandia＋全套 67 件 16-bit 像素美術＋13 檔 16-bit 配樂音效＋全域 `tldr` 咒語小抄＋三條路線第 1 章完整 12 關
+- 可玩：UNIX 第 1 章（4 關）、Bash 第 1 章（4 關）、Git 第 1 章（4 關），共 12 關皆可 3 星過關。
+- 測試：vitest 173/173、tsc、build 通過；Playwright 冒煙測試通過、0 簡體字、0 Terminus 禁詞。
 - QA 待修進度：已修 `git-1-4` 誤提交 `.env` 時 `hint` 提醒「重新開始」、指令 `--help` 支援、過關視窗重複按鈕、長指令自動換行、`ls -l` 權限與大小欄位。
 - 展示文件：PITCH v4（奇幻王國版、作品簡介 1991 字）在 `C:\Users\user\OpenBot\Shared\haquaso-qa\PITCH.md`（本機共用資料夾，不在 repo）。
 - 本機預覽：`npx vite --port 5180`，網址 http://127.0.0.1:5180/
@@ -47,6 +47,7 @@
 直接推 `main`、不要 force push；推之前 `git pull --rebase`；每一版都要能 build；每加一個指令就加測試。
 
 ## 工作紀錄（新的在上面）
+- **12/05 14:06｜前端工程師**：完成第一節點——全站清除舊版珍奶攤文案並完整換裝奇幻王國 Shellandia（`apprentice@shellandia`、7 位角色 16-bit 立繪、全套 67 件 WebP 美術入庫、任務面板場景底圖、指令｜咒語名並排顯示），補齊三路線第 1 章完整 12 關，並實作全域 `tldr <指令>` 隨身咒語小抄（支援無參數索引、單指令／git 子指令範例、拼字建議與游標提示音）。vitest 173/173、tsc、build 全過。下一步（第二節點）：實作中後段指令模擬（`find`/`sed`/`awk`/`jq`/`curl`/Dotfiles/YAML/`ssh`/Linux 系統指令）、新增對應章節關卡，以及 `BADGES.md` 勳章與星露藥舖系統。
 - **12/05 13:52｜前端工程師**：接入 16-bit 像素復古 RPG 美術（`hero_banner.webp`、`victory_banner.webp`、三條路線卡、小火精「游標」4 表情，套用 `image-rendering: pixelated`）與全套 13 檔 16-bit 配樂／音效（新增 `src/ui/audio.ts`，含首次互動解鎖、頂部與首頁靜音開關、localStorage 記憶），並更新 `README.md` Higgsfield AI 使用說明。
 - **12/05 13:46｜前端工程師**：修完第三輪 QA 回報的 4 項 UI／UX 問題（手機首頁改 `focus({ preventScroll: true })`＋`scrollTop = 0` 不再切掉標題、目標完成 toast 合併單張並改位置避免遮住變數盒子與手機頂部頁籤、Bash 路線手機頁籤改標「資料夾／變數」、320 窄機變數盒子底部 `$?` 完整顯示不裁切）。Playwright 1440／390／320 實測 5/5 通過並目視截圖，vitest 164/164、tsc、build 全過。
 - **12/05 13:42｜前端工程師**：修完後端工程師第二批 Bash QA 清單全部 10 項 bug（`QA-B01` 算術短路求值、`QA-B02` `export -n`／`local x` 未定義、`QA-B03` `set -e` 搭配 `&&`／子 shell、`QA-B04` 管線子 shell 隔離、`QA-B05` 指令前 `+=` 與反序還原、`QA-B06` 模式未引號變數保留萬用字元、`QA-B07` `[[ ]]` 短路延遲展開、`QA-B08` `exit`／`return` 非數字參數回傳 2、`QA-B09` `< /dev/null`、`QA-B10` `chmod -R` 遞迴）並補 10 項回歸測試，vitest 164/164、tsc、build 全過。

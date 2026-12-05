@@ -1337,7 +1337,7 @@ export const MAX_STEPS = 5000;
 
 export function defaultShell(): ShellState {
   return {
-    vars: { HOME, USER: 'you', LOGNAME: 'you', SHELL: '/bin/bash', PATH: '/usr/local/bin:/usr/bin:/bin', HOSTNAME: 'ama-pc', LANG: 'zh_TW.UTF-8', TERM: 'xterm-256color', EDITOR: 'edit' },
+    vars: { HOME, USER: 'apprentice', LOGNAME: 'apprentice', SHELL: '/bin/bash', PATH: '/usr/local/bin:/usr/bin:/bin', HOSTNAME: 'shellandia', LANG: 'zh_TW.UTF-8', TERM: 'xterm-256color', EDITOR: 'edit' },
     exported: ['HOME', 'USER', 'LOGNAME', 'SHELL', 'PATH', 'HOSTNAME', 'LANG', 'TERM', 'EDITOR'],
     funcs: {},
     status: 0,
@@ -2069,7 +2069,7 @@ class Interp {
     if (this.sh.opts.x) pushLine(io.err, line('+ ' + argv.map(quoteIfNeeded).join(' '), 'dim'));
     try {
       const code = this.withRedirs(node.redirs, io, (io2) => this.invoke(argv, io2));
-      // DRINK=珍珠 奶茶：少了引號，Bash 把「奶茶」當成指令
+      // ITEM=月光 藥水：少了引號，Bash 把「藥水」當成指令
       if (code === 127 && node.assigns.length && !this.resolvable(argv[0])) {
         const a = node.assigns[node.assigns.length - 1];
         this.fail(io, `提示：值裡面有空白時，要用引號把整個值包起來，例如：${a.name}="${lastValue} ${argv.join(' ')}"`, 'hint');
@@ -2602,7 +2602,7 @@ const BUILTINS: Record<string, Builtin> = {
     const names = args.slice(i);
     const s = io.stdin;
     if (!s) {
-      it.fail(io, 'read: 這個遊戲的終端機沒辦法停下來等你打字。read 要搭配管線或檔案，例如：echo 阿嬤 | read name，或 while read line; do …; done < 檔案');
+      it.fail(io, 'read: 這個遊戲的終端機沒辦法停下來等你打字。read 要搭配管線或檔案，例如：echo 游標 | read name，或 while read line; do …; done < 檔案');
       return 1;
     }
     if (s.pos >= s.buf.length) return 1;
@@ -2867,7 +2867,7 @@ const BUILTINS: Record<string, Builtin> = {
 
   basename(it, args, io) {
     if (!args[0]) {
-      it.fail(io, 'basename: 要給路徑，例如：basename /home/you/menu.txt');
+      it.fail(io, 'basename: 要給路徑，例如：basename /home/apprentice/edict.txt');
       return 1;
     }
     let b = args[0].replace(/\/+$/, '') || '/';
@@ -2879,7 +2879,7 @@ const BUILTINS: Record<string, Builtin> = {
 
   dirname(it, args, io) {
     if (!args[0]) {
-      it.fail(io, 'dirname: 要給路徑，例如：dirname /home/you/menu.txt');
+      it.fail(io, 'dirname: 要給路徑，例如：dirname /home/apprentice/edict.txt');
       return 1;
     }
     const s = args[0].replace(/\/+$/, '');

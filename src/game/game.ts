@@ -239,7 +239,7 @@ export class Game {
   }
 
   isKnown(path: string): boolean {
-    if (path === HOME) return true;
+    if (path === HOME || path === '/' || path === '/opt/staracademy' || path === '/srv/whitetower') return true;
     for (const k of this.known) if (isInside(k, path)) return true;
     return false;
   }

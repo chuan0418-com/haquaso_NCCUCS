@@ -1,42 +1,33 @@
-/** 阿嬤的電腦：所有章節共用的虛擬檔案系統。每一關從這裡出發，再加上該關需要的變化。 */
+/** 指令王國 Shellandia：三條路線共用的虛擬檔案系統（對應真實 Linux 目錄階層）。 */
 import { HOME } from '../engine/path';
 import type { World } from '../engine/types';
 import { buildVfs } from '../engine/vfs';
 
-export const NOTE = `乖孫：
-阿嬤年輕時是工程師，退休後才在夜市開了這間珍奶攤。
-攤位的祕方、點單紀錄和收銀系統，全都在這台電腦裡。
-這台電腦沒有滑鼠，只能打字下指令。
-學會終端機，你就能接手這個攤位。
-第一個任務：祕方藏在 storage 裡，去找找看吧。
-—— 阿嬤
+export const STAR_ACADEMY = '/opt/staracademy';
+export const WHITE_TOWER = '/srv/whitetower';
+
+export const ROYAL_NOTICE = `致新任咒語學徒：
+霧語森林近日出現異常迷霧，請至霧語村完成基礎試煉，取得巡林許可。
+—— 守望隊長布蘭
 `;
 
-export const SECRET_RECIPE = `【阿嬤的珍奶祕方】
-茶底：阿薩姆紅茶，泡 8 分鐘
-糖：黑糖，自己熬
-珍珠：煮 30 分鐘，燜 15 分鐘
-祕訣：珍珠起鍋後泡在黑糖裡
+export const MOON_SEAL = `【月光通行章】序號：SH-019
+持有者可自由進出霧語村與守望塔外圍。
 `;
 
-export function grandmaFiles(): Record<string, string | null> {
+export function shellandiaFiles(): Record<string, string | null> {
   return {
-    'readme.txt': '歡迎來到阿嬤的電腦！\n不知道要打什麼的時候，輸入 help。\n',
-    'stall/note.txt': NOTE,
-    'stall/menu.txt': '珍珠奶茶 55\n紅茶拿鐵 50\n冬瓜檸檬 45\n',
-    'stall/storage/cups.txt': '大杯 120 個\n中杯 80 個\n',
-    'stall/storage/straws.txt': '粗吸管 3 包\n細吸管 1 包\n',
-    'stall/storage/boxes/tape.txt': '膠帶 2 捲\n',
-    'stall/storage/boxes/old-box/.secret-recipe.txt': SECRET_RECIPE,
-    'stall/storage/boxes/old-box/photo.txt': '（一張泛黃的照片：年輕的阿嬤坐在一台大電腦前面）\n',
-    'stall/kitchen/tea-final.txt': '紅茶：泡 5 分鐘\n',
-    'stall/kitchen/tea-final-v2.txt': '紅茶：泡 6 分鐘\n',
-    'stall/kitchen/tea-final-final.txt': '紅茶：泡 8 分鐘\n',
-    'downloads/': null,
+    'satchel/guide.txt': '歡迎來到指令王國 Shellandia！\n忘記咒語時隨時輸入 tldr <指令名> 看隨身小抄，或輸入 hint 詢問游標。\n',
+    'village/royal_notice.txt': ROYAL_NOTICE,
+    'village/fountain.txt': '村口噴泉正冒著微光，水面上映出「~ 代表家目錄」幾個字。\n',
+    'village/empty_lot/': null,
+    'mistwood/lantern_path/signpost.txt': '往內走是耳語樹洞（hollow），小心別迷路！\n',
+    'mistwood/lantern_path/hollow/moss.txt': '這是一團軟綿綿的螢光青苔，下面好像壓著什麼……試試 ls -a？\n',
+    'mistwood/lantern_path/hollow/.moon_seal.txt': MOON_SEAL,
   };
 }
 
-export function grandmaComputer(extra: Record<string, string | null> = {}, cwd = HOME): World {
-  const fs = buildVfs(HOME, { ...grandmaFiles(), ...extra });
+export function shellandiaWorld(extra: Record<string, string | null> = {}, cwd = HOME, baseRoot = HOME): World {
+  const fs = buildVfs(baseRoot, baseRoot === HOME ? { ...shellandiaFiles(), ...extra } : extra);
   return { fs, cwd, git: null };
 }

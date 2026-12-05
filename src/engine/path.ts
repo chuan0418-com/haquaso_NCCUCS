@@ -1,6 +1,6 @@
 /** 虛擬檔案系統用的路徑工具。所有路徑都是以 / 開頭的絕對路徑。 */
 
-export const HOME = '/home/you';
+export const HOME = '/home/apprentice';
 
 export function normalize(path: string): string {
   const parts: string[] = [];
