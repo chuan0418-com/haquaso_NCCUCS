@@ -1,6 +1,12 @@
 # 專案管理員｜即時進度紀錄
 > 寫法見 [README.md](README.md)。新的寫在最上面。
 
+### 12/05 19:41｜✅ 完成｜階段交接總覽更新（`main @ 5b35c1a`，全隊待命）
+- 已合併至本機 `main`：前端 61 關（含 Mini-Vim＋3 關 Vim 教學）、行內過關卡（已移除 `next`）、深度錯誤分析（`explain.ts`＋`why.ts`）、成就橫幅與進度條、4 步新手導覽、資料夾樹快取折疊分批、離線 Docker 引擎＋5 個實戰沙盒、Vim 提示焦點與 Windows 注音 IME 修復（`tsc`、910 passed / 16 skipped、`build` 全過）。
+- 最近已驗收保底 zip：`Shared\haquaso-qa\builds\ShellQuest_3635144_20261205_1912.zip`（`3635144`）。
+- 尚待完成（詳見 `WORKLOG.md` 目前狀態）：① 真人試玩（含 Windows 注音實測、Docker/Web/Shell 沙盒、手機真機）；② 最新 `main` 重跑最終 61 關驗收並打包最終繳交 zip；③ 12/06 Demo 簡報、評審 QA 與 README 終檢；④（選做）剩餘 16 項中／低優先 `it.skip` 指令差異、前端 bundle 瘦身、首頁 Vim 入口曝光。
+- 注意：19:20～19:41 的提交尚在本機 `main`，待 Sean 執行 `git push origin main` 後隊友即可 `git pull` 拿到完整最新版。
+
 ### 12/05 17:00｜✅ 完成｜記下待辦：`rm` 可以隨意刪除關卡檔案
 - Sean 回報玩家可以隨意 `rm`。已查：`rm` 只擋家目錄本身（`src/engine/commands.ts` `rm()`），其他劇情檔與地點都能刪。
 - 已寫進 WORKLOG.md「下一步待接手開發項目」0.5：受保護路徑、其他刪改指令一起擋、`rm -i`、卡關提示、沙盒重置、測試。
