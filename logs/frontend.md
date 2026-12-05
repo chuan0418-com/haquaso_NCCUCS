@@ -1,6 +1,12 @@
 # 前端工程師｜即時進度紀錄
 > 寫法見 [README.md](README.md)。新的寫在最上面。
 
+### 12/06｜✅ 完成｜PWA 新版本提示＋自動更新
+- 已做：定期檢查新版；新版接手後顯示「有新版本，點此更新」；不點的話在背景或閒置 20 秒自動重新載入，編輯器開著或輸入框有字時等。細節見 WORKLOG。
+- 改了：`src/pwa.ts`、`src/pwa.css`（新）、`tests/pwa.test.ts`（新）、README、WORKLOG。沒動 `app.ts`／`styles.css`／`locale.ts`。
+- 測試：tsc／vitest 1179 passed／build；headless Chrome 連續部署三版實測。
+- 程式在哪：main（見本筆 commit）
+
 ### 12/06｜🟡 進行中｜首次進站互動序章（10～30 秒：故事＋第一個咒語＋介面導引）
 - 要做：第一次進首頁時跳出 3 步短序章（王國故事、在小終端機試打 `ls`、怎麼選路線與求救），可略過、可重看；結束後接第 1 關既有導覽。
 - 會動：新檔 `src/ui/intro.ts`、`src/ui/intro.css`、`tests/intro.test.ts`；`src/ui/app.ts`（showTitle 加一個掛鉤）、`src/i18n/locale.ts`（加 `intro.*` 鍵）。不動 dock／pwa。

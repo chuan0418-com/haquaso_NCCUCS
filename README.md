@@ -170,7 +170,7 @@ npm run build    # 型別檢查並輸出到 dist/
 ```
 
 `dist/index.html` 可以直接用瀏覽器開啟（`file://` 也可以），也能放在沙箱 iframe 裡執行。
-**PWA（可安裝、離線玩）**：用 http(s) 開啟（例如 <https://shell-quest-web.web.app>）時會註冊 service worker，第一次載入就把整個遊戲（程式、圖片、擴充關卡包）存進瀏覽器快取，之後沒網路也能開啟和遊玩；瀏覽器網址列或選單可「安裝」成桌面／手機 App。快取清單由 `scripts/pwa-plugin.mjs` 在 `npm run build` 時自動產生 `dist/sw.js`（範本在 `scripts/sw-template.js`），新版部署後舊快取自動清除。雲端存檔、排行榜、登入仍需連線。`file://` 開啟不受影響（不註冊 service worker）。
+**PWA（可安裝、離線玩）**：用 http(s) 開啟（例如 <https://shell-quest-web.web.app>）時會註冊 service worker，第一次載入就把整個遊戲（程式、圖片、擴充關卡包）存進瀏覽器快取，之後沒網路也能開啟和遊玩；瀏覽器網址列或選單可「安裝」成桌面／手機 App。快取清單由 `scripts/pwa-plugin.mjs` 在 `npm run build` 時自動產生 `dist/sw.js`（範本在 `scripts/sw-template.js`），新版部署後舊快取自動清除。遊戲開著時會在開啟時、每 30 分鐘、切回分頁和恢復連線時檢查新版；有新版會在畫面下方顯示「有新版本，點此更新」，沒點的話在分頁切到背景或 20 秒沒操作時自動重新載入（編輯器開著或輸入框打到一半時會等，關卡進度會還原）。雲端存檔、排行榜、登入仍需連線。`file://` 開啟不受影響（不註冊 service worker）。
 
 在 Windows 的中文路徑下，Vite 8 刪掉 `dist` 後馬上重建偶爾會當掉，所以 `npm run build` 不會先清空 `dist`，而是用固定檔名直接覆蓋。需要時可以手動執行 `npm run clean`。
 
@@ -238,6 +238,7 @@ npm run build    # 型別檢查並輸出到 dist/
 | OpenBot Agent「遊戲敘事與音訊設計師」 | 撰寫奇幻王國劇本與關卡劇情（最終版已依需求移除全部背景音樂與音效） |
 
 ### 開發紀錄
+- 12/6：PWA 新版本提示與自動更新：定期檢查新版，新版接手後顯示「有新版本，點此更新」，不點也會在背景或閒置時自動更新，編輯器開著或指令打到一半時不打斷（`src/pwa.ts`、`src/pwa.css`、`tests/pwa.test.ts`）。（AI：Claude Code，用 headless Chrome 模擬連續部署三個版本實測：提示出現、點擊更新、打字中不更新、閒置自動更新、已是新版時不提示）
 - 12/6：首頁改成 RPG 式狀態列：左邊角色（稱號、星數、星塵幣、勳章），中間咒語書、試煉工坊（原「開發者工具」拆成兩個入口並改名）、藥舖、排行榜、班級，右上角帳號（跟一般 App 一樣顯示頭像與名稱）；排行榜、班級、帳號拆成三個獨立對話框。從首頁打開的對話框以首頁當底圖，關掉回到首頁原本的捲動位置，焦點回到剛才按的按鈕；順便修好對話框就地重畫在彈入動畫播完後失效的問題。（AI：Claude Code，用 headless Chrome 走完各入口截圖檢查）
 - 12/6：PWA 補 PNG 圖示：由原本 256×256 像素風 App 圖示用最近鄰放大成 512×512（保持像素銳利）、縮成 192×192，另做一張深色底留安全邊距的 maskable 圖示給 Android 自適應圖示與 iOS 主畫面（`public/icons/`）。（AI：Claude Code，用 headless Chrome canvas 產生）
 - 12/6：改成 PWA：加 `manifest.webmanifest` 與 service worker，建置時自動列出所有檔案預先快取，第一次連線開啟後離線也能玩、可安裝到桌面或手機主畫面；導覽用「先連網、離線用快取」拿最新版，圖片與程式用快取優先；雲端 API 與登入頁不經過快取。（AI：Claude Code，用 headless Chrome 實測：載入一次後關掉伺服器重新整理，遊戲、圖片與擴充關卡包都正常）

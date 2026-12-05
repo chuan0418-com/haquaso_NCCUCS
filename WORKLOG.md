@@ -76,6 +76,12 @@
 直接推 `main`、不要 force push；推之前 `git pull --rebase`；每一版都要能 build；每加一個指令就加測試。
 
 ## 工作紀錄（新的在上面）
+### 12/06｜前端（Claude Code）｜PWA 新版本提示＋自動更新
+- `src/pwa.ts`：註冊後在開啟時、每 30 分鐘、切回分頁、恢復連線時呼叫 `reg.update()`。sw.js 仍是安裝完就 skipWaiting 接手；頁面收到 `controllerchange`（且原本就有 controller，排除第一次安裝）時，等新版進入 activated，再用「快取名稱是否等於這頁 app.js 的 `?v=`」判斷這頁是不是已經是新版，不是才顯示提示。
+- 提示是畫面下方的按鈕「有新版本，點此更新／沒在操作時會自動更新，進度會保留」，跟著中文／EN 切換（監看 `<html lang>`，沒動 locale.ts）；樣式在獨立的 `src/pwa.css`（沒動 styles.css）。
+- 自動更新：分頁在背景，或 20 秒沒有 keydown／pointerdown／input／wheel／touchstart 就重新載入；但遊戲編輯器（`.editor-text`）開著或焦點輸入框裡有字時一直等。規則在 `canAutoUpdate()`，`tests/pwa.test.ts` 4 項。
+- 驗證：tsc／vitest 1179 passed／build；headless Chrome 對同一網址依序部署 A→B→C：B 8.7 秒出現提示、點擊後換成 B；C 出現提示後終端機打著 `ls -l` 等 25 秒不更新，清空後閒置自動換成 C；直接重新整理拿到新 HTML 的情況不會出現提示。手機 390 寬截圖確認樣式。
+
 ### 12/06｜前端（Claude Code）｜RPG 狀態列、帳號移到右上角、排行榜／班級／帳號拆開、首頁當底圖
 - 首頁最上面新增 RPG 狀態列（`buildHud`）：角色（稱號、★、星塵幣、勳章，點了看勳章）｜咒語書、試煉工坊、藥舖、排行榜、班級｜語言、帳號。「更多」那列只剩練習方式（關卡選單、程度測驗、自由沙盒）。
 - 「開發者工具」拆成兩個入口：咒語書（圖鑑＋抄寫小抄）、試煉工坊（安全試施法＋咒語鑑定）；`DevToolsView` 依分頁決定標題與顯示哪幾個分頁（`devGroupOf`），從圖鑑範例點「鑑定／試施法」會換成試煉工坊。工作區頂欄同樣兩顆。
