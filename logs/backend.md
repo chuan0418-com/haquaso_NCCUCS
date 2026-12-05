@@ -1,6 +1,10 @@
 # 後端工程師｜即時進度紀錄
 > 寫法見 [README.md](README.md)。新的寫在最上面。
 
+### 12/06｜✅ 完成｜Firebase Hosting 部署設定（`firebase.json`）
+- 改了：`firebase.json`（新）、`.gitignore`（`.firebase/`）、README「雲端功能（選用）」、WORKLOG。
+- 下一步：建 Firebase 專案 → `.env` 填兩個值 → `firebase use --add` → `firebase deploy`，再實測註冊、開班、加入班級。打包比賽 zip 前先移走 `.env` 再 build。
+
 ### 12/06 10:40｜✅ 完成｜Firebase 雲端存檔、排行榜、導生監控（選用功能）
 - 要做：用 Firebase REST API（不裝 SDK）做帳號登入、雲端進度同步、星數排行榜，以及導師開班、學生用班級代碼加入、導師看全班進度。
 - 只在設定 `VITE_FIREBASE_*` 環境變數時啟用（預計部署 Cloudflare Pages）；沒設定時首頁不出現入口，離線繳交版不受影響。金鑰只放 Cloudflare 環境變數，不進 repo。

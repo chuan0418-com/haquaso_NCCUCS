@@ -77,6 +77,11 @@
 
 ## 工作紀錄（新的在上面）
 
+### 12/06｜後端（Claude Code）｜Firebase Hosting 部署設定
+- 新增 `firebase.json`：網站目錄 `dist/`、部署前自動 `npm run build`、`index.html` 不快取，並一起部署 `firestore.rules`；`.gitignore` 加 `.firebase/`。README「雲端功能（選用）」改寫為 Firebase Hosting（建議）與 Cloudflare 兩種部署方式。
+- 注意：用 `.env` 建置的 `dist/` 會含 Firebase 網頁金鑰，打包比賽 zip 前要移走 `.env` 再 build。
+- 尚未實際部署（需要隊友提供 Firebase 專案、執行 `firebase login`）。
+
 ### 12/06｜後端（Claude Code）｜選用雲端功能：雲端存檔、排行榜、導生監控
 - 只在建置時有 `VITE_FIREBASE_API_KEY`、`VITE_FIREBASE_PROJECT_ID` 才出現首頁「🏆 排行榜與班級」；沒設定（含比賽繳交包）完全不連網、不顯示。部署步驟見 README「雲端功能（選用）」。
 - 新增：`src/cloud/`（`config`、`value` Firestore 欄位轉換、`model` 進度合併與班級代碼、`api` REST 呼叫、`service` 同步／排行榜／班級）、`src/ui/cloud-view.ts`、`firestore.rules`、`.env.example`、`tests/cloud.test.ts`（11 項）。小改：`src/game/storage.ts` 加 `onSave` 存檔通知、`src/ui/app.ts` 首頁按鈕與對話框、`src/styles.css` 檔尾樣式。

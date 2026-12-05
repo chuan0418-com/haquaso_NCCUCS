@@ -188,11 +188,18 @@ npm run build    # 型別檢查並輸出到 dist/
 
 ## 雲端功能（選用）：雲端存檔、排行榜、班級（導生）
 
-不設定時整個隱藏，遊戲照常離線遊玩（比賽繳交包不含雲端設定）。部署到 Cloudflare Pages 時可開啟：
+不設定時整個隱藏，遊戲照常離線遊玩（比賽繳交包不含雲端設定）。
 
-1. Firebase Console 建專案：**Authentication** 開啟「電子郵件／密碼」登入；建立 **Firestore Database**；在「規則」貼上 [firestore.rules](firestore.rules) 並發布。
-2. Authentication → 設定 → 已授權網域，加入 Cloudflare Pages 網域（例如 `xxx.pages.dev`）。
-3. Cloudflare Pages 專案 → Settings → Variables and Secrets，設定 `VITE_FIREBASE_API_KEY`、`VITE_FIREBASE_PROJECT_ID`（見 [.env.example](.env.example)），建置指令 `npm run build`，輸出資料夾 `dist`。這兩個值不要提交進 repo。
+**Firebase 專案設定（一次）**：**Authentication** 開啟「電子郵件／密碼」登入；建立 **Firestore Database**。
+
+**部署到 Firebase Hosting（建議）**：專案已附 [firebase.json](firebase.json)（網站放 `dist/`、同時部署 [firestore.rules](firestore.rules)，部署前自動 `npm run build`）。`*.web.app` 網域會自動列入已授權網域。
+1. 複製 [.env.example](.env.example) 成 `.env`，填入 `VITE_FIREBASE_API_KEY`、`VITE_FIREBASE_PROJECT_ID`（Firebase Console → 專案設定 → 你的應用程式）。`.env` 不提交。
+2. `npm i -g firebase-tools` → `firebase login` → `firebase use --add` 選你的專案。
+3. `firebase deploy`（網站＋安全規則），或只部署網站 `firebase deploy --only hosting`。
+
+**部署到 Cloudflare Pages（另一種）**：在 Authentication → 設定 → 已授權網域加入 `xxx.pages.dev`；Pages 專案 Settings → Variables and Secrets 設定上面兩個變數，建置指令 `npm run build`、輸出 `dist`；安全規則用 `firebase deploy --only firestore:rules` 或在 Console 貼上發布。
+
+> ⚠️ 用 `.env` 建置的 `dist/` 會含 Firebase 網頁金鑰（公開識別碼，安全靠 `firestore.rules`），但會觸發繳交平台的金鑰掃描。**打包比賽繳交 zip 前先把 `.env` 改名或移走再 `npm run build`**，確認 `dist/` 金鑰掃描 0 命中。
 
 功能：首頁「🏆 排行榜與班級」。
 - **帳號**：電子郵件註冊／登入／重設密碼。過關後自動上傳進度；換裝置登入時合併，每關保留較好的成績。
@@ -214,6 +221,7 @@ npm run build    # 型別檢查並輸出到 dist/
 | OpenBot Agent「遊戲敘事與音訊設計師」 | 撰寫奇幻王國劇本與關卡劇情（最終版已依需求移除全部背景音樂與音效） |
 
 ### 開發紀錄
+- 12/6：新增 `firebase.json`，可用 `firebase deploy` 一次部署網站（Firebase Hosting）與 Firestore 安全規則，README 補上部署步驟與繳交包注意事項。（AI：Claude Code）
 - 12/6：新增選用的雲端功能（Firebase，部署到 Cloudflare 時以環境變數開啟）：電子郵件登入、雲端存檔（跨裝置合併進度）、星數排行榜，以及導生功能（導師開班發代碼、學生加入、導師看全班各路線進度、目前關卡與久未進度提醒）。用 REST API 實作不加套件，附 Firestore 安全規則與 11 項測試（含假伺服器跑完整流程）。（AI：Claude Code）
 - 12/6：按鈕回饋時介面元素不再位移：有分頁或內容會變的對話框（關卡選單、勳章與藥舖、開發者工具、Linux 環境介紹、程度測驗）改成固定高度、內容在框內捲動；同一個對話框重畫（切分頁、購買、切語系）改為就地替換，不重播彈出動畫、保留捲動位置，換分頁時分頁列留在原處。（AI：Claude Code）
 - 12/6：首頁新增「📝 程度測驗」：UNIX／Bash／Git 各 4 題由淺到深的選擇題（含「不確定」選項，答完立刻看解說；可按 A–D／1–4 作答，上方分路線進度格顯示對錯，介面不放額外說明文字；新玩家在首頁會看到此按鈕被突顯），依各路線答對題數給程度（新手／入門／進階／專家）與建議起點章節，一鍵從建議章節開始；中英雙語，結果存在瀏覽器（`src/game/placement.ts`、`src/ui/placement-view.ts`＋6 項測試）。（AI：Claude Code）
