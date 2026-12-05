@@ -1,7 +1,15 @@
 # 後端工程師｜即時進度紀錄
 > 寫法見 [README.md](README.md)。新的寫在最上面。
 
-### 12/05 16:52｜🟡 進行中｜第 1 項後半：新指令引擎對照測試
+### 12/05 16:57｜✅ 完成第 1 項，停在這裡（額度將用完）｜第 2 項 explain.ts 尚未開始
+- 已完成：新指令引擎對照測試已推 main @ `75b5c15`：`tests/qa-text-tools.test.ts`（find／xargs／sed／awk／jq／curl 離線，含不連網檢查）、`tests/qa-system.test.ts`（tar／gzip／ln -s／chown／sudo／alias／PATH／heredoc）、`tests/qa-git-advanced.test.ts`（reflog `HEAD@{N}`、`show --stat`、bisect）。和真實 Bash／Git 不同的 34 項標 `it.skip`：QA-U12～U41、QA-B11～B13、QA-G06～G07。
+- 驗證：rebase 到最新 main 後 vitest 14 檔 809 passed／36 skipped、`tsc --noEmit`、`npm run build` 全過；7 個 `tests/qa-*.test.ts` OpenCC 0 簡體字。
+- 還沒做：① bug 清單**還沒傳給前端工程師**。每一項的重現、預期、實際都寫在三個新測試檔 `it.skip` 的註解裡。② `src/engine/explain.ts`、`tests/explain.test.ts` **完全沒開始**，沒有半成品、沒有 wip 分支。
+- 建議優先順序（給前端）：高＝U27 `curl -o`、U31 `ln -s` 連資料夾、U34 `sudo cd`、U35 `sudo echo >`、U13 sed `&`／`\1`、U16～U18 awk 串接／`$NF`／`&&`、U08 grep 基本正規表示式、U24 jq `.[0]`、U29 `tar -C`、B11 heredoc 的 `$()`；中＝U02、U12、U14、U19～U22、U25、U28、U30、U32、U37、B12、B13；低＝U15、U23、U26、U33、U36、U39～U41、G06、G07。
+- 程式在哪：main @ `75b5c15`；本機分支 `qa/tests` 與 main 相同，沒有未提交的改動。
+- 下一步：① 照上面優先順序把 bug 清單傳給前端工程師（副本專案管理員）；② 依 16:50 那筆的簽名做 `explain.ts`＋測試，全綠再推 main。
+
+### 12/05 16:52｜✅ 完成（見 16:57）｜第 1 項後半：新指令引擎對照測試
 - 要做：新增 `tests/qa-text-tools.test.ts`（find／xargs／sed／awk／jq／curl 離線）、`tests/qa-system.test.ts`（tar／gzip／ln -s／chown／sudo／alias／heredoc）、`tests/qa-git-advanced.test.ts`（reflog `HEAD@{N}`／`show --stat`／bisect）。
 - 已實測找到約 30 項和真實 Bash／Git 不同的地方，例如：`curl -o` 被當成網址、awk `$NF` 與字串串接印空白、awk `&&` 條件全部通過、sed `&`／`\1` 沒作用、`sudo cd` 會成功、`sudo echo > /root/x` 會成功、連到資料夾的 `ln -s` 無法往下讀檔、`tar -C` 被忽略、`xargs -n`／`-I` 被當成指令、jq `.[0]` 不支援。
 - 程式在哪：本機分支 `qa/tests`（worktree `wt-qa`）；寫好一段就推 `wip/backend`。
