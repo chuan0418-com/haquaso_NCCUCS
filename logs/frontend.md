@@ -1,9 +1,11 @@
 # 前端工程師｜即時進度紀錄
 > 寫法見 [README.md](README.md)。新的寫在最上面。
 
-### 12/06｜🟡 進行中｜序章加聚光燈（暗幕挖洞聚焦路線卡與開始按鈕）
-- 會動：`src/ui/prologue.ts`、`src/ui/prologue.css`、`tests/prologue.test.ts`。
-- 程式在哪：獨立 worktree，完成後推 main。
+### 12/06｜✅ 完成｜序章加聚光燈（暗幕挖洞聚焦路線卡與開始按鈕）
+- 已做：整片壓暗、只照亮目標並會滑動換位；手機路線卡太長時改照第一張。細節見 WORKLOG。
+- 改了：`src/ui/prologue.ts`、`src/ui/prologue.css`、`tests/prologue.test.ts`、README、WORKLOG。
+- 測試：tsc／vitest／build；headless Chrome 1440、390 量測對齊。
+- 程式在哪：main（見本筆 commit）
 
 ### 12/06｜✅ 完成｜首次進站互動序章（10～30 秒：故事＋第一個咒語＋介面導引）
 - 已做：第一次進首頁跳出 4 步序章（故事、小終端機打 `ls`、框路線、框開始按鈕），可略過／重看，「出發」直接進 1-1 接原導覽。細節見 WORKLOG。

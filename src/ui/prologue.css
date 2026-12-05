@@ -1,15 +1,26 @@
 /* ───────────── 首次進站互動序章（Prologue）───────────── */
 
-.prologue-scrim {
+/*
+ * 聚光燈：透明框＋超大 box-shadow 壓暗四周。步驟 1、2 縮成正中央一點（整片暗幕），
+ * 步驟 3、4 張開並滑到目標上。不擋點擊：照到的按鈕可以直接按。
+ */
+.prologue-spot {
+  --dim: rgba(6, 4, 18, 0.76);
   position: fixed;
-  inset: 0;
   z-index: 70;
-  background: rgba(6, 4, 18, 0.72);
+  border-radius: 16px;
+  pointer-events: none;
+  box-shadow: 0 0 0 200vmax var(--dim);
+  transition:
+    top 0.4s cubic-bezier(0.22, 1, 0.36, 1),
+    left 0.4s cubic-bezier(0.22, 1, 0.36, 1),
+    width 0.4s cubic-bezier(0.22, 1, 0.36, 1),
+    height 0.4s cubic-bezier(0.22, 1, 0.36, 1);
   animation: prologueFade 0.25s ease both;
 }
 
-.prologue.spot .prologue-scrim {
-  display: none;
+.prologue-spot.open {
+  animation: prologueGlow 1.6s ease-in-out infinite;
 }
 
 .prologue-card {
@@ -45,14 +56,6 @@
     transform: none;
     width: 380px;
   }
-}
-
-.prologue-focus {
-  outline: 2.5px solid var(--amber, #ffc857);
-  outline-offset: 4px;
-  border-radius: 14px;
-  box-shadow: 0 0 26px rgba(255, 200, 87, 0.4);
-  animation: prologuePulse 1.4s ease-in-out infinite;
 }
 
 .prologue-head {
@@ -206,16 +209,32 @@
   }
 }
 
-@keyframes prologuePulse {
+@keyframes prologueGlow {
+  from,
+  to {
+    box-shadow:
+      0 0 0 2.5px var(--amber, #ffc857),
+      0 0 26px 6px rgba(255, 200, 87, 0.45),
+      0 0 0 200vmax var(--dim);
+  }
   50% {
-    box-shadow: 0 0 6px rgba(255, 200, 87, 0.15);
+    box-shadow:
+      0 0 0 2.5px var(--amber, #ffc857),
+      0 0 8px 2px rgba(255, 200, 87, 0.2),
+      0 0 0 200vmax var(--dim);
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .prologue-scrim,
-  .prologue-card,
-  .prologue-focus {
+  .prologue-spot,
+  .prologue-card {
     animation: none;
+    transition: none;
+  }
+
+  .prologue-spot.open {
+    box-shadow:
+      0 0 0 2.5px var(--amber, #ffc857),
+      0 0 0 200vmax var(--dim);
   }
 }

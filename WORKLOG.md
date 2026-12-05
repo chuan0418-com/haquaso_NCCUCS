@@ -76,6 +76,10 @@
 直接推 `main`、不要 force push；推之前 `git pull --rebase`；每一版都要能 build；每加一個指令就加測試。
 
 ## 工作紀錄（新的在上面）
+### 12/06｜前端（Claude Code）｜序章加聚光燈
+- `prologue.ts`：一塊常駐的 `.prologue-spot`（透明框＋200vmax box-shadow 壓暗），取代原本的暗幕與外框。步驟 1、2 縮成中央一點＝整片暗；步驟 3、4 張開滑到目標，跟著捲動／縮放用 rAF 重新定位。洞的計算抽成純函式 `spotBox`（外擴 8px、裁進畫面）。目標比畫面高 60% 以上時改照 `compact`（手機改照第一張路線卡）。不擋點擊、`prefers-reduced-motion` 時不動畫。
+- 改了：`src/ui/prologue.ts`、`src/ui/prologue.css`、`tests/prologue.test.ts`（+4）、README。
+- tsc／vitest／build；headless Chrome 1440、390：量測洞與目標對齊、步驟 1 洞為 0、切 EN、進 1-1，0 console 錯誤。
 ### 12/06｜前端（Claude Code）｜首次進站互動序章（10～30 秒）
 - 新檔 `src/ui/prologue.ts`／`prologue.css`：第一次進首頁、沒有任何進度時自動跳出 4 步：① 王國故事（小火精游標）② 小終端機打 `ls`（打錯有提示、可按「幫我施法」）③ 框三條路線 ④ 框開始按鈕、說明提示與 `tldr`；「出發」直接按開始按鈕進 1-1，接原本的 `tour.ts` 面板導覽與 Linux 環境介紹。
 - 存 `sq_prologue_seen`；首頁「其他練習方式」加「重看序章」。首頁就地重畫（切語系）會用 `attach` 接回同一步；首頁真正關掉（進關卡）時 `closeOverlay` 收起序章，疊其他對話框時保留。
