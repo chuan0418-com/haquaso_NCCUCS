@@ -1,6 +1,13 @@
 # 後端工程師｜即時進度紀錄
 > 寫法見 [README.md](README.md)。新的寫在最上面。
 
+### 12/05 23:31｜✅ 完成｜英語模式引擎診斷與 Vim
+- 程式在獨立工作區 `wt-engine-en`，分支 `backend/engine-en`，基底 `40e2ab4`，功能提交 `e60d2a8`。
+- Bash、Git、Docker、進階 UNIX 指令、離線資安與檔案保護提示依語系顯示。錯誤分析能辨識英繁診斷。Vim 開著時也能以目前語系提供狀態文字。保留玩家輸入、檔名、檔案內容、提交訊息及退出狀態。
+- 驗證：`npx tsc --noEmit`、`npx vitest run`、`npm run build` 均通過。33 個測試檔，1097 通過、16 項既有跳過。新測試含 61 關英繁參考解法重播。原始碼與建置輸出金鑰模式掃描零命中。
+- 交接：`src/engine/commands.ts` 一般 UNIX 訊息及指令說明由 PM 合併處理。畫面仍須接上 `src/ui/why.ts` 卡片標籤、`src/ui/vim-view.ts` 輸入法提示、`src/game/game.ts` 意外例外訊息。另有前端負責的 `src/engine/cmdexplain.ts` 與 `src/engine/dryrun.ts`。這些路徑的整合畫面未驗。
+- 依派工範圍只在功能分支本機提交。
+
 ### 12/05 20:39｜✅ 完成｜資安防呆遮罩＋`curl` 擬真網路延遲／逾時／重試模擬
 - 已做（同步自本機 `main @ 86b8db1`，嚴守檔案邊界，僅動 `src/engine/security.ts`、`src/engine/shell.ts`、`src/engine/docker.ts`、`src/engine/extra-commands.ts`、`src/engine/docs.ts`、`src/engine/explain.ts`、`tests/security-network.test.ts`、`logs/backend.md`）：
   1. **資安防呆與 history 遮罩**（`src/engine/security.ts`、`src/engine/shell.ts`、`src/engine/extra-commands.ts`）：偵測 `sk-`、`ghp_`／`gho_`、`AKIA[0-9A-Z]{16}`、真實 `Bearer <長度>=16>`、`curl -u user:pass` 明文密碼與 `ssh`/`scp`/`rsync` 連往非教學外部網域／公網 IP；偵測時將 `world.history` 敏感片段自動遮罩成 `[REDACTED]`、不回顯明文並輸出友善資安提醒；完整放行 `beacon.shellandia`、`localhost`、`127.0.0.1`、私有 IP、SSH config 別名與教學假 token。
