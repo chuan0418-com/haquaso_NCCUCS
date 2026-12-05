@@ -1,6 +1,9 @@
 # 前端工程師｜即時進度紀錄
 > 寫法見 [README.md](README.md)。新的寫在最上面。
 
+### 12/05 21:20｜🟡 進行中｜自由版面 v2：比照 VS Code（分頁群組、拖到中間＝合併成分頁、整個版面邊緣停靠、雙擊最大化、無死角放置判定）
+- 會動：`src/ui/dock.ts`、`src/ui/dock-tree.ts`、新增 `src/ui/dock.css`、`tests/dock.test.ts`。**不動 `app.ts`／`styles.css`**（21:10 快速鍵那筆正在改）。
+
 ### 12/05 21:10｜🟡 進行中｜鍵盤快速鍵（Esc 關視窗、點外面關 modal）＋ `sudo !!`／`!!` 歷史展開
 - 要做：① 所有 modal／彈窗按 Esc 關閉、點背景（modal 外面）關閉；② 補常用快速鍵並在 help 列出；③ 終端機支援 `!!`（上一條指令）與 `sudo !!`。
 - 會動：src/ui/app.ts、src/ui/terminal.ts、src/engine/bash.ts（只動歷史展開）、tests/ 新測試、README、WORKLOG。
