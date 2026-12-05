@@ -24,6 +24,23 @@
 - 不加後端、不用 SQLite：進度存 localStorage（沒有也不能壞）。
 - 作品必須註明 AI 協助：README 的「AI 使用說明」。
 
+## 交接給下一位開發者／AI 的具體清單（12/05 14:10，基準 commit `74020d2`）
+
+### 已全部就位、可直接使用的資源（不需重做）
+- **全套 67 件 16-bit 像素美術**：已全部複製進 `public/assets/images/`（`banners/`、`tracks/`、`characters/`、`scenes/`、`badges/`、`items/`），對照清冊原檔在 `C:\Users\user\OpenBot\Shared\haquaso-assets\images\ASSET_MANIFEST.json`。
+- **全套 13 檔 16-bit 配樂與音效**：已全部複製進 `public/assets/audio/`，並由 `src/ui/audio.ts` 完成播放管理、自動解鎖與靜音開關。
+- **完整 15 章 58 關劇本與勳章設定**：位於 `C:\Users\user\OpenBot\Shared\haquaso-story\`（`WORLD.md`、`UNIX.md`、`BASH.md`、`GIT.md`、`BADGES.md`）。
+- **已實作可玩關卡（12 關）**：UNIX 第 1 章 4 關（`src/game/levels-unix.ts`）、Bash 第 1 章 4 關（`src/game/levels-bash.ts`）、Git 第 1 章 4 關（`src/game/levels-git.ts`）；全域 `tldr` 指令已上線（`src/engine/commands.ts`、`src/engine/docs.ts`）。
+- **本機尚未推送的 6 筆 commit**：`b055fac`、`388abea`、`d4eab87`、`7a4fe49`、`21acfe1`、`74020d2`（外加本交接紀錄），均建在 `e8235af` 之上；待 Windows Schannel 憑證問題（`SEC_E_UNTRUSTED_ROOT`）排除後執行 `git pull --rebase` 與 `git push origin main`。
+
+### 下一步待接手開發項目（照優先順序）
+1. **中後段與專家指令引擎（純前端離線，零外網）**：建議新增 `src/engine/extra-commands.ts` 掛進 `src/engine/commands.ts` 與 `src/engine/bash.ts`：
+   - 文字與資料：`sort`、`uniq`、`find`、`sed`、`awk`、`jq`、離線 `curl`（對虛擬法塔回傳 JSON 供 `curl | jq` 串接）
+   - Linux 系統：`sudo`（讀取 `/root`）、`ps`／`kill`（暴走魔像）、`tar`、`ln -s`、`uname`、`df`、`du`
+   - 環境與設定：`.bashrc`／`alias`（搭配現有 `source`）、YAML 縮排與語法驗證指令、`ssh-keygen`／`ssh`／`scp` 模擬
+2. **擴充第 2～4 章關卡**：依 `haquaso-story/{UNIX,BASH,GIT}.md` 補上 UNIX 第 2～4 章（文字偵探、Linux 目錄與權限程序、專家四神器與星橋）、Bash 第 2～4 章（條件迴圈、`.sh` 卷軸、YAML／Dotfiles）、Git 第 2～4 章（分支合併衝突、密鑰搶救、`rebase`/`reflog`），可同步將關卡抽成 JSON（build 時 import，勿執行期 fetch）。
+3. **24 枚勳章殿堂與星露藥舖**：素材已全在 `public/assets/images/badges/` 與 `public/assets/images/items/`、`scenes/scene_apothecary.webp`（音效 `sfx_badge_unlock.mp3`、`sfx_potion_drink.mp3` 已在 `src/ui/audio.ts` 註冊），實作 `src/game/badges.ts` 與兌換介面（游標火焰外觀、符文石板主題、魔法藥水），進度存 `localStorage`。
+
 ## 開發優先順序
 1. 三條路線都有可玩的新手關（已完成：UNIX 1-1、Bash 1-1～1-4、Git 1-1～1-4）
 2. 套用奇幻王國劇情（以 JSON 關卡資料改寫）
