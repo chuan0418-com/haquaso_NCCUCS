@@ -12,7 +12,10 @@ import { BADGES, RewardStore, SHOP_ITEMS, badgeProgress, badgeSummary, type Badg
 import { SANDBOX_PRESETS, SANDBOX_SCENARIO_IDS, SANDBOX_TRACK_IDS, type SandboxId } from '../game/sandbox';
 import { APOTHECARY_SCENE, HERO_BANNER, ICONS, SCENE_ART, STARDUST_COIN, TRACK_ART, characterImg, cursorImg, noteSvg, pearlSvg, setActiveFlame } from './art';
 import { getLocale, t, tRank, toggleLocale, type I18nKey } from '../i18n/locale';
-import { SANDBOX_EN, sandboxEnglishReference } from '../i18n/sandbox-en';
+import { SANDBOX_EN } from '../i18n/sandbox-en';
+import { bilingual } from '../i18n/copy';
+import { localReward } from '../i18n/rewards-en';
+import { learnedLabel, localCommandDoc, referenceName } from '../i18n/command-reference';
 import { tLevelClue, tLevelOutro, tLevelStory, tLevelTitle, tPlayerTitle, tSpeaker, tStageSubtitle, tStageTitle } from '../i18n/levels-en';
 import { button, el, esc, rich } from './dom';
 import { installPressFeedback, popIn, popOut, shake } from './motion';
@@ -98,7 +101,7 @@ export class App {
     this.mission = el('aside', 'panel mission');
     this.mission.setAttribute('aria-label', t('panel.mission'));
     this.tabs = el('nav', 'tabs');
-    this.tabs.setAttribute('aria-label', '切換畫面');
+    this.tabs.setAttribute('aria-label', bilingual('切換畫面', 'Switch panels'));
     this.toastHost = el('div', 'toasts');
     this.toastHost.setAttribute('aria-live', 'polite');
     this.achStack = el('div', 'ach-stack');
@@ -182,6 +185,7 @@ export class App {
   private switchLocale(): void {
     toggleLocale();
     this.mission.setAttribute('aria-label', t('panel.mission'));
+    this.tabs.setAttribute('aria-label', bilingual('切換畫面', 'Switch panels'));
     if (typeof document !== 'undefined') {
       document.title = `Shell Quest · ${t('app.subtitle')}`;
     }
@@ -354,7 +358,8 @@ export class App {
     this.lastReward = null;
     this.term.printHtml('banner', this.levelBannerHtml(level));
     if (this.game.history.length) {
-      this.term.print([{ text: `（已載入這一關的進度：你下過 ${this.game.history.length} 個指令）`, kind: 'dim' }]);
+      const count = this.game.history.length;
+      this.term.print([{ text: bilingual(`（已載入這一關的進度：你下過 ${count} 個指令）`, `Level progress restored (${count} commands).`), kind: 'dim' }]);
     }
     this.refresh();
     this.setTab('mission');
@@ -464,7 +469,7 @@ export class App {
       for (const ed of preset.extraDocs) {
         if (seenDocNames.has(ed.name)) continue;
         const det = el('details', 'sb-doc');
-        const reference = english ? sandboxEnglishReference(ed) : ed;
+        const reference = localCommandDoc({ ...ed, usage: ed.name });
         const label = !english && ed.spell ? `<code>${esc(ed.name)}</code> <span class="sb-spell">｜${esc(ed.spell)}</span>` : `<code>${esc(reference.name)}</code>`;
         const exHtml = ed.examples.map((e, i) => `<div class="sb-ex"><small>${esc(english ? t('sandbox.example', { n: i + 1 }) : e.desc)}</small><code>${esc(e.cmd)}</code></div>`).join('');
         det.innerHTML = `<summary>${label}</summary><div class="sb-doc-body"><p>${esc(reference.desc ?? '')}</p>${exHtml}</div>`;
@@ -473,7 +478,7 @@ export class App {
     }
     for (const d of docs) {
       const det = el('details', 'sb-doc');
-      const reference = english ? sandboxEnglishReference(d) : d;
+      const reference = localCommandDoc(d);
       const label = !english && d.spell ? `<code>${esc(d.name)}</code> <span class="sb-spell">｜${esc(d.spell)}</span>` : `<code>${esc(reference.name)}</code>`;
       const exHtml = (d.tldr?.length ? d.tldr : d.example ? [{ desc: d.usage, cmd: d.example }] : [])
         .map((e, i) => `<div class="sb-ex"><small>${esc(english ? t('sandbox.example', { n: i + 1 }) : e.desc)}</small><code>${esc(e.cmd)}</code></div>`)
@@ -659,7 +664,7 @@ export class App {
     b.classList.toggle('full', full);
     b.setAttribute(
       'aria-label',
-      full ? `完整提示${cost === '−1★' ? '（看了這關少 1 顆星）' : cost === '免費' ? '（藥水生效，這次不扣星）' : ''}` : '提示（只給方向，不扣星）',
+      !full ? t('mission.hintDir') : cost === '−1★' ? t('mission.hintFullBtn') : cost ? t('mission.hintFreeBtn') : t('mission.hintFull'),
     );
   }
 
@@ -787,13 +792,14 @@ export class App {
   /** 點了 help／man／tldr 清單裡的指令名：直接在終端機顯示那個指令的說明。只顯示，不執行、不填入、不算嘗試。 */
   private showDocLink(name: string, via: 'tldr' | 'man'): void {
     const r = via === 'man' ? manLines(name) : tldrLines(name);
-    this.term.print([{ text: `📖 ${via} ${name}`, kind: 'info' }, ...r.out, ...r.err]);
+    this.term.print([{ text: `📖 ${via} ${referenceName(name)}`, kind: 'info' }, ...r.out, ...r.err]);
     this.term.focus();
   }
 
   private showHint(): void {
     const text = this.game.nextHint();
-    const tag = this.game.lastHintLayer === 2 ? '<b class="hint-tag full">完整提示</b>' : '<b class="hint-tag">方向提示</b>';
+    const full = this.game.lastHintLayer === 2;
+    const tag = `<b class="hint-tag${full ? ' full' : ''}">${esc(t(full ? 'mission.hintFull' : 'mission.hintDir'))}</b>`;
     this.term.printHtml('hint-line', `${cursorImg(24, 'thinking')}<span>${tag}${rich(text)}</span>`);
     const box = this.mission.querySelector<HTMLElement>('.hint-box');
     if (box) {
@@ -806,7 +812,7 @@ export class App {
 
   private restartLevel(): void {
     this.enterLevel(this.game.level, true);
-    this.toast('已重新開始這一關');
+    this.toast(bilingual('已重新開始這一關', 'Level restarted.'));
     this.term.focus();
   }
 
@@ -1095,7 +1101,7 @@ export class App {
       el(
         'div',
         'progress-card',
-        `<div class="progress-text"><span>${t('levels.progress', { track: esc(track.name), title: esc(tPlayerTitle(this.game.titleFor(trackId))) })}</span><span>${esc(t('levels.doneCount', { done: p.done, total: p.total }))}${ICONS.star} ${p.stars}</span></div><div class="progress-bar" role="progressbar" aria-label="${esc(track.name)} 路線進度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><i style="width:${pct}%"></i></div>`,
+        `<div class="progress-text"><span>${t('levels.progress', { track: esc(track.name), title: esc(tPlayerTitle(this.game.titleFor(trackId))) })}</span><span>${esc(t('levels.doneCount', { done: p.done, total: p.total }))}${ICONS.star} ${p.stars}</span></div><div class="progress-bar" role="progressbar" aria-label="${esc(track.name)} ${bilingual("路線進度", "track progress")}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><i style="width:${pct}%"></i></div>`,
       ),
     );
     const list = el('div', 'chapter-list');
@@ -1123,7 +1129,7 @@ export class App {
         if (cur) b.dataset.autofocus = '';
         grid.append(b);
       }
-      if (!levels.length) grid.append(el('p', 'coming', '這一章還在準備中，敬請期待！'));
+      if (!levels.length) grid.append(el('p', 'coming', bilingual('這一章還在準備中，敬請期待！', 'This chapter is coming soon.')));
       sec.append(grid);
       list.append(sec);
     }
@@ -1147,7 +1153,7 @@ export class App {
     const learnedHtml = level.learned
       .map((c) => {
         const sp = showSpellZh ? spellName(c) : '';
-        return `<code>${esc(c)}${sp ? `｜${esc(sp)}` : ''}</code>`;
+        return `<code>${esc(learnedLabel(c))}${sp ? `｜${esc(sp)}` : ''}</code>`;
       })
       .join('');
     card.innerHTML = `<div class="win-head"><div class="win-avatar">${cursorImg(52, 'happy', 'jump')}</div><div class="win-title-block"><div class="win-kicker">${esc(levelLabel(level))} ${esc(tLevelTitle(level))}</div><div class="win-heading-row"><h2 class="win-title">${esc(next ? t('win.title') : t('win.trackClear'))}</h2><div class="big-stars win-stars" aria-label="${esc(t('levels.starsAria', { n: stars }))}">${starsHtml}</div></div></div></div><p class="complete-stat win-stat">${t('win.stat', { count: this.game.commandCount, par })}${this.game.usedHint ? t('win.usedHint') : ''}</p><p class="star-rule win-rule">${esc(t('win.starRule', { par, par2: par * 2 }))}</p>${newTitle !== oldTitle && newTitle ? `<div class="new-title win-new-title">${t('win.newTitle', { track: esc(track.name), title: esc(newTitle) })}</div>` : ''}${this.renderCompleteRewards()}<p class="outro win-outro">${rich(tLevelOutro(level))}</p><div class="learned win-learned">${learnedHtml}</div>`;
@@ -1211,11 +1217,11 @@ export class App {
           const content = session.getText();
           this.closeVim();
           if (saved) {
-            this.term.print([{ text: `（已存檔並離開 vim：${name}）`, kind: 'dim' }]);
+            this.term.print([{ text: bilingual(`（已存檔並離開 vim：${name}）`, `Saved ${name} and exited Vim.`), kind: 'dim' }]);
           } else if (forcedQuit) {
-            this.term.print([{ text: `（已放棄修改並離開 vim：${name}）`, kind: 'dim' }]);
+            this.term.print([{ text: bilingual(`（已放棄修改並離開 vim：${name}）`, `Discarded changes to ${name} and exited Vim.`), kind: 'dim' }]);
           } else {
-            this.term.print([{ text: `（已離開 vim：${name}）`, kind: 'dim' }]);
+            this.term.print([{ text: bilingual(`（已離開 vim：${name}）`, `Closed ${name} and exited Vim.`), kind: 'dim' }]);
           }
           const res = this.game.applyVim(path, { saved, forcedQuit, content, actions });
           this.afterTurn(res);
@@ -1233,22 +1239,22 @@ export class App {
   private openEditor(path: string): void {
     const box = el('div', 'modal editor');
     const content = this.game.world.fs.read(path) ?? '';
-    box.innerHTML = `<div class="modal-head"><h2>編輯 <code>${esc(displayPath(path))}</code></h2></div><p class="editor-tip">改完按「儲存」。這是遊戲提供的簡易編輯器。</p>`;
+    box.innerHTML = `<div class="modal-head"><h2>${bilingual('編輯', 'Edit')} <code>${esc(displayPath(path))}</code></h2></div><p class="editor-tip">${bilingual('改完按「儲存」。這是遊戲提供的簡易編輯器。', 'Select Save when you are finished.')}</p>`;
     const ta = el('textarea', 'editor-text');
     ta.value = content;
     ta.spellcheck = false;
-    ta.setAttribute('aria-label', '檔案內容');
+    ta.setAttribute('aria-label', bilingual('檔案內容', 'File contents'));
     ta.dataset.autofocus = '';
     const actions = el('div', 'modal-actions');
     actions.append(
-      button('btn primary', '儲存', () => {
+      button('btn primary', bilingual('儲存', 'Save'), () => {
         const text = ta.value === '' || ta.value.endsWith('\n') ? ta.value : ta.value + '\n';
         this.closeOverlay(true);
         const res = this.game.applyEdit(path, text);
-        this.term.print([{ text: `（已儲存 ${displayPath(path)}）`, kind: 'dim' }]);
+        this.term.print([{ text: bilingual(`（已儲存 ${displayPath(path)}）`, `Saved ${displayPath(path)}.`), kind: 'dim' }]);
         this.afterTurn(res);
       }),
-      button('btn ghost', '取消', () => this.closeOverlay(true)),
+      button('btn ghost', bilingual('取消', 'Cancel'), () => this.closeOverlay(true)),
     );
     box.append(ta, actions);
     // Esc／點外面關閉：有改過內容先確認，避免手滑把剛打的字丟掉
@@ -1259,7 +1265,7 @@ export class App {
       }
       this.closeOverlay(true);
     };
-    this.openOverlay(box, 'center', '編輯檔案', true, cancel);
+    this.openOverlay(box, 'center', bilingual('編輯檔案', 'Edit file'), true, cancel);
   }
 
   private celebrate(): void {
@@ -1289,15 +1295,16 @@ export class App {
 
   private announceBadges(badges: BadgeDef[]): void {
     if (!badges.length) return;
-    const names = badges.map((b) => `「${b.name}」`).join('、');
-    this.term.printHtml('goal-done', `${ICONS.star}<span>解鎖勳章：<b>${esc(names)}</b>（+50 星塵幣）</span>`);
+    const names = badges.map((b) => bilingual(`「${b.name}」`, localReward(b).name)).join(bilingual('、', ', '));
+    this.term.printHtml('goal-done', `${ICONS.star}<span>${bilingual('解鎖勳章：', 'Badge unlocked: ')}<b>${esc(names)}</b> (+50 ${esc(t('rewards.coins'))})</span>`);
     this.showBadgeBanners(badges);
   }
 
   /** 動態成就解鎖橫幅（右上角／手機置頂居中，不蓋住終端機、不搶焦點，約 5.5 秒淡出）。 */
   private showBadgeBanners(badges: BadgeDef[]): void {
-    badges.forEach((b, idx) => {
+    badges.forEach((badge, idx) => {
       window.setTimeout(() => {
+        const b = localReward(badge);
         const card = el('div', 'ach-toast');
         card.setAttribute('role', 'status');
         card.innerHTML = `<div class="ach-glow" aria-hidden="true"></div><img class="pixel-art ach-icon" src="${b.img}" width="44" height="44" alt="" aria-hidden="true" /><div class="ach-body"><div class="ach-kicker">${esc(t('rewards.achKicker'))}<span class="ach-coin">+50 ${esc(t('rewards.coins'))}</span></div><div class="ach-name">${esc(b.name)}</div><div class="ach-desc">${esc(b.desc)}</div></div><div class="ach-actions"></div>`;
@@ -1330,7 +1337,7 @@ export class App {
         : '';
     const badgesHtml = r.newBadges.length
       ? `<div class="complete-badges">${r.newBadges
-          .map((b) => `<span class="complete-badge"><img class="pixel-art" src="${b.img}" width="28" height="28" alt="" aria-hidden="true" /><b>${esc(b.name)}</b></span>`)
+          .map((b) => `<span class="complete-badge"><img class="pixel-art" src="${b.img}" width="28" height="28" alt="" aria-hidden="true" /><b>${esc(localReward(b).name)}</b></span>`)
           .join('')}</div>`
       : '';
     return `<div class="complete-reward">${coinHtml}${badgesHtml}</div>`;
@@ -1379,7 +1386,7 @@ export class App {
       const summaryEl = el(
         'div',
         'rewards-progress-summary',
-        `<div class="rps-main"><div class="rps-row"><b>${esc(t('rewards.totalProgress'))}</b><span>${sum.total.current}/${sum.total.target}（${sum.total.pct}%）</span></div><div class="rps-bar" role="progressbar" aria-label="總成就進度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${sum.total.pct}"><i style="width:${sum.total.pct}%"></i></div></div><div class="rps-subs"><div class="rps-sub"><div class="rps-row"><span>${esc(t('rewards.chapterProgress'))}</span><b>${sum.chapter.current}/${sum.chapter.target}</b></div><div class="rps-bar sm"><i style="width:${sum.chapter.pct}%"></i></div></div><div class="rps-sub"><div class="rps-row"><span>${esc(t('rewards.specialProgress'))}</span><b>${sum.special.current}/${sum.special.target}</b></div><div class="rps-bar sm special"><i style="width:${sum.special.pct}%"></i></div></div></div>`,
+        `<div class="rps-main"><div class="rps-row"><b>${esc(t('rewards.totalProgress'))}</b><span>${sum.total.current}/${sum.total.target}（${sum.total.pct}%）</span></div><div class="rps-bar" role="progressbar" aria-label="${esc(t('rewards.totalProgress'))}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${sum.total.pct}"><i style="width:${sum.total.pct}%"></i></div></div><div class="rps-subs"><div class="rps-sub"><div class="rps-row"><span>${esc(t('rewards.chapterProgress'))}</span><b>${sum.chapter.current}/${sum.chapter.target}</b></div><div class="rps-bar sm"><i style="width:${sum.chapter.pct}%"></i></div></div><div class="rps-sub"><div class="rps-row"><span>${esc(t('rewards.specialProgress'))}</span><b>${sum.special.current}/${sum.special.target}</b></div><div class="rps-bar sm special"><i style="width:${sum.special.pct}%"></i></div></div></div>`,
       );
       body.append(summaryEl);
 
@@ -1388,7 +1395,8 @@ export class App {
         const got = list.filter((b) => this.rewards.state.unlocked.includes(b.id)).length;
         sec.append(el('h3', 'rewards-sec-title', `${esc(title)}<span>${got}/${list.length}</span>`));
         const grid = el('div', 'badge-grid');
-        for (const b of list) {
+        for (const badge of list) {
+          const b = localReward(badge);
           const unlocked = this.rewards.state.unlocked.includes(b.id);
           const prog = !unlocked ? badgeProgress(b.id, this.game.progress.completed, this.rewards.state) : null;
           const pct = prog && prog.target > 0 ? Math.min(100, Math.round((prog.current / prog.target) * 100)) : 0;
@@ -1424,21 +1432,21 @@ export class App {
         heading.append(el('h3', 'rewards-sec-title', esc(title)));
         if (resetKind === 'flame' && this.rewards.state.flame) {
           heading.append(
-            button('btn ghost sm', '恢復預設火焰', () => {
+            button('btn ghost sm', bilingual('恢復預設火焰', 'Restore default flame'), () => {
               this.rewards.equipFlame(null);
               this.applyAppearance();
               this.renderMission();
-              this.toast('已恢復預設小火精火焰');
+              this.toast(bilingual('已恢復預設小火精火焰', 'Default flame restored.'));
               this.showRewardsModal('shop', fromTitle);
             }),
           );
         }
         if (resetKind === 'theme' && this.rewards.state.theme) {
           heading.append(
-            button('btn ghost sm', '恢復預設石板', () => {
+            button('btn ghost sm', bilingual('恢復預設石板', 'Restore default theme'), () => {
               this.rewards.equipTheme(null);
               this.applyAppearance();
-              this.toast('已恢復預設星夜終端機主題');
+              this.toast(bilingual('已恢復預設星夜終端機主題', 'Default terminal theme restored.'));
               this.showRewardsModal('shop', fromTitle);
             }),
           );
@@ -1446,7 +1454,8 @@ export class App {
         sec.append(heading);
 
         const grid = el('div', 'shop-grid');
-        for (const it of items) {
+        for (const item of items) {
+          const it = localReward(item);
           const owned = this.rewards.state.owned.includes(it.id);
           const count = this.rewards.state.potions[it.id] ?? 0;
           const active =
@@ -1456,23 +1465,23 @@ export class App {
           card.innerHTML = `<img class="pixel-art shop-img" src="${it.img}" width="56" height="56" alt="" aria-hidden="true" decoding="async" /><div class="shop-info"><b>${esc(it.name)}</b><p>${esc(it.desc)}</p></div>`;
           const act = el('div', 'shop-actions');
           if (it.kind === 'potion') {
-            if (count > 0) act.append(el('span', 'owned-count', `持有 ${count} 瓶`));
-            const buyBtn = button('btn sm', `兌換 ${it.price} 幣`, () => {
+            if (count > 0) act.append(el('span', 'owned-count', bilingual(`持有 ${count} 瓶`, `Owned: ${count}`)));
+            const buyBtn = button('btn sm', bilingual(`兌換 ${it.price} 幣`, `Buy · ${it.price} Stardust`), () => {
               const r = this.rewards.buy(it.id);
               if (!r.ok) {
-                this.toast(r.reason ?? '無法兌換');
+                this.toast(r.reason ?? bilingual('無法兌換', 'Purchase unavailable.'));
                 return;
               }
               this.buildHeader();
-              this.toast(`已兌換「${it.name}」`);
+              this.toast(bilingual(`已兌換「${it.name}」`, `Purchased ${it.name}.`));
               this.showRewardsModal('shop', fromTitle);
             });
             buyBtn.disabled = this.rewards.state.coins < it.price;
             act.append(buyBtn);
             if (count > 0) {
-              const useBtn = button('btn primary sm', fromTitle ? '進關使用' : '立即使用', () => {
+              const useBtn = button('btn primary sm', fromTitle ? bilingual('進關使用', 'Use in a level') : bilingual('立即使用', 'Use now'), () => {
                 if (fromTitle) {
-                  this.toast('進入關卡後就能使用魔法藥水！');
+                  this.toast(bilingual('進入關卡後就能使用魔法藥水！', 'Enter a level to use the potion.'));
                   return;
                 }
                 this.applyPotionEffect(it);
@@ -1481,30 +1490,30 @@ export class App {
             }
           } else if (owned) {
             if (active) {
-              act.append(el('span', 'equipped-tag', '套用中'));
+              act.append(el('span', 'equipped-tag', bilingual('套用中', 'Equipped')));
             } else {
               act.append(
-                button('btn primary sm', '立即套用', () => {
+                button('btn primary sm', bilingual('立即套用', 'Equip'), () => {
                   if (it.kind === 'flame') this.rewards.equipFlame(it.id);
                   else this.rewards.equipTheme(it.id);
                   this.applyAppearance();
                   this.renderMission();
-                  this.toast(`已套用「${it.name}」`);
+                  this.toast(bilingual(`已套用「${it.name}」`, `Equipped ${it.name}.`));
                   this.showRewardsModal('shop', fromTitle);
                 }),
               );
             }
           } else {
-            const buyBtn = button('btn sm', `解鎖 ${it.price} 幣`, () => {
+            const buyBtn = button('btn sm', bilingual(`解鎖 ${it.price} 幣`, `Unlock · ${it.price} Stardust`), () => {
               const r = this.rewards.buy(it.id);
               if (!r.ok) {
-                this.toast(r.reason ?? '無法兌換');
+                this.toast(r.reason ?? bilingual('無法兌換', 'Purchase unavailable.'));
                 return;
               }
               this.applyAppearance();
               this.renderMission();
               this.buildHeader();
-              this.toast(`已解鎖並套用「${it.name}」`);
+              this.toast(bilingual(`已解鎖並套用「${it.name}」`, `Unlocked and equipped ${it.name}.`));
               this.showRewardsModal('shop', fromTitle);
             });
             buyBtn.disabled = this.rewards.state.coins < it.price;
@@ -1517,9 +1526,9 @@ export class App {
         return sec;
       };
       body.append(
-        renderShopGroup('魔法藥水（消耗品）', SHOP_ITEMS.filter((i) => i.kind === 'potion')),
-        renderShopGroup('小火精「游標」火焰外觀（永久）', SHOP_ITEMS.filter((i) => i.kind === 'flame'), 'flame'),
-        renderShopGroup('符文石板終端機主題（永久）', SHOP_ITEMS.filter((i) => i.kind === 'theme'), 'theme'),
+        renderShopGroup(bilingual('魔法藥水（消耗品）', 'Potions'), SHOP_ITEMS.filter((i) => i.kind === 'potion')),
+        renderShopGroup(bilingual('小火精「游標」火焰外觀（永久）', 'Flame styles'), SHOP_ITEMS.filter((i) => i.kind === 'flame'), 'flame'),
+        renderShopGroup(bilingual('符文石板終端機主題（永久）', 'Terminal themes'), SHOP_ITEMS.filter((i) => i.kind === 'theme'), 'theme'),
       );
     }
     box.append(body);
@@ -1532,29 +1541,32 @@ export class App {
     this.closeOverlay(true);
     if (it.id === 'potion_clarity') {
       this.game.freeHints += 1;
-      this.toast('已喝下澄澈思路藥水：下一次看完整提示不扣星！');
-      this.term.print([{ text: '✨ 澄澈思路藥水生效：下一次看完整提示不扣星。', kind: 'ok' }]);
+      const message = bilingual('澄澈思路藥水生效：下一次看完整提示不扣星。', 'Clarity Potion active. Your next full hint costs no stars.');
+      this.toast(message);
+      this.term.print([{ text: `✨ ${message}`, kind: 'ok' }]);
       this.updateHintButton();
     } else if (it.id === 'potion_grace') {
       this.game.bonusPar += 3;
-      this.toast(`已喝下微風寬限藥水：本關三星門檻寬限至 ${this.game.level.par + this.game.bonusPar} 步！`);
-      this.term.print([{ text: `✨ 微風寬限藥水生效：本關三星步數門檻 +3（目前為 ${this.game.level.par + this.game.bonusPar} 步）。`, kind: 'ok' }]);
+      const limit = this.game.level.par + this.game.bonusPar;
+      const message = bilingual(`微風寬限藥水生效：本關三星步數門檻 +3（目前為 ${limit} 步）。`, `Breeze Potion active. The three-star limit increased by three to ${limit} commands.`);
+      this.toast(message);
+      this.term.print([{ text: `✨ ${message}`, kind: 'ok' }]);
     } else if (it.id === 'potion_hourglass') {
       this.restartLevel();
-      this.toast('時光重整露生效：已還原本關初始狀態！');
+      this.toast(bilingual('時光重整露生效：已還原本關初始狀態！', 'Hourglass Elixir restored the starting state.'));
     } else if (it.id === 'potion_cheat_sheet') {
       const track = trackOf(this.game.level);
       const cmds = [...new Set(levelsOfTrack(track.id).flatMap((l) => l.learned))];
       const lines = [
-        { text: `=== 游標特調筆記茶：${track.name} 路線咒語速查 ===`, kind: 'info' as const },
+        { text: bilingual(`=== 游標特調筆記茶：${track.name} 路線咒語速查 ===`, `=== ${track.name} Command Reference ===`), kind: 'info' as const },
         ...cmds.map((c) => {
-          const sp = spellName(c);
-          return { text: `  ${c.padEnd(18)}${sp ? `｜${sp}` : ''}`, kind: 'out' as const };
+          const sp = getLocale() === 'en' ? undefined : spellName(c);
+          return { text: `  ${learnedLabel(c).padEnd(18)}${sp ? `｜${sp}` : ''}`, kind: 'out' as const };
         }),
-        { text: '提示：輸入 tldr <指令> 可查看詳細用法與範例。', kind: 'dim' as const },
+        { text: bilingual('提示：輸入 tldr <指令> 可查看詳細用法與範例。', 'Type tldr <command> for usage and examples.'), kind: 'dim' as const },
       ];
       this.term.print(lines);
-      this.toast('已在終端機印出本路線咒語速查小抄！');
+      this.toast(bilingual('已在終端機印出本路線咒語速查小抄！', 'Command reference printed in the terminal.'));
     }
     this.buildHeader();
   }

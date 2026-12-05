@@ -1,5 +1,7 @@
 /** UNIX 指令（外部程式）：ls、cd、cat、grep…每個指令都是 (ctx, args) => 結束狀態。解析與流程控制交給 bash.ts。 */
 import { COMMAND_DOCS, suggest } from './docs';
+import { exampleLabel, localCommandDoc, referenceName } from '../i18n/command-reference';
+import { bilingual } from '../i18n/copy';
 import { EXTRA_COMMANDS } from './extra-commands';
 import { runGit } from './gitcmd';
 import { HOME, basename, dirname, displayPath, isInside, join, relativePath, relativeTo, resolvePath } from './path';
@@ -39,7 +41,7 @@ export function parseFlags(args: string[], allowed: string): Flags {
 }
 
 export function badFlag(ctx: Ctx, cmd: string, f: string): number {
-  ctx.err.push(line(`${cmd}: 不支援的選項 -- '${f}'（輸入 man ${cmd} 看用法）`, 'err'));
+  ctx.err.push(line(bilingual(`${cmd}: 不支援的選項 -- '${f}'（輸入 man ${cmd} 看用法）`, `${cmd}: unsupported option -- '${f}' (see man ${cmd})`), 'err'));
   return 2;
 }
 
@@ -98,15 +100,16 @@ function tldrLinkList(names: string[]): Seg[] {
   const out: Seg[] = [];
   names.forEach((n, i) => {
     if (i) out.push({ text: '  ', cls: 'cmd-name' });
-    out.push(findTldrDoc(n) ? { text: n, cls: 'cmd-name', link: n } : { text: n, cls: 'cmd-name' });
+    out.push(findTldrDoc(n) ? { text: referenceName(n), cls: 'cmd-name', link: n } : { text: referenceName(n), cls: 'cmd-name' });
   });
   return out;
 }
 
 /** help、man git／bash 清單的一行：用法可以點，點了顯示 man 說明。 */
 function docListLine(d: (typeof COMMAND_DOCS)[number], width: number): OutLine {
-  const pad = ' '.repeat(Math.max(1, width - d.usage.length));
-  return segs({ text: '  ', cls: 'cmd-name' }, { text: d.usage, cls: 'cmd-name', link: d.name, via: 'man' }, { text: pad, cls: 'cmd-name' }, { text: d.desc, cls: 'dim' });
+  const doc = localCommandDoc(d);
+  const pad = ' '.repeat(Math.max(1, width - doc.usage.length));
+  return segs({ text: '  ', cls: 'cmd-name' }, { text: doc.usage, cls: 'cmd-name', link: d.name, via: 'man' }, { text: pad, cls: 'cmd-name' }, { text: doc.desc, cls: 'dim' });
 }
 
 /** man 的輸出（終端機指令和點擊連結共用）。找不到時 err 有內容；查到單一指令時 doc 有值。 */
@@ -115,24 +118,27 @@ export function manLines(input: string): { out: OutLine[]; err: OutLine[]; doc?:
   const err: OutLine[] = [];
   const name = input.trim();
   if (!name) {
-    err.push(line('man: 要查哪個指令？例如：man ls', 'err'));
+    err.push(line(bilingual('man: 要查哪個指令？例如：man ls', 'man: Specify a command, for example: man ls'), 'err'));
     return { out, err };
   }
   if (name === 'git' || name === 'bash') {
-    out.push(line(name === 'git' ? 'git：版本控制工具。這個遊戲支援：（點指令可看說明）' : 'bash：你正在用的 shell。這個遊戲支援這些語法：（點語法可看說明）', 'info'));
+    out.push(line(name === 'git'
+      ? bilingual('git：版本控制工具。這個遊戲支援：（點指令可看說明）', 'Git version control. Select a command to open its manual.')
+      : bilingual('bash：你正在用的 shell。這個遊戲支援這些語法：（點語法可看說明）', 'Bash shell. Select a topic to open its manual.'), 'info'));
     for (const d of COMMAND_DOCS.filter((x) => x.group === name)) out.push(docListLine(d, 30));
     return { out, err };
   }
   const doc = COMMAND_DOCS.find((d) => d.name === name || d.aliases?.includes(name) || (d.name === `git ${name.replace(/^git\s+/, '')}` && name.startsWith('git')));
   if (!doc) {
-    err.push(line(`man: 找不到 ${name} 的說明（輸入 help 看所有指令）`, 'err'));
+    err.push(line(bilingual(`man: 找不到 ${name} 的說明（輸入 help 看所有指令）`, `man: No manual entry for ${name}. Type help to list commands.`), 'err'));
     return { out, err };
   }
-  out.push(segs({ text: '名稱　', cls: 'dim' }, { text: doc.name, cls: 'cmd-name' }));
-  out.push(segs({ text: '用法　', cls: 'dim' }, { text: doc.usage }));
-  out.push(segs({ text: '說明　', cls: 'dim' }, { text: doc.desc }));
-  if (doc.example) out.push(segs({ text: '範例　', cls: 'dim' }, { text: doc.example, cls: 'ok' }));
-  out.push(segs({ text: '　　　', cls: 'dim' }, { text: `看更多範例：tldr ${doc.name}`, cls: 'cmd-name', link: doc.name }));
+  const localized = localCommandDoc(doc);
+  out.push(segs({ text: bilingual('名稱　', 'Name: '), cls: 'dim' }, { text: localized.name, cls: 'cmd-name' }));
+  out.push(segs({ text: bilingual('用法　', 'Usage: '), cls: 'dim' }, { text: localized.usage }));
+  out.push(segs({ text: bilingual('說明　', 'Description: '), cls: 'dim' }, { text: localized.desc }));
+  if (doc.example) out.push(segs({ text: bilingual('範例　', 'Example: '), cls: 'dim' }, { text: doc.example, cls: 'ok' }));
+  out.push(segs({ text: '   ', cls: 'dim' }, { text: bilingual(`看更多範例：tldr ${doc.name}`, `More examples: tldr ${localized.name}`), cls: 'cmd-name', link: doc.name }));
   return { out, err, doc };
 }
 
@@ -142,7 +148,7 @@ export function tldrLines(input: string): { out: OutLine[]; err: OutLine[] } {
   const err: OutLine[] = [];
   const raw = input.trim();
   if (!raw) {
-    out.push(line('【隨身咒語小抄 tldr】輸入 tldr <指令名> 看精簡範例，例如：tldr ls、tldr grep、tldr git commit（也可以直接點下面的指令名）', 'info'));
+    out.push(line(bilingual('【隨身咒語小抄 tldr】輸入 tldr <指令名> 看精簡範例，例如：tldr ls、tldr grep、tldr git commit（也可以直接點下面的指令名）', 'Quick reference: type tldr <command> or select a command below.'), 'info'));
     out.push(segs({ text: '  UNIX：', cls: 'dim' }, ...tldrLinkList(['pwd', 'ls', 'cd', 'cat', 'mkdir', 'touch', 'echo', 'cp', 'mv', 'rm', 'grep', 'head', 'tail', 'wc', 'chmod', 'vim'])));
     out.push(segs({ text: '  Bash：', cls: 'dim' }, ...tldrLinkList(['變數', '引號', '$?', '&&', '$()', '$(())', 'if', 'for', 'while', 'case', '函式', '腳本', 'export'])));
     out.push(segs({ text: '  Git ：', cls: 'dim' }, ...tldrLinkList(['git init', 'git status', 'git add', 'git commit', 'git diff', 'git log', 'git branch', 'git switch', 'git merge'])));
@@ -150,27 +156,34 @@ export function tldrLines(input: string): { out: OutLine[]; err: OutLine[] } {
   }
   const lower = raw.toLowerCase();
   if (lower === 'git' || lower === 'bash') {
-    out.push(line(lower === 'git' ? '【tldr git｜白塔時之書常用咒語】' : '【tldr bash｜星符學院卷軸常用語法】', 'info'));
+    out.push(line(lower === 'git' ? bilingual('【tldr git｜白塔時之書常用咒語】', 'Git quick reference') : bilingual('【tldr bash｜星符學院卷軸常用語法】', 'Bash quick reference'), 'info'));
     for (const d of COMMAND_DOCS.filter((x) => x.group === lower)) {
-      const title = d.spell ? `${d.name}｜${d.spell}` : d.name;
+      const localized = localCommandDoc(d);
+      const title = localized.spell ? `${localized.name}｜${localized.spell}` : localized.name;
       const pad = ' '.repeat(Math.max(0, 24 - title.length));
-      out.push(segs({ text: '  ', cls: 'cmd-name' }, { text: title, cls: 'cmd-name', link: d.name }, { text: pad, cls: 'cmd-name' }, { text: d.desc, cls: 'dim' }));
+      out.push(segs({ text: '  ', cls: 'cmd-name' }, { text: title, cls: 'cmd-name', link: d.name }, { text: pad, cls: 'cmd-name' }, { text: localized.desc, cls: 'dim' }));
     }
-    out.push(line(lower === 'git' ? '想看單一指令範例請打：tldr git commit（或直接點上面的指令名）' : '想看單一語法範例請打：tldr for（或直接點上面的語法名）', 'dim'));
+    out.push(line(lower === 'git'
+      ? bilingual('想看單一指令範例請打：tldr git commit（或直接點上面的指令名）', 'Select a Git command above or try: tldr git commit')
+      : bilingual('想看單一語法範例請打：tldr for（或直接點上面的語法名）', 'Select a Bash topic above or try: tldr for'), 'dim'));
     return { out, err };
   }
   const doc = findTldrDoc(raw);
   if (!doc) {
     const names = COMMAND_DOCS.map((d) => d.name);
     const guess = suggest(raw, names);
-    err.push(line(`tldr: 找不到「${raw}」的小抄。${guess ? `你是不是要查 tldr ${guess}？` : '輸入 tldr 可列出所有常用指令。'}`, 'err'));
+    err.push(line(bilingual(
+      `tldr: 找不到「${raw}」的小抄。${guess ? `你是不是要查 tldr ${guess}？` : '輸入 tldr 可列出所有常用指令。'}`,
+      `tldr: No entry for "${raw}". ${guess ? `Try tldr ${referenceName(guess)}.` : 'Type tldr to list topics.'}`,
+    ), 'err'));
     return { out, err };
   }
-  const heading = doc.spell ? `${doc.name}｜${doc.spell}` : doc.name;
-  out.push(segs({ text: `【${heading}】 `, cls: 'cmd-name' }, { text: doc.desc }));
+  const localized = localCommandDoc(doc);
+  const heading = localized.spell ? `${localized.name}｜${localized.spell}` : localized.name;
+  out.push(segs({ text: `【${heading}】 `, cls: 'cmd-name' }, { text: localized.desc }));
   const examples = doc.tldr?.length ? doc.tldr : doc.example ? [{ desc: doc.usage, cmd: doc.example }] : [];
-  for (const ex of examples) {
-    out.push(segs({ text: `  - ${ex.desc}`, cls: 'dim' }));
+  for (const [index, ex] of examples.entries()) {
+    out.push(segs({ text: `  - ${exampleLabel(ex.desc, index)}`, cls: 'dim' }));
     out.push(segs({ text: `    $ ${ex.cmd}`, cls: 'ok' }));
   }
   return { out, err };
@@ -195,18 +208,18 @@ export const COMMANDS: Record<string, Cmd> = {
     const dirHits: Array<{ label: string; path: string }> = [];
     for (const t of targets) {
       if (fs.notDirInPath(cwd, t)) {
-        ctx.err.push(line(`ls: 無法存取 '${t}'：不是資料夾`, 'err'));
+        ctx.err.push(line(bilingual(`ls: 無法存取 '${t}'：不是資料夾`, `ls: cannot access '${t}': Not a directory`), 'err'));
         code = 2;
         continue;
       }
       const p = resolvePath(cwd, t);
       if (p !== '/' && !fs.can(dirname(p), 'x', ctx.world.user)) {
-        ctx.err.push(line(`ls: 無法存取 '${t}'：Permission denied（權限不足）`, 'err'));
+        ctx.err.push(line(bilingual(`ls: 無法存取 '${t}'：Permission denied（權限不足）`, `ls: cannot access '${t}': Permission denied`), 'err'));
         code = 2;
         continue;
       }
       if (!fs.exists(p)) {
-        ctx.err.push(line(`ls: 無法存取 '${t}'：沒有這個檔案或資料夾`, 'err'));
+        ctx.err.push(line(bilingual(`ls: 無法存取 '${t}'：沒有這個檔案或資料夾`, `ls: cannot access '${t}': No such file or directory`), 'err'));
         code = 2;
       } else if (fs.isSymlink(p) && (long || !fs.isDir(p))) fileHits.push({ name: t, path: p });
       else if (fs.isFile(p)) fileHits.push({ name: t, path: p });
@@ -245,7 +258,7 @@ export const COMMANDS: Record<string, Cmd> = {
     }
     dirHits.forEach((d, i) => {
       if (!fs.can(d.path, 'r', ctx.world.user)) {
-        ctx.err.push(line(`ls: 無法開啟資料夾 '${d.label}'：Permission denied（權限不足）`, 'err'));
+        ctx.err.push(line(bilingual(`ls: 無法開啟資料夾 '${d.label}'：Permission denied（權限不足）`, `ls: cannot open directory '${d.label}': Permission denied`), 'err'));
         code = 2;
         return;
       }
@@ -256,7 +269,7 @@ export const COMMANDS: Record<string, Cmd> = {
       }
       let entries = fs.children(d.path).filter((e) => all || !e.name.startsWith('.'));
       if (all) entries = [{ name: '.', path: d.path, dir: true }, { name: '..', path: dirname(d.path), dir: true }, ...entries];
-      if (!entries.length && ctx.tty) ctx.out.push(line('（這個資料夾是空的）', 'dim'));
+      if (!entries.length && ctx.tty) ctx.out.push(line(bilingual('（這個資料夾是空的）', "(This directory is empty.)"), 'dim'));
       render(entries);
     });
     return code;
@@ -264,29 +277,29 @@ export const COMMANDS: Record<string, Cmd> = {
 
   cd(ctx, args) {
     if (args.length > 1) {
-      ctx.err.push(line('cd: 參數太多，一次只能去一個地方', 'err'));
+      ctx.err.push(line(bilingual('cd: 參數太多，一次只能去一個地方', "cd: too many arguments; specify one directory"), 'err'));
       return 1;
     }
     const t = args[0] ?? HOME;
     if (t === '-') {
-      ctx.err.push(line('cd: 這個遊戲不支援 cd -，請直接寫出要去的資料夾', 'err'));
+      ctx.err.push(line(bilingual('cd: 這個遊戲不支援 cd -，請直接寫出要去的資料夾', "cd: cd - is unavailable in this simulation; specify a directory"), 'err'));
       return 1;
     }
     if (ctx.world.fs.notDirInPath(ctx.world.cwd, t)) {
-      ctx.err.push(line(`cd: ${t}：不是資料夾`, 'err'));
+      ctx.err.push(line(bilingual(`cd: ${t}：不是資料夾`, `cd: ${t}: Not a directory`), 'err'));
       return 1;
     }
     const p = resolvePath(ctx.world.cwd, t);
     if (!ctx.world.fs.exists(p)) {
-      ctx.err.push(line(`cd: ${t}：沒有這個檔案或資料夾`, 'err'));
+      ctx.err.push(line(bilingual(`cd: ${t}：沒有這個檔案或資料夾`, `cd: ${t}: No such file or directory`), 'err'));
       return 1;
     }
     if (!ctx.world.fs.isDir(p)) {
-      ctx.err.push(line(`cd: ${t}：不是資料夾（想看內容請用 cat）`, 'err'));
+      ctx.err.push(line(bilingual(`cd: ${t}：不是資料夾（想看內容請用 cat）`, `cd: ${t}: Not a directory (use cat to read the file)`), 'err'));
       return 1;
     }
     if (!ctx.world.fs.can(p, 'x', ctx.world.user)) {
-      ctx.err.push(line(`cd: ${t}：Permission denied（權限不足）`, 'err'));
+      ctx.err.push(line(bilingual(`cd: ${t}：Permission denied（權限不足）`, `cd: ${t}: Permission denied`), 'err'));
       return 1;
     }
     ctx.world.cwd = p;
@@ -301,25 +314,25 @@ export const COMMANDS: Record<string, Cmd> = {
         for (const l of contentLines(ctx.stdin)) ctx.out.push(line(l));
         return 0;
       }
-      ctx.err.push(line('cat: 要告訴我看哪個檔案，例如：cat note.txt', 'err'));
+      ctx.err.push(line(bilingual('cat: 要告訴我看哪個檔案，例如：cat note.txt', "cat: specify a file, for example: cat note.txt"), 'err'));
       return 1;
     }
     let code = 0;
     for (const t of args) {
       if (fs.notDirInPath(cwd, t)) {
-        ctx.err.push(line(`cat: ${t}：不是資料夾`, 'err'));
+        ctx.err.push(line(bilingual(`cat: ${t}：不是資料夾`, `cat: ${t}: Not a directory`), 'err'));
         code = 1;
         continue;
       }
       const p = resolvePath(cwd, t);
       if (fs.isDir(p)) {
-        ctx.err.push(line(`cat: ${t}：是資料夾（用 ls ${t} 看裡面有什麼）`, 'err'));
+        ctx.err.push(line(bilingual(`cat: ${t}：是資料夾（用 ls ${t} 看裡面有什麼）`, `cat: ${t}: Is a directory (use ls ${t} to list its contents)`), 'err'));
         code = 1;
       } else if (!fs.isFile(p)) {
-        ctx.err.push(line(`cat: ${t}：沒有這個檔案或資料夾`, 'err'));
+        ctx.err.push(line(bilingual(`cat: ${t}：沒有這個檔案或資料夾`, `cat: ${t}: No such file or directory`), 'err'));
         code = 1;
       } else if (!fs.can(p, 'r', ctx.world.user)) {
-        ctx.err.push(line(`cat: ${t}：Permission denied（權限不足，用 ls -l 查看權限或改用 sudo）`, 'err'));
+        ctx.err.push(line(bilingual(`cat: ${t}：Permission denied（權限不足，用 ls -l 查看權限或改用 sudo）`, `cat: ${t}: Permission denied (check with ls -l or use sudo when authorized)`), 'err'));
         ctx.events.push({ type: 'extra', name: 'perm-denied', args: [p], ok: false });
         code = 1;
       } else {
@@ -334,26 +347,26 @@ export const COMMANDS: Record<string, Cmd> = {
     const { flags, rest, bad } = parseFlags(args, 'p');
     if (bad) return badFlag(ctx, 'mkdir', bad);
     if (!rest.length) {
-      ctx.err.push(line('mkdir: 要給資料夾名稱，例如：mkdir recipes', 'err'));
+      ctx.err.push(line(bilingual('mkdir: 要給資料夾名稱，例如：mkdir recipes', "mkdir: specify a directory, for example: mkdir recipes"), 'err'));
       return 1;
     }
     const { fs, cwd } = ctx.world;
     let code = 0;
     for (const t of rest) {
       if (fs.notDirInPath(cwd, t)) {
-        ctx.err.push(line(`mkdir: 無法建立資料夾 '${t}'：不是資料夾`, 'err'));
+        ctx.err.push(line(bilingual(`mkdir: 無法建立資料夾 '${t}'：不是資料夾`, `mkdir: cannot create directory '${t}': Not a directory`), 'err'));
         code = 1;
         continue;
       }
       const p = resolvePath(cwd, t);
       if (fs.exists(p)) {
         if (flags.has('p') && fs.isDir(p)) continue;
-        ctx.err.push(line(`mkdir: 無法建立資料夾 '${t}'：已經有同名的${fs.isDir(p) ? '資料夾' : '檔案'}`, 'err'));
+        ctx.err.push(line(bilingual(`mkdir: 無法建立資料夾 '${t}'：已經有同名的${fs.isDir(p) ? '資料夾' : '檔案'}`, `mkdir: cannot create directory '${t}': File exists`), 'err'));
         code = 1;
         continue;
       }
       if (!flags.has('p') && !fs.isDir(dirname(p))) {
-        ctx.err.push(line(`mkdir: 無法建立資料夾 '${t}'：上層資料夾不存在（可以加 -p 一起建立）`, 'err'));
+        ctx.err.push(line(bilingual(`mkdir: 無法建立資料夾 '${t}'：上層資料夾不存在（可以加 -p 一起建立）`, `mkdir: cannot create directory '${t}': Parent directory does not exist (use -p to create it)`), 'err'));
         code = 1;
         continue;
       }
@@ -361,12 +374,12 @@ export const COMMANDS: Record<string, Cmd> = {
       let anc = dirname(p);
       while (anc !== '/' && !fs.exists(anc)) anc = dirname(anc);
       if (fs.isDir(anc) && !fs.can(anc, 'w', ctx.world.user)) {
-        ctx.err.push(line(`mkdir: 無法建立資料夾 '${t}'：Permission denied（權限不足）`, 'err'));
+        ctx.err.push(line(bilingual(`mkdir: 無法建立資料夾 '${t}'：Permission denied（權限不足）`, `mkdir: cannot create directory '${t}': Permission denied`), 'err'));
         code = 1;
         continue;
       }
       if (!fs.mkdirp(p)) {
-        ctx.err.push(line(`mkdir: 無法建立資料夾 '${t}'：上層路徑不是資料夾`, 'err'));
+        ctx.err.push(line(bilingual(`mkdir: 無法建立資料夾 '${t}'：上層路徑不是資料夾`, `mkdir: cannot create directory '${t}': Parent path is not a directory`), 'err'));
         code = 1;
         continue;
       }
@@ -377,26 +390,26 @@ export const COMMANDS: Record<string, Cmd> = {
 
   touch(ctx, args) {
     if (!args.length) {
-      ctx.err.push(line('touch: 要給檔名，例如：touch menu.txt', 'err'));
+      ctx.err.push(line(bilingual('touch: 要給檔名，例如：touch menu.txt', "touch: specify a file, for example: touch menu.txt"), 'err'));
       return 1;
     }
     const { fs, cwd } = ctx.world;
     let code = 0;
     for (const t of args) {
       if (fs.notDirInPath(cwd, t)) {
-        ctx.err.push(line(`touch: 無法建立 '${t}'：不是資料夾`, 'err'));
+        ctx.err.push(line(bilingual(`touch: 無法建立 '${t}'：不是資料夾`, `touch: cannot create '${t}': Not a directory`), 'err'));
         code = 1;
         continue;
       }
       const p = resolvePath(cwd, t);
       if (fs.exists(p)) continue;
       if (!fs.isDir(dirname(p))) {
-        ctx.err.push(line(`touch: 無法建立 '${t}'：上層資料夾不存在`, 'err'));
+        ctx.err.push(line(bilingual(`touch: 無法建立 '${t}'：上層資料夾不存在`, `touch: cannot create '${t}': Parent directory does not exist`), 'err'));
         code = 1;
         continue;
       }
       if (!fs.can(dirname(p), 'w', ctx.world.user)) {
-        ctx.err.push(line(`touch: 無法建立 '${t}'：Permission denied（權限不足）`, 'err'));
+        ctx.err.push(line(bilingual(`touch: 無法建立 '${t}'：Permission denied（權限不足）`, `touch: cannot create '${t}': Permission denied`), 'err'));
         code = 1;
         continue;
       }
@@ -411,7 +424,7 @@ export const COMMANDS: Record<string, Cmd> = {
     const recursive = args.some((a) => a === '-R' || a === '--recursive');
     const rest = args.filter((a) => !['-R', '--recursive', '-v', '-c', '-f', '--'].includes(a));
     if (rest.length < 2) {
-      ctx.err.push(line('chmod: 用法：chmod 權限 檔案，例如：chmod +x run.sh（加上執行權限）、chmod 600 .env', 'err'));
+      ctx.err.push(line(bilingual('chmod: 用法：chmod 權限 檔案，例如：chmod +x run.sh（加上執行權限）、chmod 600 .env', "chmod: specify a mode and a file, for example: chmod +x run.sh or chmod 600 .env"), 'err'));
       return 1;
     }
     const [spec, ...targets] = rest;
@@ -420,12 +433,12 @@ export const COMMANDS: Record<string, Cmd> = {
     const applyOne = (path: string, isDir: boolean): boolean => {
       // 跟真的 UNIX 一樣：只有擁有者或 root 能改權限，不然 chmod 666 別人的檔案就能偷改
       if (user !== 'root' && fs.owner(fs.resolveLink(path)) !== user) {
-        ctx.err.push(line(`chmod: 無法變更 '${displayPath(path)}' 的權限：Operation not permitted（只有擁有者或 root 可以改，需要的話在前面加 sudo）`, 'err'));
+        ctx.err.push(line(bilingual(`chmod: 無法變更 '${displayPath(path)}' 的權限：Operation not permitted（只有擁有者或 root 可以改，需要的話在前面加 sudo）`, `chmod: cannot change permissions on '${displayPath(path)}': Operation not permitted (only the owner or root can change them)`), 'err'));
         return false;
       }
       const m = applyMode(fs.mode(path), spec, isDir);
       if (m === null) {
-        ctx.err.push(line(`chmod: 看不懂權限 '${spec}'。可以寫 +x、u+x、go-w、a=r，或三個數字像 755、644`, 'err'));
+        ctx.err.push(line(bilingual(`chmod: 看不懂權限 '${spec}'。可以寫 +x、u+x、go-w、a=r，或三個數字像 755、644`, `chmod: invalid mode '${spec}'; use forms such as +x, u+x, go-w, a=r, 755, or 644`), 'err'));
         return false;
       }
       fs.setMode(path, m);
@@ -442,7 +455,7 @@ export const COMMANDS: Record<string, Cmd> = {
     for (const t of targets) {
       const p = resolvePath(cwd, t);
       if (!fs.exists(p)) {
-        ctx.err.push(line(`chmod: 無法存取 '${t}'：沒有這個檔案或資料夾`, 'err'));
+        ctx.err.push(line(bilingual(`chmod: 無法存取 '${t}'：沒有這個檔案或資料夾`, `chmod: cannot access '${t}': No such file or directory`), 'err'));
         code = 1;
         continue;
       }
@@ -456,7 +469,7 @@ export const COMMANDS: Record<string, Cmd> = {
     const { flags, rest, bad } = parseFlags(args, 'rRfi');
     if (bad) return badFlag(ctx, 'rm', bad);
     if (!rest.length) {
-      ctx.err.push(line('rm: 要給要刪除的檔案，例如：rm old.txt', 'err'));
+      ctx.err.push(line(bilingual('rm: 要給要刪除的檔案，例如：rm old.txt', "rm: specify a file, for example: rm old.txt"), 'err'));
       return 1;
     }
     const { fs } = ctx.world;
@@ -468,20 +481,20 @@ export const COMMANDS: Record<string, Cmd> = {
     for (const t of rest) {
       const p = resolvePath(ctx.world.cwd, t);
       if (isInside(HOME, p)) {
-        ctx.err.push(line(`rm: 為了安全，遊戲不讓你刪除 '${t}'（那可是整個家目錄！）`, 'err'));
+        ctx.err.push(line(bilingual(`rm: 為了安全，遊戲不讓你刪除 '${t}'（那可是整個家目錄！）`, `rm: cannot remove '${t}': The simulation protects the home directory`), 'err'));
         code = 1;
         continue;
       }
       if (!fs.exists(p)) {
         if (!force) {
-          ctx.err.push(line(`rm: 無法刪除 '${t}'：沒有這個檔案或資料夾`, 'err'));
+          ctx.err.push(line(bilingual(`rm: 無法刪除 '${t}'：沒有這個檔案或資料夾`, `rm: cannot remove '${t}': No such file or directory`), 'err'));
           code = 1;
         }
         continue;
       }
       const isDir = fs.isDir(p);
       if (isDir && !flags.has('r')) {
-        ctx.err.push(line(`rm: 無法刪除 '${t}'：是資料夾（刪資料夾要用 rm -r）`, 'err'));
+        ctx.err.push(line(bilingual(`rm: 無法刪除 '${t}'：是資料夾（刪資料夾要用 rm -r）`, `rm: cannot remove '${t}': Is a directory (recursive removal uses rm -r)`), 'err'));
         code = 1;
         continue;
       }
@@ -501,11 +514,12 @@ export const COMMANDS: Record<string, Cmd> = {
           pending.push({ label: t, path: p, isDir, childCount });
           continue;
         }
-        ctx.err.push(line(`⚠ 風險提醒：'${t}' 內含 ${childCount} 個項目，真實系統中 rm -r 刪除後無法復原（建議加 -i 確認）`, 'warn'));
+        ctx.err.push(line(bilingual(`⚠ 風險提醒：'${t}' 內含 ${childCount} 個項目，真實系統中 rm -r 刪除後無法復原（建議加 -i 確認）`, `⚠ '${t}' contains ${childCount} entries. On a real system rm -r is irreversible. Use -i to review each deletion.`), 'warn'));
       }
       if (isInside(ctx.world.cwd, p)) {
         ctx.world.cwd = dirname(p);
-        ctx.err.push(line(`（你原本所在的資料夾被刪掉了，已經退回 ${displayPath(ctx.world.cwd)}）`, 'dim'));
+        const cwd = displayPath(ctx.world.cwd);
+        ctx.err.push(line(bilingual(`（你原本所在的資料夾被刪掉了，已經退回 ${cwd}）`, `The previous directory was removed. Now in ${cwd}.`), 'dim'));
       }
       fs.remove(p);
       ctx.events.push({ type: 'rm', path: p });
@@ -534,7 +548,7 @@ export const COMMANDS: Record<string, Cmd> = {
     if (bad) return badFlag(ctx, 'grep', bad);
     const pattern = rest[0];
     if (pattern === undefined) {
-      ctx.err.push(line('grep: 要給關鍵字，例如：grep 月光藥水 orders.txt', 'err'));
+      ctx.err.push(line(bilingual('grep: 要給關鍵字，例如：grep 月光藥水 orders.txt', "grep: specify a pattern, for example: grep NOTE spells.txt"), 'err'));
       return 2;
     }
     const { fs, cwd } = ctx.world;
@@ -544,7 +558,7 @@ export const COMMANDS: Record<string, Cmd> = {
       const src = flags.has('E') ? pattern : breToJsRegex(pattern);
       regex = userRegExp(src, ignore ? 'i' : '');
     } catch (e) {
-      ctx.err.push(line(e instanceof UnsafeRegex ? `grep: ${e.message}` : `grep: 無效的正規表示式 '${pattern}'`, 'err'));
+      ctx.err.push(line(e instanceof UnsafeRegex ? `grep: ${e.message}` : bilingual(`grep: 無效的正規表示式 '${pattern}'`, `grep: Invalid regular expression '${pattern}'`), 'err'));
       return 2;
     }
     const matches = (s: string) => regex!.test(s);
@@ -556,7 +570,7 @@ export const COMMANDS: Record<string, Cmd> = {
     else {
       if (!files.length) {
         if (!flags.has('r')) {
-          ctx.err.push(line('grep: 要指定在哪裡找，例如：grep 月光藥水 orders.txt，或 grep -r 密鑰 .', 'err'));
+          ctx.err.push(line(bilingual('grep: 要指定在哪裡找，例如：grep 月光藥水 orders.txt，或 grep -r 密鑰 .', "grep: specify a file or pipe in input, for example: grep NOTE spells.txt"), 'err'));
           return 2;
         }
         files = ['.'];
@@ -566,12 +580,12 @@ export const COMMANDS: Record<string, Cmd> = {
         const p = resolvePath(cwd, f);
         if (fs.isDir(p)) {
           if (!flags.has('r')) {
-            ctx.err.push(line(`grep: ${f}：是資料夾（要搜尋整個資料夾請加 -r）`, 'err'));
+            ctx.err.push(line(bilingual(`grep: ${f}：是資料夾（要搜尋整個資料夾請加 -r）`, `grep: ${f}: Is a directory (use -r to search recursively)`), 'err'));
             code = 2;
             continue;
           }
           if (!fs.can(p, 'r', ctx.world.user)) {
-            ctx.err.push(line(`grep: ${f}：Permission denied（權限不足）`, 'err'));
+            ctx.err.push(line(bilingual(`grep: ${f}：Permission denied（權限不足）`, `grep: ${f}: Permission denied`), 'err'));
             code = 2;
             continue;
           }
@@ -580,13 +594,13 @@ export const COMMANDS: Record<string, Cmd> = {
           }
         } else if (fs.isFile(p)) {
           if (!fs.can(p, 'r', ctx.world.user)) {
-            ctx.err.push(line(`grep: ${f}：Permission denied（權限不足）`, 'err'));
+            ctx.err.push(line(bilingual(`grep: ${f}：Permission denied（權限不足）`, `grep: ${f}: Permission denied`), 'err'));
             code = 2;
             continue;
           }
           list.push(p);
         } else {
-          ctx.err.push(line(`grep: ${f}：沒有這個檔案或資料夾`, 'err'));
+          ctx.err.push(line(bilingual(`grep: ${f}：沒有這個檔案或資料夾`, `grep: ${f}: No such file or directory`), 'err'));
           code = 2;
         }
       }
@@ -628,7 +642,7 @@ export const COMMANDS: Record<string, Cmd> = {
     const sources: Array<{ name: string | null; text: string }> = [];
     if (!rest.length) {
       if (ctx.stdin === null) {
-        ctx.err.push(line('wc: 要給檔案，或接在 | 後面，例如：cat orders.txt | wc -l', 'err'));
+        ctx.err.push(line(bilingual('wc: 要給檔案，或接在 | 後面，例如：cat orders.txt | wc -l', "wc: specify a file or pipe in input, for example: cat orders.txt | wc -l"), 'err'));
         return 1;
       }
       sources.push({ name: null, text: ctx.stdin });
@@ -637,12 +651,12 @@ export const COMMANDS: Record<string, Cmd> = {
     for (const f of rest) {
       const p = resolvePath(ctx.world.cwd, f);
       if (!ctx.world.fs.isFile(p)) {
-        ctx.err.push(line(`wc: ${f}：${ctx.world.fs.isDir(p) ? '是資料夾' : '沒有這個檔案或資料夾'}`, 'err'));
+        ctx.err.push(line(bilingual(`wc: ${f}：${ctx.world.fs.isDir(p) ? '是資料夾' : '沒有這個檔案或資料夾'}`, `wc: ${f}: ${ctx.world.fs.isDir(p) ? 'Is a directory' : 'No such file or directory'}`), 'err'));
         code = 1;
         continue;
       }
       if (!ctx.world.fs.can(p, 'r', ctx.world.user)) {
-        ctx.err.push(line(`wc: ${f}：Permission denied（權限不足）`, 'err'));
+        ctx.err.push(line(bilingual(`wc: ${f}：Permission denied（權限不足）`, `wc: ${f}: Permission denied`), 'err'));
         code = 1;
         continue;
       }
@@ -668,7 +682,7 @@ export const COMMANDS: Record<string, Cmd> = {
     const sources: Array<{ name: string | null; text: string }> = [];
     if (!rest.length) {
       if (ctx.stdin === null) {
-        ctx.err.push(line('sort: 要給檔案，或接在 | 後面，例如：sort names.txt', 'err'));
+        ctx.err.push(line(bilingual('sort: 要給檔案，或接在 | 後面，例如：sort names.txt', "sort: specify a file or pipe in input, for example: sort names.txt"), 'err'));
         return 1;
       }
       sources.push({ name: null, text: ctx.stdin });
@@ -677,12 +691,12 @@ export const COMMANDS: Record<string, Cmd> = {
       for (const f of rest) {
         const p = resolvePath(ctx.world.cwd, f);
         if (!ctx.world.fs.isFile(p)) {
-          ctx.err.push(line(`sort: ${f}：${ctx.world.fs.isDir(p) ? '是資料夾' : '沒有這個檔案或資料夾'}`, 'err'));
+          ctx.err.push(line(bilingual(`sort: ${f}：${ctx.world.fs.isDir(p) ? '是資料夾' : '沒有這個檔案或資料夾'}`, `sort: ${f}: ${ctx.world.fs.isDir(p) ? 'Is a directory' : 'No such file or directory'}`), 'err'));
           code = 1;
           continue;
         }
         if (!ctx.world.fs.can(p, 'r', ctx.world.user)) {
-          ctx.err.push(line(`sort: ${f}：Permission denied（權限不足）`, 'err'));
+          ctx.err.push(line(bilingual(`sort: ${f}：Permission denied（權限不足）`, `sort: ${f}: Permission denied`), 'err'));
           code = 1;
           continue;
         }
@@ -708,7 +722,7 @@ export const COMMANDS: Record<string, Cmd> = {
     const sources: Array<{ name: string | null; text: string }> = [];
     if (!rest.length) {
       if (ctx.stdin === null) {
-        ctx.err.push(line('uniq: 要給檔案，或接在 | 後面，例如：sort names.txt | uniq', 'err'));
+        ctx.err.push(line(bilingual('uniq: 要給檔案，或接在 | 後面，例如：sort names.txt | uniq', "uniq: specify a file or pipe in input, for example: sort names.txt | uniq"), 'err'));
         return 1;
       }
       sources.push({ name: null, text: ctx.stdin });
@@ -717,12 +731,12 @@ export const COMMANDS: Record<string, Cmd> = {
       for (const f of rest) {
         const p = resolvePath(ctx.world.cwd, f);
         if (!ctx.world.fs.isFile(p)) {
-          ctx.err.push(line(`uniq: ${f}：${ctx.world.fs.isDir(p) ? '是資料夾' : '沒有這個檔案或資料夾'}`, 'err'));
+          ctx.err.push(line(bilingual(`uniq: ${f}：${ctx.world.fs.isDir(p) ? '是資料夾' : '沒有這個檔案或資料夾'}`, `uniq: ${f}: ${ctx.world.fs.isDir(p) ? 'Is a directory' : 'No such file or directory'}`), 'err'));
           code = 1;
           continue;
         }
         if (!ctx.world.fs.can(p, 'r', ctx.world.user)) {
-          ctx.err.push(line(`uniq: ${f}：Permission denied（權限不足）`, 'err'));
+          ctx.err.push(line(bilingual(`uniq: ${f}：Permission denied（權限不足）`, `uniq: ${f}: Permission denied`), 'err'));
           code = 1;
           continue;
         }
@@ -754,11 +768,11 @@ export const COMMANDS: Record<string, Cmd> = {
     const t = rest[0] ?? '.';
     const p = resolvePath(cwd, t);
     if (!fs.isDir(p)) {
-      ctx.err.push(line(`tree: ${t}：${fs.isFile(p) ? '不是資料夾' : '沒有這個資料夾'}`, 'err'));
+      ctx.err.push(line(bilingual(`tree: ${t}：${fs.isFile(p) ? '不是資料夾' : '沒有這個資料夾'}`, `tree: ${t}: ${fs.isFile(p) ? 'Not a directory' : 'No such directory'}`), 'err'));
       return 1;
     }
     if (!fs.can(p, 'r', ctx.world.user)) {
-      ctx.err.push(line(`tree: ${t}：Permission denied（權限不足）`, 'err'));
+      ctx.err.push(line(bilingual(`tree: ${t}：Permission denied（權限不足）`, `tree: ${t}: Permission denied`), 'err'));
       return 1;
     }
     let dirs = 0;
@@ -782,7 +796,7 @@ export const COMMANDS: Record<string, Cmd> = {
     };
     walk(p, '');
     ctx.out.push(line(''));
-    ctx.out.push(line(`${dirs} 個資料夾，${files} 個檔案`, 'dim'));
+    ctx.out.push(line(bilingual(`${dirs} 個資料夾，${files} 個檔案`, `Directories: ${dirs}, files: ${files}`), 'dim'));
     ctx.events.push({ type: 'tree', path: p });
     return 0;
   },
@@ -794,8 +808,13 @@ export const COMMANDS: Record<string, Cmd> = {
 
   help(ctx, args) {
     const group = args[0] === 'git' || args[0] === 'bash' || args[0] === 'unix' ? args[0] : null;
-    const titles: Record<string, string> = { unix: 'UNIX 指令', bash: 'Bash 語法', git: 'Git 指令', game: '遊戲指令' };
-    if (!group) ctx.out.push(line('只看一類可以輸入 help unix、help bash 或 help git', 'dim'));
+    const titles = {
+      unix: bilingual('UNIX 指令', 'UNIX commands'),
+      bash: bilingual('Bash 語法', 'Bash syntax'),
+      git: bilingual('Git 指令', 'Git commands'),
+      game: bilingual('遊戲指令', 'Game commands'),
+    };
+    if (!group) ctx.out.push(line(bilingual('只看一類可以輸入 help unix、help bash 或 help git', 'Type help unix, help bash, or help git to filter the list.'), 'dim'));
     for (const g of ['unix', 'bash', 'git', 'game'] as const) {
       if (group && g !== group) continue;
       ctx.out.push(line(`【${titles[g]}】`, 'info'));
@@ -803,7 +822,7 @@ export const COMMANDS: Record<string, Cmd> = {
         ctx.out.push(docListLine(d, 26));
       }
     }
-    ctx.out.push(line('想看單一指令的說明，直接點上面的指令，或輸入 man 指令，例如：man ls', 'hint'));
+    ctx.out.push(line(bilingual('想看單一指令的說明，直接點上面的指令，或輸入 man 指令，例如：man ls', 'Select a command or type man <command>, for example: man ls.'), 'hint'));
     ctx.effects.help = true;
     return 0;
   },
@@ -834,16 +853,16 @@ export const COMMANDS: Record<string, Cmd> = {
   edit(ctx, args) {
     const t = args[0];
     if (!t) {
-      ctx.err.push(line('edit: 要編輯哪個檔案？例如：edit menu.txt', 'err'));
+      ctx.err.push(line(bilingual('edit: 要編輯哪個檔案？例如：edit menu.txt', "edit: specify a file, for example: edit menu.txt"), 'err'));
       return 1;
     }
     const p = resolvePath(ctx.world.cwd, t);
     if (ctx.world.fs.isDir(p)) {
-      ctx.err.push(line(`edit: ${t}：是資料夾`, 'err'));
+      ctx.err.push(line(bilingual(`edit: ${t}：是資料夾`, `edit: ${t}: Is a directory`), 'err'));
       return 1;
     }
     if (!ctx.world.fs.isDir(dirname(p))) {
-      ctx.err.push(line(`edit: ${t}：上層資料夾不存在`, 'err'));
+      ctx.err.push(line(bilingual(`edit: ${t}：上層資料夾不存在`, `edit: ${t}: Parent directory does not exist`), 'err'));
       return 1;
     }
     if (ctx.world.fs.exists(p) && isProtectedFor(ctx.world, p, 'overwrite')) {
@@ -860,10 +879,10 @@ export const COMMANDS: Record<string, Cmd> = {
     ctx.out.push(line(u));
     const desc =
       u === 'root'
-        ? '（阿爾文國王最高權限身分）'
+        ? bilingual('（阿爾文國王最高權限身分）', ' (King Alwin, the superuser)')
         : u === 'guard'
-          ? '（守望塔衛兵身分）'
-          : '（指令王國 Shellandia 的見習咒語學徒）';
+          ? bilingual('（守望塔衛兵身分）', ' (Watchtower guard)')
+          : bilingual('（指令王國 Shellandia 的見習咒語學徒）', ' (Apprentice of Shellandia)');
     ctx.out.push(line(desc, 'dim'));
     return 0;
   },
@@ -894,16 +913,16 @@ COMMANDS.vim = (ctx, args) => {
     }
   }
   if (!target) {
-    ctx.err.push(line('vim: 要開啟哪個檔案？例如：vim scroll.txt', 'err'));
+    ctx.err.push(line(bilingual('vim: 要開啟哪個檔案？例如：vim scroll.txt', "vim: specify a file, for example: vim scroll.txt"), 'err'));
     return 1;
   }
   const p = resolvePath(ctx.world.cwd, target);
   if (ctx.world.fs.isDir(p)) {
-    ctx.err.push(line(`vim: ${target}：是資料夾`, 'err'));
+    ctx.err.push(line(bilingual(`vim: ${target}：是資料夾`, `vim: ${target}: Is a directory`), 'err'));
     return 1;
   }
   if (!ctx.world.fs.isDir(dirname(p))) {
-    ctx.err.push(line(`vim: ${target}：上層資料夾不存在`, 'err'));
+    ctx.err.push(line(bilingual(`vim: ${target}：上層資料夾不存在`, `vim: ${target}: Parent directory does not exist`), 'err'));
     return 1;
   }
   const exists = ctx.world.fs.exists(p);
@@ -925,7 +944,7 @@ COMMANDS.vim = (ctx, args) => {
       batchCmds,
     );
     if (!res.ok) {
-      ctx.err.push(line(res.message || 'vim: 執行失敗', 'err'));
+      ctx.err.push(line(res.message || bilingual('vim: 執行失敗', 'vim: command failed'), 'err'));
       return 1;
     }
     if (res.saved) {
@@ -944,7 +963,7 @@ COMMANDS.vi = COMMANDS.vim;
 
 for (const editor of ['nano', 'code', 'emacs', 'notepad']) {
   COMMANDS[editor] = (ctx, args) => {
-    ctx.err.push(line(`這個遊戲支援 vim 符文刻台或 edit 編輯視窗${args[0] ? `，已先幫你用 edit ${args[0]} 開啟` : '，例如：vim scroll.txt 或 edit menu.txt'}`, 'hint'));
+    ctx.err.push(line(bilingual(`這個遊戲支援 vim 符文刻台或 edit 編輯視窗${args[0] ? `，已先幫你用 edit ${args[0]} 開啟` : '，例如：vim scroll.txt 或 edit menu.txt'}`, `Use vim or edit to open a file${args[0] ? `. Opened ${args[0]} with edit.` : ', for example: vim scroll.txt or edit menu.txt.'}`), 'hint'));
     return args[0] ? COMMANDS.edit(ctx, args) : 1;
   };
 }
@@ -960,25 +979,25 @@ function headTail(ctx: Ctx, args: string[], name: 'head' | 'tail'): number {
     else rest.push(a);
   }
   if (!Number.isFinite(n) || n < 0) {
-    ctx.err.push(line(`${name}: 行數要是正整數，例如：${name} -n 3 orders.txt`, 'err'));
+    ctx.err.push(line(bilingual(`${name}: 行數要是正整數，例如：${name} -n 3 orders.txt`, `${name}: line count must be a positive integer, for example: ${name} -n 3 orders.txt`), 'err'));
     return 1;
   }
   let text: string | null = null;
   if (rest.length) {
     const p = resolvePath(ctx.world.cwd, rest[0]);
     if (!ctx.world.fs.isFile(p)) {
-      ctx.err.push(line(`${name}: ${rest[0]}：${ctx.world.fs.isDir(p) ? '是資料夾' : '沒有這個檔案或資料夾'}`, 'err'));
+      ctx.err.push(line(bilingual(`${name}: ${rest[0]}：${ctx.world.fs.isDir(p) ? '是資料夾' : '沒有這個檔案或資料夾'}`, `${name}: ${rest[0]}: ${ctx.world.fs.isDir(p) ? 'Is a directory' : 'No such file or directory'}`), 'err'));
       return 1;
     }
     if (!ctx.world.fs.can(p, 'r', ctx.world.user)) {
-      ctx.err.push(line(`${name}: ${rest[0]}：Permission denied（權限不足）`, 'err'));
+      ctx.err.push(line(bilingual(`${name}: ${rest[0]}：Permission denied（權限不足）`, `${name}: ${rest[0]}: Permission denied`), 'err'));
       return 1;
     }
     text = ctx.world.fs.read(p)!;
     ctx.events.push({ type: 'read', path: p });
   } else text = ctx.stdin;
   if (text === null) {
-    ctx.err.push(line(`${name}: 要給檔案，例如：${name} -n 3 orders.txt`, 'err'));
+    ctx.err.push(line(bilingual(`${name}: 要給檔案，例如：${name} -n 3 orders.txt`, `${name}: specify a file, for example: ${name} -n 3 orders.txt`), 'err'));
     return 1;
   }
   const all = contentLines(text);
@@ -989,8 +1008,9 @@ function headTail(ctx: Ctx, args: string[], name: 'head' | 'tail'): number {
 
 function moveOrCopy(ctx: Ctx, rest: string[], name: 'mv' | 'cp', recursive: boolean): number {
   const verb = name === 'mv' ? '搬移' : '複製';
+  const enVerb = name === 'mv' ? 'move' : 'copy';
   if (rest.length < 2) {
-    ctx.err.push(line(`${name}: 要給來源和目的地，例如：${name} tea.txt recipes/`, 'err'));
+    ctx.err.push(line(bilingual(`${name}: 要給來源和目的地，例如：${name} tea.txt recipes/`, `${name}: specify a source and destination, for example: ${name} tea.txt recipes/`), 'err'));
     return 1;
   }
   const { fs } = ctx.world;
@@ -998,28 +1018,28 @@ function moveOrCopy(ctx: Ctx, rest: string[], name: 'mv' | 'cp', recursive: bool
   const dstPath = resolvePath(ctx.world.cwd, dst);
   const srcs = rest.slice(0, -1);
   if (fs.notDirInPath(ctx.world.cwd, dst) || (dst.endsWith('/') && dst !== '/' && !fs.isDir(dstPath))) {
-    ctx.err.push(line(`${name}: 無法${verb}到 '${dst}'：不是資料夾`, 'err'));
+    ctx.err.push(line(bilingual(`${name}: 無法${verb}到 '${dst}'：不是資料夾`, `${name}: cannot ${enVerb} to '${dst}': Not a directory`), 'err'));
     return 1;
   }
   if (srcs.length > 1 && !fs.isDir(dstPath)) {
-    ctx.err.push(line(`${name}: 一次${verb}好幾個時，目的地 '${dst}' 必須是已經存在的資料夾`, 'err'));
+    ctx.err.push(line(bilingual(`${name}: 一次${verb}好幾個時，目的地 '${dst}' 必須是已經存在的資料夾`, `${name}: destination '${dst}' must be an existing directory for multiple sources`), 'err'));
     return 1;
   }
   let code = 0;
   for (const src of srcs) {
     const sp = resolvePath(ctx.world.cwd, src);
     if (!fs.exists(sp)) {
-      ctx.err.push(line(`${name}: 無法${verb} '${src}'：沒有這個檔案或資料夾`, 'err'));
+      ctx.err.push(line(bilingual(`${name}: 無法${verb} '${src}'：沒有這個檔案或資料夾`, `${name}: cannot ${enVerb} '${src}': No such file or directory`), 'err'));
       code = 1;
       continue;
     }
     if (name === 'cp' && fs.isDir(sp) && !recursive) {
-      ctx.err.push(line(`cp: 略過資料夾 '${src}'（複製資料夾要加 -r）`, 'err'));
+      ctx.err.push(line(bilingual(`cp: 略過資料夾 '${src}'（複製資料夾要加 -r）`, `cp: skipping directory '${src}' (use -r to copy directories)`), 'err'));
       code = 1;
       continue;
     }
     if (isInside(HOME, sp)) {
-      ctx.err.push(line(`${name}: 為了安全，遊戲不讓你${verb}整個家目錄`, 'err'));
+      ctx.err.push(line(bilingual(`${name}: 為了安全，遊戲不讓你${verb}整個家目錄`, `${name}: the simulation does not allow you to ${enVerb} the entire home directory`), 'err'));
       code = 1;
       continue;
     }
@@ -1030,17 +1050,17 @@ function moveOrCopy(ctx: Ctx, rest: string[], name: 'mv' | 'cp', recursive: bool
     }
     const target = fs.isDir(dstPath) ? join(dstPath, basename(sp)) : dstPath;
     if (target === sp) {
-      ctx.err.push(line(`${name}: '${src}' 和 '${dst}' 是同一個檔案`, 'err'));
+      ctx.err.push(line(bilingual(`${name}: '${src}' 和 '${dst}' 是同一個檔案`, `${name}: '${src}' and '${dst}' are the same file`), 'err'));
       code = 1;
       continue;
     }
     if (fs.isDir(sp) && isInside(target, sp)) {
-      ctx.err.push(line(`${name}: 不能把 '${src}' ${verb}到它自己裡面`, 'err'));
+      ctx.err.push(line(bilingual(`${name}: 不能把 '${src}' ${verb}到它自己裡面`, `${name}: cannot ${enVerb} '${src}' into itself`), 'err'));
       code = 1;
       continue;
     }
     if (!fs.isDir(dirname(target))) {
-      ctx.err.push(line(`${name}: 無法${verb}到 '${dst}'：上層資料夾不存在`, 'err'));
+      ctx.err.push(line(bilingual(`${name}: 無法${verb}到 '${dst}'：上層資料夾不存在`, `${name}: cannot ${enVerb} to '${dst}': Parent directory does not exist`), 'err'));
       code = 1;
       continue;
     }
@@ -1051,24 +1071,24 @@ function moveOrCopy(ctx: Ctx, rest: string[], name: 'mv' | 'cp', recursive: bool
       const sources = fs.isDir(sp) ? [sp, ...[...fs.files.keys()].filter((f) => isInside(f, sp))] : [sp];
       const unreadable = sources.find((f) => !fs.can(f, 'r', user));
       if (unreadable) {
-        ctx.err.push(line(`cp: 無法開啟 '${displayPath(unreadable)}' 讀取：Permission denied（權限不足）`, 'err'));
+        ctx.err.push(line(bilingual(`cp: 無法開啟 '${displayPath(unreadable)}' 讀取：Permission denied（權限不足）`, `cp: cannot read '${displayPath(unreadable)}': Permission denied`), 'err'));
         code = 1;
         continue;
       }
     } else if (!fs.can(dirname(sp), 'w', user)) {
-      ctx.err.push(line(`mv: 無法搬移 '${src}'：Permission denied（來源所在的資料夾沒有寫入權限）`, 'err'));
+      ctx.err.push(line(bilingual(`mv: 無法搬移 '${src}'：Permission denied（來源所在的資料夾沒有寫入權限）`, `mv: cannot move '${src}': Permission denied (the source directory is not writable)`), 'err'));
       code = 1;
       continue;
     }
     const overwriteFile = name === 'cp' && fs.isFile(target);
     if (overwriteFile ? !fs.can(target, 'w', user) : !fs.can(dirname(target), 'w', user)) {
-      ctx.err.push(line(`${name}: 無法${verb}到 '${displayPath(target)}'：Permission denied（權限不足）`, 'err'));
+      ctx.err.push(line(bilingual(`${name}: 無法${verb}到 '${displayPath(target)}'：Permission denied（權限不足）`, `${name}: cannot ${enVerb} to '${displayPath(target)}': Permission denied`), 'err'));
       code = 1;
       continue;
     }
     if (fs.exists(target)) {
       if (fs.isDir(target) || fs.isDir(sp)) {
-        ctx.err.push(line(`${name}: 無法${verb}：'${displayPath(target)}' 已經存在`, 'err'));
+        ctx.err.push(line(bilingual(`${name}: 無法${verb}：'${displayPath(target)}' 已經存在`, `${name}: cannot ${enVerb}: '${displayPath(target)}' already exists`), 'err'));
         code = 1;
         continue;
       }
