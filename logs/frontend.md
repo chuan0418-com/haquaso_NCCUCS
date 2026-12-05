@@ -1,6 +1,10 @@
 # 前端工程師｜即時進度紀錄
 > 寫法見 [README.md](README.md)。新的寫在最上面。
 
+### 12/05 22:10｜🟡 進行中｜tldr 輸出的指令名可點擊，點了直接顯示該指令的小抄說明
+- 會動：`src/engine/commands.ts`（tldr 抽成 `tldrLines()`）、`src/engine/types.ts`（Seg 加 `link`）、`src/ui/terminal.ts`（可點擊連結）、`src/ui/app.ts`（接點擊）、`src/styles.css`、`tests/`、README、WORKLOG。
+- 點擊只「顯示說明」，不會填入或執行指令、不算嘗試次數。
+
 ### 12/05 21:50｜✅ 完成｜自由版面 v2：比照 VS Code（分頁群組、拖到中間＝合併成分頁、整個版面邊緣停靠、雙擊最大化、無死角放置判定）
 - 動了：`src/ui/dock.ts`、`src/ui/dock-tree.ts`、新增 `src/ui/dock.css`、`tests/dock.test.ts`。未動 `app.ts`／`styles.css`。
 - 待清：`styles.css` 檔尾 `.dock-leaf` 相關規則已無用，等 21:10 快速鍵那筆提交後再刪，避免衝突。
