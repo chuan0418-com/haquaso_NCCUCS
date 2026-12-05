@@ -1,7 +1,25 @@
 # 後端工程師｜即時進度紀錄
 > 寫法見 [README.md](README.md)。新的寫在最上面。
 
-### 12/05 18:27｜🟡 進行中｜修復高優先 QA 模擬器差異（`it.skip` 轉正）
+### 12/05 18:34｜✅ 完成｜WORKLOG 0.6＋STORY_REVIEW 修正＋全部 12 項高優先 QA 差異（共 20 項轉正）
+- 已完成（基底同步至 `origin/main @ a3b29af`，未重做 `explain.ts`）：
+  1. **WORKLOG 0.6（`/root` 權限與過關自由度）**（`bd13001`→rebase 後）：
+     - `/root` 權限阻擋：`ls`、`cd`、`tree`、`find`、`grep`、`head`/`tail`、`wc`、`sort`、`uniq` 皆檢查 `fs.can(..., 'r'/'x', user)`，普通學徒窺視 `/root` 一律回 `Permission denied（權限不足）`，`sudo` 正常存取。
+     - UNIX 關卡放寬：`unix-2-1`（`grep -i -n` 分開寫、引號與管線）、`unix-2-2`（`head -3`/`tail -3`、`cat | wc -l`）、`unix-2-3`（`sort -u`、管線）、`unix-2-4`、`unix-3-2`、`unix-6-3`（`ln -s` 後直接 `ls -l` 不指定檔名即可過關）。
+     - 新增 `tests/qa-freedom.test.ts`（8 項回歸測試全過）。
+  2. **解鎖後的 `levels-git.ts`／`levels-bash.ts`／`badges.ts` 修正**（`ce0ec54`）：
+     - `git-2-4`（P0）：第 2 目標改檢查 `includes('23:00') && !includes('誤植') && !includes('22:00')`，不再開場即成立。
+     - `bash-2-3`（P1）：第 3 抽查目標放寬接受任一 `.scroll` 的 `cat`/`tail` 或讀取事件。
+     - `badges.ts`（P2／P3）：修正 `badge_four_relics` 四關判斷條件，潤飾 `badge_reflog_hero` 與 `badge_grand_sage` 說明。
+  3. **高優先 QA 模擬器差異全數修復（共 20 項 `it.skip` 轉正，剩 16 項中／低優先）**（`971f40b`、`605856f`＋本筆）：
+     - 全部 12 項高優先：`curl -o`/`-O`（QA-U27）、`ln -s` 連資料夾穿透（QA-U31）、`sudo cd` 拒絕（QA-U34）、`sudo echo > /root` 權限（QA-U35）、`sed` `&`/`\1`/`\&`（QA-U13）、`awk` 字串串接（QA-U16）、`awk $NF`/`$(NF-1)`（QA-U17）、`awk &&`/`||`（QA-U18）、`grep` 預設 BRE（QA-U08）、`jq .[0]`/`[-1]`（QA-U24）、`tar -C`（QA-U29）、heredoc 展開 `$( )`/`$(( ))`/`\$`（QA-B11）。
+     - 順手一併修復 8 項中／低優先：唯讀資料夾建檔權限（QA-U02）、`curl` 長選項與 `-fsSL`（QA-U28）、`jq` 陣列取欄位報錯（QA-U25）、`test -L`/`-h`（QA-U32）、`sed` 樣式內 `;`（QA-U14）、`sed` 預設 BRE 與 `s///2`（QA-U15）、`awk` 算術優先序與括號（QA-U19）、`awk ~`/`!~`/`!/re/`（QA-U21）。
+  4. **交接**：已將 36 項模擬器差異清單傳給前端工程師（副本專案管理員）。
+- 驗證：`tsc --noEmit` 通過、vitest **19 檔 857 passed / 16 skipped**（`qa-unix.test.ts` 0 skipped）、`npm run build` 通過、變更檔 0 簡體字。
+- 程式在哪：本機 worktree `wt-qa` 分支 `qa/tests`（基底 `a3b29af`）；若推遠端仍遇 Windows Schannel `SEC_E_UNTRUSTED_ROOT`，需於正常憑證環境執行 `git push origin HEAD:main`。
+- 下一步：待推上 `main`；剩餘 16 項中／低優先 `it.skip`（`find -type l`/`-maxdepth`、`xargs -n`/`-I`、`awk printf`/`-v`/`%.6g`、`jq map`、`gzip -k`/`-c`、`chown` 查帳號、`sudo` 群組／擁有者、`alias` 子 shell、`type`/`which`、`git show --stat` 行數與 `<commit>:<file>`）視比賽時間決定是否續修。
+
+### 12/05 18:27｜✅ 已完成（詳見 18:34）｜修復高優先 QA 模擬器差異（`it.skip` 轉正）
 - 已完成 WORKLOG 0.6（未動 `explain.ts`、`levels-bash.ts`、`levels-git.ts`）：
   1. `/root` 權限阻擋：`ls`、`cd`、`tree`、`find`、`grep`、`head`/`tail`、`wc`、`sort`、`uniq` 均檢查 `fs.can(..., 'r'/'x', user)`，普通學徒存取 `/root` 一律回 `Permission denied（權限不足）`，`sudo` 仍正常通過。
   2. UNIX 關卡過關自由度放寬：`unix-2-1`（支援 `grep -i -n` 分開寫、引號與管線）、`unix-2-2`（支援 `head -3`/`tail -3`、`cat | wc -l`）、`unix-2-3`（支援 `sort -u`、`cat | sort | uniq -c`）、`unix-2-4`（管線與 `ev('read')`）、`unix-3-2`（管線 `tail`）、`unix-6-3`（`ln -s` 後直接 `ls -l` 不指定檔名即可過關）。
