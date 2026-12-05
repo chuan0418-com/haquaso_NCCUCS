@@ -35,3 +35,40 @@ describe('tldr 指令名可點擊', () => {
     expect(tldrLines('no-such-cmd').err).toHaveLength(1);
   });
 });
+
+describe('help 與 man 的指令也可以點', () => {
+  it('help 每一行的用法都連到 man 說明，而且都查得到', async () => {
+    const { manLines } = await import('../src/engine/commands');
+    const { COMMAND_DOCS } = await import('../src/engine/docs');
+    for (const g of ['git', 'bash']) {
+      const links = manLines(g).out.flatMap((l) => l.segs ?? []).filter((s) => s.link);
+      expect(links.length).toBe(COMMAND_DOCS.filter((d) => d.group === g).length);
+      for (const s of links) {
+        expect(s.via).toBe('man');
+        expect(manLines(s.link as string).err, s.link).toHaveLength(0);
+      }
+    }
+  });
+
+  it('help 清單每一行的用法都可以點，數量等於所有指令', async () => {
+    const { COMMANDS } = await import('../src/engine/commands');
+    const { COMMAND_DOCS } = await import('../src/engine/docs');
+    const ctx = { out: [], err: [], effects: {}, events: [] } as unknown as Parameters<typeof COMMANDS.help>[0];
+    COMMANDS.help(ctx, []);
+    const links = ctx.out.flatMap((l) => l.segs ?? []).filter((s) => s.link);
+    expect(links.length).toBe(COMMAND_DOCS.filter((d) => ['unix', 'bash', 'git', 'game'].includes(d.group)).length);
+    expect(links.every((s) => s.via === 'man')).toBe(true);
+  });
+
+  it('所有指令的 man 頁都查得到，最後一行可以點去看 tldr', async () => {
+    const { manLines } = await import('../src/engine/commands');
+    const { COMMAND_DOCS } = await import('../src/engine/docs');
+    for (const d of COMMAND_DOCS) {
+      const r = manLines(d.name);
+      expect(r.err, d.name).toHaveLength(0);
+      const last = r.out[r.out.length - 1].segs?.find((s) => s.link);
+      expect(last?.via ?? 'tldr').toBe('tldr');
+      expect(tldrLines(last?.link as string).err, d.name).toHaveLength(0);
+    }
+  });
+});

@@ -77,6 +77,11 @@
 
 ## 工作紀錄（新的在上面）
 
+### 12/05 22:55｜前端工程師（Claude Code）｜help 與 man 清單的指令也可以點
+- `help`、`man git`、`man bash` 每一行的用法都是連結，點了在終端機顯示 `man <指令>`；man 頁最後加一行「看更多範例：tldr <指令>」可再點。只顯示，不執行、不算嘗試，也不觸發關卡的 `man` 目標。
+- 做法：`commands.ts` 把 man 抽成 `manLines()`，清單行共用 `docListLine()`（用法太長時至少留一格空白）；`Seg` 加 `via`；`terminal.ts` 的 `onLink(name, via)`；`app.ts` 的 `showDocLink()`。
+- 驗證：tsc／vitest 1002 passed／build 全過；headless Chrome 實測 help→man、man git→man git commit、man→tldr 都正確、0 錯誤。
+
 ### 12/05 21:10｜資安修補（Claude Code）｜第二輪：萬用字元卡死、展開爆量、權限繞過、偽造 tar、檔案系統總量
 - **卡死**：`[[ x == *a*a*a…b ]]`、`case`、`${x%…}`、`${x//…}`、`ls *a*a…`、`.gitignore` 原本把萬用字元轉成 RegExp，28 個字就要 4 秒、再長就卡死；改用 `src/engine/glob.ts` 線性比對（字串長 × 樣式長），`${x#…}`／`${x%…}` 一次掃描。`{a,b}{a,b}…` 大括號展開上限 10 萬個字。
 - **當掉**：整個檔案系統加總上限 2000 萬字（原本複製幾百份大檔後，存檔時 `JSON.stringify` 失敗，之後每個指令都丟例外）；`source`／`eval` 自己呼叫自己、括號太多層改成清楚說明。

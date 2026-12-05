@@ -7,8 +7,9 @@ export type LineKind = 'out' | 'err' | 'ok' | 'info' | 'dim' | 'warn' | 'add' | 
 export interface Seg {
   text: string;
   cls?: string;
-  /** 設定時，這段文字在終端機裡可以點，點了顯示 `tldr <link>` 的說明（只顯示，不會執行或填入指令）。 */
+  /** 設定時，這段文字在終端機裡可以點，點了顯示 `tldr <link>`（或 via 為 man 時 `man <link>`）的說明；只顯示，不會執行或填入指令。 */
   link?: string;
+  via?: 'tldr' | 'man';
 }
 
 export interface OutLine {

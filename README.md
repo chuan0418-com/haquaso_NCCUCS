@@ -99,3 +99,4 @@ npm run build    # 型別檢查並輸出到 dist/
 - 12/5：實作全 58 關檔案與地點保護機制（`protect.ts`、`protect-rules.ts`），防止 `rm`／`rm -r`／`mv`／`cp`／`>`／`git rm`／`find -delete`／`sed -i` 等指令破壞關卡重要文物與地點，並加入真實互動式 `rm -i` 與 `rm -r` 非空資料夾風險確認及 58 關回歸測試。（AI：Antigravity / Gemini）
 - 12/5：部署系統的金鑰掃描把資安測試裡的假金鑰誤判成真金鑰：偵測正規式與測試改成原始碼不出現金鑰前綴字樣，並在 AI 指引（CLAUDE.md／AGENTS.md／GEMINI.md）新增「假金鑰也不能長得像真金鑰」的必守規則。（AI：Claude Code）
 - 12/5：`tldr` 輸出裡的指令名可以點（滑鼠或鍵盤 Enter），點了直接在終端機顯示那個指令的小抄說明；只顯示說明，不會執行或填入指令、不算嘗試次數。（AI：前端工程師／Claude Code）
+- 12/5：`help` 與 `man git`／`man bash` 清單裡的指令也可以點，點了顯示該指令的 man 說明；man 頁最後一行可再點去看 tldr 範例。（AI：前端工程師／Claude Code）

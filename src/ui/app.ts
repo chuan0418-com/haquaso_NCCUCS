@@ -1,7 +1,7 @@
 /** 整個遊戲畫面：標題畫面（選路線）、關卡選單、任務面板、終端機、資料夾樹、分支圖與各種對話框。 */
 import { complete } from '../engine/complete';
 import { currentBranch, headId } from '../engine/git';
-import { tldrLines } from '../engine/commands';
+import { manLines, tldrLines } from '../engine/commands';
 import { displayPath } from '../engine/path';
 import { isProtectedFor } from '../engine/protect';
 import { Game, type TurnResult } from '../game/game';
@@ -120,7 +120,7 @@ export class App {
       if (!this.overlay) this.showShortcuts();
     };
     window.addEventListener('keydown', (e) => this.onGlobalKey(e));
-    this.term.onLink = (name) => this.showTldr(name);
+    this.term.onLink = (name, via) => this.showDocLink(name, via);
 
     if (typeof document !== 'undefined') document.documentElement.lang = getLocale();
     this.applyAppearance();
@@ -712,10 +712,10 @@ export class App {
     else this.term.focus();
   }
 
-  /** 點了 tldr 索引裡的指令名：直接在終端機顯示那個指令的小抄。只顯示說明，不執行、不填入、不算嘗試。 */
-  private showTldr(name: string): void {
-    const r = tldrLines(name);
-    this.term.print([{ text: `📖 tldr ${name}`, kind: 'info' }, ...r.out, ...r.err]);
+  /** 點了 help／man／tldr 清單裡的指令名：直接在終端機顯示那個指令的說明。只顯示，不執行、不填入、不算嘗試。 */
+  private showDocLink(name: string, via: 'tldr' | 'man'): void {
+    const r = via === 'man' ? manLines(name) : tldrLines(name);
+    this.term.print([{ text: `📖 ${via} ${name}`, kind: 'info' }, ...r.out, ...r.err]);
     this.term.focus();
   }
 

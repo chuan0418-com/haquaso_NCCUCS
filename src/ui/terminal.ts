@@ -33,7 +33,7 @@ export class Terminal {
   /** 點終端機標題列的「F1 快速鍵」時呼叫 */
   onShortcuts: () => void = () => {};
   /** 點了輸出裡的指令連結（例如 tldr 索引裡的指令名）時呼叫。 */
-  onLink: (name: string) => void = () => {};
+  onLink: (name: string, via: 'tldr' | 'man') => void = () => {};
 
   constructor() {
     this.root = el('section', 'term panel');
@@ -96,13 +96,13 @@ export class Terminal {
     this.input.addEventListener('keydown', (e) => this.onKey(e));
     this.output.addEventListener('click', (e) => {
       const link = (e.target as HTMLElement | null)?.closest<HTMLElement>('[data-tldr]');
-      if (link?.dataset.tldr) this.onLink(link.dataset.tldr);
+      if (link?.dataset.tldr) this.onLink(link.dataset.tldr, link.dataset.via === 'man' ? 'man' : 'tldr');
     });
     this.output.addEventListener('keydown', (e) => {
       const link = (e.target as HTMLElement | null)?.closest<HTMLElement>('[data-tldr]');
       if (!link?.dataset.tldr || (e.key !== 'Enter' && e.key !== ' ')) return;
       e.preventDefault();
-      this.onLink(link.dataset.tldr);
+      this.onLink(link.dataset.tldr, link.dataset.via === 'man' ? 'man' : 'tldr');
     });
     this.output.addEventListener('mouseup', (e) => {
       const target = e.target as HTMLElement | null;
@@ -303,7 +303,8 @@ function segHtml(s: Seg): string {
   const cls = s.cls ? `s-${s.cls}` : '';
   if (s.link) {
     const name = esc(s.link);
-    return `<span class="${cls} s-link" data-tldr="${name}" role="button" tabindex="0" title="看 ${name} 的說明">${esc(s.text)}</span>`;
+    const via = s.via === 'man' ? ' data-via="man"' : '';
+    return `<span class="${cls} s-link" data-tldr="${name}"${via} role="button" tabindex="0" title="看 ${name} 的說明">${esc(s.text)}</span>`;
   }
   return s.cls ? `<span class="${cls}">${esc(s.text)}</span>` : esc(s.text);
 }

@@ -103,6 +103,39 @@ function tldrLinkList(names: string[]): Seg[] {
   return out;
 }
 
+/** help、man git／bash 清單的一行：用法可以點，點了顯示 man 說明。 */
+function docListLine(d: (typeof COMMAND_DOCS)[number], width: number): OutLine {
+  const pad = ' '.repeat(Math.max(1, width - d.usage.length));
+  return segs({ text: '  ', cls: 'cmd-name' }, { text: d.usage, cls: 'cmd-name', link: d.name, via: 'man' }, { text: pad, cls: 'cmd-name' }, { text: d.desc, cls: 'dim' });
+}
+
+/** man 的輸出（終端機指令和點擊連結共用）。找不到時 err 有內容；查到單一指令時 doc 有值。 */
+export function manLines(input: string): { out: OutLine[]; err: OutLine[]; doc?: (typeof COMMAND_DOCS)[number] } {
+  const out: OutLine[] = [];
+  const err: OutLine[] = [];
+  const name = input.trim();
+  if (!name) {
+    err.push(line('man: 要查哪個指令？例如：man ls', 'err'));
+    return { out, err };
+  }
+  if (name === 'git' || name === 'bash') {
+    out.push(line(name === 'git' ? 'git：版本控制工具。這個遊戲支援：（點指令可看說明）' : 'bash：你正在用的 shell。這個遊戲支援這些語法：（點語法可看說明）', 'info'));
+    for (const d of COMMAND_DOCS.filter((x) => x.group === name)) out.push(docListLine(d, 30));
+    return { out, err };
+  }
+  const doc = COMMAND_DOCS.find((d) => d.name === name || d.aliases?.includes(name) || (d.name === `git ${name.replace(/^git\s+/, '')}` && name.startsWith('git')));
+  if (!doc) {
+    err.push(line(`man: 找不到 ${name} 的說明（輸入 help 看所有指令）`, 'err'));
+    return { out, err };
+  }
+  out.push(segs({ text: '名稱　', cls: 'dim' }, { text: doc.name, cls: 'cmd-name' }));
+  out.push(segs({ text: '用法　', cls: 'dim' }, { text: doc.usage }));
+  out.push(segs({ text: '說明　', cls: 'dim' }, { text: doc.desc }));
+  if (doc.example) out.push(segs({ text: '範例　', cls: 'dim' }, { text: doc.example, cls: 'ok' }));
+  out.push(segs({ text: '　　　', cls: 'dim' }, { text: `看更多範例：tldr ${doc.name}`, cls: 'cmd-name', link: doc.name }));
+  return { out, err, doc };
+}
+
 /** tldr 的輸出（終端機指令和點擊連結共用）。找不到時 err 有內容。 */
 export function tldrLines(input: string): { out: OutLine[]; err: OutLine[] } {
   const out: OutLine[] = [];
@@ -767,35 +800,21 @@ export const COMMANDS: Record<string, Cmd> = {
       if (group && g !== group) continue;
       ctx.out.push(line(`【${titles[g]}】`, 'info'));
       for (const d of COMMAND_DOCS.filter((x) => x.group === g)) {
-        ctx.out.push(segs({ text: '  ' + d.usage.padEnd(26), cls: 'cmd-name' }, { text: d.desc, cls: 'dim' }));
+        ctx.out.push(docListLine(d, 26));
       }
     }
-    ctx.out.push(line('想看單一指令的說明，輸入 man 指令，例如：man ls', 'hint'));
+    ctx.out.push(line('想看單一指令的說明，直接點上面的指令，或輸入 man 指令，例如：man ls', 'hint'));
     ctx.effects.help = true;
     return 0;
   },
 
   man(ctx, args) {
     const name = args.join(' ').trim();
-    if (!name) {
-      ctx.err.push(line('man: 要查哪個指令？例如：man ls', 'err'));
-      return 1;
-    }
-    const doc = COMMAND_DOCS.find((d) => d.name === name || d.aliases?.includes(name) || (d.name === `git ${name.replace(/^git\s+/, '')}` && name.startsWith('git')));
-    if (name === 'git' || name === 'bash') {
-      ctx.out.push(line(name === 'git' ? 'git：版本控制工具。這個遊戲支援：' : 'bash：你正在用的 shell。這個遊戲支援這些語法：', 'info'));
-      for (const d of COMMAND_DOCS.filter((x) => x.group === name)) ctx.out.push(segs({ text: '  ' + d.usage.padEnd(30), cls: 'cmd-name' }, { text: d.desc, cls: 'dim' }));
-      return 0;
-    }
-    if (!doc) {
-      ctx.err.push(line(`man: 找不到 ${name} 的說明（輸入 help 看所有指令）`, 'err'));
-      return 1;
-    }
-    ctx.out.push(segs({ text: '名稱　', cls: 'dim' }, { text: doc.name, cls: 'cmd-name' }));
-    ctx.out.push(segs({ text: '用法　', cls: 'dim' }, { text: doc.usage }));
-    ctx.out.push(segs({ text: '說明　', cls: 'dim' }, { text: doc.desc }));
-    if (doc.example) ctx.out.push(segs({ text: '範例　', cls: 'dim' }, { text: doc.example, cls: 'ok' }));
-    ctx.events.push({ type: 'extra', name: 'man', args: [name], ok: true });
+    const r = manLines(name);
+    ctx.out.push(...r.out);
+    ctx.err.push(...r.err);
+    if (r.err.length) return 1;
+    if (r.doc) ctx.events.push({ type: 'extra', name: 'man', args: [name], ok: true });
     return 0;
   },
 
