@@ -3530,25 +3530,6 @@ code {
   justify-content: flex-start;
 }
 
-.win-next-hint {
-  margin-top: 2px;
-  padding: 8px 11px;
-  border-radius: 10px;
-  background: rgba(62, 230, 196, 0.12);
-  border: 1px solid rgba(62, 230, 196, 0.34);
-  color: var(--text);
-  font-size: 13px;
-  line-height: 1.5;
-}
-
-.win-next-hint code {
-  padding: 1px 6px;
-  border-radius: 5px;
-  background: rgba(62, 230, 196, 0.22);
-  color: var(--teal);
-  font-family: var(--mono);
-  font-weight: 700;
-}
 
 .win-actions {
   display: flex;
@@ -3572,16 +3553,6 @@ code {
   color: #1c6b58;
 }
 
-.app[data-theme='theme_parchment'] .win-next-hint {
-  background: rgba(28, 107, 88, 0.1);
-  border-color: rgba(28, 107, 88, 0.3);
-  color: #362413;
-}
-
-.app[data-theme='theme_parchment'] .win-next-hint code {
-  background: rgba(28, 107, 88, 0.18);
-  color: #145344;
-}
 
 @media (max-width: 720px) {
   .term-win-card {
