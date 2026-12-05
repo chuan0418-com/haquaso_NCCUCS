@@ -35,6 +35,7 @@ import { GraphView } from './graph';
 import { Terminal } from './terminal';
 import { VarsView } from './vars';
 import { OnboardingTour, hasSeenTour } from './tour';
+import { Prologue, hasSeenPrologue } from './prologue';
 import { buildLinuxIntroModal, hasSeenLinuxIntro, markLinuxIntroSeen } from './linux-intro';
 import { VimView } from './vim-view';
 import { buildWhyCardHtml } from './why';
@@ -83,6 +84,8 @@ export class App {
   private readonly toastHost: HTMLElement;
   private readonly achStack: HTMLElement;
   private readonly tour: OnboardingTour;
+  /** 首次進站序章：首頁上的 4 步互動導引（故事＋第一個咒語＋路線與開始按鈕）。 */
+  private readonly prologue = new Prologue(() => this.overlay?.querySelector<HTMLButtonElement>('.title-go')?.click());
   private readonly dock: DockLayout;
   private overlay: HTMLElement | null = null;
   /** 從首頁開對話框時，首頁留在底下：記住它和開對話框的那顆按鈕（關掉後焦點回到那裡） */
@@ -1305,6 +1308,8 @@ export class App {
    * 其他情況（開始關卡、進沙盒）連首頁一起收掉。
    */
   private closeOverlay(focusTerm = false, animate = true, keepHome = false): void {
+    // 首頁真的要關掉了（進關卡等），序章跟著收起；只是疊另一個對話框在首頁上時保留
+    if (this.prologue.active && !keepHome && (this.home || this.overlayKind?.kind === 'title')) this.prologue.close(true);
     if (!keepHome && this.home) {
       this.home.ov.remove();
       this.home = null;
@@ -1488,12 +1493,20 @@ export class App {
       button('btn', `${ICONS.box}<span>${esc(t('app.sandboxEntry'))}</span>`, () => {
         this.showSandboxPicker();
       }),
+      button('btn prologue-replay', `${ICONS.compass}<span>${esc(t('prologue.replay'))}</span>`, () => {
+        if (this.overlay) this.prologue.start(this.overlay);
+      }),
     );
     card.append(el('p', 'title-section', esc(t('app.moreLabel'))), actions);
     const wrap = el('div', 'title-wrap');
     wrap.append(card);
     this.openOverlay(wrap, 'title-screen', `Shell Quest · ${t('app.subtitle')}`, false);
     this.overlayKind = { kind: 'title' };
+    // 序章：首頁重畫時接回原本那一步；第一次進站、還沒任何進度時自動開始
+    if (this.overlay) {
+      if (this.prologue.active) this.prologue.attach(this.overlay);
+      else if (fresh && !hasSeenPrologue()) this.prologue.start(this.overlay);
+    }
   }
 
   /** 雲端：登入與雲端存檔、排行榜、班級（學生加入／導師看全班進度）。關掉回首頁。 */

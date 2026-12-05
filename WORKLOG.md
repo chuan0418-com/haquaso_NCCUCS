@@ -76,6 +76,12 @@
 直接推 `main`、不要 force push；推之前 `git pull --rebase`；每一版都要能 build；每加一個指令就加測試。
 
 ## 工作紀錄（新的在上面）
+### 12/06｜前端（Claude Code）｜首次進站互動序章（10～30 秒）
+- 新檔 `src/ui/prologue.ts`／`prologue.css`：第一次進首頁、沒有任何進度時自動跳出 4 步：① 王國故事（小火精游標）② 小終端機打 `ls`（打錯有提示、可按「幫我施法」）③ 框三條路線 ④ 框開始按鈕、說明提示與 `tldr`；「出發」直接按開始按鈕進 1-1，接原本的 `tour.ts` 面板導覽與 Linux 環境介紹。
+- 存 `sq_prologue_seen`；首頁「其他練習方式」加「重看序章」。首頁就地重畫（切語系）會用 `attach` 接回同一步；首頁真正關掉（進關卡）時 `closeOverlay` 收起序章，疊其他對話框時保留。
+- 文案鍵 `prologue.*`（中英）。`tests/prologue.test.ts`：`ls` 判定、雙語齊全、閱讀時間估算（中文每秒 6 字／英文每秒 4 字＋操作 6 秒）須在 10～30 秒。
+- 改了：`src/ui/prologue.ts`（新）、`src/ui/prologue.css`（新）、`tests/prologue.test.ts`（新）、`src/ui/app.ts`、`src/i18n/locale.ts`、README。
+- tsc／vitest 41 檔 1180 passed／build；headless Chrome 1440、390 寬：走完 4 步、切 EN 停在同一步、進 1-1 出現原導覽、重新整理不再出現，0 console 錯誤。
 ### 12/06｜前端（Claude Code）｜自由版面：分隔線推擠、隱藏面板後的空白
 - 空白的原因：`dock.ts` 直接把 `sizes` 當 `flex-grow`；有面板隱藏時看得到的比例加起來 < 1，瀏覽器只分出那部分空間（實測 1440 寬右側空 ~480px）。改成 `setFlex` 依看得到的子節點重新換算。
 - 分隔線：原本只調緊鄰兩塊，一塊到 120px 就卡住、游標和分隔線脫節。新增純函式 `pushSizes`（`dock-tree.ts`）：被壓的一側由近到遠依序縮到最小（VS Code sash 行為），一律以按下時的大小計算；另外 `lostpointercapture` 也會結束拖拉。
