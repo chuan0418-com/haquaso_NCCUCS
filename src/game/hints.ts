@@ -1,8 +1,20 @@
 /** 分層提示：第 1 層只給方向（目前子任務的劇情線索＋可以查哪一本 tldr 小抄，只有指令名、不帶參數），第 2 層才給關卡原本的完整提示。 */
 import { COMMAND_DOCS } from '../engine/docs';
+import { FULL_HINTS_EN, RESCUE_HINTS_EN } from '../i18n/learning-hints-en';
 import { tLevelClue } from '../i18n/levels-en';
 import { getLocale } from '../i18n/locale';
 import type { Level } from './levels';
+
+const ENGLISH_TOPICS: Partial<Record<string, string>> = {
+  變數: 'variable',
+  腳本: 'script',
+  函式: 'function',
+  '$?': 'exit-status',
+  '$( )': 'cmdsub',
+  '$(( ))': 'arith',
+  '&&': "'&&'",
+  '|': "'|'",
+};
 
 const DOC_NAMES = new Set(COMMAND_DOCS.map((d) => d.name));
 const UNIX_DOC_NAMES = new Set(COMMAND_DOCS.filter((d) => d.group === 'unix').map((d) => d.name));
@@ -57,7 +69,8 @@ export function directionHint(level: Level, index: number, opts: DirectionOption
   const topic = tldrTopicFor(level, index);
   if (getLocale() === 'en') {
     const head = clue ? `Current clue: "${clue}". ` : 'Re-read the story carefully to see where to go and what to do. ';
-    const look = topic ? `Forgot how the spell works? Try \`tldr ${topic}\`. ` : 'Forgot a spell? Type `tldr` to browse the spell index. ';
+    const englishTopic = topic && (ENGLISH_TOPICS[topic] ?? topic);
+    const look = englishTopic ? `Forgot how the spell works? Try \`tldr ${englishTopic}\`. ` : 'Forgot a spell? Type `tldr` to browse the spell index. ';
     const next = opts.usedFull
       ? 'Still stuck? Press Hint again for the full walkthrough.'
       : opts.free
@@ -73,4 +86,16 @@ export function directionHint(level: Level, index: number, opts: DirectionOption
       ? '還是卡住的話，再按一次「提示」看完整做法（藥水生效中，這次不扣星）。'
       : '還是卡住的話，再按一次「提示」看完整做法（看了這關會少 1 顆星）。';
   return `${head}${look}${next}`;
+}
+
+const ALL_CLUES_DONE = { 'zh-TW': '所有線索都達成了！', en: 'All clues completed!' };
+
+export function fullHint(level: Level, index: number): string {
+  const locale = getLocale();
+  const english = locale === 'en' ? FULL_HINTS_EN[level.id]?.[index] : undefined;
+  return english ?? level.hints[index] ?? ALL_CLUES_DONE[locale];
+}
+
+export function rescueHint(level: Level, original: string): string {
+  return (getLocale() === 'en' ? RESCUE_HINTS_EN[level.id] : undefined) ?? original;
 }

@@ -104,6 +104,7 @@ const ZH_TW = {
   'panel.tree': '資料夾樹',
   'panel.vars': '變數盒子',
   'panel.graph': 'Git 分支圖',
+  'graph.legend': '一顆光點＝一個時刻',
 
   // 變數盒子
   'vars.legend': '名稱=值，用 $名稱 拿出來',
@@ -391,6 +392,7 @@ const EN: Record<I18nKey, string> = {
   'panel.tree': 'File Tree',
   'panel.vars': 'Variables',
   'panel.graph': 'Git Graph',
+  'graph.legend': 'Each dot is a commit',
 
   // Variables box
   'vars.legend': 'name=value, read with $name',

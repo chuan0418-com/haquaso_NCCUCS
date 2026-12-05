@@ -1,6 +1,7 @@
 /** 終端機內嵌互動式 Mini-Vim 介面：行號、模式狀態列、完整中文輸入法（注音 IME）組字預覽與輔助鍵。 */
 import { VimSession, type VimOptions } from '../engine/vim';
 import { t } from '../i18n/locale';
+import { bilingual } from '../i18n/copy';
 import { el, esc } from './dom';
 
 export interface VimViewCallbacks {
@@ -14,6 +15,18 @@ const MODE_LABEL: Record<string, string> = {
   COMMAND: '-- COMMAND --',
   SEARCH: '-- SEARCH --',
 };
+
+const TOUCH_KEYS = [
+  ['Esc', 'Escape', '返回 NORMAL 一般模式', 'Return to Normal mode'],
+  ['i', 'i', '進入 INSERT 插入模式', 'Enter Insert mode'],
+  [':', ':', '進入指令模式（:wq / :q!）', 'Enter Command mode (:wq / :q!)'],
+  ['/', '/', '搜尋關鍵字', 'Search the file'],
+  ['←', 'ArrowLeft', '左移', 'Move left'],
+  ['↓', 'ArrowDown', '下移', 'Move down'],
+  ['↑', 'ArrowUp', '上移', 'Move up'],
+  ['→', 'ArrowRight', '右移', 'Move right'],
+  ['↵', 'Enter', '換行或送出指令', 'Insert a new line or submit the command'],
+] as const;
 
 export class VimView {
   readonly root: HTMLElement;
@@ -35,7 +48,6 @@ export class VimView {
 
     this.root = el('div', 'vim-pane');
     this.root.setAttribute('role', 'region');
-    this.root.setAttribute('aria-label', `Vim 編輯器：${opts.displayName}`);
 
     this.editor = el('div', 'vim-editor');
     this.status = el('div', 'vim-status');
@@ -69,11 +81,9 @@ export class VimView {
 
     // 行動端與觸控輔助鍵（只模擬單一按鍵，絕不預填解答）
     const touchKeys = el('div', 'vim-touch-keys');
-    touchKeys.setAttribute('aria-label', 'Vim 輔助按鍵');
-    const addKey = (label: string, key: string, title: string, cls = '') => {
+    const addKey = (label: string, key: string, cls = '') => {
       const b = el('button', `vim-key-btn ${cls}`.trim(), label);
       b.type = 'button';
-      b.title = title;
       b.addEventListener('pointerdown', (e) => e.preventDefault());
       b.addEventListener('click', (e) => {
         e.stopPropagation();
@@ -82,15 +92,7 @@ export class VimView {
       });
       touchKeys.append(b);
     };
-    addKey('Esc', 'Escape', '返回 NORMAL 一般模式', 'vim-key-esc');
-    addKey('i', 'i', '進入 INSERT 插入模式');
-    addKey(':', ':', '進入指令模式（:wq / :q!）');
-    addKey('/', '/', '搜尋關鍵字');
-    addKey('←', 'ArrowLeft', '左移');
-    addKey('↓', 'ArrowDown', '下移');
-    addKey('↑', 'ArrowUp', '上移');
-    addKey('→', 'ArrowRight', '右移');
-    addKey('↵', 'Enter', '換行或送出指令');
+    for (const [label, key] of TOUCH_KEYS) addKey(label, key, key === 'Escape' ? 'vim-key-esc' : '');
 
     // 隱藏鍵盤接收框（跟隨游標定位、字級 16px 防 iOS 放大，完整支援 Windows 注音與各類中文 IME）
     this.sink = el('input', 'vim-sink');
@@ -99,7 +101,6 @@ export class VimView {
     this.sink.spellcheck = false;
     this.sink.setAttribute('autocapitalize', 'off');
     this.sink.setAttribute('autocorrect', 'off');
-    this.sink.setAttribute('aria-label', 'Vim 鍵盤輸入');
 
     this.root.append(this.editor, this.status, this.cmdbar, helpbar, touchKeys, this.sink);
 
@@ -178,10 +179,19 @@ export class VimView {
 
     this.sink.addEventListener('keydown', (e) => this.onKeyDown(e));
 
-    this.render();
+    this.refreshLocale();
   }
 
   refreshLocale(): void {
+    const name = this.session.displayName;
+    this.root.setAttribute('aria-label', bilingual(`Vim 編輯器：${name}`, `Vim editor: ${name}`));
+    this.sink.setAttribute('aria-label', bilingual('Vim 鍵盤輸入', 'Vim keyboard input'));
+    const touch = this.root.querySelector('.vim-touch-keys');
+    touch?.setAttribute('aria-label', bilingual('Vim 輔助按鍵', 'Vim shortcut keys'));
+    touch?.querySelectorAll('button').forEach((key, i) => {
+      const [, , zh, en] = TOUCH_KEYS[i];
+      key.title = bilingual(zh, en);
+    });
     const spans = this.helpbar.children;
     const labels: Array<[string, string]> = [
       ['i', t('vim.help.i')],
@@ -252,7 +262,10 @@ export class VimView {
   private dispatchCommittedText(text: string): void {
     // 若在 NORMAL 模式不小心開著中文輸入法，給清楚提示而不是靜默吃掉
     if (this.session.mode === 'NORMAL' && /[^\x00-\x7f]/.test(text)) {
-      this.session.statusMsg = '目前在 NORMAL 模式且開著中文輸入法：請先切回英文再按 i／o，或直接點下方「i 插入」按鈕！';
+      this.session.statusMsg = bilingual(
+        '目前在 NORMAL 模式且開著中文輸入法：請先切回英文再按 i／o，或直接點下方「i 插入」按鈕！',
+        'Normal mode expects command keys. Switch to the English keyboard for i or o, or use the Insert button.',
+      );
       this.session.statusIsError = false;
       this.render();
       return;

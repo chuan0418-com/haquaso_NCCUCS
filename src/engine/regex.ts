@@ -1,3 +1,5 @@
+import { engineText, isEngineEnglish } from './language';
+
 /**
  * 玩家自己寫的正規表示式（grep／sed／awk／[[ =~ ]]）一律經過這裡建立。
  *
@@ -58,9 +60,9 @@ export function hasNestedQuantifier(src: string): boolean {
 
 /** 建立玩家提供的正規表示式；寫法有卡死風險或太長時丟出 UnsafeRegex。 */
 export function userRegExp(src: string, flags = ''): RegExp {
-  if (src.length > MAX_USER_REGEX_LEN) throw new UnsafeRegex(`正規表示式太長了（超過 ${MAX_USER_REGEX_LEN} 個字）`);
+  if (src.length > MAX_USER_REGEX_LEN) throw new UnsafeRegex((isEngineEnglish() ? `Regular expression exceeds ${MAX_USER_REGEX_LEN} characters` : `正規表示式太長了（超過 ${MAX_USER_REGEX_LEN} 個字）`));
   if (hasNestedQuantifier(src)) {
-    throw new UnsafeRegex('這個寫法有「重複裡面又有重複」（例如 (a+)+），比對時可能讓瀏覽器卡死，請改寫，例如 (a+)+ 改成 a+');
+    throw new UnsafeRegex(engineText('這個寫法有「重複裡面又有重複」（例如 (a+)+），比對時可能讓瀏覽器卡死，請改寫，例如 (a+)+ 改成 a+', "Nested repetition, such as (a+)+, can freeze the browser. Rewrite the pattern, for example as a+."));
   }
   return new RegExp(src, flags);
 }

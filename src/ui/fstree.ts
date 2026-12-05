@@ -329,6 +329,7 @@ export class FsTreeView {
 
   render(game: Game, badges: TreeBadges = {}): void {
     this.lastGame = game;
+    this.root.setAttribute('aria-label', t('panel.tree'));
     this.lastRawBadges = badges;
     const { cwd } = game.world;
 

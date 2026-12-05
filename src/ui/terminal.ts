@@ -190,7 +190,7 @@ export class Terminal {
     this.echo(this.input.value + '^C');
     this.input.value = '';
     this.histIdx = -1;
-    if (this.onCancel()) this.print([{ text: '（已取消還沒打完的指令）', kind: 'dim' }]);
+    if (this.onCancel()) this.print([{ text: getLocale() === 'en' ? 'Incomplete command canceled.' : '（已取消還沒打完的指令）', kind: 'dim' }]);
     this.setContinuation(false);
     this.setConfirmMode(false);
   }
@@ -207,6 +207,8 @@ export class Terminal {
     this.upKeyBtn.title = en ? 'Previous command' : '上一筆歷史指令';
     this.downKeyBtn.title = en ? 'Next command' : '下一筆歷史指令';
     this.ctrlCKeyBtn.title = en ? 'Cancel current input' : '取消目前輸入';
+    this.root.querySelector('.term-mobile-keys')?.setAttribute('aria-label', en ? 'Terminal shortcut keys' : '終端機輔助鍵');
+    this.setPrompt(this.promptInfo);
     this.updatePlaceholder();
   }
 
@@ -261,8 +263,8 @@ export class Terminal {
   }
 
   private promptHtml(info: PromptInfo): string {
-    if (this.confirmMode) return '<span class="p-cont" title="輸入 y 確認，n 取消">(y/n)?</span>';
-    if (this.continuing) return '<span class="p-cont" title="指令還沒打完，繼續輸入下一行">&gt;</span>';
+    if (this.confirmMode) return `<span class="p-cont" title="${getLocale() === 'en' ? 'Type y to confirm or n to cancel' : '輸入 y 確認，n 取消'}">(y/n)?</span>`;
+    if (this.continuing) return `<span class="p-cont" title="${getLocale() === 'en' ? 'Continue the command on the next line' : '指令還沒打完，繼續輸入下一行'}">&gt;</span>`;
     const user = info.user ?? 'apprentice';
     const host = info.host ?? 'shellandia';
     const sigil = user === 'root' ? '#' : '$';
@@ -329,7 +331,8 @@ function segHtml(s: Seg): string {
   if (s.link) {
     const name = esc(s.link);
     const via = s.via === 'man' ? ' data-via="man"' : '';
-    return `<span class="${cls} s-link" data-tldr="${name}"${via} role="button" tabindex="0" title="看 ${name} 的說明">${esc(s.text)}</span>`;
+    const title = getLocale() === 'en' ? `Help for ${esc(s.text.trim())}` : `看 ${name} 的說明`;
+    return `<span class="${cls} s-link" data-tldr="${name}"${via} role="button" tabindex="0" title="${title}">${esc(s.text)}</span>`;
   }
   return s.cls ? `<span class="${cls}">${esc(s.text)}</span>` : esc(s.text);
 }

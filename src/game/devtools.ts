@@ -7,6 +7,8 @@ import { COMMAND_DOCS, type TldrExample } from '../engine/docs';
 import { join } from '../engine/path';
 import { runLine } from '../engine/shell';
 import type { World } from '../engine/types';
+import { devCategory, devExampleDescription, devReferenceDescription, devReferenceName, devReferenceUsage, devText, type DevCopy } from '../i18n/devtools';
+import { getLocale } from '../i18n/locale';
 import { SANDBOX_PRESETS } from './sandbox';
 import { load, save } from './storage';
 import { WHITE_TOWER, shellandiaWorld } from './world';
@@ -63,17 +65,17 @@ export function dryBaseWorld(id: Exclude<DryBaseId, 'current'>): World {
 }
 
 /** 預演室的範例指令（點了填進輸入框）。 */
-export const DRY_EXAMPLES: Array<{ label: string; cmd: string }> = [
-  { label: '清掉舊 log', cmd: 'find . -name "*.log" -delete' },
+export const DRY_EXAMPLES: Array<{ label: string | DevCopy; cmd: string }> = [
+  { label: ['清掉舊 log', 'Delete old logs'], cmd: 'find . -name "*.log" -delete' },
   { label: 'reset --hard', cmd: 'git reset --hard HEAD~1' },
   { label: 'rm -rf *', cmd: 'rm -rf *' },
   { label: 'chmod 777', cmd: 'chmod -R 777 .' },
-  { label: '覆寫 >', cmd: 'echo "PORT=8080" > .env' },
-  { label: '改寫設定 sed -i', cmd: "sed -i 's/3000/8080/' src/server.js" },
-  { label: '合併分支', cmd: 'git merge feature/login' },
-  { label: '刪分支', cmd: 'git branch -D feature/login' },
-  { label: '變數是空的', cmd: 'BUILD_DIR=""\nrm -rf "$BUILD_DIR"/*' },
-  { label: '批次改名腳本', cmd: 'for f in logs/*.log; do\n  mv "$f" "$f.bak"\ndone' },
+  { label: ['覆寫 >', 'Overwrite with >'], cmd: 'echo "PORT=8080" > .env' },
+  { label: ['改寫設定 sed -i', 'Edit settings with sed -i'], cmd: "sed -i 's/3000/8080/' src/server.js" },
+  { label: ['合併分支', 'Merge a branch'], cmd: 'git merge feature/login' },
+  { label: ['刪分支', 'Delete a branch'], cmd: 'git branch -D feature/login' },
+  { label: ['變數是空的', 'Empty variable'], cmd: 'BUILD_DIR=""\nrm -rf "$BUILD_DIR"/*' },
+  { label: ['批次改名腳本', 'Batch rename script'], cmd: 'for f in logs/*.log; do\n  mv "$f" "$f.bak"\ndone' },
 ];
 
 // ───────────── 指令總表 ─────────────
@@ -147,6 +149,27 @@ export const CATALOG_GROUPS: Array<{ id: CatalogGroup; name: string; categories:
   { id: 'bash', name: 'Bash', categories: [...BASH_CATEGORY.map(([c]) => c), '其他'] },
   { id: 'git', name: 'Git', categories: ['基礎', '分支與合併', '補救與回溯', '進階'] },
 ];
+
+export function catalogGroupName(group: { id: CatalogGroup; name: string }): string {
+  return group.id === 'unix' ? devText([group.name, 'UNIX / Linux']) : group.name;
+}
+
+/** Display fields use the current locale. Keys and example commands stay as stored. */
+export function catalogCopy(c: CatalogEntry) {
+  if (getLocale() !== 'en') return { ...c, name: c.key };
+  const desc = devReferenceDescription(c.key, c.desc);
+  return {
+    ...c,
+    name: devReferenceName(c.key),
+    spell: undefined,
+    usage: devReferenceUsage(c.key, c.usage),
+    desc,
+    examples: c.examples.map((example, index) => ({
+      ...example,
+      desc: example.desc === c.desc ? desc : devExampleDescription(example.desc, index),
+    })),
+  };
+}
 
 const CATALOG_KEYS = new Set(CATALOG.map((c) => c.key));
 
@@ -234,34 +257,47 @@ export function buildCheatsheet(learned: Learned, opts: CheatsheetOptions): stri
   const ds = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
   const sum = learnedSummary(learned);
   const lines: string[] = [];
-  lines.push('# Shell Quest 指令小抄');
+  lines.push(devText(['# Shell Quest 指令小抄', '# Shell Quest Command Cheatsheet']));
   lines.push('');
-  lines.push(`> 匯出日期：${ds}｜已學會 ${sum.got}／${sum.total} 個指令（UNIX ${sum.byGroup.unix.got}／${sum.byGroup.unix.total}、Bash ${sum.byGroup.bash.got}／${sum.byGroup.bash.total}、Git ${sum.byGroup.git.got}／${sum.byGroup.git.total}）`);
-  lines.push(`> ${opts.learnedOnly ? '只列出你在遊戲裡成功執行過的指令。' : '列出全部指令，✅ 是你在遊戲裡成功執行過的。'}`);
+  const { unix, bash, git } = sum.byGroup;
+  lines.push(devText([
+    `> 匯出日期：${ds}｜已學會 ${sum.got}／${sum.total} 個指令（UNIX ${unix.got}／${unix.total}、Bash ${bash.got}／${bash.total}、Git ${git.got}／${git.total}）`,
+    `> Exported ${ds} · Learned ${sum.got}/${sum.total} commands (UNIX ${unix.got}/${unix.total}, Bash ${bash.got}/${bash.total}, Git ${git.got}/${git.total})`,
+  ]));
+  lines.push(opts.learnedOnly
+    ? devText(['> 只列出你在遊戲裡成功執行過的指令。', '> Includes commands you have run successfully in the game.'])
+    : devText(['> 列出全部指令，✅ 是你在遊戲裡成功執行過的。', '> Includes all commands. ✅ marks commands you have run successfully.']));
   let any = false;
   for (const g of CATALOG_GROUPS) {
     const entries = CATALOG.filter((c) => c.group === g.id && (!opts.learnedOnly || learned[c.key]));
     if (!entries.length) continue;
     any = true;
-    lines.push('', `## ${g.name}`);
+    lines.push('', `## ${catalogGroupName(g)}`);
     for (const cat of g.categories) {
       const inCat = entries.filter((c) => c.category === cat);
       if (!inCat.length) continue;
-      lines.push('', `### ${cat}`, '', '| 指令 | 用法 | 說明 | 範例 |', '| --- | --- | --- | --- |');
+      lines.push('', `### ${devCategory(cat)}`, '', devText(['| 指令 | 用法 | 說明 | 範例 |', '| Command | Usage | Description | Examples |']), '| --- | --- | --- | --- |');
       for (const c of inCat) {
         const l = learned[c.key];
         const mark = opts.learnedOnly ? '' : l ? '✅ ' : '⬜ ';
-        const name = `${mark}${mdCode(mdText(c.key))}${c.spell ? `（${mdText(c.spell)}）` : ''}`;
-        const ex = c.examples
+        const copy = catalogCopy(c);
+        const name = `${mark}${mdCode(mdText(copy.name))}${copy.spell ? `（${mdText(copy.spell)}）` : ''}`;
+        const ex = copy.examples
           .slice(0, maxEx)
           .map((e) => `${mdCode(mdText(e.cmd))} ${mdText(e.desc)}`)
           .join('<br>');
-        lines.push(`| ${name} | ${mdCode(mdText(c.usage))} | ${mdText(c.desc)} | ${ex} |`);
+        lines.push(`| ${name} | ${mdCode(mdText(copy.usage))} | ${mdText(copy.desc)} | ${ex} |`);
       }
     }
   }
-  if (!any) lines.push('', '（還沒有學會的指令。到遊戲裡成功執行指令後，這裡就會出現。）');
-  lines.push('', '---', '', '由 Shell Quest：指令冒險 產生（完全離線，資料只存在你的瀏覽器）。', '');
+  if (!any) lines.push('', devText([
+    '（還沒有學會的指令。到遊戲裡成功執行指令後，這裡就會出現。）',
+    'No commands learned yet. Run a command successfully in the game to add it here.',
+  ]));
+  lines.push('', '---', '', devText([
+    '由 Shell Quest：指令冒險 產生（完全離線，資料只存在你的瀏覽器）。',
+    'Generated offline by Shell Quest. Your data stays in your browser.',
+  ]), '');
   return lines.join('\n');
 }
 

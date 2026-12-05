@@ -1,6 +1,7 @@
 /** 24 枚勳章殿堂與「星露藥舖」獎勵兌換系統（純前端，進度存於 localStorage，無儲存空間時自動退回記憶體）。 */
 import { LEVELS, levelsOfStage, type Level } from './levels';
 import { load, save } from './storage';
+import { bilingual } from '../i18n/copy';
 
 export interface BadgeDef {
   id: string;
@@ -261,12 +262,13 @@ export class RewardStore {
 
   buy(itemId: string): { ok: boolean; reason?: string; item?: ShopItem } {
     const it = shopItemById(itemId);
-    if (!it) return { ok: false, reason: '找不到這個商品' };
+    if (!it) return { ok: false, reason: bilingual('找不到這個商品', 'Item not found.') };
     if (it.kind !== 'potion' && this.state.owned.includes(it.id)) {
-      return { ok: false, reason: '你已經擁有這項永久外觀了' };
+      return { ok: false, reason: bilingual('你已經擁有這項永久外觀了', 'You already own this style.') };
     }
     if (this.state.coins < it.price) {
-      return { ok: false, reason: `星塵幣不足（還差 ${it.price - this.state.coins} 枚）` };
+      const short = it.price - this.state.coins;
+      return { ok: false, reason: bilingual(`星塵幣不足（還差 ${short} 枚）`, `You need ${short} more Stardust.`) };
     }
     this.state.coins -= it.price;
     if (it.kind === 'potion') {
@@ -345,16 +347,16 @@ export function badgeProgress(badgeId: string, completed: LevelProgressMap, stat
   if (stageId) {
     const list = levelsOfStage(stageId);
     const done = list.filter((l) => !!completed[l.id]).length;
-    return { current: done, target: list.length, label: `${done}/${list.length} 關` };
+    return levelBadgeProgress(done, list.length);
   }
   if (badgeId === 'badge_four_relics') {
     const req = ['unix-2-1', 'unix-7-2', 'unix-7-3', 'unix-7-4'];
     const done = req.filter((id) => !!completed[id]).length;
-    return { current: done, target: req.length, label: `${done}/${req.length} 關` };
+    return levelBadgeProgress(done, req.length);
   }
   if (badgeId === 'badge_grand_sage') {
     const done = LEVELS.filter((l) => !!completed[l.id]).length;
-    return { current: done, target: LEVELS.length, label: `${done}/${LEVELS.length} 關` };
+    return levelBadgeProgress(done, LEVELS.length);
   }
   if (badgeId === 'badge_clean_hands') {
     let bestDone = 0;
@@ -371,18 +373,23 @@ export function badgeProgress(badgeId: string, completed: LevelProgressMap, stat
         bestTarget = list.length;
       }
     }
-    return { current: bestDone, target: bestTarget, label: `最佳章節 ${bestDone}/${bestTarget} 關` };
+    const progress = levelBadgeProgress(bestDone, bestTarget);
+    return { ...progress, label: bilingual('最佳章節 ', 'Best chapter: ') + progress.label };
   }
   if (badgeId === 'badge_tldr_fan') {
     const done = state.tldrUsed ? 1 : 0;
-    return { current: done, target: 1, label: `${done}/1 次` };
+    return { current: done, target: 1, label: bilingual(`${done}/1 次`, `${done}/1 use`) };
   }
   const singleLv = SINGLE_LEVEL_BADGE[badgeId];
   if (singleLv) {
     const done = completed[singleLv] ? 1 : 0;
-    return { current: done, target: 1, label: `${done}/1 關` };
+    return levelBadgeProgress(done, 1);
   }
   return null;
+}
+
+function levelBadgeProgress(current: number, target: number): BadgeProgress {
+  return { current, target, label: bilingual(`${current}/${target} 關`, `${current}/${target} ${target === 1 ? 'level' : 'levels'}`) };
 }
 
 /** 計算勳章殿堂總達成、章節與特殊分類進度。 */

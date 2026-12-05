@@ -1,3 +1,4 @@
+import { isEngineEnglish } from './language';
 import { MAX_FILE_LEN, MAX_TOTAL_FS_LEN, ResourceLimit } from './limits';
 import { dirname, isInside, join, normalize, relativeTo } from './path';
 
@@ -235,7 +236,7 @@ export class Vfs {
   }
 
   write(p: string, content: string): void {
-    if (content.length > MAX_FILE_LEN) throw new ResourceLimit(`檔案 ${p} 太大了（超過 ${MAX_FILE_LEN.toLocaleString()} 個字），沒有寫入`);
+    if (content.length > MAX_FILE_LEN) throw new ResourceLimit((isEngineEnglish() ? `File ${p} was not written because it exceeds ${MAX_FILE_LEN.toLocaleString()} characters` : `檔案 ${p} 太大了（超過 ${MAX_FILE_LEN.toLocaleString()} 個字），沒有寫入`));
     const target = this.resolveLink(p);
     this.ensureRoom(content.length - (this.files.get(target)?.length ?? 0));
     this.mkdirp(dirname(target));
@@ -256,7 +257,7 @@ export class Vfs {
   private ensureRoom(extra: number): void {
     if (extra <= 0) return;
     if (this.totalSize() + extra > MAX_TOTAL_FS_LEN) {
-      throw new ResourceLimit(`王國的儲存空間滿了（所有檔案加起來最多 ${MAX_TOTAL_FS_LEN.toLocaleString()} 個字），先刪掉一些大檔案吧`);
+      throw new ResourceLimit((isEngineEnglish() ? `The virtual file system is full (${MAX_TOTAL_FS_LEN.toLocaleString()} characters across all files). Delete some large files first.` : `王國的儲存空間滿了（所有檔案加起來最多 ${MAX_TOTAL_FS_LEN.toLocaleString()} 個字），先刪掉一些大檔案吧`));
     }
   }
 

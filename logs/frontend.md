@@ -1,6 +1,20 @@
-# 前端工程師｜即時進度紀錄
+﻿# 前端工程師｜即時進度紀錄
 > 寫法見 [README.md](README.md)。新的寫在最上面。
 
+### 12/05 23:44｜✅ 完成｜開發者工具四分頁補齊英文（預演範例 chips、指令總表、拆解與預演結果、Markdown 匯出）
+- 分支：`frontend/devtools-en`（自 `main @ 40e2ab4` 開），commit `22bb86a`。未推 `main`、未部署、未發外部請求。
+- 改了：`src/i18n/devtools.ts`（新）、`src/engine/cmdexplain.ts`、`src/engine/dryrun.ts`、`src/game/devtools.ts`、`src/ui/devtools-view.ts`、`tests/devtools.test.ts`、`logs/frontend.md`。未動 `src/ui/app.ts`、引擎其他檔、關卡與沙盒。
+- 內容：
+  1. 新增 `src/i18n/devtools.ts`：`devText([zh, en])`、指令名稱（`變數`/`引號`/`函式`/`腳本`）、分類名稱、指令用法與說明、範例說明的英文對照；英文缺資料時沿用 `src/i18n/sandbox-en.ts` 既有翻譯。
+  2. 指令總表（`src/game/devtools.ts`、`src/ui/devtools-view.ts`）：名稱、用法、描述、分類、進度條與 Markdown 表頭全部依語系輸出；學習鍵（`變數`、`grep` 等）與玩家實際輸入的指令、檔名、範例指令原樣保留，不改可執行內容。
+  3. 拆解器與預演結果（`src/engine/cmdexplain.ts`、`src/engine/dryrun.ts`）：切詞種類、選項／參數說明、風險警告、檔案與 Git 變化、確認說明改雙語；玩家輸入與 stderr 原文不動；範例倉庫的提交訊息只在英文畫面翻譯（`devCommitMessage`），底層資料不變。
+  4. 預演範例 chips 標籤、Markdown 匯出（標題、統計列、分類、表頭、頁尾）雙語化；範例指令內的繁中字串（如 `grep 月光藥水`）保留，因屬可執行指令內容。
+- 驗證：`npx tsc --noEmit` 0 錯誤、`npx vitest run` 32 檔 1027 passed / 16 skipped、`npm run build` 通過；離線 `file://` Playwright 1440／390／320 × EN／ZH 共 6 組：四分頁英文標籤與內文 0 漢字（僅指令範例保留繁中）、切換 `中文 / EN` 即時重繪並可切回、0 console 錯誤、0 外部請求、無橫向捲動；截圖在 `preview/sq/devtools-en/`。OpenCC `s2tw` 掃描僅剩「佔用／整臺／遊標」等台灣用字差異，0 簡體字。
+- 剩餘範圍：`src/ui/app.ts`、`help`／`man`／`tldr`、勳章與共用 `src/i18n/command-reference.ts` 由 PM 處理；本分支未共用該介面，待整合時可改接。
+
+### 12/05 23:19｜🟡 進行中｜開發者工具四分頁補齊英文
+- 範圍：預演、指令總表、拆解、Markdown 小抄及其測試。從 40e2ab4 開 frontend/devtools-en 獨立工作目錄。
+- 下一步：補齊介面與產出文案，確認指令範例、玩家資料與學習 ID 保持原樣，再驗證繁中／英文。
 ### 12/05 23:59｜✅ 完成｜開發者工具：B 危險指令預演室、指令總表（執行過亮起）、C 指令拆解器、D 匯出小抄
 - 入口：首頁「🛠 開發者工具」＋頂欄 🛠。細節見 WORKLOG 同時間一筆。
 - 改了：`src/engine/cmdexplain.ts`（新）、`src/engine/dryrun.ts`（新）、`src/game/devtools.ts`（新）、`src/ui/devtools-view.ts`（新）、`src/ui/app.ts`、`src/styles.css` 檔尾、`tests/devtools.test.ts`（新）、README、WORKLOG。

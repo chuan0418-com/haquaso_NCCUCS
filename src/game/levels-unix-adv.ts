@@ -4,7 +4,7 @@ import type { World } from '../engine/types';
 import { buildVfs } from '../engine/vfs';
 import { H, ev, evSeq, fileHas, readNamed, typed } from './checks';
 import type { Level } from './levels';
-import { shellandiaWorld } from './world';
+import { bilingualDocument, shellandiaWorld } from './world';
 
 const GATE_LOG = [
   '[12:01] INFO north_gate patrol ok',
@@ -52,7 +52,7 @@ const BEACONS_JSON =
 
 function kingdomFs(extra: Record<string, string | null> = {}, cwd = '/'): World {
   const fs = buildVfs('/', {
-    'etc/motd': '歡迎蒞臨指令王國 Shellandia！所有設定檔皆妥善歸檔於 /etc。\n',
+    'etc/motd': bilingualDocument('歡迎蒞臨指令王國 Shellandia！所有設定檔皆妥善歸檔於 /etc。\n', "Welcome to Shellandia! Find the kingdom’s system configuration under /etc."),
     'etc/kingdom.conf': 'KINGDOM_NAME=Shellandia\nTIMEZONE=Asia/Taipei\nMAGIC_MODE=strict\n',
     'bin/ls': '# 內建咒語：洞察術\n',
     'bin/cat': '# 內建咒語：詠讀術\n',
@@ -62,7 +62,7 @@ function kingdomFs(extra: Record<string, string | null> = {}, cwd = '/'): World 
     'var/log/guard.log': '[08:00] INFO 晨間換班完畢\n[12:00] INFO 午間巡邏正常\n',
     'tmp/': null,
     'home/apprentice/satchel/': null,
-    'root/royal_edict.txt': '【國王密令】授予見習學徒王國系統維護權限！\n',
+    'root/royal_edict.txt': bilingualDocument('【國王密令】授予見習學徒王國系統維護權限！\n', "Royal decree: The apprentice is authorized to maintain the kingdom’s systems."),
     ...extra,
   });
   fs.setMode('/root', 0o700);
@@ -172,7 +172,7 @@ export const UNIX_ADV_LEVELS: Level[] = [
     setup: () =>
       kingdomFs(
         {
-          'tmp/mine_blueprint.txt': '【迴聲礦坑防塌藍圖】第三坑道需加裝星銅支架。\n',
+          'tmp/mine_blueprint.txt': bilingualDocument('【迴聲礦坑防塌藍圖】第三坑道需加裝星銅支架。\n', "Echo Mine stabilization plan: Install star-copper supports in the third shaft."),
           'tmp/junk_note.tmp': '（被露水淋濕的廢紙）\n',
         },
         HOME,
@@ -210,7 +210,7 @@ export const UNIX_ADV_LEVELS: Level[] = [
     setup: () => {
       const w = shellandiaWorld(
         {
-          'vault_gate/sealed_map.txt': '密道入口在北塔第三根石柱後方。\n',
+          'vault_gate/sealed_map.txt': bilingualDocument('密道入口在北塔第三根石柱後方。\n', "The passage entrance is behind the third pillar of the north tower."),
           'vault_gate/open_gate.sh': '#!/bin/bash\necho "寶庫外門已轟隆開啟！"\n',
         },
         H('vault_gate'),
@@ -289,7 +289,7 @@ export const UNIX_ADV_LEVELS: Level[] = [
     setup: () => {
       const w = shellandiaWorld(
         {
-          'vault_gate/tower_key.txt': '北塔主門鑰匙編號 #07\n',
+          'vault_gate/tower_key.txt': bilingualDocument('北塔主門鑰匙編號 #07\n', "North tower main gate key #07."),
           'vault_gate/.env': '# 遊戲模擬環境設定\nKINGDOM_ENV=production\nGUILD_TOKEN=demo-token-999\n',
         },
         H('vault_gate'),
@@ -385,7 +385,7 @@ export const UNIX_ADV_LEVELS: Level[] = [
       '輸入 echo "418" > target_pid.txt 完成通報！',
     ],
     setup: () => {
-      const w = shellandiaWorld({ 'foundry/README.txt': '魔像鑄造場：發現過載程序請立刻記錄 PID 通報。\n' }, H('foundry'));
+      const w = shellandiaWorld({ 'foundry/README.txt': bilingualDocument('魔像鑄造場：發現過載程序請立刻記錄 PID 通報。\n', 'Golem Foundry: Record the PID of any overloaded process.') }, H('foundry'));
       w.procs = [
         { pid: 101, user: 'root', cpu: 0.2, mem: 0.8, cmd: 'kernel_heart', state: 'running' },
         { pid: 204, user: 'guard', cpu: 1.1, mem: 1.4, cmd: 'lantern_daemon', state: 'running' },
@@ -424,7 +424,7 @@ export const UNIX_ADV_LEVELS: Level[] = [
       '最後輸入 ps aux 確認兩隻暴走魔像都已經從名單消失！',
     ],
     setup: () => {
-      const w = shellandiaWorld({ 'foundry/alert.txt': '暴走名單：PID 418 (runaway_golem)、PID 666 (stubborn_golem)\n' }, H('foundry'));
+      const w = shellandiaWorld({ 'foundry/alert.txt': bilingualDocument('暴走名單：PID 418 (runaway_golem)、PID 666 (stubborn_golem)\n', "Runaway processes: PID 418 (runaway_golem) and PID 666 (stubborn_golem).") }, H('foundry'));
       w.procs = [
         { pid: 101, user: 'root', cpu: 0.2, mem: 0.8, cmd: 'kernel_heart', state: 'running' },
         { pid: 418, user: 'apprentice', cpu: 82.0, mem: 22.0, cmd: 'runaway_golem', state: 'running' },
@@ -461,7 +461,7 @@ export const UNIX_ADV_LEVELS: Level[] = [
       '輸入 jobs 查看分身名冊裡的背景工作。',
       '最後輸入 echo "背景掃描進行中" > memo.txt 建立前景備忘！',
     ],
-    setup: () => shellandiaWorld({ 'foundry/README.txt': '可使用 mist_scan & 在背景掃描霧氣。\n' }, H('foundry')),
+    setup: () => shellandiaWorld({ 'foundry/README.txt': bilingualDocument('可使用 mist_scan & 在背景掃描霧氣。\n', 'Run mist_scan & to scan the fog in the background.') }, H('foundry')),
     fog: true,
     reveal: [HOME, H('foundry')],
     par: 3,
@@ -491,7 +491,7 @@ export const UNIX_ADV_LEVELS: Level[] = [
       '輸入 sudo apt install rune-radar 安裝地脈掃描儀。',
       '直接輸入 rune-radar 測試剛剛召喚好的新工具！',
     ],
-    setup: () => shellandiaWorld({ 'workshop/catalog.txt': '推薦工具：rune-radar（地脈掃描儀）\n' }, H('workshop')),
+    setup: () => shellandiaWorld({ 'workshop/catalog.txt': bilingualDocument('推薦工具：rune-radar（地脈掃描儀）\n', "Recommended package: rune-radar, the ley-line scanner.") }, H('workshop')),
     fog: true,
     reveal: [HOME, H('workshop')],
     par: 3,
@@ -573,7 +573,7 @@ export const UNIX_ADV_LEVELS: Level[] = [
       '輸入 cat quick_ore.txt 穿透傳送門讀取設定檔！',
     ],
     setup: () => {
-      const w = shellandiaWorld({ 'workshop/README.txt': '礦坑深處設定檔位於 /mnt/echomine/level3/deep_shaft/ore_config.txt\n' }, H('workshop'));
+      const w = shellandiaWorld({ 'workshop/README.txt': bilingualDocument('礦坑深處設定檔位於 /mnt/echomine/level3/deep_shaft/ore_config.txt\n', "The deep mine configuration is at /mnt/echomine/level3/deep_shaft/ore_config.txt.") }, H('workshop'));
       w.fs.write('/mnt/echomine/level3/deep_shaft/ore_config.txt', 'MINE_DEPTH=300m\nLIFT_SPEED=normal\n');
       return w;
     },
@@ -656,7 +656,7 @@ export const UNIX_ADV_LEVELS: Level[] = [
     ],
     setup: () =>
       shellandiaWorld(
-        { 'workshop/seal.txt': '星符工坊封印碑文\n第一句：星火不滅\n' },
+        { 'workshop/seal.txt': "星符工坊封印碑文 / Star Sigil Workshop inscription\n第一句：星火不滅 / First line: Keep the starlight burning\n" },
         H('workshop'),
       ),
     fog: true,
@@ -708,8 +708,8 @@ export const UNIX_ADV_LEVELS: Level[] = [
     setup: () =>
       shellandiaWorld(
         {
-          'workshop/royal_oath.txt': '王國誓約第一條：守護星火\n王國誓約第二條：謹慎施法\n',
-          'workshop/draft_spell.txt': '星銅鍛造步驟：\n【雜訊：這行寫錯了請刪掉】\n點燃藍焰爐火\n冷卻並封裝\n',
+          'workshop/royal_oath.txt': "王國誓約第一條：守護星火 / Royal oath, Article One: Guard the starlight.\n王國誓約第二條：謹慎施法 / Royal oath, Article Two: Cast with care.\n",
+          'workshop/draft_spell.txt': "星銅鍛造步驟： / Star-copper forging steps\n【雜訊：這行寫錯了請刪掉】 / NOISE: Delete this line.\n點燃藍焰爐火 / Light the blue-flame furnace.\n冷卻並封裝 / Cool and package the finished piece.\n",
         },
         H('workshop'),
       ),
@@ -1055,7 +1055,7 @@ export const UNIX_ADV_LEVELS: Level[] = [
           host: '10.0.7.42',
           user: 'apprentice',
           files: {
-            '/srv/beacon/README.txt': '星界觀星台遠端維護目錄\n',
+            '/srv/beacon/README.txt': bilingualDocument('星界觀星台遠端維護目錄\n', "Remote maintenance directory for the Astral Observatory."),
           },
         },
       };

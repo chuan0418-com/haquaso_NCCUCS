@@ -3,7 +3,7 @@ import { validateYaml } from '../engine/extra-commands';
 import { HOME, join } from '../engine/path';
 import { ev, evSeq, fileNamed, headFile, readNamed, repo, shVar, typed, typedAll, typedWithText, varSet, wroteNamed } from './checks';
 import type { Level } from './levels';
-import { STAR_ACADEMY, shellandiaWorld } from './world';
+import { STAR_ACADEMY, bilingualDocument, shellandiaWorld } from './world';
 
 const WORKSHOP = join(STAR_ACADEMY, 'workshop');
 const PANTRY = join(WORKSHOP, 'pantry');
@@ -25,7 +25,7 @@ export const STAR_ORDERS = [
 function academyWorld(extra: Record<string, string | null> = {}, cwd = WORKSHOP) {
   return shellandiaWorld(
     {
-      'workshop/syllabus.txt': '星符學院第一課：變數賦值不要留空白，例如 ITEM=星塵。\n',
+      'workshop/syllabus.txt': bilingualDocument('星符學院第一課：變數賦值不要留空白，例如 ITEM=星塵。\n', "Star Sigil Academy, lesson one: Leave no spaces around the assignment sign, as in ITEM=Stardust."),
       ...extra,
     },
     cwd,
@@ -172,7 +172,7 @@ export const BASH_LEVELS: Level[] = [
     ],
     setup: () =>
       academyWorld({
-        'workshop/pantry/crystal.txt': '魔力水晶 4 顆\n',
+        'workshop/pantry/crystal.txt': bilingualDocument('魔力水晶 4 顆\n', "Mana crystals: 4."),
       }),
     fog: true,
     reveal: [STAR_ACADEMY, WORKSHOP, PANTRY],
@@ -275,7 +275,7 @@ export const BASH_LEVELS: Level[] = [
       '輸入 if [ -f pass.txt ]; then echo "歡迎入場"; else echo "請先補辦"; fi。',
       '輸入 if [ -f vip_pass.txt ]; then echo "貴賓入場" > check_result.txt; else echo "無貴賓證" > check_result.txt; fi。',
     ],
-    setup: () => academyWorld({ 'courtyard/pass.txt': '星符學院操場通行證 #108\n' }, join(STAR_ACADEMY, 'courtyard')),
+    setup: () => academyWorld({ 'courtyard/pass.txt': bilingualDocument('星符學院操場通行證 #108\n', "Star Sigil Academy courtyard pass #108.") }, join(STAR_ACADEMY, 'courtyard')),
     fog: true,
     reveal: [STAR_ACADEMY, join(STAR_ACADEMY, 'courtyard')],
     vars: true,
@@ -366,11 +366,11 @@ export const BASH_LEVELS: Level[] = [
     setup: () =>
       academyWorld(
         {
-          'courtyard/essays/fire.scroll': '火焰咒語基礎筆記\n',
-          'courtyard/essays/wind.scroll': '微風漂浮術研究\n',
-          'courtyard/essays/water.scroll': '清泉淨化法陣\n',
-          'courtyard/essays/earth.scroll': '岩石護盾初探\n',
-          'courtyard/essays/star.scroll': '星光定位原理\n',
+          'courtyard/essays/fire.scroll': bilingualDocument('火焰咒語基礎筆記\n', "Notes on basic flame spells."),
+          'courtyard/essays/wind.scroll': bilingualDocument('微風漂浮術研究\n', "A study of levitation on a breeze."),
+          'courtyard/essays/water.scroll': bilingualDocument('清泉淨化法陣\n', "A ward for purifying spring water."),
+          'courtyard/essays/earth.scroll': bilingualDocument('岩石護盾初探\n', "An introduction to stone shields."),
+          'courtyard/essays/star.scroll': bilingualDocument('星光定位原理\n', "Finding your bearings by starlight."),
         },
         join(join(STAR_ACADEMY, 'courtyard'), 'essays'),
       ),

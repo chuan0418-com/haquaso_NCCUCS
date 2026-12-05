@@ -243,6 +243,10 @@ export class GraphView {
 
   render(game: Game): void {
     this.lastGame = game;
+    this.root.setAttribute('aria-label', t('panel.graph'));
+    this.canvas.setAttribute('aria-label', t('panel.graph'));
+    const legend = this.root.querySelector('.graph-legend');
+    if (legend) legend.textContent = t('graph.legend');
     const g = game.world.git;
     if (!g) {
       this.showEmpty(`${pearlSvg(56)}${t('graph.noRepoHtml')}`);

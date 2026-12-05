@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Game } from '../src/game/game';
 import { COMMAND_DOCS } from '../src/engine/docs';
+import { manLines, tldrLines } from '../src/engine/commands';
+import { BADGES, SHOP_ITEMS } from '../src/game/badges';
 import { SANDBOX_PRESETS, type SandboxId } from '../src/game/sandbox';
 import { LEVELS, STAGES, TRACKS, type Speaker } from '../src/game/levels';
 import {
@@ -29,6 +31,8 @@ import {
 } from '../src/i18n/locale';
 import { rich } from '../src/ui/dom';
 import { SANDBOX_EN, sandboxEnglishReference } from '../src/i18n/sandbox-en';
+import { learnedLabel, localCommandDoc } from '../src/i18n/command-reference';
+import { localReward } from '../src/i18n/rewards-en';
 
 it('covers English sandbox intros, goals, and reference entries', () => {
   for (const id of Object.keys(SANDBOX_PRESETS) as SandboxId[]) {
@@ -53,6 +57,28 @@ describe('多語系架構（src/i18n/locale.ts）', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
     resetLocaleCache();
+  });
+
+  it('localizes reference prose, rewards and learned labels while preserving command links and IDs', () => {
+    setLocale('en');
+    for (const doc of COMMAND_DOCS) {
+      const { name, usage, desc } = localCommandDoc(doc);
+      expect(`${name} ${usage} ${desc}`, doc.name).not.toMatch(/\p{Script=Han}/u);
+    }
+    const bash = manLines('bash');
+    expect(bash.out.flatMap((line) => line.segs ?? [])).toContainEqual(expect.objectContaining({ link: '變數', via: 'man' }));
+    expect(tldrLines('docker').out[0]?.text).toContain('offline simulation');
+    for (const reward of [...BADGES, ...SHOP_ITEMS]) {
+      const localized = localReward(reward);
+      expect(localized.id).toBe(reward.id);
+      expect(`${localized.name} ${localized.desc}`, reward.id).not.toMatch(/\p{Script=Han}/u);
+    }
+    for (const level of LEVELS) {
+      expect(level.learned.map(learnedLabel).join(' '), level.id).not.toMatch(/\p{Script=Han}/u);
+    }
+    setLocale('zh-TW');
+    expect(localReward(BADGES[0])).toBe(BADGES[0]);
+    expect(tldrLines('docker').out[0]?.text).toContain('容器方舟');
   });
 
   it('預設為 zh-TW，setLocale 與 toggleLocale 可即時切換並寫入 localStorage', () => {

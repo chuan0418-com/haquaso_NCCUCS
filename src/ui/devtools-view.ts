@@ -11,6 +11,8 @@ import {
   CATALOG_GROUPS,
   DRY_EXAMPLES,
   buildCheatsheet,
+  catalogCopy,
+  catalogGroupName,
   dryBaseWorld,
   learnedSummary,
   loadLearned,
@@ -18,6 +20,7 @@ import {
   type CatalogEntry,
   type DryBaseId,
 } from '../game/devtools';
+import { devCategory, devCommitMessage, devReferenceName, devText, type DevCopy } from '../i18n/devtools';
 import { getLocale } from '../i18n/locale';
 import { ICONS } from './art';
 import { button, el, esc } from './dom';
@@ -198,7 +201,7 @@ export function devToolsLabel(): string {
 }
 
 export function learnedToastText(fresh: string[]): string {
-  return L('newLearned', { list: fresh.slice(0, 4).join('、') + (fresh.length > 4 ? '…' : '') });
+  return L('newLearned', { list: fresh.slice(0, 4).map(devReferenceName).join(devText(['、', ', '])) + (fresh.length > 4 ? '…' : '') });
 }
 
 const RISK_ICON: Record<Risk, string> = { safe: '✓', caution: '!', danger: '⚠' };
@@ -372,11 +375,11 @@ export class DevToolsView {
     if (this.dryResult && base) b.append(this.renderDryResult(this.dryResult, base));
   }
 
-  private exampleChips(list: Array<{ label: string; cmd: string }>, pick: (cmd: string) => void): HTMLElement {
+  private exampleChips(list: Array<{ label: string | DevCopy; cmd: string }>, pick: (cmd: string) => void): HTMLElement {
     const wrap = el('div', 'dt-chips');
     wrap.append(el('span', 'dt-chips-lbl', esc(L('examples'))));
     for (const ex of list) {
-      const c = button('dt-chip', esc(ex.label), () => pick(ex.cmd));
+      const c = button('dt-chip', esc(typeof ex.label === 'string' ? ex.label : devText(ex.label)), () => pick(ex.cmd));
       c.title = ex.cmd;
       wrap.append(c);
     }
@@ -426,7 +429,7 @@ export class DevToolsView {
 
   private riskBox(risk: Risk, warnings: Array<{ level: Risk; text: string }>, notes: string[] = []): HTMLElement {
     const box = el('div', `dt-risk ${risk}`);
-    box.append(el('div', 'dt-riskbar', `<b aria-hidden="true">${RISK_ICON[risk]}</b><span>${esc(L('risk'))}：${esc(L(`risk.${risk}` as keyof typeof ZH))}</span>`));
+    box.append(el('div', 'dt-riskbar', `<b aria-hidden="true">${RISK_ICON[risk]}</b><span>${esc(L('risk'))}${devText(['：', ': '])}${esc(L(`risk.${risk}` as keyof typeof ZH))}</span>`));
     if (warnings.length) {
       const ul = el('ul', 'dt-warn-list');
       for (const w of warnings) ul.append(el('li', `lv-${w.level}`, esc(w.text)));
@@ -453,7 +456,7 @@ export class DevToolsView {
     if (!rows.length) ul.append(el('li', 'dt-empty', '—'));
     for (const c of rows) {
       const refs = c.refs.map((r) => `<span class="dt-ref">${esc(r)}</span>`).join('');
-      ul.append(el('li', c.mark ? `mark-${c.mark}` : '', `<code>${esc(c.id.slice(0, 7))}</code>${refs}<span class="dt-msg">${esc(c.message)}</span>`));
+      ul.append(el('li', c.mark ? `mark-${c.mark}` : '', `<code>${esc(c.id.slice(0, 7))}</code>${refs}<span class="dt-msg">${esc(devCommitMessage(c.message))}</span>`));
     }
     col.append(ul);
     return col;
@@ -496,7 +499,7 @@ export class DevToolsView {
       if (c) {
         if (c.kind === 'removed' && c.isDir) {
           const k = removedCount(base, c.path);
-          tag = `<span class="dt-tag removed">${esc(L('fs.removed'))}${k ? `・${esc(L('files', { n: k }))}` : ''}</span>`;
+          tag = `<span class="dt-tag removed">${esc(L('fs.removed'))}${k ? `${devText(['・', ' · '])}${esc(getLocale() === 'en' && k === 1 ? '1 file' : L('files', { n: k }))}` : ''}</span>`;
         } else if (c.kind === 'modified') tag = `<span class="dt-tag modified">${esc(L('fs.modified'))} <b class="add">+${c.added ?? 0}</b> <b class="del">−${c.removed ?? 0}</b></span>`;
         else if (c.kind === 'mode') tag = `<span class="dt-tag mode">${esc(L('fs.mode'))} ${esc(c.modeBefore ?? '')} → ${esc(c.modeAfter ?? '')}</span>`;
         else tag = `<span class="dt-tag ${c.kind}">${esc(L(`fs.${c.kind}` as keyof typeof ZH))}</span>`;
@@ -521,7 +524,7 @@ export class DevToolsView {
       `<div class="dt-bar ${cls}"><span class="dt-bar-lbl">${esc(label)} <b>${got}/${total}</b></span><span class="dt-bar-track"><span class="dt-bar-fill" style="width:${total ? Math.round((got / total) * 100) : 0}%"></span></span></div>`;
     prog.innerHTML =
       bar(sum.got, sum.total, L('total'), 'all') +
-      CATALOG_GROUPS.map((g) => bar(sum.byGroup[g.id].got, sum.byGroup[g.id].total, g.name, g.id)).join('');
+      CATALOG_GROUPS.map((g) => bar(sum.byGroup[g.id].got, sum.byGroup[g.id].total, catalogGroupName(g), g.id)).join('');
     b.append(prog);
 
     const tools = el('div', 'dt-row');
@@ -554,20 +557,21 @@ export class DevToolsView {
   private fillCatalog(list: HTMLElement, learned: ReturnType<typeof loadLearned>): void {
     list.innerHTML = '';
     const q = this.catQuery.trim().toLowerCase();
-    const match = (c: CatalogEntry) =>
-      (!q || c.key.toLowerCase().includes(q) || c.desc.toLowerCase().includes(q) || (c.spell ?? '').includes(q)) &&
+    const match = (c: ReturnType<typeof catalogCopy>) =>
+      (!q || [c.key, c.name, c.desc, c.usage, c.spell ?? ''].some((field) => field.toLowerCase().includes(q))) &&
       (this.catFilter === 'all' || (this.catFilter === 'learned' ? !!learned[c.key] : !learned[c.key]));
+    const matches = CATALOG.map(catalogCopy).filter(match);
     let shown = 0;
     for (const g of CATALOG_GROUPS) {
-      const entries = CATALOG.filter((c) => c.group === g.id && match(c));
+      const entries = matches.filter((c) => c.group === g.id);
       if (!entries.length) continue;
       const sec = el('section', 'dt-cat-group');
       sec.dataset.track = g.id;
-      sec.append(el('h3', '', esc(g.name)));
+      sec.append(el('h3', '', esc(catalogGroupName(g))));
       for (const cat of g.categories) {
         const inCat = entries.filter((c) => c.category === cat);
         if (!inCat.length) continue;
-        sec.append(el('h4', '', esc(cat)));
+        sec.append(el('h4', '', esc(devCategory(cat))));
         const grid = el('div', 'dt-grid');
         for (const c of inCat) {
           shown++;
@@ -575,7 +579,7 @@ export class DevToolsView {
           const open = this.catOpen === c.key;
           const card = button(
             `dt-card${l ? ' lit' : ''}${open ? ' open' : ''}`,
-            `<span class="dt-card-top"><code>${esc(c.key)}</code>${l ? `<span class="dt-check" aria-hidden="true">✓</span>` : ''}</span>${c.spell ? `<span class="dt-spell">${esc(c.spell)}</span>` : ''}<span class="dt-card-desc">${esc(c.desc)}</span>${l ? `<span class="dt-count">${esc(L('times', { n: l.count }))}</span>` : ''}`,
+            `<span class="dt-card-top"><code>${esc(c.name)}</code>${l ? `<span class="dt-check" aria-hidden="true">✓</span>` : ''}</span>${c.spell ? `<span class="dt-spell">${esc(c.spell)}</span>` : ''}<span class="dt-card-desc">${esc(c.desc)}</span>${l ? `<span class="dt-count">${esc(L('times', { n: l.count }))}</span>` : ''}`,
             () => {
               this.catOpen = open ? null : c.key;
               this.fillCatalog(list, learned);
@@ -583,7 +587,8 @@ export class DevToolsView {
             },
           );
           card.setAttribute('aria-expanded', String(open));
-          card.setAttribute('aria-label', `${c.key}${l ? `（${L('filter.learned')}）` : ''}：${c.desc}`);
+          const learnedLabel = l ? devText([`（${L('filter.learned')}）`, ` (${L('filter.learned')})`]) : '';
+          card.setAttribute('aria-label', `${c.name}${learnedLabel}${devText(['：', ': '])}${c.desc}`);
           grid.append(card);
           if (open) grid.append(this.catalogDetail(c));
         }
@@ -642,7 +647,7 @@ export class DevToolsView {
       this.exampleChips(
         [
           { label: 'find -exec', cmd: 'find . -name "*.log" -mtime +7 -exec rm {} \\;' },
-          { label: '統計錯誤', cmd: 'grep -i error app.log | sort | uniq -c | sort -rn | head -5' },
+          { label: ['統計錯誤', 'Count errors'], cmd: 'grep -i error app.log | sort | uniq -c | sort -rn | head -5' },
           { label: 'tar', cmd: 'tar -czvf backup.tar.gz src/' },
           { label: 'docker run', cmd: 'docker run -d -p 8080:80 --name web nginx:alpine' },
           { label: 'git log', cmd: 'git log --oneline --graph --all' },

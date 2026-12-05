@@ -3203,6 +3203,14 @@ code {
   content: '收合';
 }
 
+:root[lang='en'] .why-toggle::after {
+  content: 'Expand';
+}
+
+:root[lang='en'] .why-card[open] .why-toggle::after {
+  content: 'Collapse';
+}
+
 .why-body {
   margin-top: 8px;
   padding-top: 8px;

@@ -1,3 +1,5 @@
+import { isEngineEnglish } from './language';
+
 /** Bash 歷史展開（History Expansion）：`!!` 代表上一條指令、`!$` 代表上一條指令的最後一個參數。
  *  例如權限不足時打 `sudo !!`，就會變成 `sudo <上一條指令>`。
  *  單引號裡、反斜線跳脫（`\!`）的不展開；雙引號裡照真實 Bash 會展開。 */
@@ -51,7 +53,7 @@ export function expandHistory(input: string, history: readonly string[]): HistEx
     if (ch === "'") inSingle = !inSingle;
     if (!inSingle && ch === '!' && (input[i + 1] === '!' || input[i + 1] === '$')) {
       const token = '!' + input[i + 1];
-      if (prev === undefined) return { kind: 'error', message: `bash: ${token}: event not found（還沒有上一條指令可以叫回來）` };
+      if (prev === undefined) return { kind: 'error', message: (isEngineEnglish() ? `bash: ${token}: event not found (no previous command to recall)` : `bash: ${token}: event not found（還沒有上一條指令可以叫回來）`) };
       out += token === '!!' ? prev : lastWord(prev);
       changed = true;
       i++;

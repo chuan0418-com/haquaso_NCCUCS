@@ -3,7 +3,7 @@ import { HOME } from '../engine/path';
 import { H, ev, exists, fileHas, isDir, isFile, typed } from './checks';
 import type { Level } from './levels';
 import { UNIX_ADV_LEVELS } from './levels-unix-adv';
-import { shellandiaWorld } from './world';
+import { bilingualDocument, shellandiaWorld } from './world';
 
 const WAREHOUSE_MAP = '霧語村 → 守望塔 → 法典迴廊 → 白塔城堡\n';
 const HERB_DRAFT = '藍螢花 5 朵、月光露 2 瓶\n';
@@ -211,9 +211,9 @@ export const UNIX_LEVELS: Level[] = [
     setup: () =>
       shellandiaWorld(
         {
-          'village/warehouse/kingdom_map.txt': WAREHOUSE_MAP,
-          'village/warehouse/herb_draft.txt': HERB_DRAFT,
-          'village/warehouse/rotten_wood.txt': '（一塊擋在門口的發霉枯木）\n',
+          'village/warehouse/kingdom_map.txt': bilingualDocument(WAREHOUSE_MAP, "Kingdom map: Mistwood Village → Watchtower → Codex Hall → White Tower Castle."),
+          'village/warehouse/herb_draft.txt': bilingualDocument(HERB_DRAFT, "Draft herb list: 5 blue glowflowers and 2 bottles of Moon Dew."),
+          'village/warehouse/rotten_wood.txt': bilingualDocument('（一塊擋在門口的發霉枯木）\n', "A moldy block of wood is blocking the door."),
           'village/warehouse/backup/': null,
           'village/warehouse/shelf/': null,
         },

@@ -1,0 +1,341 @@
+/** Full hint translations in the same order as each level's original hints. */
+export const FULL_HINTS_EN: Partial<Record<string, readonly string[]>> = {
+  'unix-1-1': [
+    "Type `pwd` and press Enter. It stands for “print working directory” and shows where you are.",
+    "Run `ls` to see the files and folders in your cottage. Press Tab to complete a name you have started typing.",
+    "Use `cd village` to enter Mistwood Village Square.",
+    "Once inside, run `cat royal_notice.txt` to read Captain Bran’s notice.",
+  ],
+  'unix-1-2': [
+    "Run `cd mistwood/lantern_path/hollow`. The slashes let you descend through three folders at once.",
+    "Inside the hollow, run `ls -a`. The `-a` flag includes hidden names that begin with a dot.",
+    "Read the hidden Moon Seal with `cat .moon_seal.txt`.",
+    "Run `cd ~` or just `cd` to return to your cottage.",
+  ],
+  'unix-1-3': [
+    "Run `cd empty_lot`, then `mkdir potion_shed` to build the shed.",
+    "Enter with `cd potion_shed`, then create an empty ledger with `touch ledger.txt`.",
+    "Write the first supply entry with `echo \"Stardew grass: 3 bundles\" > supply.txt`.",
+    "Run `cat supply.txt` to check what you wrote.",
+  ],
+  'unix-1-4': [
+    "Run `cp kingdom_map.txt backup/` to keep the original and place a copy in the backup folder.",
+    "Run `mv herb_draft.txt shelf/herb_list.txt` to move and rename the draft in one step.",
+    "Remove the rotten wood with `rm rotten_wood.txt`. If a key file goes missing, use Restart.",
+  ],
+  'unix-2-1': [
+    "Run `grep redmist patrol.log` first. By default, it matches the exact letter case.",
+    "Run `grep -i redmist patrol.log` to find all three entries regardless of case.",
+    "Run `grep -in redmist patrol.log`. Combining `-i` and `-n` adds line numbers to the case-insensitive matches.",
+  ],
+  'unix-2-2': [
+    "Run `head -n 3 visitors.log` to read the first three lines.",
+    "Run `tail -n 3 visitors.log` to read the last three lines.",
+    "Run `wc -l visitors.log` to count the lines.",
+  ],
+  'unix-2-3': [
+    "Run `sort gate_scans.txt` to group identical names together.",
+    "Run `sort gate_scans.txt | uniq`. The pipe passes the sorted names to `uniq`, which removes neighboring duplicates.",
+    "Run `sort gate_scans.txt | uniq -c` to print the count beside each name.",
+  ],
+  'unix-2-4': [
+    "Run `grep ALERT patrol.log > report.txt`. One `>` writes the matching lines to the report, replacing any existing content.",
+    "Run `echo \"Unusual gate scan suspect: shadow_cloak\" >> report.txt`. Two arrows append the conclusion.",
+    "Run `cat report.txt` to confirm that the alerts and the suspect are both present.",
+  ],
+  'unix-3-1': [
+    "Run `ls /` to list the directories directly under the filesystem root.",
+    "A path beginning with `/` starts at the root. Run `cat /etc/motd` to read the message of the day.",
+    "Read the kingdom configuration with `cat /etc/kingdom.conf`.",
+    "Run `ls /bin` to explore the command library.",
+  ],
+  'unix-3-2': [
+    "Run `cd /var/log`, then use `ls` to see the log files.",
+    "Run `tail -n 5 gate.log` to read the five newest lines.",
+    "Run `grep ERROR gate.log` to isolate the gate’s error entries.",
+  ],
+  'unix-3-3': [
+    "Run `ls /tmp` to find out what was left in the temporary camp.",
+    "Run `mv /tmp/mine_blueprint.txt ~/satchel/` to move the original blueprint into your satchel.",
+    "Remove the discarded note with `rm /tmp/junk_note.tmp`.",
+    "Run `ls ~/satchel` to confirm the blueprint arrived.",
+  ],
+  'unix-4-1': [
+    "Try `cat sealed_map.txt` to see the permission error. Then run `ls -l` to inspect the permission bits.",
+    "Run `chmod +r sealed_map.txt`, then `cat sealed_map.txt` to read the unsealed map.",
+    "Run `chmod +x open_gate.sh` to make the gate script executable.",
+  ],
+  'unix-4-2': [
+    "Run `whoami` and `id` to check your current identity, user ID, and group.",
+    "Try `cat /root/royal_edict.txt` to see the denial, then run `sudo cat /root/royal_edict.txt` with the Royal Seal.",
+    "Run `su guard`, check your identity with `whoami`, and use `exit` to return to apprentice.",
+  ],
+  'unix-4-3': [
+    "Run `sudo chown apprentice tower_key.txt` to transfer ownership.",
+    "Run `chmod 600 .env` so only the file owner can read or write it.",
+    "Run `export KINGDOM_ENV=production`, then `echo $KINGDOM_ENV` to verify the value.",
+  ],
+  'unix-4-4': [
+    "Read `cat ~/.bashrc`. Append both settings with `echo 'export PATH=\"$HOME/my_tools:$PATH\"' >> ~/.bashrc` and `echo \"alias ll='ls -la'\" >> ~/.bashrc`.",
+    "Run `source ~/.bashrc` to load the new settings in this shell.",
+    "Run `ll` and `greet` directly to test the alias and the new command path.",
+  ],
+  'unix-5-1': [
+    "Run `ps aux` for a snapshot of the foundry’s processes.",
+    "Run `top` and look for `runaway_golem`, which is using 94.6% CPU. Its PID is 418.",
+    "Record the PID with `echo 418 > target_pid.txt`.",
+  ],
+  'unix-5-2': [
+    "Send the normal stop signal to process 418 with `kill 418`.",
+    "The stubborn golem ignores that signal. Run `kill -9 666` to force PID 666 to stop.",
+    "Run `ps aux` again to confirm both golems have stopped.",
+  ],
+  'unix-5-3': [
+    "Run `mist_scan &`. The final `&` starts the scan in the background.",
+    "Run `jobs` to list the background jobs started in this shell.",
+    "Write a memo while the scan runs: `echo \"Background scan in progress\" > memo.txt`.",
+  ],
+  'unix-6-1': [
+    "Refresh the simulated package catalog with `sudo apt update`.",
+    "Install the radar with `sudo apt install rune-radar`.",
+    "Run `rune-radar` to try the new tool.",
+  ],
+  'unix-6-2': [
+    "Create a compressed archive with `tar -czf supply.tar.gz supply_pack`.",
+    "Run `mv supply.tar.gz deliver/`, then `cd deliver` and `tar -xzf supply.tar.gz`.",
+    "Run `ls supply_pack` to find the unpacked `torch.txt`, `rope.txt`, and `ration.txt`.",
+  ],
+  'unix-6-3': [
+    "Run `ln -s /mnt/echomine/level3/deep_shaft/ore_config.txt quick_ore.txt` to create the shortcut.",
+    "Run `ls -l quick_ore.txt` to see the link type and the `->` arrow pointing to its target.",
+    "Run `cat quick_ore.txt` to read through the link.",
+  ],
+  'unix-6-4': [
+    "Run `df -h` to check available space on the filesystem.",
+    "Run `du -sh *` to compare the sizes of items here. The `logs_archive` directory occupies 420 MB.",
+    "Run `uname -a` to inspect system and kernel information.",
+    "Run `history` and then `man grep` to finish the inspection.",
+  ],
+  'unix-6-5': [
+    "Run `vim seal.txt`. In Normal mode press `G` to reach the last line, then `o` to open a new line. Type `Second line: Mist, disperse!`, press Esc, type `:wq`, and press Enter.",
+    "Back at the terminal, run `cat seal.txt` to verify the second line was saved.",
+  ],
+  'unix-6-6': [
+    "Run `vim royal_oath.txt`. Press Esc for Normal mode, then type `:q!` and press Enter to leave without saving.",
+    "Run `vim draft_spell.txt`. Press `j` to move to the second line, then `dd` to delete it. Press `u` if you deleted the wrong line, then use `:wq` and Enter to save and quit.",
+  ],
+  'unix-6-7': [
+    "Run `vim beacon.conf`. In Normal mode type `/BEACON_POWER` and press Enter. Press `dd` to delete the old line, then `O` (uppercase) to insert a line above the cursor. Type `BEACON_POWER=active`.",
+    "Press Esc, then `o` to add a line below it. Type `SHIELD_STATUS=enabled`, press Esc, and use `:wq` and Enter to save and quit.",
+  ],
+  'unix-7-1': [
+    "Run `find . -name \"*.rune\"` to locate all three scrolls. Quote the pattern so `find` receives it unchanged.",
+    "Run `find . -name \"*.rune\" | xargs cat` to read them together. You can also use `find . -name \"*.rune\" -exec cat {} +`.",
+    "Combine the fragments into one file with `find . -name \"*.rune\" | xargs cat > all_keys.txt`.",
+  ],
+  'unix-7-2': [
+    "Run `grep -E '^SPELL-[0-9]{3}' ancient_spells.txt` to keep only the three true spell lines.",
+    "Preview the replacements with `sed 's/shade/shadow/g' ancient_spells.txt`.",
+    "Pipe the filtered lines through the replacement and save them: `grep -E '^SPELL-[0-9]{3}' ancient_spells.txt | sed 's/shade/shadow/g' > clean_spells.txt`.",
+  ],
+  'unix-7-3': [
+    "Run `awk '{print $1, $3}' ore_ledger.txt` to print the ore name and weight.",
+    "Run `awk '$3 >= 100 {print $1}' ore_ledger.txt` to list ores weighing at least 100 kilograms.",
+    "Run `awk '{sum += $3} END {print sum}' ore_ledger.txt > total_ore.txt` to save the total weight of 500.",
+  ],
+  'unix-7-4': [
+    "Run `curl -s http://beacon.shellandia/api/status` to see the raw JSON from the simulated beacon service.",
+    "Run `curl -s http://beacon.shellandia/api/status | jq '.'` to format the JSON.",
+    "Save the warning names as plain text: `curl -s http://beacon.shellandia/api/status | jq -r '.beacons[] | select(.status == \"warning\") | .name' > alert_beacons.txt`.",
+  ],
+  'unix-7-5': [
+    "Run `ssh-keygen -t ed25519` to generate the simulated key pair. Read the public key with `cat ~/.ssh/id_ed25519.pub`.",
+    "Open `edit ~/.ssh/config`. Put each directive on a separate line: `Host star`, `  HostName 10.0.7.42`, `  User apprentice`, and `  IdentityFile ~/.ssh/id_ed25519`. Save the file.",
+    "Send the patch with `scp repair_patch.txt star:/srv/beacon/` or `rsync -av repair_patch.txt star:/srv/beacon/`.",
+    "Run `ssh star \"cat /srv/beacon/repair_patch.txt\"` to read back the uploaded patch from the simulated host.",
+  ],
+  'bash-1-1': [
+    "Set your title with `HERO=Apprentice`. Leave no spaces around the equals sign.",
+    "Run `SPELL=fireball` and watch the two values appear in the Variables panel.",
+    "Run `echo \"$HERO cast $SPELL\"`. Double quotes let Bash expand both variables and keep the sentence together.",
+  ],
+  'bash-1-2': [
+    "Run `ITEM=\"Moonlight Potion\"` and `PRICE=50`. The quotes keep both words in the same value.",
+    "Run `echo \"$ITEM costs $PRICE Stardust Coins\" > shop_sign.txt` to write the expanded values.",
+    "Run `echo 'The price variable is $PRICE' > note.txt`. Single quotes keep the literal dollar sign and name.",
+    "Run `cat shop_sign.txt` and `cat note.txt` to compare the results.",
+  ],
+  'bash-1-3': [
+    "Run `cat pantry/crystal.txt`, immediately followed by `echo $?`. A successful command gives status 0.",
+    "Run `cat pantry/phoenix_ash.txt`. The file is missing on purpose. Immediately run `echo $?` to see the nonzero status.",
+    "Run `cd pantry && echo \"Pantry opened\"`. The right side runs only if changing directory succeeds.",
+    "Run `cat phoenix_ash.txt || echo \"Phoenix ash\" >> missing.txt`. The right side runs only if reading the file fails.",
+  ],
+  'bash-1-4': [
+    "Start with `cat orders.txt` to inspect the festival order list.",
+    "Run `COUNT=$(grep -Ei '月光藥水|Moonlight Potion' orders.txt | wc -l)`. The sample uses the original label 月光藥水 (Moonlight Potion). The count should be 6.",
+    "Run `echo $((COUNT * 50))`. Arithmetic expansion multiplies the count by 50 and gives 300.",
+    "Save both figures with `echo \"Moonlight Potion: $COUNT bottles; total $((COUNT * 50)) Stardust Coins\" > daily_report.txt`.",
+  ],
+  'bash-2-1': [
+    "Run `[ -f pass.txt ] && echo \"Pass found\"`. Leave spaces inside the brackets.",
+    "Run `if [ -f pass.txt ]; then echo \"Welcome\"; else echo \"Please renew your pass\"; fi`.",
+    "Run `if [ -f vip_pass.txt ]; then echo \"VIP admitted\" > check_result.txt; else echo \"No VIP pass\" > check_result.txt; fi`. The second file is absent, so the report should say “No VIP pass.”",
+  ],
+  'bash-2-2': [
+    "Start the crystal at `MANA=35`.",
+    "Run `if [ $MANA -ge 80 ]; then echo \"High\" > mana_status.txt; elif [ $MANA -ge 50 ]; then echo \"Normal\" > mana_status.txt; else echo \"Alert\" > mana_status.txt; fi`.",
+    "Run `MANA=90` to recharge the crystal.",
+    "Run the same `if` command again. This time `mana_status.txt` should contain “High.”",
+  ],
+  'bash-2-3': [
+    "Run `ls` and look for the five elemental `.scroll` files.",
+    "Run `for f in *.scroll; do echo \"[Passed the Star Sigil review]\" >> \"$f\"; done`. Use `>>` to keep the original text.",
+    "Run `grep Passed *.scroll` to check that every scroll was stamped.",
+  ],
+  'bash-2-4': [
+    "Run `N=3`, then `while [ $N -gt 0 ]; do echo $N >> countdown.txt; N=$((N - 1)); done`.",
+    "Add the ignition marker with `echo \"Ignition successful!\" >> countdown.txt`.",
+    "Run `while read name; do echo \"Present: $name\"; done < mancers.txt` to read the roll one line at a time.",
+  ],
+  'bash-3-1': [
+    "Define the function with `brew() { echo \"Brewing $2 bottles of $1\"; }`. Keep the spaces inside the braces and put a semicolon before the closing brace.",
+    "Try `brew \"Moonlight Potion\" 3`. The quotes keep the potion name in the first argument.",
+    "Run `brew \"Stardew Tea\" 5 > brew_log.txt` to record the second batch.",
+  ],
+  'bash-3-2': [
+    "Start a here-document with `cat << 'EOF' > summon.sh`. On separate lines enter `#!/bin/bash`, `echo \"Welcome to the Star Sigil Academy, $1!\"`, then `EOF`. Quoting the delimiter keeps `$1` intact until the script runs.",
+    "Run `chmod +x summon.sh` to make the scroll executable.",
+    "Run `./summon.sh Cursor`, then `./summon.sh Adventurer > welcome.txt` to save a welcome for the adventurer.",
+  ],
+  'bash-3-3': [
+    "Start with `cat << 'EOF' > safe_summon.sh`. Enter `#!/bin/bash`, `if [ -z \"$1\" ]; then echo \"Usage: ./safe_summon.sh <name>\"; exit 1; fi`, `echo \"Summoned: $1\"`, `exit 0`, and `EOF` on separate lines. Then run `chmod +x safe_summon.sh`.",
+    "Run `./safe_summon.sh` with no argument, then `echo $?` to verify that it exits with 1.",
+    "Run `./safe_summon.sh Elin`, then `echo $?` to verify that it exits with 0.",
+  ],
+  'bash-4-1': [
+    "Create `backup_scrolls.sh` with one line each for `#!/bin/bash`, `set -e`, `DEST=${1:-backup}`, `mkdir -p \"$DEST\"`, and `for f in *.conf; do cp \"$f\" \"$DEST/\"; done`.",
+    "Run `chmod +x backup_scrolls.sh` followed by `./backup_scrolls.sh` to test the default destination.",
+    "Run `./backup_scrolls.sh safe_copy` to test a custom destination.",
+  ],
+  'bash-4-2': [
+    "Run `cat ritual.yml` and `check_yaml ritual.yml` to inspect the configuration and diagnostics.",
+    "Open `edit ritual.yml`. Write `enabled: true` with a space after the colon and indent it two spaces under `schedule:`, aligned with `cron:`. Under `steps:`, indent both `- name:` lines two spaces and their `run:` lines four spaces.",
+    "Run `check_yaml ritual.yml` again to validate the corrected configuration.",
+  ],
+  'bash-4-3': [
+    "In `patrol_check.sh`, start with `#!/bin/bash` and `> alert_summary.txt`. Open a loop with `for f in *.log; do` and set `ERR=$(grep -c FAIL \"$f\" || true)` inside it.",
+    "Inside the loop use `if [ \"$ERR\" -gt 0 ]; then echo \"[Alert] $f: $ERR failures\" >> alert_summary.txt; else echo \"[Normal] $f\" >> alert_summary.txt; fi`. End the loop with `done`.",
+    "Run `chmod +x patrol_check.sh`, then `./patrol_check.sh` and `cat alert_summary.txt` to verify the report.",
+  ],
+  'bash-4-4': [
+    "Run `mkdir -p ~/dotfiles`, `cp ~/.bashrc ~/.gitconfig ~/dotfiles/`, and `cd ~/dotfiles`. Then run `git init`, `git add .bashrc .gitconfig`, and `git commit -m \"Back up dotfiles\"`.",
+    "In `~/dotfiles/install.sh` add these lines: `#!/bin/bash`, `TARGET=${1:-$HOME}`, `ln -sf \"$HOME/dotfiles/.bashrc\" \"$TARGET/.bashrc\"`, and `ln -sf \"$HOME/dotfiles/.gitconfig\" \"$TARGET/.gitconfig\"`.",
+    "Run `chmod +x install.sh`, `git add install.sh`, and `git commit -m \"Add restore script\"`. Test it on the practice device with `./install.sh /home/new_tablet`.",
+    "Run `ls -la /home/new_tablet`. The `->` arrows should point to the two files in `~/dotfiles`.",
+  ],
+  'git-1-1': [
+    "Run `git init` to create the hidden `.git` directory for the Book of Time.",
+    "Run `git status` to see which scrolls are still untracked.",
+    "Run `git add edict.txt` to stage the royal edict for the first commit.",
+    "Run `git commit -m \"Record the first edict\"`. The text after `-m` describes the snapshot.",
+  ],
+  'git-1-2': [
+    "Append the new rule with `echo \"Second edict: Sweep Dawn Dew Camp every morning.\" >> edict.txt`. If you accidentally overwrite the first rule, run `git restore edict.txt` before staging and append again.",
+    "Run `git diff`. A line marked with `+` is a new addition.",
+    "Run `git add edict.txt`, then `git commit -m \"Add the Dawn Dew Camp rule\"`.",
+    "Run `git log --oneline` to view the two recorded versions.",
+  ],
+  'git-1-3': [
+    "Run `git status` to identify the two untracked scrolls.",
+    "Run `git add festival_plan.txt`. If you also staged the doodle, remove only that file from the staging area with `git restore --staged rough_doodle.txt`.",
+    "Run `git commit -m \"Record the Starlight Festival plan\"`.",
+    "Run `git status` again and verify that `rough_doodle.txt` is still untracked.",
+  ],
+  'git-1-4': [
+    "Run `ls -a` to reveal hidden files such as `.env`.",
+    "Run `echo \".env\" > .gitignore` so Git ignores the local secrets file.",
+    "Run `git status` to confirm `.env` has disappeared from the untracked list.",
+    "Run `git add .gitignore guild_log.txt`, then `git commit -m \"Add ignore rules and guild notice\"`.",
+  ],
+  'git-2-1': [
+    "Run `git branch`. The asterisk marks your current timeline.",
+    "Run `git switch -c feat-lantern` to create and enter the new branch.",
+    "Run `echo \"Wall lanterns: dim after midnight\" > lantern_rule.txt`, then `git add lantern_rule.txt` and `git commit -m \"Try dim lanterns after midnight\"`.",
+    "Run `git switch main`, then `cat lantern_rule.txt` to confirm the original rule still applies on main.",
+  ],
+  'git-2-2': [
+    "Run `git branch` and check that the asterisk is beside `main`.",
+    "Run `git merge feat-lantern`. The history is already in a straight line, so this advances main to the branch tip.",
+    "Run `cat lantern_rule.txt` to confirm that main now has the dim-light rule.",
+    "Remove the merged branch with `git branch -d feat-lantern`.",
+  ],
+  'git-2-3': [
+    "Run `git merge feat-festival` to bring the two festival plans together. A conflict is expected.",
+    "Run `cat banner.txt` to read both versions and the conflict markers.",
+    "Replace the whole file with the final text: `echo \"Starlight Festival starts at 19:30 with fireworks\" > banner.txt`.",
+    "Run `git add banner.txt`, then `git commit -m \"Resolve festival start time conflict\"` to finish the merge.",
+  ],
+  'git-2-4': [
+    "Run `git stash` to put your unfinished map aside without committing it.",
+    "Run `git switch main`, then `echo \"Gate hours: 06:00 - 23:00\" > gate_notice.txt`. Stage the notice with `git add gate_notice.txt` and record it with `git commit -m \"Correct gate hours\"`.",
+    "Run `git switch feat-new-map` to return to your map work.",
+    "Run `git stash pop` to restore the unfinished draft on this branch.",
+  ],
+  'git-3-1': [
+    "Run `git status`. Look for the note in the staged changes and the damaged edict in the unstaged changes.",
+    "Run `git restore edict.txt` to recover the edict from the staging area, which still matches the last commit in this exercise.",
+    "Run `git restore --staged draft_bad.txt` to take the note off the staging area while keeping the file.",
+    "Run `cat edict.txt` to verify the edict and `git status` to check the staging area.",
+  ],
+  'git-3-2': [
+    "Run `git log --oneline` to see the two commits, then `git reset --soft HEAD~1` to move back one commit while keeping its staged changes.",
+    "Run `echo \"Moon Dew\" >> herbs.txt` to append the missing herb. Keep both existing entries in the file.",
+    "Run `git add herbs.txt` and `git commit -m \"Record Blue Glowflower and Moon Dew\"` to make the replacement commit.",
+    "Run `git log --oneline` to confirm that the history contains two commits.",
+  ],
+  'git-3-3': [
+    "Run `git log --oneline` and `cat tax.txt` to verify that the bad commit set the rate to 999%.",
+    "Run `git revert HEAD` to create a new commit that undoes the bad one while keeping the history.",
+    "Run `cat tax.txt` to confirm the rate is back to 5%.",
+    "Run `git log --oneline` again to check that all three commits remain.",
+  ],
+  'git-3-4': [
+    "Run `git log --oneline` or `git show --stat HEAD` to inspect the latest commit, then `git reset --soft HEAD~1` to undo the unpublished commit while keeping the staged files.",
+    "Run `git restore --staged .env` to unstage the practice secret and keep your local copy.",
+    "Run `echo \".env\" > .gitignore` to keep the file out of future commits.",
+    "Run `git add .gitignore guild_note.txt`, then `git commit -m \"Ignore local secrets and record guild note\"`. In a real project, revoke or rotate any secret that was already shared.",
+  ],
+  'git-4-1': [
+    "Run `git log --oneline --all` to see where the branches diverged.",
+    "On `feat-star-clock`, run `git rebase main` to replay the branch changes on top of main.",
+    "Check the Branch Graph. The replayed changes should now appear after the tip of main.",
+    "Run `git log --oneline` to confirm the new ordering.",
+  ],
+  'git-4-2': [
+    "Run `git log --oneline exp-magic` and identify the moat repair commit labeled `fix: 修復護城河漏水` (“repair the moat leak”). It is also `exp-magic~1`.",
+    "On `main`, run `git cherry-pick exp-magic~1` or use the short hash for that commit.",
+    "Pick only the repair. Merging the whole branch would bring in the purple water and rainbow fish experiments too.",
+    "Run `cat moat.txt` to check that it says `MOAT_STATUS=SEALED`.",
+  ],
+  'git-4-3': [
+    "Run `git log --oneline` to find the oldest commit at the bottom. It can also be named `main~7`.",
+    "Run `git bisect start`, then `git bisect bad` to mark the current commit, and `git bisect good main~7` to mark the oldest as working.",
+    "At each stop, run `cat shield.txt`. Report `git bisect good` for `POWER=100` or `git bisect bad` for `POWER=0`.",
+    "Once Git finds the first bad commit, run `git bisect reset` to return to main.",
+  ],
+  'git-4-4': [
+    "Run `git log --oneline`. The treaty commit is absent from the current branch history.",
+    "Run `git reflog` and find the peace treaty entry, labeled `封存王國和平條約`. Note its short hash or reflog position.",
+    "With no work you need to keep, run `git reset --hard HEAD@{1}` if that is the treaty’s position, or use its short hash after `git reset --hard`. A hard reset replaces uncommitted tracked changes.",
+    "Run `cat peace_treaty.txt` to verify that the treaty is back.",
+  ],
+};
+
+export const RESCUE_HINTS_EN: Partial<Record<string, string>> = {
+  'unix-1-4': 'The map or herb draft is missing. Press Restart to restore the warehouse and try again.',
+  'unix-3-3': 'The mine blueprint (mine_blueprint.txt) is missing. Press Restart to restore the camp and try again.',
+  'git-1-3': 'The doodle (rough_doodle.txt) is already in the commit history. Press Restart, then stage only festival_plan.txt before committing.',
+  'git-1-4': 'The practice secret (.env) is already in the commit history. Press Restart, then add .env to .gitignore before staging and committing.',
+  'git-3-4': 'Your local .env file is missing. Press Restart and use git restore --staged .env to unstage the file while keeping the local copy.',
+};
