@@ -12,6 +12,7 @@ import { load, onSave, remove, save } from '../game/storage';
 import * as api from './api';
 import { CloudError, type Doc, type Session } from './api';
 import { cloudEnabled } from './config';
+import { googleSignIn, type GoogleResult } from './google';
 import { cleanName, makeClassCode, mergeProgress, normalizeClassCode, progressFromCloud, progressToCloud, summarize } from './model';
 
 const SESSION_KEY = 'cloud-session';
@@ -89,6 +90,8 @@ export class CloudService {
   private applyProgress: ((p: Progress) => void) | null = null;
   private pushTimer: ReturnType<typeof setTimeout> | null = null;
   private started = false;
+  /** 雲端還沒有名稱時用的預設名稱（Google 帳號名稱） */
+  private suggestedName = '';
 
   get signedIn(): boolean {
     return this.session !== null;
@@ -157,6 +160,17 @@ export class CloudService {
     await this.sync();
   }
 
+  /** Google 登入（彈出視窗）。第一次登入時用 Google 帳號名稱當顯示名稱。signIn 可換掉（測試用）。 */
+  async loginWithGoogle(signIn: () => Promise<GoogleResult> = googleSignIn): Promise<void> {
+    const { session, displayName } = await signIn();
+    this.session = session;
+    this.name = '';
+    this.suggestedName = cleanName(displayName) ?? '';
+    this.persistSession();
+    this.emit();
+    await this.sync();
+  }
+
   resetPassword(email: string): Promise<void> {
     return api.sendPasswordReset(email.trim());
   }
@@ -166,6 +180,7 @@ export class CloudService {
     this.pushTimer = null;
     this.session = null;
     this.name = '';
+    this.suggestedName = '';
     this.classes = [];
     this.syncState = 'idle';
     this.lastSync = 0;
@@ -201,7 +216,8 @@ export class CloudService {
           this.applyProgress?.(merged);
         }
       }
-      if (!this.name) this.name = (this.session.email.split('@')[0] || 'player').slice(0, 20);
+      if (!this.name) this.name = this.suggestedName || (this.session.email.split('@')[0] || 'player').slice(0, 20);
+      this.suggestedName = '';
       await this.pushNow();
     } catch (e) {
       this.fail(e);

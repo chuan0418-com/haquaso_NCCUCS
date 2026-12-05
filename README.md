@@ -192,7 +192,7 @@ npm run build    # 型別檢查並輸出到 dist/
 
 線上版（含雲端功能）：<https://shell-quest-web.web.app>（Firebase 專案 `shell-quest-web`，`.firebaserc` 已設定）。
 
-**Firebase 專案設定（一次）**：**Authentication** 開啟「電子郵件／密碼」登入；建立 **Firestore Database**。
+**Firebase 專案設定（一次）**：**Authentication** 開啟「電子郵件／密碼」與「Google」登入；建立 **Firestore Database**。
 
 **部署到 Firebase Hosting（建議）**：專案已附 [firebase.json](firebase.json)（網站放 `dist/`、同時部署 [firestore.rules](firestore.rules)，部署前自動 `npm run build`）。`*.web.app` 網域會自動列入已授權網域。
 1. 複製 [.env.example](.env.example) 成 `.env`，填入 `VITE_FIREBASE_API_KEY`、`VITE_FIREBASE_PROJECT_ID`（Firebase Console → 專案設定 → 你的應用程式）。`.env` 不提交。
@@ -204,7 +204,7 @@ npm run build    # 型別檢查並輸出到 dist/
 > ⚠️ 用 `.env` 建置的 `dist/` 會含 Firebase 網頁金鑰（公開識別碼，安全靠 `firestore.rules`），但會觸發繳交平台的金鑰掃描。**打包比賽繳交 zip 前先把 `.env` 改名或移走再 `npm run build`**，確認 `dist/` 金鑰掃描 0 命中。
 
 功能：首頁「🏆 排行榜與班級」。
-- **帳號**：電子郵件註冊／登入／重設密碼。過關後自動上傳進度；換裝置登入時合併，每關保留較好的成績。
+- **帳號**：Google 登入（按下時才從 Google 官方網址載入 Firebase 登入模組，不打包進遊戲）或電子郵件註冊／登入／重設密碼。過關後自動上傳進度；換裝置登入時合併，每關保留較好的成績。
 - **排行榜**：依星數、過關數排名，顯示各路線過關數。
 - **班級（導生）**：導師開班取得 6 碼代碼；學生登入後輸入代碼加入。導師看到全班人數、平均完成率、3 天內有進度的人數，以及每位學生的 UNIX／Bash／Git 進度條、星數、目前關卡、最後進度時間（超過 3 天標示「需要關心」），可移除學生；學生可隨時退出。
 - 做法：不裝 Firebase SDK，直接呼叫 REST API（`src/cloud/`），打包檔不變大；權限由 `firestore.rules` 把關（學生只能寫自己的資料，班級進度只有導師和本人看得到）。
@@ -223,6 +223,7 @@ npm run build    # 型別檢查並輸出到 dist/
 | OpenBot Agent「遊戲敘事與音訊設計師」 | 撰寫奇幻王國劇本與關卡劇情（最終版已依需求移除全部背景音樂與音效） |
 
 ### 開發紀錄
+- 12/6：雲端加入 Google 登入（彈出視窗；Firebase Auth 只在按下時從 gstatic 載入，登入後沿用 REST 權杖流程），並對線上專案實測註冊、排行榜、開班、加入班級與安全規則（11 項全過，測試帳號已刪除）。（AI：Claude Code）
 - 12/6：UI 動畫回饋全部改用 CSS 動畫：拿掉 JS 彈簧引擎（`requestAnimationFrame` 迴圈），按鈕按壓、對話框彈入／離場、提示與成就卡片、錯誤時搖一下都改成 `@keyframes`，彈簧手感用原參數取樣成 `linear()` 緩動曲線；`motion.ts` 只負責加減 class。分頁按鈕不再縮放回彈。（AI：Claude Code）
 - 12/6：用 Firebase CLI 部署到 Firebase Hosting（<https://shell-quest-web.web.app>），建立網頁應用程式與 Firestore 資料庫並發布安全規則；合併本機文案精簡與遠端更新的衝突。（AI：Claude Code）
 - 12/6：精簡首頁、關卡與沙盒介面文案，改用直接的操作名稱並移除重複說明；保留新手導覽、快捷操作提示和關卡教學。（AI：Claude Code）

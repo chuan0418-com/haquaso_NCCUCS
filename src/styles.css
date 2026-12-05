@@ -6903,3 +6903,37 @@ summary,
 .cloud-body > .btn {
   justify-self: start;
 }
+.cloud-modal .google-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  background: #fff;
+  color: #1f1f1f;
+  border-color: #dadce0;
+  font-weight: 700;
+}
+.google-btn .g-mark {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: conic-gradient(#ea4335 0 25%, #fbbc05 0 50%, #34a853 0 75%, #4285f4 0);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 900;
+}
+.cloud-or {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--dim);
+  font-size: 12px;
+}
+.cloud-or::before,
+.cloud-or::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--line);
+}

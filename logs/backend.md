@@ -1,10 +1,15 @@
 # 後端工程師｜即時進度紀錄
 > 寫法見 [README.md](README.md)。新的寫在最上面。
 
-### 12/06｜🟡 進行中｜部署到 Firebase Hosting：https://shell-quest-web.web.app
+### 12/06｜✅ 完成｜Google 登入＋線上實測
+- Google 登入：`src/cloud/google.ts`（按下時從 gstatic 動態載入 Firebase Auth 13.4.0，彈出視窗登入，記憶體保存，取出權杖後交給既有 REST 流程）、`service.loginWithGoogle`、帳號頁「使用 Google 登入」按鈕、2 項測試。已部署。
+- 線上實測（Node 腳本直接打 shell-quest-web）：電子郵件註冊、寫自己的排行榜／存檔、不能改別人分數、不能讀別人存檔、導師開班、學生加入、導師列出學生、學生不能看同學、導師查自己的班、公開排行榜 — 11 項全過，測試帳號與資料已刪除。
+- Authentication 已由隊友在 Console 開啟電子郵件／密碼與 Google。Google 彈出視窗登入需要真人在瀏覽器試一次。
+
+### 12/06｜✅ 完成｜部署到 Firebase Hosting：https://shell-quest-web.web.app
 - 已做：Firebase 專案 `shell-quest-web` 建網頁應用程式、Firestore 資料庫（`firebase deploy --only firestore:rules` 自動開 API 並建庫）、發布 `firestore.rules`、`firebase deploy --only hosting` 上線；新增 `.firebaserc`。本機 `.env`（不提交）放網頁金鑰。
 - 部署後已用空環境變數重建主工作目錄的 `dist/`，金鑰掃描 0 命中，打包 zip 不會帶到金鑰。
-- ⛔ 待人工：Firebase Console → Authentication → 「開始使用」→ 啟用「電子郵件／密碼」。目前註冊回 `CONFIGURATION_NOT_FOUND`，登入功能還不能用。
+- Authentication 已開啟（電子郵件／密碼、Google）。
 - 之後重新部署：`firebase deploy`（會用 `.env` 自動 build），部署完再跑一次 `VITE_FIREBASE_API_KEY= VITE_FIREBASE_PROJECT_ID= npm run build` 把 `dist/` 還原成無金鑰版本。
 
 ### 12/06｜✅ 完成｜Firebase Hosting 部署設定（`firebase.json`）
