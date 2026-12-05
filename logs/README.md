@@ -11,6 +11,7 @@
 | [qa.md](qa.md) | 測試和部署工程師 | 驗收、截圖、打包 zip |
 | [pm.md](pm.md) | 專案管理員 | 分工、WORKLOG 總整理 |
 | [agy.md](agy.md) | Sean 另一台電腦的 agy（Antigravity） | 依當下需要；開工前先看其他人 🟡 進行中的範圍 |
+| [slides.md](slides.md) | 簡報設計師 | README 初學者介紹、Demo 簡報與講稿（不動程式） |
 | [security.md](security.md) | 資安修補（Claude Code） | 資安檢查找到的漏洞與玩家作弊漏洞修補 |
 
 ## 寫法（每個人都要照做）
