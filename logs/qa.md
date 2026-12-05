@@ -1,6 +1,20 @@
 # 測試和部署工程師｜即時進度紀錄
 > 寫法見 [README.md](README.md)。新的寫在最上面。
 
+### 12/05 18:47｜✅ 完成｜最終驗收 main @ ac50264（58 關＋新功能＋手機版面＋新版繳交 zip）
+- 驗收對象：本機 main @ ac50264（唯讀 git archive 匯出至 Shared\haquaso-qa\snap-ac50264 獨立建置與驗證，未改動遊戲程式碼）。
+- 測試與合規結果：
+  - 	sc --noEmit 0 錯誤、itest run 857 passed / 16 skipped（19 檔全過）、
+pm run build 過。
+  - check_submission.mjs 9/9 PASS（1 預期 WARN：eacon.shellandia 模擬網址）；src／dist／zip 全文金鑰掃描 0 命中（PRIVATE KEY、BEGIN OPENSSH、AKIA、ghp_、sk-）；OpenCC 0 真簡體字；src／dist 0 Terminus 禁詞、0 less、0 音訊檔殘留。
+  - Playwright 桌機 1440 離線 ile://：58/58 關過關（全 3★）、0 console 錯誤、0 外部請求、0 音訊請求、0 橫向捲動。
+  - Playwright 手機 390／360／320 寬度掃描（fresh + late 共 6 組）：全 0/58 溢位（max +0px，含 UNIX 4-3 長標題）；STEP 1→2 劇情與冒險筆記無遮擋；4 顆輔助鍵（Tab 補完／↑／↓／^C）實測可用；沙盒頁籤標示「沙盒」。
+  - 新功能抽查全過：58 關 200 條冒險筆記 0 ？？？ 且不洩漏指令；兩層提示（第 1 層不扣星 3★／第 2 層 −1★ 得 2★）；錯誤分析「為什麼錯？」小卡可展開；三路線沙盒與重置世界正常且不動星塵幣／勳章／進度；保護檔攔截與 m -i/m -r 確認正常；/root 權限阻擋正常；等價寫法（grep -i -n、head -3／	ail -3）可過關；三路線第 1 關光看劇情可推理過關。
+  - **無 P0／P1 阻擋**。
+- 產出繳交包：C:\Users\user\OpenBot\Shared\haquaso-qa\builds\ShellQuest_ac50264_20261205_1845.zip（7.81 MB、185 檔、正斜線、含 dist/index.html、無 .env/
+ode_modules/.git；已解壓離線實測 3★通關 UNIX 1-1 並清除暫存）。
+- 截圖與詳細報告：Shared\haquaso-qa\QA_LOG.md（第六輪）、Shared\haquaso-qa\screenshots\ac50264\、Shared\haquaso-qa\reports\ac50264-desktop.json、width_sweep_ac50264.json、eatures_ac50264.json。
+
 ### 12/05 16:58｜⛔ 暫停（額度收尾，PM 指示停手）｜第五輪驗收做到一半，新保底包還沒打
 - 停在哪：桌機 58 關全跑完；手機 390／320 全關重跑跑到一半，被我停掉了（PM 收尾指示），沒有結果。
 - 已完成（驗收對象 main @ c181f54 = 1926db6 ＋ 假金鑰修正；程式沒改，沒有 wip 分支）：
