@@ -1,6 +1,11 @@
 # 前端工程師｜即時進度紀錄
 > 寫法見 [README.md](README.md)。新的寫在最上面。
 
+### 12/06｜🟡 進行中｜劇情對話框按鈕固定位置
+- 要做：劇情逐句改成同一格輪播（高度取最長一句），「上一句／繼續／讀完了」固定在同一位置，不隨內容跑動。
+- 會動：`src/ui/app.ts`（renderMission 劇情段）、`src/i18n/locale.ts`（mission 段）、`src/styles.css`（劇情段）。
+- 程式在哪：獨立 worktree（origin/main @ 9808100），完成後推 main。
+
 ### 12/06｜✅ 完成｜關卡頁左欄再精簡（第二輪）
 - 已做：劇情一句一句「繼續」；拿掉重複章節列；Linux 介紹條縮成一行；未輪到的目標精簡；目前目標列不留空白。細節見 WORKLOG。
 - 改了：`src/ui/app.ts`、`src/i18n/locale.ts`、`src/styles.css`（任務區段）、README、WORKLOG。
