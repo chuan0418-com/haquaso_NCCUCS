@@ -6,6 +6,7 @@ import { HOME, basename, dirname, displayPath, isInside, join, relativePath, rel
 import { countDescendants, isProtectedFor, protectMessage, rmPromptText } from './protect';
 import type { Ctx, OutLine, PendingRmItem, Seg } from './types';
 import { line, segs } from './types';
+import { runVimBatch } from './vim';
 export type Cmd = (ctx: Ctx & { tty: boolean }, args: string[]) => number;
 
 interface Flags {
@@ -725,7 +726,7 @@ export const COMMANDS: Record<string, Cmd> = {
     const raw = args.join(' ').trim();
     if (!raw) {
       ctx.out.push(line('【隨身咒語小抄 tldr】輸入 tldr <指令名> 看精簡範例，例如：tldr ls、tldr grep、tldr git commit', 'info'));
-      ctx.out.push(segs({ text: '  UNIX：', cls: 'dim' }, { text: 'pwd  ls  cd  cat  mkdir  touch  echo  cp  mv  rm  grep  head  tail  wc  chmod', cls: 'cmd-name' }));
+      ctx.out.push(segs({ text: '  UNIX：', cls: 'dim' }, { text: 'pwd  ls  cd  cat  mkdir  touch  echo  cp  mv  rm  grep  head  tail  wc  chmod  vim', cls: 'cmd-name' }));
       ctx.out.push(segs({ text: '  Bash：', cls: 'dim' }, { text: '變數  引號  $?  &&  $()  $(())  if  for  while  case  函式  腳本  export', cls: 'cmd-name' }));
       ctx.out.push(segs({ text: '  Git ：', cls: 'dim' }, { text: 'git init  git status  git add  git commit  git diff  git log  git branch  git switch  git merge', cls: 'cmd-name' }));
       return 0;
@@ -814,9 +815,73 @@ export const COMMANDS: Record<string, Cmd> = {
 COMMANDS['apt-get'] = EXTRA_COMMANDS.apt;
 COMMANDS.gunzip = (ctx, args) => EXTRA_COMMANDS.gzip(ctx, ['-d', ...args]);
 
-for (const editor of ['nano', 'vim', 'vi', 'code', 'emacs', 'notepad']) {
+COMMANDS.vim = (ctx, args) => {
+  const batchCmds: string[] = [];
+  let target: string | undefined;
+  for (let i = 0; i < args.length; i++) {
+    const a = args[i];
+    if (a === '-c' && i + 1 < args.length) {
+      batchCmds.push(args[++i]);
+    } else if (a.startsWith('-c') && a.length > 2) {
+      batchCmds.push(a.slice(2));
+    } else if (a.startsWith('-') && a !== '-') {
+      continue;
+    } else if (!target) {
+      target = a;
+    }
+  }
+  if (!target) {
+    ctx.err.push(line('vim: 要開啟哪個檔案？例如：vim scroll.txt', 'err'));
+    return 1;
+  }
+  const p = resolvePath(ctx.world.cwd, target);
+  if (ctx.world.fs.isDir(p)) {
+    ctx.err.push(line(`vim: ${target}：是資料夾`, 'err'));
+    return 1;
+  }
+  if (!ctx.world.fs.isDir(dirname(p))) {
+    ctx.err.push(line(`vim: ${target}：上層資料夾不存在`, 'err'));
+    return 1;
+  }
+  const exists = ctx.world.fs.exists(p);
+  const protectedOverwrite = exists && isProtectedFor(ctx.world, p, 'overwrite');
+  const isRoot = (ctx.world.user ?? 'apprentice') === 'root';
+  const mode = exists ? ctx.world.fs.mode(p) : 0o644;
+  const readonly = exists && !isRoot && (mode & 0o200) === 0;
+
+  if (batchCmds.length > 0) {
+    const res = runVimBatch(
+      {
+        path: p,
+        displayName: target,
+        content: exists ? (ctx.world.fs.read(p) ?? '') : '',
+        isNew: !exists,
+        readonly,
+        protectedOverwrite,
+      },
+      batchCmds,
+    );
+    if (!res.ok) {
+      ctx.err.push(line(res.message || 'vim: 執行失敗', 'err'));
+      return 1;
+    }
+    if (res.saved) {
+      ctx.world.fs.write(p, res.content);
+      ctx.events.push({ type: 'write', path: p, append: false });
+    }
+    ctx.events.push({ type: 'vim', path: p, saved: res.saved, forcedQuit: res.forcedQuit, actions: res.actions });
+    if (res.message) ctx.out.push(line(res.message, 'dim'));
+    return 0;
+  }
+
+  ctx.effects.vim = p;
+  return 0;
+};
+COMMANDS.vi = COMMANDS.vim;
+
+for (const editor of ['nano', 'code', 'emacs', 'notepad']) {
   COMMANDS[editor] = (ctx, args) => {
-    ctx.err.push(line(`這個遊戲用 edit 開啟編輯視窗${args[0] ? `，已經幫你改成 edit ${args[0]}` : '，例如：edit menu.txt'}`, 'hint'));
+    ctx.err.push(line(`這個遊戲支援 vim 符文刻台或 edit 編輯視窗${args[0] ? `，已先幫你用 edit ${args[0]} 開啟` : '，例如：vim scroll.txt 或 edit menu.txt'}`, 'hint'));
     return args[0] ? COMMANDS.edit(ctx, args) : 1;
   };
 }

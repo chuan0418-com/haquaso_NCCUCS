@@ -18,7 +18,7 @@ export interface SandboxPreset {
 
 function unixSandboxWorld(): World {
   const fs = buildVfs('/', {
-    'home/apprentice/README.txt': '歡迎來到 UNIX／Linux 自由沙盒！\n這裡可以盡情練習所有指令（含管道、grep、sed、awk、jq、tar、ln -s、ps、kill、chmod、sudo）。\n弄亂了隨時按左側「重置沙盒世界」即可還原！\n',
+    'home/apprentice/README.txt': '歡迎來到 UNIX／Linux 自由沙盒！\n這裡可以盡情練習所有指令（含管道、grep、sed、awk、jq、tar、ln -s、ps、kill、chmod、sudo、vim）。\n弄亂了隨時按左側「重置沙盒世界」即可還原！\n',
     'home/apprentice/notes/spells.txt': 'SPELL-104 cast shade barrier\nSPELL-208 dispel shade mist\nNOTE: sandbox draft\n',
     'home/apprentice/notes/ore.txt': 'star_copper shaft_a 120\nmoon_silver shaft_b 85\nrune_quartz shaft_a 195\n',
     'home/apprentice/notes/.secret_hint': '你用 ls -a 找到這張隱藏小紙條了！\n',
@@ -94,7 +94,7 @@ export const SANDBOX_PRESETS: Record<TrackId, SandboxPreset> = {
     track: 'unix',
     title: 'UNIX／Linux 自由沙盒',
     subtitle: '檔案系統、權限、管線、文字四神器、程序管理任意練習',
-    intro: '這裡沒有過關條件限制，隨意實驗 `ls`、`grep`、`sed`、`awk`、`jq`、`tar`、`ln -s`、`ps`、`kill`、`sudo` 等指令。',
+    intro: '這裡沒有過關條件限制，隨意實驗 `ls`、`grep`、`sed`、`awk`、`jq`、`tar`、`ln -s`、`ps`、`kill`、`sudo`、`vim` 等指令。',
     scene: 'home_mistwood',
     vars: false,
     setup: unixSandboxWorld,

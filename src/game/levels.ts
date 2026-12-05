@@ -105,7 +105,7 @@ export const STAGES: Stage[] = [
   { id: 'unix-3', track: 'unix', no: 3, title: '王國地圖：Linux 目錄結構', subtitle: '/、/etc、/bin、/var/log、/tmp、/home', rank: '入門' },
   { id: 'unix-4', track: 'unix', no: 4, title: '權限、王璽與法師環境', subtitle: 'ls -l、chmod、sudo、su、chown、.bashrc、PATH、alias', rank: '進階' },
   { id: 'unix-5', track: 'unix', no: 5, title: '魔像鎮壓：程序管理', subtitle: 'ps、top、kill、kill -9、&、jobs', rank: '進階' },
-  { id: 'unix-6', track: 'unix', no: 6, title: '工匠工具箱', subtitle: 'apt、tar、gzip、ln -s、df、du、uname、history、man', rank: '進階' },
+  { id: 'unix-6', track: 'unix', no: 6, title: '工匠工具箱', subtitle: 'apt、tar、gzip、ln -s、df、du、uname、history、man、vim', rank: '進階' },
   { id: 'unix-7', track: 'unix', no: 7, title: '大咒術師試煉：UNIX 專家', subtitle: 'find、xargs、sed、awk、curl | jq、ssh、scp', rank: '專家' },
 
   { id: 'bash-1', track: 'bash', no: 1, title: '符文匣與魔法引號', subtitle: '變數、單雙引號、$?、&& ||、$()、$(())', rank: '新手' },

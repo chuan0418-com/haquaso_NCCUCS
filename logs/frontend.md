@@ -1,6 +1,16 @@
 # 前端工程師｜即時進度紀錄
 > 寫法見 [README.md](README.md)。新的寫在最上面。
 
+### 12/05 18:58｜✅ 完成｜內建互動式 Vim 編輯器＋3 關 Vim 教學關卡（unix-6-5～6-7，全站 61 關）
+- 改了：`src/engine/vim.ts`（新）、`src/engine/types.ts`、`src/engine/commands.ts`、`src/engine/docs.ts`、`src/game/game.ts`、`src/game/levels.ts`、`src/game/levels-unix-adv.ts`、`src/game/protect-rules.ts`、`src/game/sandbox.ts`、`src/game/badges.ts`、`src/ui/vim-view.ts`（新）、`src/ui/app.ts`、`src/styles.css`、`tests/vim.test.ts`（新）、`tests/levels.test.ts`、`README.md`、`WORKLOG.md`。舊 58 關與 `edit` 指令維持原樣 0 回歸。
+- 內容：
+  - 純引擎狀態機 `src/engine/vim.ts`：完整支援 NORMAL（`h/j/k/l`/方向鍵/`0`/`$`/`gg`/`G`/`x`/`dd`/`yy`/`p`/`u` 多步復原/`/搜尋`/`n`/`i`/`a`/`o`/`O`/`:`）、INSERT（含中文輸入法、Enter、Backspace、Esc）、COMMAND（`:w`、`:q` 擋未存 `E37`、`:wq`/`:x`、`:q!`、`:行號`、`s///`）、保護檔與唯讀檔寫入攔截，以及 `-c` 非互動批次執行。
+  - 指令與手冊：`vim`/`vi` 獨立出原 `edit` 轉跳（`nano`/`code`/`emacs`/`notepad` 維持轉跳）、補齊 `tldr vim`／`man vim` 與 UNIX 沙盒可查清單；`game.applyVim` 寫入 VFS 並觸發關卡判定。
+  - 終端機內嵌介面 `src/ui/vim-view.ts`：行號、高對比青綠色游標（NORMAL 方塊／INSERT 豎線）、模式狀態列（`[+]`／`[受保護]`／`[唯讀]`）、指令訊息列、桌機鍵位提示與手機單列 8 顆輔助鍵（`Esc`、`:`、`/`、`←↓↑→`、`↵`）；離開後自動切回終端機聚焦並銜接行內過關卡。
+  - UNIX 第 6 章新增 `unix-6-5`（模式與 `:wq`）、`unix-6-6`（`:q!` 無痕撤退＋`dd`/`u`）、`unix-6-7`（`/搜尋`、`o`、`yy`/`p`），全站升級至 15 章 61 關。
+- 驗證：`npx tsc --noEmit` 0 錯誤、`npx vitest run` 21 檔 892 passed / 16 skipped（`levels`/`clues`/`dom`/`protect`/`qa-levels`/`vim` 全過）、`npm run build` 通過；離線 `file://` Playwright 1440／390／320 實測 `unix-6-5` 真實鍵盤與手機 `Esc` 輔助鍵通關＋`E37` 檢核＋行內過關卡＋`next` 進 `6-6` 共 27/27 通過，0 console 錯誤與 0 橫向捲動，截圖已目視確認（前端工作資料夾 `preview/sq/vim/`）。
+- 下一步：依專案管理員指示待命。
+
 ### 12/05 18:43｜✅ 完成｜過關改為終端機行內卡片＋支援輸入 `next`／`replay`／`map`
 - 改了：`src/game/nav-cmd.ts`（新）、`src/ui/terminal.ts`、`src/ui/app.ts`、`src/styles.css`、`tests/nav-cmd.test.ts`（新）、`WORKLOG.md`。未碰 `src/engine/` 核心指令模擬邏輯。
 - 內容：

@@ -10,9 +10,9 @@ function play(id: string, cmds: string[]): Game {
 }
 
 describe('關卡資料', () => {
-  it('三條路線共 15 章 58 關，編號不重複，章節都存在', () => {
+  it('三條路線共 15 章 61 關，編號不重複，章節都存在', () => {
     expect(STAGES.length).toBe(15);
-    expect(LEVELS.length).toBe(58);
+    expect(LEVELS.length).toBe(61);
     const ids = LEVELS.map((l) => l.id);
     expect(new Set(ids).size).toBe(ids.length);
     for (const l of LEVELS) {

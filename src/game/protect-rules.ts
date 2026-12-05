@@ -33,6 +33,15 @@ const LEVEL_ALLOW: Record<string, LevelAllow> = {
   'unix-4-4': {
     overwrite: [H('.bashrc')],
   },
+  'unix-6-5': {
+    overwrite: [H('workshop/seal.txt')],
+  },
+  'unix-6-6': {
+    overwrite: [H('workshop/draft_spell.txt')],
+  },
+  'unix-6-7': {
+    overwrite: [H('workshop/beacon.conf')],
+  },
   'bash-2-3': {
     overwrite: [/\.scroll$/],
   },

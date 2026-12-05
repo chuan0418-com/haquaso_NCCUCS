@@ -2,6 +2,7 @@
 import { complete } from '../engine/complete';
 import { currentBranch, headId } from '../engine/git';
 import { displayPath } from '../engine/path';
+import { isProtectedFor } from '../engine/protect';
 import { Game, type TurnResult } from '../game/game';
 import { parseNavCommand } from '../game/nav-cmd';
 import { LEVELS, STAGES, TRACKS, levelLabel, levelsOfStage, levelsOfTrack, nextLevel, stageOf, trackOf, type Level, type Speaker, type TrackId } from '../game/levels';
@@ -15,6 +16,7 @@ import { FsTreeView, gitBadges } from './fstree';
 import { GraphView } from './graph';
 import { Terminal } from './terminal';
 import { VarsView } from './vars';
+import { VimView } from './vim-view';
 import { buildWhyCardHtml } from './why';
 
 type Tab = 'mission' | 'tree' | 'graph';
@@ -52,6 +54,7 @@ export class App {
   private readonly tabs: HTMLElement;
   private readonly toastHost: HTMLElement;
   private overlay: HTMLElement | null = null;
+  private vimView: VimView | null = null;
   private tab: Tab = 'mission';
   private readonly rewards = new RewardStore();
   private lastReward: { coinsEarned: number; newBadges: BadgeDef[] } | null = null;
@@ -162,6 +165,7 @@ export class App {
   // ───────────── 關卡 ─────────────
 
   private enterLevel(level: Level, fresh: boolean): void {
+    this.closeVim();
     const restarted = fresh || this.game.sandbox !== null || this.game.level.id !== level.id;
     if (restarted) this.game.start(level);
     this.savedCampaignLevel = level;
@@ -196,6 +200,7 @@ export class App {
 
   /** 進入自由沙盒練習模式：無目標、不算星、不給幣、不解勳章，側欄提供純閱讀咒語手冊與重置世界。 */
   private enterSandbox(track: TrackId): void {
+    this.closeVim();
     if (!this.game.sandbox) this.savedCampaignLevel = this.game.level;
     this.game.startSandbox(track);
     this.closeOverlay();
@@ -491,6 +496,7 @@ export class App {
       }
     }
     if (res.effects.edit) this.openEditor(res.effects.edit);
+    if (res.effects.vim) this.openVim(res.effects.vim);
     if (!res.ok) {
       const stderr = res.lines
         .filter((l) => l.kind === 'err' || l.kind === 'warn')
@@ -761,6 +767,64 @@ export class App {
     this.term.setIdlePlaceholder(next ? '輸入 next 前往下一關（或繼續自由探索）' : '輸入 next / map 回到關卡選單，或輸入 replay 再玩一次');
     this.term.focus();
     this.celebrate();
+  }
+
+  private closeVim(): void {
+    if (!this.vimView) return;
+    this.vimView.root.remove();
+    this.vimView = null;
+    this.term.root.classList.remove('vim-active');
+  }
+
+  private openVim(path: string): void {
+    this.closeVim();
+    const exists = this.game.world.fs.exists(path);
+    const isRoot = (this.game.world.user ?? 'apprentice') === 'root';
+    const mode = exists ? this.game.world.fs.mode(path) : 0o644;
+    const readonly = exists && !isRoot && (mode & 0o200) === 0;
+    const protectedOverwrite = exists && isProtectedFor(this.game.world, path, 'overwrite');
+    const name = displayPath(path);
+    let savedDuringSession = false;
+
+    const view = new VimView(
+      {
+        path,
+        displayName: name,
+        content: exists ? (this.game.world.fs.read(path) ?? '') : '',
+        isNew: !exists,
+        readonly,
+        protectedOverwrite,
+      },
+      {
+        onSave: (session) => {
+          savedDuringSession = true;
+          this.game.world.fs.write(path, session.getText());
+          this.refresh();
+        },
+        onClose: (session) => {
+          const saved = savedDuringSession || session.savedOnce;
+          const forcedQuit = session.forcedQuit;
+          const actions = [...session.actions];
+          const content = session.getText();
+          this.closeVim();
+          if (saved) {
+            this.term.print([{ text: `（已存檔並離開 vim：${name}）`, kind: 'dim' }]);
+          } else if (forcedQuit) {
+            this.term.print([{ text: `（已放棄修改並離開 vim：${name}）`, kind: 'dim' }]);
+          } else {
+            this.term.print([{ text: `（已離開 vim：${name}）`, kind: 'dim' }]);
+          }
+          const res = this.game.applyVim(path, { saved, forcedQuit, content, actions });
+          this.afterTurn(res);
+          this.term.focus();
+        },
+      },
+    );
+
+    this.vimView = view;
+    this.term.root.classList.add('vim-active');
+    this.term.root.append(view.root);
+    view.focus();
   }
 
   private openEditor(path: string): void {

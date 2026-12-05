@@ -610,6 +610,18 @@ export const COMMAND_DOCS: CommandDoc[] = [
       { desc: '查詢 Git 子指令範例', cmd: 'tldr git commit' },
     ],
   },
+  {
+    group: 'unix', name: 'vim', spell: '符文刻台', aliases: ['vi'], usage: 'vim 檔案',
+    desc: '在終端機內開啟互動式文字編輯器。分三種模式：一般模式（移動／刪行）、按 i 進入插入模式打字、按 Esc 返回一般模式、輸入 :wq 存檔離開或 :q! 放棄離開',
+    example: 'vim seal.txt',
+    tldr: [
+      { desc: '開啟檔案進入一般模式（NORMAL）', cmd: 'vim seal.txt' },
+      { desc: '按 i 進入插入模式打字，寫完按 Esc 回一般模式', cmd: 'i → 打字 → Esc' },
+      { desc: '存檔並離開（或只存檔用 :w）', cmd: ':wq' },
+      { desc: '放棄所有修改強制離開（不存檔）', cmd: ':q!' },
+      { desc: '一般模式常用：dd 刪整行、yy 複製、p 貼上、u 復原、/字 搜尋', cmd: 'dd / yy / p / u / /關鍵字' },
+    ],
+  },
   { group: 'game', name: 'edit', spell: '展開卷軸', usage: 'edit 檔案', desc: '開啟簡易編輯視窗修改檔案（手機也方便）', example: 'edit edict.txt' },
   { group: 'game', name: 'hint', spell: '詢問游標', usage: 'hint', desc: '向小火精「游標」取得下一步提示', example: 'hint' },
   { group: 'game', name: 'man', spell: '咒語大百科', usage: 'man 指令', desc: '查看指令完整用法說明', example: 'man ls' },

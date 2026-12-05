@@ -69,6 +69,10 @@
 
 ## 工作紀錄（新的在上面）
 
+### 12/05 18:58｜前端工程師｜內建互動式 Vim 編輯器＋3 關 Vim 教學關卡（全站 61 關）
+- 做了：實作純引擎 Mini-Vim 狀態機（`src/engine/vim.ts`，含 NORMAL／INSERT／COMMAND／SEARCH、多步 undo、`/搜尋`、`:q` 未存擋 `E37`、受保護／唯讀阻擋寫入與 `-c` 批次模式）、獨立 `vim`/`vi` 指令與 `tldr`/`man`／沙盒手冊整合、終端機內嵌介面 `src/ui/vim-view.ts`（含中文 IME 與手機 `Esc`/`:`/方向鍵單列輔助鍵），並於 UNIX 第 6 章新增 `unix-6-5`～`6-7` 三關 Vim 教學（全站 15 章 61 關，保留舊 58 關與 `edit` 零回歸）。
+- 驗證：`tsc --noEmit` 0 錯誤、`vitest` 21 檔 892 passed / 16 skipped（含 `vim.test.ts` 與 `qa-levels`/`clues`/`dom`/`protect` 全過）、`npm run build` 通過；Playwright 1440／390／320 實測 27/27 通過並目視截圖。
+
 ### 12/05 18:43｜前端工程師｜過關改為終端機行內卡片＋支援輸入 `next`／`replay`／`map`（`f84830d`）
 - 做了：取消過關全螢幕彈窗，改於終端機底部冒出行內卡片（`.term-win-card`，保留小火精、星數、指令數與星數規則、獎勵、結語、學到的咒語與按鈕），自動捲到底部與保持終端機聚焦；新增 `src/game/nav-cmd.ts` 支援過關後輸入 `next`／`replay`／`map`（未過關打 `next` 給友善提示，過關後可繼續自由探索）。
 - 驗證：`tsc --noEmit` 0 錯誤、`vitest` 20 檔 862 passed / 16 skipped、`npm run build` 通過；Playwright 1440／390／320 實測 24/24 通過並目視截圖。

@@ -3479,7 +3479,7 @@ code {
   margin: 0;
   font-size: 20px;
   line-height: 1.2;
-  color: var(--mint);
+  color: var(--teal);
 }
 
 .win-stars {
@@ -3545,7 +3545,7 @@ code {
   padding: 1px 6px;
   border-radius: 5px;
   background: rgba(62, 230, 196, 0.22);
-  color: var(--mint);
+  color: var(--teal);
   font-family: var(--mono);
   font-weight: 700;
 }
@@ -3602,5 +3602,296 @@ code {
 @media (prefers-reduced-motion: reduce) {
   .term-win-card {
     animation: none;
+  }
+}
+
+/* ───────────── 終端機內嵌 Vim 編輯器 ───────────── */
+
+.term.vim-active .term-out,
+.term.vim-active .term-mobile-keys {
+  display: none !important;
+}
+
+.vim-pane {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto auto auto auto;
+  background: var(--term-bg, #0d0b1e);
+  font-family: var(--mono);
+  overflow: hidden;
+}
+
+.vim-editor {
+  overflow-y: auto;
+  padding: 8px 0;
+  font-size: 14px;
+  line-height: 1.65;
+  color: var(--text);
+}
+
+.vim-line {
+  display: flex;
+  align-items: baseline;
+  padding: 0 12px 0 0;
+  min-height: 1.65em;
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+
+.vim-line.cur {
+  background: rgba(143, 184, 255, 0.1);
+}
+
+.vim-line.tilde .vim-gutter {
+  color: rgba(143, 184, 255, 0.35);
+}
+
+.vim-gutter {
+  flex: none;
+  width: 38px;
+  padding-right: 10px;
+  text-align: right;
+  color: var(--dim);
+  user-select: none;
+  font-size: 12.5px;
+}
+
+.vim-line.cur .vim-gutter {
+  color: var(--amber);
+  font-weight: 700;
+}
+
+.vim-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.vim-cursor.block {
+  display: inline-block;
+  background: var(--teal);
+  color: #0b0918;
+  font-weight: 700;
+  border-radius: 2px;
+  min-width: 0.6em;
+}
+
+.vim-cursor.bar {
+  display: inline-block;
+  width: 2px;
+  height: 1.15em;
+  background: var(--amber);
+  vertical-align: text-bottom;
+  margin-right: -1px;
+  animation: vimBlink 1s steps(1) infinite;
+}
+
+@keyframes vimBlink {
+  50% { opacity: 0; }
+}
+
+.vim-status {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  padding: 5px 10px;
+  background: rgba(34, 29, 72, 0.95);
+  border-top: 1px solid var(--line);
+  font-size: 12px;
+  color: var(--text);
+}
+
+.vim-mode {
+  font-weight: 700;
+  padding: 1px 7px;
+  border-radius: 5px;
+  letter-spacing: 0.02em;
+}
+
+.vim-mode.m-normal {
+  background: rgba(62, 230, 196, 0.2);
+  color: var(--teal);
+}
+
+.vim-mode.m-insert {
+  background: rgba(255, 200, 87, 0.24);
+  color: var(--amber);
+}
+
+.vim-mode.m-command {
+  background: rgba(168, 139, 250, 0.26);
+  color: #d4c4ff;
+}
+
+.vim-mode.m-search {
+  background: rgba(255, 122, 182, 0.24);
+  color: #ff9ec9;
+}
+
+.vim-file {
+  color: var(--text);
+  font-weight: 600;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.vim-pos {
+  margin-left: auto;
+  color: var(--dim);
+  font-size: 11.5px;
+}
+
+.vim-pending {
+  display: inline-block;
+  margin-right: 8px;
+  padding: 0 5px;
+  border-radius: 4px;
+  background: rgba(255, 200, 87, 0.25);
+  color: var(--amber);
+  font-weight: 700;
+}
+
+.vim-cmdbar {
+  min-height: 26px;
+  padding: 4px 10px;
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--dim);
+  background: rgba(12, 10, 28, 0.95);
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+  word-break: break-word;
+}
+
+.vim-cmdbar.active {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.vim-cmdbar.err {
+  color: #ff7b72;
+  background: rgba(255, 92, 92, 0.12);
+}
+
+.vim-cmd-prefix {
+  color: var(--amber);
+  font-weight: 700;
+}
+
+.vim-helpbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  padding: 4px 10px;
+  font-family: var(--sans);
+  font-size: 11.5px;
+  color: var(--dim);
+  background: rgba(18, 15, 38, 0.96);
+  border-top: 1px solid var(--line);
+}
+
+.vim-helpbar b {
+  color: var(--teal);
+  font-family: var(--mono);
+}
+
+.vim-touch-keys {
+  display: none;
+  flex-wrap: wrap;
+  gap: 5px;
+  padding: 6px 8px;
+  background: rgba(16, 13, 34, 0.98);
+  border-top: 1px solid var(--line);
+}
+
+.vim-key-btn {
+  flex: 1 0 auto;
+  min-width: 34px;
+  padding: 6px 8px;
+  border-radius: 7px;
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--text);
+  font-family: var(--mono);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.vim-key-btn:active {
+  background: rgba(62, 230, 196, 0.22);
+  border-color: var(--teal);
+}
+
+.vim-key-esc {
+  background: rgba(255, 200, 87, 0.16);
+  border-color: rgba(255, 200, 87, 0.4);
+  color: var(--amber);
+}
+
+.vim-sink {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  border: 0;
+  padding: 0;
+  font-size: 16px;
+  pointer-events: none;
+}
+
+.app[data-theme='theme_parchment'] .vim-pane {
+  background: #f8f1df;
+}
+
+.app[data-theme='theme_parchment'] .vim-editor {
+  color: #2f1f0f;
+}
+
+.app[data-theme='theme_parchment'] .vim-status {
+  background: #eadbc0;
+  color: #2f1f0f;
+}
+
+.app[data-theme='theme_parchment'] .vim-cmdbar,
+.app[data-theme='theme_parchment'] .vim-helpbar,
+.app[data-theme='theme_parchment'] .vim-touch-keys {
+  background: #f0e4cc;
+  color: #5b4328;
+}
+
+.app[data-theme='theme_parchment'] .vim-cmdbar.err {
+  color: #a6261d;
+  background: rgba(180, 40, 30, 0.1);
+}
+
+@media (max-width: 720px) {
+  .vim-helpbar {
+    display: none;
+  }
+
+  .vim-touch-keys {
+    display: flex;
+  }
+
+  .vim-editor {
+    font-size: 13.5px;
+  }
+
+  .vim-gutter {
+    width: 30px;
+    padding-right: 6px;
+  }
+
+  .vim-key-btn {
+    min-width: 28px;
+    padding: 6px 4px;
+    font-size: 12px;
   }
 }

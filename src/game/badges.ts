@@ -72,7 +72,7 @@ export const BADGES: BadgeDef[] = [
   badge('badge_star_bridge', '星橋築夢師', 'special', '以 SSH 公私鑰免密碼連上遠端城堡'),
   badge('badge_clean_hands', '無傷三星手', 'special', '任一章節所有關卡皆不使用提示並拿下三星'),
   badge('badge_reflog_hero', '時空撈月人', 'special', '透過 git reflog 成功從時空裂縫救回遺失的提交'),
-  badge('badge_grand_sage', '雪蘭迪亞大賢者', 'special', '三條路線全部 58 關 100% 通關'),
+  badge('badge_grand_sage', '雪蘭迪亞大賢者', 'special', '三條路線全部 61 關 100% 通關'),
 ];
 
 const item = (id: string, kind: ShopKind, name: string, price: number, desc: string): ShopItem => ({

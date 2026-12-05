@@ -62,6 +62,7 @@ export type GameEvent =
   | { type: 'tree'; path: string }
   | { type: 'git'; sub: string; ok: boolean; args: string[] }
   | { type: 'edit'; path: string }
+  | { type: 'vim'; path: string; saved: boolean; forcedQuit: boolean; actions: string[] }
   | { type: 'unknown'; name: string }
   | { type: 'var'; name: string; value: string }
   | { type: 'expand'; name: string; value: string }
@@ -139,6 +140,7 @@ export interface WorldJSON {
 export interface Effects {
   clear?: boolean;
   edit?: string;
+  vim?: string;
   help?: boolean;
   hint?: boolean;
   tldr?: boolean;

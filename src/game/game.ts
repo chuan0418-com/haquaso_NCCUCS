@@ -227,6 +227,17 @@ export class Game {
     return { lines: [], events, effects: {}, ok: true, ...this.afterEvents(events) };
   }
 
+  /** 終端機內嵌 Vim 存檔或離開時呼叫：寫入 VFS（若有存檔）並記錄 vim 事件觸發過關判定。 */
+  applyVim(path: string, res: { saved: boolean; forcedQuit: boolean; content: string; actions: string[] }): TurnResult {
+    const events: GameEvent[] = [];
+    if (res.saved) {
+      this.world.fs.write(path, res.content);
+      events.push({ type: 'write', path, append: false });
+    }
+    events.push({ type: 'vim', path, saved: res.saved, forcedQuit: res.forcedQuit, actions: res.actions });
+    return { lines: [], events, effects: {}, ok: true, ...this.afterEvents(events) };
+  }
+
   private afterEvents(events: GameEvent[]): { newlyDone: number[]; completed: boolean } {
     this.events.push(...events);
     this.applyReveal(events);

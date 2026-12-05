@@ -1,4 +1,4 @@
-/** UNIX／Linux 路線中後段與專家章節：第 3～7 章（共 19 關）。 */
+/** UNIX／Linux 路線中後段與專家章節：第 3～7 章（共 22 關）。 */
 import { HOME } from '../engine/path';
 import type { World } from '../engine/types';
 import { buildVfs } from '../engine/vfs';
@@ -623,6 +623,172 @@ export const UNIX_ADV_LEVELS: Level[] = [
     outro: '原來是 `logs_archive` 吃掉最多空間！學會自己看 `man`、`tldr` 跟 `history`，就算游標不在身邊也能獨當一面。準備好迎接最終「大咒術師專家試煉」了嗎？',
     solution: ['df -h', 'du -sh *', 'uname -a', 'history', 'man grep'],
     quick: ['df -h', 'du -sh *', 'uname -a', 'history', 'man grep'],
+  },
+  {
+    id: 'unix-6-5',
+    stage: 'unix-6',
+    title: '符文刻台初體驗：vim 模式與存檔離開',
+    scene: 'bin_library',
+    story: [
+      { who: 'mog', text: '學徒，光會看檔和搬檔還不夠——在沒有視窗的伺服器裡修改檔案，工匠都用**符文刻台 `vim`**！工坊裡這塊封印碑文 `seal.txt` 還少刻了一句「`第二句：迷霧退散`」。' },
+      { who: 'cursor', text: '新手最常「被困在 Vim 裡出不來」，其實只要記住三種模式！打開檔案預設在 **NORMAL（一般模式）**，不能直接打字；按 `i`（或 `o` 換新行）進 **INSERT（插入模式）** 才能寫字，寫完按 `Esc` 退回一般模式，再輸入 `:wq` 按 Enter 就能存檔離開！' },
+      { who: 'mog', text: '請用 `vim seal.txt` 打開碑文補上缺少的封印句並存檔離開，出來後再用 `cat` 檢查一次碑文是否完整！' },
+    ],
+    objectives: [
+      {
+        text: '用 `vim seal.txt` 補上「第二句：迷霧退散」並以 `:wq` 存檔離開',
+        clue: '在符文刻台補齊缺少的封印碑文並存檔離開',
+        check: (s) =>
+          ev(s, 'vim', (e) => e.saved && e.path === H('workshop/seal.txt')) &&
+          (s.world.fs.read(H('workshop/seal.txt')) ?? '').includes('迷霧退散'),
+      },
+      {
+        text: '用 `cat seal.txt` 確認碑文已成功寫入',
+        clue: '重新詠讀碑文確認刻字完整',
+        check: (s) =>
+          ev(s, 'read', (e) => e.path === H('workshop/seal.txt')) &&
+          (s.world.fs.read(H('workshop/seal.txt')) ?? '').includes('迷霧退散'),
+      },
+    ],
+    hints: [
+      '輸入 vim seal.txt 打開符文刻台，按 j 移到最後一行再按 o 開新行（或按 i 進插入模式），輸入「第二句：迷霧退散」，按 Esc 回到一般模式，最後輸入 :wq 按 Enter 存檔離開。',
+      '回到終端機後輸入 cat seal.txt，確認新刻的封印句已經存進檔案裡。',
+    ],
+    setup: () =>
+      shellandiaWorld(
+        { 'workshop/seal.txt': '星符工坊封印碑文\n第一句：星火不滅\n' },
+        H('workshop'),
+      ),
+    fog: true,
+    reveal: [HOME, H('workshop')],
+    par: 2,
+    learned: ['vim', 'vim i / Esc', 'vim :wq'],
+    outro: '太棒了！你成功打破「進了 Vim 就出不來」的新手魔咒——記住口訣：**`i` 打字、`Esc` 返回、`:wq` 存檔離開**，以後遠端連進任何 Linux 伺服器都能從容改設定！',
+    solution: ["vim -c 'a:第二句：迷霧退散' -c 'wq' seal.txt", 'cat seal.txt'],
+    quick: ['vim seal.txt', 'cat seal.txt'],
+  },
+  {
+    id: 'unix-6-6',
+    stage: 'unix-6',
+    title: '無痕撤退與刪錯行：dd、u 與 :q!',
+    scene: 'bin_library',
+    story: [
+      { who: 'mog', text: '刻字難免手滑！如果不小心動到不該改的王國誓約 `royal_oath.txt`，千萬別慌——按 `Esc` 退回一般模式，輸入 **`:q!`** 就能放棄所有修改、無痕撤退！' },
+      { who: 'cursor', text: '如果改過內容卻只輸入 `:q`，Vim 會跳出 `E37` 提醒你還沒存檔喔！另外在一般模式下，用 `h`/`j`/`k`/`l`（或方向鍵）移動游標，連按兩下 **`dd`** 就能整行刪掉，刪錯立刻按 **`u`** 復原！' },
+      { who: 'mog', text: '兩項工匠演練：第一，打開 `royal_oath.txt` 練習用 `:q!` 不存檔撤退（原卷分毫不差）；第二，打開草稿 `draft_spell.txt`，把多餘的「雜訊」那一行整行刪掉再 `:wq` 存檔！' },
+    ],
+    objectives: [
+      {
+        text: '用 `vim royal_oath.txt` 打開誓約並以 `:q!` 無痕撤退（保持原貌）',
+        clue: '從珍貴誓約卷軸無痕撤退並保持原貌',
+        check: (s) =>
+          ev(s, 'vim', (e) => e.forcedQuit && e.path === H('workshop/royal_oath.txt')) &&
+          (s.world.fs.read(H('workshop/royal_oath.txt')) ?? '').includes('謹慎施法'),
+        live: true,
+      },
+      {
+        text: '用 `vim draft_spell.txt` 移到雜訊行按 `dd` 刪除並以 `:wq` 存檔',
+        clue: '清除草稿裡多餘的雜訊行並存檔',
+        check: (s) => {
+          const txt = s.world.fs.read(H('workshop/draft_spell.txt')) ?? '';
+          return (
+            ev(s, 'vim', (e) => e.saved && e.path === H('workshop/draft_spell.txt')) &&
+            !txt.includes('雜訊') &&
+            txt.includes('藍焰爐火') &&
+            txt.includes('冷卻並封裝')
+          );
+        },
+        live: true,
+      },
+    ],
+    hints: [
+      '輸入 vim royal_oath.txt 打開卷軸，確認在一般模式（或先按 Esc）後直接輸入 :q! 按 Enter，不存檔強制離開。',
+      '輸入 vim draft_spell.txt，按 j（或向下鍵）移到第 2 行雜訊行，連按兩下 dd 整行刪除（刪錯按 u 復原），最後輸入 :wq 按 Enter 存檔離開。',
+    ],
+    setup: () =>
+      shellandiaWorld(
+        {
+          'workshop/royal_oath.txt': '王國誓約第一條：守護星火\n王國誓約第二條：謹慎施法\n',
+          'workshop/draft_spell.txt': '星銅鍛造步驟：\n【雜訊：這行寫錯了請刪掉】\n點燃藍焰爐火\n冷卻並封裝\n',
+        },
+        H('workshop'),
+      ),
+    fog: true,
+    reveal: [HOME, H('workshop')],
+    par: 3,
+    learned: ['vim dd', 'vim u', 'vim :q!'],
+    outro: '穩如泰山！學會 `:q!` 就不怕改壞重要設定檔，搭配 `dd` 快速刪整行與 `u` 多步復原，編輯草稿比拿滑鼠圈選還快！',
+    solution: ["vim -c 'q!' royal_oath.txt", "vim -c '2d' -c 'wq' draft_spell.txt"],
+    quick: ['vim royal_oath.txt', 'vim draft_spell.txt'],
+  },
+  {
+    id: 'unix-6-7',
+    stage: 'unix-6',
+    title: '長卷搜尋與修補：/搜尋、o 與 yy/p',
+    scene: 'bin_library',
+    story: [
+      { who: 'mog', text: '最後一課！長長的烽火台設定卷軸 `beacon.conf` 裡藏了一條故障設定 `BEACON_POWER=broken`，一行一行捲著找太慢了！' },
+      { who: 'cursor', text: '在一般模式輸入 **`/關鍵字`** 再按 Enter，游標會立刻跳到符合的位置（按 `n` 跳下一個）！另外按 **`o`** 可直接在下方開新行進入插入模式，按 **`yy`** 複製整行、按 **`p`** 貼到下一行！' },
+      { who: 'mog', text: '請用 `vim beacon.conf` 搜尋並把 `BEACON_POWER=broken` 修成 `BEACON_POWER=active`，再補上一行 `SHIELD_STATUS=enabled`，存檔離開就正式出師！' },
+    ],
+    objectives: [
+      {
+        text: '用 `vim beacon.conf` 的 `/BEACON_POWER` 找到故障行並改為 `BEACON_POWER=active`',
+        clue: '在長卷中搜尋並修復故障的烽火台動力設定',
+        check: (s) => {
+          const txt = s.world.fs.read(H('workshop/beacon.conf')) ?? '';
+          return (
+            ev(s, 'vim', (e) => e.saved && e.path === H('workshop/beacon.conf')) &&
+            txt.includes('BEACON_POWER=active') &&
+            !txt.includes('BEACON_POWER=broken')
+          );
+        },
+      },
+      {
+        text: '在 `beacon.conf` 新增一行 `SHIELD_STATUS=enabled` 並存檔離開',
+        clue: '在設定卷軸補上一行護盾啟用項目並存檔',
+        check: (s) => {
+          const txt = s.world.fs.read(H('workshop/beacon.conf')) ?? '';
+          return (
+            ev(s, 'vim', (e) => e.saved && e.path === H('workshop/beacon.conf')) &&
+            txt.includes('SHIELD_STATUS=enabled')
+          );
+        },
+      },
+    ],
+    hints: [
+      '輸入 vim beacon.conf，在一般模式輸入 /BEACON_POWER 按 Enter 跳到該行，把 broken 改成 active（可按 dd 刪掉該行再按 O 或 i 輸入 BEACON_POWER=active）。',
+      '按 Esc 回一般模式後按 o 在下方開新行，輸入 SHIELD_STATUS=enabled，最後按 Esc 並輸入 :wq 按 Enter 存檔離開。',
+    ],
+    setup: () =>
+      shellandiaWorld(
+        {
+          'workshop/beacon.conf': [
+            '# Shellandia 烽火台設定卷軸',
+            'KINGDOM=Shellandia',
+            'REGION=mistwood',
+            'TOWER_ALPHA=online',
+            'TOWER_BETA=online',
+            'TOWER_GAMMA=online',
+            'MANA_SUPPLY=steady',
+            'GUARD_SHIFT=day_night',
+            'ALERT_CHANNEL=bell',
+            'BEACON_POWER=broken',
+            'BACKUP_MODE=ready',
+            'LOG_LEVEL=info',
+            'SEAL_VERSION=2',
+            '# 檔案結尾',
+          ].join('\n') + '\n',
+        },
+        H('workshop'),
+      ),
+    fog: true,
+    reveal: [HOME, H('workshop')],
+    par: 2,
+    learned: ['vim /搜尋', 'vim o', 'vim yy / p'],
+    outro: '完美收工！從開檔寫字、`:q!` 撤退、`dd`/`u` 刪行復原，到 `/搜尋` 與 `o`/`yy`/`p` 修補長設定檔，你已經掌握真實工程師每天都在用的 Vim 核心心法。準備好迎接第 7 章大咒術師專家試煉了嗎？',
+    solution: ["vim -c '/BEACON_POWER' -c 's/broken/active/' -c 'o:SHIELD_STATUS=enabled' -c 'wq' beacon.conf"],
+    quick: ['vim beacon.conf'],
   },
   // ───── 第 7 章：大咒術師試煉——UNIX 專家 ─────
   {
