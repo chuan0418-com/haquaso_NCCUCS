@@ -68,15 +68,16 @@ export const GIT_LEVELS: Level[] = [
     title: '封存第一個時刻',
     scene: 'whitetower',
     story: [
-      { who: 'baldo', text: '歡迎來到白塔城堡！我是首席史官巴爾多。看看桌上這些草稿——`spellbook_v1.txt`、`spellbook_final.txt`、`spellbook_final_really.txt`……改壞了根本找不到哪一份才對！' },
-      { who: 'cursor', text: '這就是為什麼白塔要用**時之書（Git）**！只要用 `git init` 開啟時之書，以後同一個檔案每次改完，蓋上火漆印就能存成一個「時刻」，永遠不怕改壞！' },
-      { who: 'baldo', text: '封存分成兩步：先把要保存的卷軸擺上封存台（`git add`），再正式封存並寫下紀錄（`git commit -m "說明"`）。開始你的第一頁歷史吧！' },
+      { who: 'baldo', text: '歡迎來到白塔城堡！我是首席史官巴爾多。瞧桌上散落的舊草稿——第一版、最終版、真正最終版……一改壞就再也找不回原本的模樣！' },
+      { who: 'cursor', text: '這就是白塔需要**時之書（Git）**的原因！在史料桌上施放**開書術 `git init`**，這間書房就會誕生活頁史冊；隨時用**現況查驗 `git status`**，就能看清哪些卷軸還沒被收錄。' },
+      { who: 'baldo', text: '封存一頁歷史分兩步：先用**擺台術 `git add 卷軸`** 把要保存的卷軸放到封存台，再用**封存術 `git commit -m "說明"`** 蓋下火漆印並寫明事由。' },
+      { who: 'baldo', text: '開工吧！先在這張史料桌開啟時之書、翻看現況，然後把王國法典放上封存台，親手封存你的第一頁歷史！' },
     ],
     objectives: [
-      { text: '用 `git init` 在史料桌開啟一本新的時之書', check: (s) => repo(s) !== null },
-      { text: '用 `git status` 翻閱現況，看看哪些卷軸還沒被追蹤', check: (s) => ev(s, 'git', (e) => e.sub === 'status' && e.ok) },
-      { text: '用 `git add edict.txt` 把王國法典擺上封存台', check: (s) => ev(s, 'git', (e) => e.sub === 'add' && e.ok) },
-      { text: '用 `git commit -m "封存第一條法典"` 蓋下第一個時間火漆印', check: (s) => commitCount(s) >= 1 && headFile(s, 'edict.txt') !== undefined },
+      { text: '用 `git init` 在史料桌開啟一本新的時之書', clue: '在史料桌開啟一本新的時之書', check: (s) => repo(s) !== null },
+      { text: '用 `git status` 翻閱現況，看看哪些卷軸還沒被追蹤', clue: '翻閱史料桌目前的追蹤現況', check: (s) => ev(s, 'git', (e) => e.sub === 'status' && e.ok) },
+      { text: '用 `git add edict.txt` 把王國法典擺上封存台', clue: '把王國法典擺上封存台', check: (s) => ev(s, 'git', (e) => e.sub === 'add' && e.ok) },
+      { text: '用 `git commit -m "封存第一條法典"` 蓋下第一個時間火漆印', clue: '蓋下第一個時間火漆印', check: (s) => commitCount(s) >= 1 && headFile(s, 'edict.txt') !== undefined },
     ],
     hints: [
       '輸入 git init，這會在目前資料夾建立隱藏的 .git 時之書核心。',
@@ -99,13 +100,14 @@ export const GIT_LEVELS: Level[] = [
     title: '改寫法典與比對差異',
     scene: 'whitetower',
     story: [
-      { who: 'king', text: '巴爾多、見習生，替朕在法典裡加一條新規定：「每日黎明清掃晨露營地」。' },
-      { who: 'cursor', text: '改完檔案後先別急著封存！用**比對差異 `git diff`** 看一眼紅紅綠綠的變動，就像寄信前先檢查有沒有寫錯字。' },
-      { who: 'baldo', text: '封存完成後，再用**翻閱史冊 `git log --oneline`** 欣賞一下你親手寫下的兩頁歷史吧！' },
+      { who: 'king', text: '巴爾多、見習生，替朕在王國法典末尾添上一條新規定：「第二條：每日黎明清掃晨露營地。」——別把第一條給蓋掉了！' },
+      { who: 'cursor', text: '想在既有卷軸尾巴續寫，記得用兩個箭頭的續寫導向 `>>`。寫完先別急著封存，施放**比對差異 `git diff`** 看一眼紅綠變動，確認沒寫錯字！' },
+      { who: 'baldo', text: '確認無誤後就擺上封存台並蓋下第二枚火漆印，最後用**翻閱史冊 `git log --oneline`** 欣賞一下你親手寫下的兩頁簡潔歷史吧！' },
     ],
     objectives: [
       {
         text: '用 `echo "第二條：每日黎明清掃晨露營地。" >> edict.txt` 在法典末尾續寫新條文（用兩個 `>>` 才不會蓋掉第一條）',
+        clue: '在法典末尾續寫新條文',
         check: (s) => {
           const c = s.world.fs.read(join(CHRONICLE, 'edict.txt')) ?? '';
           return c.includes('第一條') && c.includes('晨露營地');
@@ -114,15 +116,18 @@ export const GIT_LEVELS: Level[] = [
       },
       {
         text: '用 `git diff` 比對剛剛新增了哪一行',
+        clue: '比對剛才新增的文字變動',
         check: (s) => evSeq(s, (e) => e.type === 'write' && e.path.endsWith('/edict.txt'), gitOk('diff')),
       },
       {
         text: '用 `git add edict.txt` 和 `git commit -m "新增晨露營地清掃條文"` 封存第二個時刻',
+        clue: '把更新後的法典封存起來',
         check: (s) => commitCount(s) >= 2 && !!headFile(s, 'edict.txt')?.includes('晨露營地') && !!headFile(s, 'edict.txt')?.includes('第一條'),
         live: true,
       },
       {
         text: '用 `git log --oneline` 翻閱簡潔版史冊',
+        clue: '翻閱簡潔版的王國史冊',
         check: (s) => evSeq(s, gitOk('commit'), gitOk('log')),
       },
     ],
@@ -159,15 +164,16 @@ export const GIT_LEVELS: Level[] = [
     title: '挑選要封存的卷軸',
     scene: 'whitetower',
     story: [
-      { who: 'baldo', text: '見習生，桌上同時多了兩份新文件：`festival_plan.txt`（星光祭計畫，已經定案）和 `rough_doodle.txt`（我隨手塗鴉的下午茶清單，還沒寫好）。' },
-      { who: 'cursor', text: '很多人剛學 Git 時會好奇：為什麼一定要先 `git add` 再 `git commit`，不能合在一起嗎？' },
-      { who: 'baldo', text: '因為**封存台（暫存區）**讓你能精準挑選！這回我們只把定案的 `festival_plan.txt` 封存起來，把還沒寫完的塗鴉留在工作桌上。' },
+      { who: 'baldo', text: '見習生，史料桌上剛剛多了兩份新卷軸：一份是已經定案的星光祭典計畫，另一份是我隨手塗鴉的下午茶點心草稿，還沒決定要吃鬆餅還是蘋果派呢。' },
+      { who: 'cursor', text: '很多人剛學時之書會好奇：為什麼一定要先擺上封存台，再正式封存，不能一次打包嗎？' },
+      { who: 'baldo', text: '因為**封存台（暫存區）**讓你能精準挑選！先翻看現況認出那兩份未追蹤卷軸，只把定案的星光祭典計畫擺上台封存，把下午茶塗鴉留在桌上，封存完再確認一次它還在原地！' },
     ],
     objectives: [
-      { text: '用 `git status` 確認桌上有哪兩份未追蹤的卷軸', check: (s) => ev(s, 'git', (e) => e.sub === 'status' && e.ok) },
-      { text: '只把 `festival_plan.txt` 放上封存台（`git add festival_plan.txt`）', check: (s) => ev(s, 'git', (e) => e.sub === 'add' && e.ok) },
+      { text: '用 `git status` 確認桌上有哪兩份未追蹤的卷軸', clue: '檢視桌上兩份未追蹤的卷軸', check: (s) => ev(s, 'git', (e) => e.sub === 'status' && e.ok) },
+      { text: '只把 `festival_plan.txt` 放上封存台（`git add festival_plan.txt`）', clue: '只把星光祭計畫擺上封存台', check: (s) => ev(s, 'git', (e) => e.sub === 'add' && e.ok) },
       {
         text: '用 `git commit -m "封存星光祭典流程"` 只封存定案計畫（`rough_doodle.txt` 不能被封存且仍留在桌上）',
+        clue: '只封存定案計畫而不收塗鴉',
         check: (s) =>
           headFile(s, 'festival_plan.txt') !== undefined &&
           !anyCommitHas(s, 'rough_doodle.txt') &&
@@ -176,6 +182,7 @@ export const GIT_LEVELS: Level[] = [
       },
       {
         text: '封存後再用 `git status` 確認 `rough_doodle.txt` 依然安全留在桌上',
+        clue: '確認塗鴉依然安全留在桌上',
         check: (s) => evSeq(s, gitOk('commit'), gitOk('status')),
       },
     ],
@@ -204,22 +211,25 @@ export const GIT_LEVELS: Level[] = [
     title: '王室密鑰絕不能寫進時之書',
     scene: 'whitetower',
     story: [
-      { who: 'king', text: '差點忘了提醒！朕把國王寶庫的通關密鑰放在隱藏袋 `.env` 裡，就在史料桌上——那個**絕對不能**封存進時之書，不然王國公開史冊一印出來，全大陸都看光光了！' },
-      { who: 'cursor', text: '這招超重要！先用真視術 `ls -a` 確認隱藏的 `.env` 在哪，再寫一張**隱匿清單 `.gitignore`**，把 `.env` 填進去，時之書就會自動對它視而不見！' },
-      { who: 'baldo', text: '設好隱匿清單後，請把 `.gitignore` 和今天的新公告 `guild_log.txt` 一起安全封存吧！' },
+      { who: 'king', text: '差點忘了叮嚀！朕把國王寶庫的通關密鑰藏在史料桌上的隱藏袋裡——那個**絕對不能**封存進時之書，否則公開史冊一印出來，全大陸都看光了！' },
+      { who: 'cursor', text: '先用真視術加上顯示隱藏檔的參數找出那個點開頭的密鑰袋！接著寫一張**隱匿清單 `.gitignore`**，把密鑰袋的名字寫進去，時之書就會自動對它視而不見！' },
+      { who: 'baldo', text: '寫好隱匿清單後，先翻看現況確認密鑰袋已從未追蹤清單消失，再把隱匿清單和今天的新公告一起安全封存吧！' },
     ],
     objectives: [
-      { text: '用 `ls -a` 找出藏在桌上的隱藏檔 `.env`', check: (s) => ev(s, 'ls', (e) => e.all && e.path === CHRONICLE) },
+      { text: '用 `ls -a` 找出藏在桌上的隱藏檔 `.env`', clue: '找出藏在桌上的隱藏密鑰袋', check: (s) => ev(s, 'ls', (e) => e.all && e.path === CHRONICLE) },
       {
         text: '用 `echo ".env" > .gitignore` 建立隱匿清單',
+        clue: '寫下隱匿清單藏起密鑰袋',
         check: (s) => isIgnored(parseIgnore(s.world.fs.read(join(CHRONICLE, '.gitignore')) ?? ''), '.env'),
       },
       {
         text: '用 `git status` 確認 `.env` 已經從未追蹤清單消失',
+        clue: '確認密鑰袋已不再被追蹤',
         check: (s) => evSeq(s, (e) => e.type === 'write' && e.path.endsWith('/.gitignore'), gitOk('status')),
       },
       {
         text: '把 `.gitignore` 與 `guild_log.txt` 封存進時之書（`.env` 不能出現在任何 commit 裡）',
+        clue: '安全封存隱匿清單與新公告',
         check: (s) => headFile(s, '.gitignore') !== undefined && headFile(s, 'guild_log.txt') !== undefined && !anyCommitHas(s, '.env'),
         live: true,
       },
@@ -254,16 +264,17 @@ export const GIT_LEVELS: Level[] = [
     title: '開啟平行時間線',
     scene: 'whitetower',
     story: [
-      { who: 'baldo', text: '學院想在王國法典裡測試一條「夜間燈火減半」的實驗條文，但還沒確定會不會讓霧氣變濃——絕對不能直接改在正式主線 `main` 上！' },
-      { who: 'cursor', text: '這正是時之書最強大的能力：**開啟平行時間線（Branch 分支）**！用 `git switch -c feat-lantern`（或傳統寫法 `git checkout -b feat-lantern`），就能從現在這刻分出一條全新時間線！' },
-      { who: 'baldo', text: '在平行時間線裡怎麼實驗、怎麼封存，都不會弄亂 `main` 主史冊。去試試看，順便盯著右邊的分支圖變化喔！' },
+      { who: 'baldo', text: '星符學院想在王國法典試一條「夜間改為節能微光」的燈火新制，但還沒確認會不會讓霧氣變濃——絕對不能直接改在正式主線 `main` 上！' },
+      { who: 'cursor', text: '這正是時之書最強大的魔法：**平行時間線（分支 Branch）**！用 **`git branch`** 可看目前有哪些時間線，用**分岔開線 `git switch -c 支線名`** 就能立刻分出一條全新時間線！' },
+      { who: 'baldo', text: '先查看現有時間線，再開一條名為 `feat-lantern` 的平行支線；在支線上把城牆燈火條文改成「午夜後改為節能微光」並封存。最後切回主線讀讀同一份條文，親眼見證主線完全沒被驚動！' },
     ],
     objectives: [
-      { text: '用 `git branch` 確認目前只有 `main` 一條時間線', check: (s) => ev(s, 'git', (e) => e.sub === 'branch' && e.ok) },
-      { text: '用 `git switch -c feat-lantern` 開啟平行時間線 `feat-lantern`', check: (s) => !!repo(s)?.branches['feat-lantern'] },
-      { text: '在 `feat-lantern` 上把 `lantern_rule.txt` 改成節能微光並封存', check: (s) => !!branchFile(s, 'feat-lantern', 'lantern_rule.txt')?.includes('節能微光') },
+      { text: '用 `git branch` 確認目前只有 `main` 一條時間線', clue: '確認目前有哪些時間線', check: (s) => ev(s, 'git', (e) => e.sub === 'branch' && e.ok) },
+      { text: '用 `git switch -c feat-lantern` 開啟平行時間線 `feat-lantern`', clue: '開啟節能燈火的平行時間線', check: (s) => !!repo(s)?.branches['feat-lantern'] },
+      { text: '在 `feat-lantern` 上把 `lantern_rule.txt` 改成節能微光並封存', clue: '在支線改寫燈火條文並封存', check: (s) => !!branchFile(s, 'feat-lantern', 'lantern_rule.txt')?.includes('節能微光') },
       {
         text: '用 `git switch main` 切回主線，再用 `cat lantern_rule.txt` 確認主線仍是「夜間全亮」',
+        clue: '切回主線確認條文維持原狀',
         check: (s) => {
           const g = repo(s);
           return !!g && currentBranch(g) === 'main' && !!headFile(s, 'lantern_rule.txt')?.includes('夜間全亮') && evSeq(s, gitOk('switch', (a) => a.includes('main')), readNamed('lantern_rule.txt'));
@@ -292,15 +303,15 @@ export const GIT_LEVELS: Level[] = [
     title: '時間線融合',
     scene: 'whitetower',
     story: [
-      { who: 'bran', text: '回報史官！衛兵們昨晚試用 `feat-lantern` 的節能燈火法典，霧氣沒變濃還省了一半星油，國王批准正式併回 `main` 主線！' },
-      { who: 'cursor', text: '把別條時間線的成果拉回現在站著的線，就要施放**時間線融合 `git merge`**！口訣：**先站到要「接收」的那條線（`main`），再唸 `git merge 來源分支`**！' },
-      { who: 'baldo', text: '融合完成後，順手用 `git branch -d feat-lantern` 把功成身退的支線收好，史料桌才會保持清爽！' },
+      { who: 'bran', text: '回報史官！衛兵們昨晚試用了 `feat-lantern` 支線的節能燈火法典，霧氣沒變濃還省了一半星油，國王批准正式併回 `main` 主線！' },
+      { who: 'cursor', text: '要把別條時間線的成果拉回現在站著的線，就要施放**時間線融合 `git merge 來源支線`**！口訣：**先站到要接收的主線上，再唸融合咒語**。' },
+      { who: 'baldo', text: '先確認自己正站在主線上，把節能燈火支線融合進來，讀一遍燈火條文驗收成果；最後用 **`git branch -d 支線名`** 把功成身退的舊支線收好，史料桌才會清爽！' },
     ],
     objectives: [
-      { text: '用 `git branch` 確認自己正站在 `main` 主線上', check: (s) => ev(s, 'git', (e) => e.sub === 'branch' && e.ok) && (() => { const g = repo(s); return !!g && currentBranch(g) === 'main'; })() },
-      { text: '用 `git merge feat-lantern` 將節能燈火時間線融合進 `main`', check: (s) => ev(s, 'git', (e) => e.sub === 'merge' && e.ok) },
-      { text: '用 `cat lantern_rule.txt` 確認主線已更新成節能微光', check: (s) => !!headFile(s, 'lantern_rule.txt')?.includes('節能微光'), live: true },
-      { text: '用 `git branch -d feat-lantern` 刪除已融合完畢的舊分支', check: (s) => !!repo(s) && repo(s)!.branches['feat-lantern'] === undefined },
+      { text: '用 `git branch` 確認自己正站在 `main` 主線上', clue: '確認自己正站在主線上', check: (s) => ev(s, 'git', (e) => e.sub === 'branch' && e.ok) && (() => { const g = repo(s); return !!g && currentBranch(g) === 'main'; })() },
+      { text: '用 `git merge feat-lantern` 將節能燈火時間線融合進 `main`', clue: '將節能燈火支線融合回主線', check: (s) => ev(s, 'git', (e) => e.sub === 'merge' && e.ok) },
+      { text: '用 `cat lantern_rule.txt` 確認主線已更新成節能微光', clue: '確認主線已換成節能微光', check: (s) => !!headFile(s, 'lantern_rule.txt')?.includes('節能微光'), live: true },
+      { text: '用 `git branch -d feat-lantern` 刪除已融合完畢的舊分支', clue: '收掉已經融合完畢的舊支線', check: (s) => !!repo(s) && repo(s)!.branches['feat-lantern'] === undefined },
     ],
     hints: [
       '輸入 git branch，確認 * 號在 main 前面。',
@@ -323,15 +334,16 @@ export const GIT_LEVELS: Level[] = [
     title: '親手化解時間線衝突',
     scene: 'whitetower',
     story: [
-      { who: 'baldo', text: '大事不好！主線 `main` 和支線 `feat-festival` 竟然**同時修改了 `banner.txt` 的同一行**——一邊寫「星光祭 19:00 開場」，一邊寫「星光祭 20:00 開場（附煙火）」！' },
-      { who: 'cursor', text: '這時候執行 `git merge` 會跳出 **`CONFLICT`（時間線衝突）**！別怕，衝突不是壞掉了，只是時之書很有禮貌地問你：「這兩句打架了，請你決定最後要留哪一句？」' },
-      { who: 'cursor', text: '用 `cat banner.txt` 會看到 `<<<<<<< HEAD`、`=======`、`>>>>>>> feat-festival` 三條標記線。把標記清掉、寫入最終定案，再 `git add` 跟 `git commit` 就化解囉！' },
+      { who: 'baldo', text: '大事不妙！主線 `main` 和支線 `feat-festival` 竟然**同時改了星光祭旗幟卷軸的同一行**——一邊寫 19:00 開場，一邊寫 20:00 開場附煙火！' },
+      { who: 'cursor', text: '這時候施放融合術會跳出 **`CONFLICT`（時間線衝突）**！別慌，衝突不是壞掉了，只是時之書禮貌地請你當裁判，決定最後要留下哪一句！' },
+      { who: 'cursor', text: '先嘗試把 `feat-festival` 併回主線、再讀開旗幟卷軸看看三條衝突標記。阿爾文國王拍板折衷成「19:30 開場（附煙火）」——把標記全清掉、寫入這版定案，再擺台封存就化解啦！' },
     ],
     objectives: [
-      { text: '用 `git merge feat-festival` 嘗試融合，觸發時間線衝突', check: (s) => ev(s, 'git', (e) => e.sub === 'merge' && e.args.some((a) => a.includes('feat-festival'))) },
-      { text: '用 `cat banner.txt` 觀察衝突標記（`<<<<<<<`、`=======`、`>>>>>>>`）', check: (s) => evSeq(s, (e) => e.type === 'git' && e.sub === 'merge', readNamed('banner.txt')) },
+      { text: '用 `git merge feat-festival` 嘗試融合，觸發時間線衝突', clue: '嘗試融合星光祭支線引發衝突', check: (s) => ev(s, 'git', (e) => e.sub === 'merge' && e.args.some((a) => a.includes('feat-festival'))) },
+      { text: '用 `cat banner.txt` 觀察衝突標記（`<<<<<<<`、`=======`、`>>>>>>>`）', clue: '翻開旗幟卷軸查看衝突標記', check: (s) => evSeq(s, (e) => e.type === 'git' && e.sub === 'merge', readNamed('banner.txt')) },
       {
         text: '把最終協調版寫回 `banner.txt`（含 `19:30` 與 `煙火`，且不留任何衝突標記），再 `git add` 與 `git commit` 完成合併',
+        clue: '寫入折衷定案並完成合併封存',
         check: (s) => {
           const c = headFile(s, 'banner.txt') ?? '';
           const g = repo(s);
@@ -376,22 +388,23 @@ export const GIT_LEVELS: Level[] = [
     title: '把半成品收進時光行囊',
     scene: 'whitetower',
     story: [
-      { who: 'bran', text: '緊急通報！你正在 `feat-new-map` 畫新地圖畫到一半（還沒寫完、不想隨便封存半成品），但 `main` 主線的城門通告寫錯字，必須立刻切回去改！' },
-      { who: 'cursor', text: '工作桌上還有沒封存的半成品，硬切時間線很容易撞車！快唸**時光行囊 `git stash`**——它會把你改到一半的草稿咻一聲收進魔法行囊，讓桌面瞬間變乾淨！' },
-      { who: 'cursor', text: '等你切回 `main` 修完通告並封存好，再跳回 `feat-new-map` 唸一聲 **`git stash pop`**，剛才寫到一半的草稿就原封不動拿出來繼續寫啦！' },
+      { who: 'bran', text: '緊急通報！你正在 `feat-new-map` 支線畫新礦坑地圖畫到一半、還沒準備好封存，但 `main` 主線的城門通告把關閉時間誤植成 22:00，必須立刻切回去改成 `06:00 - 23:00`！' },
+      { who: 'cursor', text: '工作桌上留著半成品，硬切時間線很容易撞車！快施放**時光行囊 `git stash`** 把草稿暫時收起來，桌面立刻乾乾淨淨！' },
+      { who: 'cursor', text: '收進時光行囊後，切回主線修好城門通告並封存，再跳回原本的開發支線施放**取出行囊 `git stash pop`**，把剛才畫到一半的地圖原封不動拿回來繼續寫！' },
     ],
     objectives: [
-      { text: '用 `git stash` 把 `feat-new-map` 上改到一半的 `map_draft.txt` 收進時光行囊', check: (s) => ev(s, 'git', (e) => e.sub === 'stash' && e.ok && !e.args.includes('pop')) },
-      { text: '用 `git switch main` 切回主線，把 `gate_notice.txt` 修正為 `06:00 - 23:00` 並封存', check: (s) => !!branchFile(s, 'main', 'gate_notice.txt')?.includes('23:00') },
+      { text: '用 `git stash` 把 `feat-new-map` 上改到一半的 `map_draft.txt` 收進時光行囊', clue: '把改到一半的地圖收進行囊', check: (s) => ev(s, 'git', (e) => e.sub === 'stash' && e.ok && !e.args.includes('pop')) },
+      { text: '用 `git switch main` 切回主線，把 `gate_notice.txt` 修正為 `06:00 - 23:00` 並封存', clue: '切回主線修好城門通告並封存', check: (s) => !!branchFile(s, 'main', 'gate_notice.txt')?.includes('23:00') },
       {
         text: '用 `git switch feat-new-map` 回到開發時間線，再 `git stash pop` 取回半成品草稿',
+        clue: '回到開發支線並準備取回草稿',
         check: (s) => {
           const g = repo(s);
           return !!g && currentBranch(g) === 'feat-new-map' && g.stash.length === 0 && !!s.world.fs.read(join(CHRONICLE, 'map_draft.txt'))?.includes('寫到一半');
         },
         live: true,
       },
-      { text: '曾執行 `git stash pop` 把草稿拿回來', check: (s) => ev(s, 'git', (e) => e.sub === 'stash' && e.ok && e.args.includes('pop')) },
+      { text: '曾執行 `git stash pop` 把草稿拿回來', clue: '從時光行囊拿回原來的草稿', check: (s) => ev(s, 'git', (e) => e.sub === 'stash' && e.ok && e.args.includes('pop')) },
     ],
     hints: [
       '先輸入 git stash，把還沒寫完的地圖草稿收進行囊，工作桌立刻變乾淨。',
@@ -428,23 +441,25 @@ export const GIT_LEVELS: Level[] = [
     title: '抹去草稿與撤下封存台',
     scene: 'whitetower',
     story: [
-      { who: 'baldo', text: '哎呀，貓咪剛剛踩過鍵盤！`edict.txt` 被亂打了一堆火星文，而且你不小心還把寫錯的 `draft_bad.txt` 擺上了封存台（還沒 commit）！' },
-      { who: 'cursor', text: '還沒蓋火漆印（commit）的錯誤都超好救！想把工作桌上改壞的檔案還原成上次封存的模樣，唸**抹去草稿 `git restore <檔名>`**！' },
-      { who: 'cursor', text: '如果想把不小心 `git add` 上封存台的檔案先「撤下來」但不刪掉檔案本身，就加上 `--staged`：`git restore --staged <檔名>`！' },
+      { who: 'baldo', text: '哎呀，白塔的巡邏貓剛剛踩過鍵盤！桌上那份王國法典被亂打成火星文，而且你不小心還把一份寫壞的測試筆記擺上了封存台（幸好還沒蓋火漆印）！' },
+      { who: 'cursor', text: '還沒封存的失誤都超好救！施放**抹去草稿 `git restore 卷軸`**，能把工作區改壞的卷軸瞬間救回上次封存的模樣；想把誤擺上封存台的卷軸撤回桌面而不刪檔，就加上 `--staged`！' },
+      { who: 'baldo', text: '先翻看現況分清楚哪份在工作區改壞、哪份卡在封存台；把法典救回原樣、把誤放的筆記撤下封存台，最後讀一遍法典確認貓掌印都擦乾淨了吧！' },
     ],
     objectives: [
-      { text: '用 `git status` 看清楚目前哪份改壞在工作區、哪份卡在封存台', check: (s) => ev(s, 'git', (e) => e.sub === 'status' && e.ok) },
+      { text: '用 `git status` 看清楚目前哪份改壞在工作區、哪份卡在封存台', clue: '看清工作區與封存台的災情', check: (s) => ev(s, 'git', (e) => e.sub === 'status' && e.ok) },
       {
         text: '用 `git restore edict.txt` 把法典還原成貓咪還沒踩過的版本',
+        clue: '把被貓踩壞的法典救回原樣',
         check: (s) => (s.world.fs.read(join(CHRONICLE, 'edict.txt')) ?? '').includes('保持冷靜') && !(s.world.fs.read(join(CHRONICLE, 'edict.txt')) ?? '').includes('asdf'),
         live: true,
       },
       {
         text: '用 `git restore --staged draft_bad.txt` 把誤加的筆記從封存台撤回工作區（檔案本身保留）',
+        clue: '把誤放的筆記撤下封存台',
         check: (s) => indexFile(s, 'draft_bad.txt') === undefined && s.world.fs.isFile(join(CHRONICLE, 'draft_bad.txt')),
         live: true,
       },
-      { text: '用 `cat edict.txt` 確認法典已經恢復整齊', check: (s) => evSeq(s, gitOk('restore'), readNamed('edict.txt')) },
+      { text: '用 `cat edict.txt` 確認法典已經恢復整齊', clue: '驗收恢復整齊的王國法典', check: (s) => evSeq(s, gitOk('restore'), readNamed('edict.txt')) },
     ],
     hints: [
       '先輸入 git status，看看哪個檔案在暫存區（綠色），哪個在工作區被改壞（紅色）。',
@@ -478,15 +493,16 @@ export const GIT_LEVELS: Level[] = [
     title: '指針倒帶：reset --soft',
     scene: 'whitetower',
     story: [
-      { who: 'baldo', text: '這回你剛封存完一頁 commit（還沒推給任何人），才發現封存訊息打錯成 `asdf 亂寫`、而且還漏了藥草「月光露」！這時候可以用**指針倒帶 `git reset`** 退回上一刻 `HEAD~1`。' },
-      { who: 'cursor', text: '`reset` 有兩種常用力道一定要分清楚：**`--soft`** 是溫柔倒帶，只把時間指針退回一格，**你寫好的檔案全都好好留在封存台**等你補改再封存！' },
-      { who: 'cursor', text: '而 **`--hard`** 則是強力抹除，連工作區和封存台的改動都會清空！這關先用安全的 `--soft` 重新整理剛剛那筆本機 commit 吧！' },
+      { who: 'baldo', text: '這回你剛蓋完一頁火漆印（幸好還沒推給隊友），才發現封存說明不小心打成亂碼，而且藥典還漏寫了一味「月光露」！' },
+      { who: 'cursor', text: '本機還沒公開的失誤，可以用**指針倒帶 `git reset`** 退回上一刻 `HEAD~1`！力道要選溫柔的 **`--soft`**——只把時間指針退回一格，你寫好的改動全留在封存台等你補齊。' },
+      { who: 'cursor', text: '另一個 **`--hard`** 則是強力抹除，會連桌面改動一起清空，千萬別用錯！先翻看簡潔史冊認出那筆寫歪的紀錄，溫柔倒帶一格、在藥典末尾補上「月光露」，換成正式說明重新封存，最後再翻一次史冊確認乾淨俐落！' },
     ],
     objectives: [
-      { text: '用 `git log --oneline` 觀察剛剛那筆訊息寫歪的 commit', check: (s) => ev(s, 'git', (e) => e.sub === 'log' && e.ok) },
-      { text: '用 `git reset --soft HEAD~1` 溫柔倒帶回上一刻，同時保留改動', check: (s) => ev(s, 'git', (e) => e.sub === 'reset' && e.ok && e.args.includes('--soft')) },
+      { text: '用 `git log --oneline` 觀察剛剛那筆訊息寫歪的 commit', clue: '查看剛才寫歪的那一頁史冊', check: (s) => ev(s, 'git', (e) => e.sub === 'log' && e.ok) },
+      { text: '用 `git reset --soft HEAD~1` 溫柔倒帶回上一刻，同時保留改動', clue: '溫柔倒帶一格並保留改動', check: (s) => ev(s, 'git', (e) => e.sub === 'reset' && e.ok && e.args.includes('--soft')) },
       {
         text: '補上「月光露」並用正式訊息（不含 `asdf`）重新封存，總 commit 數維持 2 筆',
+        clue: '補齊月光露並以正式說明封存',
         check: (s) => {
           const g = repo(s);
           const id = g && headId(g);
@@ -495,7 +511,7 @@ export const GIT_LEVELS: Level[] = [
         },
         live: true,
       },
-      { text: '用 `git log --oneline` 確認史冊變得乾淨俐落', check: (s) => evSeq(s, gitOk('reset'), gitOk('commit'), gitOk('log')) },
+      { text: '用 `git log --oneline` 確認史冊變得乾淨俐落', clue: '再次翻閱確認史冊乾淨俐落', check: (s) => evSeq(s, gitOk('reset'), gitOk('commit'), gitOk('log')) },
     ],
     hints: [
       '先輸入 git log --oneline 看看兩筆提交，接著用 git reset --soft HEAD~1 溫柔退回一格。',
@@ -527,22 +543,23 @@ export const GIT_LEVELS: Level[] = [
     title: '團隊協作的安全倒轉：git revert',
     scene: 'whitetower',
     story: [
-      { who: 'king', text: '糟糕！昨天已經公布給全王國隊友的史冊裡，有一筆「把城門稅率改成 999%」的昏庸法條（最新這筆 `HEAD`），市民都在抗議啦！' },
-      { who: 'cursor', text: '這筆紀錄已經推上公用主線，如果硬用 `reset` 偷改過去，其他隊友的時間線會全部撞爛！這時候一定要用**逆轉新頁 `git revert`**！' },
-      { who: 'baldo', text: '`git revert HEAD` 不會撕掉舊史頁，而是會自動寫下**全新的一頁 commit**，專門把那一頁的改動精準抵銷回來——光明磊落又絕不害到隊友！' },
+      { who: 'king', text: '糟糕！昨天已經公布給全王國隊友的公開史冊裡，最新一頁竟然寫著「城門稅率改為 999%」，市民全都圍在白塔下抗議了！' },
+      { who: 'cursor', text: '已經公開給大家共享的歷史，絕對不能用 `reset` 偷改過去，否則隊友的時間線會全部撞爛！這時候一定要施放**逆轉新頁 `git revert 目標時刻`**（最新一刻叫 `HEAD`）！' },
+      { who: 'baldo', text: '先翻看史冊並讀一遍稅率卷軸確認災情，再用逆轉新頁自動寫下抵銷錯誤的新一頁封存，讓稅率安全回到 5%，最後再讀一遍稅率卷軸與史冊驗收吧！' },
     ],
     objectives: [
-      { text: '用 `git log --oneline` 與 `cat tax.txt` 確認錯誤稅率已經寫進公開歷史', check: (s) => ev(s, 'git', (e) => e.sub === 'log' && e.ok) && ev(s, 'read', (e) => e.path.endsWith('/tax.txt')) },
-      { text: '用 `git revert HEAD` 產生一筆新的「逆轉時刻」，把稅率安全恢復回 `5%`', check: (s) => ev(s, 'git', (e) => e.sub === 'revert' && e.ok) },
+      { text: '用 `git log --oneline` 與 `cat tax.txt` 確認錯誤稅率已經寫進公開歷史', clue: '確認昏庸稅率已寫進公開史冊', check: (s) => ev(s, 'git', (e) => e.sub === 'log' && e.ok) && ev(s, 'read', (e) => e.path.endsWith('/tax.txt')) },
+      { text: '用 `git revert HEAD` 產生一筆新的「逆轉時刻」，把稅率安全恢復回 `5%`', clue: '用逆轉新頁安全抵銷錯誤稅率', check: (s) => ev(s, 'git', (e) => e.sub === 'revert' && e.ok) },
       {
         text: '確認總 commit 數 ≥ 3，且 `tax.txt` 恢復成 `5%`（不含 `999%`）',
+        clue: '讓公開史冊的稅率回到正常',
         check: (s) => {
           const c = headFile(s, 'tax.txt') ?? '';
           return commitCount(s) >= 3 && c.includes('5%') && !c.includes('999%');
         },
         live: true,
       },
-      { text: '用 `cat tax.txt` 與 `git log --oneline` 驗收逆轉後的公開史冊', check: (s) => evSeq(s, gitOk('revert'), readNamed('tax.txt')) && evSeq(s, gitOk('revert'), gitOk('log')) },
+      { text: '用 `cat tax.txt` 與 `git log --oneline` 驗收逆轉後的公開史冊', clue: '驗收恢復後的稅率與新史頁', check: (s) => evSeq(s, gitOk('revert'), readNamed('tax.txt')) && evSeq(s, gitOk('revert'), gitOk('log')) },
     ],
     hints: [
       '先輸入 git log --oneline 和 cat tax.txt 確認目前稅率是錯的 999%。',
@@ -574,20 +591,22 @@ export const GIT_LEVELS: Level[] = [
     title: '火燒白塔！搶救誤封存的王室密鑰',
     scene: 'whitetower',
     story: [
-      { who: 'baldo', text: '大、大、大事不妙！！剛才有位實習生忘了建 `.gitignore`，一招 `git add .` 把國王的機密袋 **`.env`** 給封存進最新一筆本機 commit 裡了——還好還沒 `git push` 上公開白塔！' },
-      { who: 'cursor', text: '千萬記住：**單純用 `rm .env` 再多 commit 一次是沒用的！**因為舊的那一頁歷史裡，密鑰依然原封不動躺在那裡！' },
-      { who: 'king', text: '趁還沒推送前，立刻用 `git reset --soft HEAD~1` 退回那一刻、把 `.env` 撤下封存台、補寫 `.gitignore`，再重新封存！現實中若已推上公開 GitHub，第一秒就必須吊銷並更換新金鑰！' },
+      { who: 'baldo', text: '火燒白塔啦！！剛才有位實習生忘了建隱匿清單，一股腦把國王的機密袋連同公會筆記一起封存進最新一筆本機紀錄裡——萬幸還沒推送上公開白塔！' },
+      { who: 'cursor', text: '千萬記得：**單純刪掉密鑰袋再封存一頁是沒用的**，舊史頁裡密鑰還是會留下痕跡！而且現實中只要密鑰真的推出去，第一秒就得立刻吊銷換新！' },
+      { who: 'king', text: '趁還沒推出去，趕緊施放溫柔倒帶退回那一刻、把密鑰袋撤下封存台（保留本機檔案別刪掉！），補寫隱匿清單藏起密鑰袋，再把隱匿清單與公會筆記安全重新封存！' },
     ],
     objectives: [
-      { text: '用 `git reset --soft HEAD~1` 退回還沒推送的錯誤 commit', check: (s) => ev(s, 'git', (e) => e.sub === 'reset' && e.ok && e.args.includes('--soft')) },
-      { text: '用 `git restore --staged .env` 把 `.env` 從封存台撤下來（保留本機檔案）', check: (s) => ev(s, 'git', (e) => e.sub === 'restore' && e.ok && e.args.includes('--staged')) },
+      { text: '用 `git reset --soft HEAD~1` 退回還沒推送的錯誤 commit', clue: '溫柔退回誤收密鑰的那一刻', check: (s) => ev(s, 'git', (e) => e.sub === 'reset' && e.ok && e.args.includes('--soft')) },
+      { text: '用 `git restore --staged .env` 把 `.env` 從封存台撤下來（保留本機檔案）', clue: '把密鑰袋撤下封存台不刪檔', check: (s) => ev(s, 'git', (e) => e.sub === 'restore' && e.ok && e.args.includes('--staged')) },
       {
         text: '建立 `.gitignore` 忽略 `.env`，把 `.gitignore` 與 `guild_note.txt` 重新提交',
+        clue: '補上隱匿清單並重新安全封存',
         check: (s) => headFile(s, '.gitignore') !== undefined && headFile(s, 'guild_note.txt') !== undefined && isIgnored(parseIgnore(s.world.fs.read(join(CHRONICLE, '.gitignore')) ?? ''), '.env'),
         live: true,
       },
       {
         text: '所有 Git 歷史 commit 都不含 `.env`，且本機工作區仍保留 `.env`',
+        clue: '確認歷史清白且本機密鑰仍在',
         check: (s) => !anyCommitHas(s, '.env') && s.world.fs.isFile(join(CHRONICLE, '.env')),
         live: true,
       },
@@ -622,15 +641,16 @@ export const GIT_LEVELS: Level[] = [
     title: '讓時間線筆直如星軌：git rebase',
     scene: 'whitetower',
     story: [
-      { who: 'baldo', text: '你正在 `feat-star-clock` 分支寫星象鐘，但這段期間 `main` 又往前推了兩頁新歷史。想讓時間線不留分岔菱形、整齊排成一條直線，就用**時間線重編 `git rebase`**！' },
-      { who: 'cursor', text: '`git rebase main` 會把你這條分支的起點「整根搬家」，重新接到 `main` 最新那一頁的尾巴後面！盯著右邊分支圖——原本分岔的線瞬間拉直！' },
-      { who: 'baldo', text: '一樣記住安全守則：只對自己還沒推給隊友的私有分支施放 `rebase` 喔！' },
+      { who: 'baldo', text: '你在 `feat-star-clock` 支線打造星象鐘的這段期間，主線 `main` 又往前推進了兩頁。想讓時間線不留分岔菱形、像星軌一樣拉成筆直一條線，就得請出**時間線重編 `git rebase 目標支線`**！' },
+      { who: 'cursor', text: '重編會把你目前這條支線的起點「整根搬家」，重新接到主線最新那一頁的尾巴後面！切記同樣只對還沒推給隊友的私有支線施放喔。' },
+      { who: 'baldo', text: '先加上 `--all` 翻閱全部分支史冊看看分岔模樣，接著把星象鐘支線重接到主線尾巴，最後再翻一次史冊，欣賞拉成直線的完美星軌吧！' },
     ],
     objectives: [
-      { text: '用 `git log --oneline --all` 觀察目前 `feat-star-clock` 與 `main` 的分岔狀態', check: (s) => ev(s, 'git', (e) => e.sub === 'log' && e.ok) },
-      { text: '在 `feat-star-clock` 上執行 `git rebase main`，把基底重接到最新主線之後', check: (s) => ev(s, 'git', (e) => e.sub === 'rebase' && e.ok) },
+      { text: '用 `git log --oneline --all` 觀察目前 `feat-star-clock` 與 `main` 的分岔狀態', clue: '觀察星象鐘與主線的分岔模樣', check: (s) => ev(s, 'git', (e) => e.sub === 'log' && e.ok) },
+      { text: '在 `feat-star-clock` 上執行 `git rebase main`，把基底重接到最新主線之後', clue: '把星象鐘支線重接到最新主線', check: (s) => ev(s, 'git', (e) => e.sub === 'rebase' && e.ok) },
       {
         text: '`feat-star-clock` 以最新 `main` 為直系祖先（無 merge 節點），且保有 `star_clock.txt`',
+        clue: '確認時間線筆直且星象鐘仍在',
         check: (s) => {
           const g = repo(s);
           const m = g?.branches.main;
@@ -639,7 +659,7 @@ export const GIT_LEVELS: Level[] = [
         },
         live: true,
       },
-      { text: '用 `git log --oneline` 確認整條時間線筆直無分岔', check: (s) => evSeq(s, gitOk('rebase'), gitOk('log')) },
+      { text: '用 `git log --oneline` 確認整條時間線筆直無分岔', clue: '翻閱重編後的筆直史冊', check: (s) => evSeq(s, gitOk('rebase'), gitOk('log')) },
     ],
     hints: [
       '先輸入 git log --oneline --all 看看目前兩條分支分岔的模樣。',
@@ -677,22 +697,23 @@ export const GIT_LEVELS: Level[] = [
     title: '星辰擷取：git cherry-pick',
     scene: 'whitetower',
     story: [
-      { who: 'bran', text: '救命！實驗分支 `exp-magic` 上面有 3 筆 commit，其中只有中間那一筆 **`fix: 修復護城河漏水`** 急著立刻搬回 `main`，另外兩筆實驗（紫色河水、彩虹魚）絕對不能帶過來！' },
-      { who: 'cursor', text: '這時候不能 `merge` 整條線，要使出像摘星星一樣精準的**星辰擷取 `git cherry-pick <commit>`**！' },
-      { who: 'cursor', text: '先用 `git log --oneline exp-magic` 查出那筆修漏水 commit 的短雜湊（或直接寫 `exp-magic~1`），站在 `main` 上施放 `git cherry-pick`，就能只摘那一顆星辰進主線！' },
+      { who: 'bran', text: '救命！實驗支線 `exp-magic` 上面有三頁紀錄，其中只有中間那一頁修好了護城河漏水，前後兩頁都是把河染成紫色、放彩虹魚的怪實驗，絕對不能帶回主線！' },
+      { who: 'cursor', text: '這時候不能整條融合，要使出像摘星星一樣精準的**星辰擷取 `git cherry-pick 時刻代碼`**！先翻看實驗支線的簡潔史冊，找到修護城河那一頁的代碼（或用相對位置 `支線~1`）。' },
+      { who: 'bran', text: '請你留在主線 `main` 上，只摘下修補漏水那一頁，最後讀一遍護城河狀態卷軸，確認漏水已經封補、也沒夾帶任何怪實驗！' },
     ],
     objectives: [
-      { text: '用 `git log --oneline exp-magic` 找出 `fix: 修復護城河漏水` 的 commit 代碼', check: (s) => ev(s, 'git', (e) => e.sub === 'log' && e.ok && e.args.includes('exp-magic')) },
-      { text: '留在 `main` 分支施放 `git cherry-pick` 只摘取修漏水那一筆', check: (s) => ev(s, 'git', (e) => e.sub === 'cherry-pick' && e.ok) },
+      { text: '用 `git log --oneline exp-magic` 找出 `fix: 修復護城河漏水` 的 commit 代碼', clue: '翻找實驗支線裡修漏水那一頁', check: (s) => ev(s, 'git', (e) => e.sub === 'log' && e.ok && e.args.includes('exp-magic')) },
+      { text: '留在 `main` 分支施放 `git cherry-pick` 只摘取修漏水那一筆', clue: '只把修漏水那一頁摘回主線', check: (s) => ev(s, 'git', (e) => e.sub === 'cherry-pick' && e.ok) },
       {
         text: '`main` 的 `moat.txt` 已變成 `SEALED`，且未夾帶 `fish.txt` 或紫色河水',
+        clue: '確認護城河封補且未夾帶實驗',
         check: (s) => {
           const g = repo(s);
           return !!g && currentBranch(g) === 'main' && !!headFile(s, 'moat.txt')?.includes('SEALED') && headFile(s, 'fish.txt') === undefined && !headFile(s, 'color.txt')?.includes('紫色');
         },
         live: true,
       },
-      { text: '用 `cat moat.txt` 確認護城河已成功封補', check: (s) => evSeq(s, gitOk('cherry-pick'), readNamed('moat.txt')) },
+      { text: '用 `cat moat.txt` 確認護城河已成功封補', clue: '查驗護城河已正式標記封補', check: (s) => evSeq(s, gitOk('cherry-pick'), readNamed('moat.txt')) },
     ],
     hints: [
       '先輸入 git log --oneline exp-magic，找到「fix: 修復護城河漏水」那一行的 7 碼雜湊（也剛好是 exp-magic~1）。',
@@ -733,15 +754,16 @@ export const GIT_LEVELS: Level[] = [
     title: '二分追兇：git bisect',
     scene: 'whitetower',
     story: [
-      { who: 'elin', text: '慘了！白塔守護法陣 `shield.txt` 在第 1 頁歷史時還是正常的（`POWER=100`），但到了最新第 8 頁竟然壞掉了（`POWER=0`），中間足足 8 筆 commit，一頁一頁翻太慢了！' },
-      { who: 'cursor', text: '資工系最強搜尋心法登場——**二分追兇 `git bisect`**！告訴時之書「最新這頁壞了（`bad`）」、「最早那頁是好的（`good`）」，時之書就會直接跳到正中間那一頁給你驗貨！' },
-      { who: 'cursor', text: '每次用 `cat shield.txt` 檢查：`POWER=100` 就答 `git bisect good`，`POWER=0` 就答 `git bisect bad`，三步抓到真兇後再 `git bisect reset` 歸位！' },
+      { who: 'elin', text: '白塔的守護法陣在第 1 頁歷史時能量還是滿格 100，到了最新第 8 頁卻跌成 0！一頁一頁翻太慢了，快用資工系最強的**二分追兇 `git bisect`**！' },
+      { who: 'cursor', text: '用法像猜數字：先 `start` 啟動追兇，告訴時之書現在是壞的（`bad`）、最早第 1 頁是好的（`good`，可從史冊查代碼或寫 `main~7`），它就會自動跳到正中間那一頁給你驗貨！' },
+      { who: 'cursor', text: '每次讀開守護法陣卷軸檢查能量：100 就回報 `good`，0 就回報 `bad`。只要三步就能抓出把法陣弄壞的真兇，鎖定後別忘了用 `reset` 結束追兇回到主線！' },
     ],
     objectives: [
-      { text: '用 `git bisect start`、`git bisect bad` 與 `git bisect good <最早commit>` 啟動二分追兇', check: (s) => ev(s, 'git', (e) => e.sub === 'bisect' && e.ok && e.args[0] === 'start') && ev(s, 'git', (e) => e.sub === 'bisect' && e.ok && e.args[0] === 'good') },
-      { text: '反覆檢查 `cat shield.txt` 並回報 good／bad，讓時之書鎖定第一個壞掉的 commit（調整法陣迴路參數）', check: (s) => ev(s, 'extra', (e) => e.name === 'bisect-found' && e.args[1]?.includes('法陣迴路')) },
+      { text: '用 `git bisect start`、`git bisect bad` 與 `git bisect good <最早commit>` 啟動二分追兇', clue: '標出好壞界線啟動二分追兇', check: (s) => ev(s, 'git', (e) => e.sub === 'bisect' && e.ok && e.args[0] === 'start') && ev(s, 'git', (e) => e.sub === 'bisect' && e.ok && e.args[0] === 'good') },
+      { text: '反覆檢查 `cat shield.txt` 並回報 good／bad，讓時之書鎖定第一個壞掉的 commit（調整法陣迴路參數）', clue: '逐次檢驗法陣能量鎖定真兇', check: (s) => ev(s, 'extra', (e) => e.name === 'bisect-found' && e.args[1]?.includes('法陣迴路')) },
       {
         text: '用 `git bisect reset` 結束追兇並安全回到 `main` 分支',
+        clue: '結束追兇並安全歸位回主線',
         check: (s) => {
           const g = repo(s);
           return !!g && g.bisect === null && currentBranch(g) === 'main' && evSeq(s, (e) => e.type === 'extra' && e.name === 'bisect-found', gitOk('bisect', (a) => a[0] === 'reset'));
@@ -809,19 +831,20 @@ export const GIT_LEVELS: Level[] = [
     title: '時光殘影：git reflog 撈回遺失時刻',
     scene: 'whitetower',
     story: [
-      { who: 'baldo', text: '天、天塌下來了！！剛剛大掃除時我不小心對 `main` 施放了 `git reset --hard HEAD~1`，結果把剛簽好的「王國和平條約（`peace_treaty.txt`）」整個從 `git log` 裡抹掉了！！' },
-      { who: 'cursor', text: '史官先別哭！在時之書裡，只要曾經封存（commit）過的時刻，就算從主史冊消失，都還會留在隱藏的**時光殘影 `git reflog`** 裡！' },
-      { who: 'cursor', text: '`git reflog` 忠實記下了 `HEAD` 每一次跳躍的足跡！快翻出被抹掉前那一刻的殘影代碼（`HEAD@{1}` 或短雜湊），再用 `git reset --hard <殘影代碼>` 把和平條約從時空裂縫裡撈回來！' },
+      { who: 'baldo', text: '天、天塌下來了！！剛才大掃除時我不小心對主線施放了強力倒帶，結果把剛簽好的王國和平條約從表面史冊裡整個抹掉了！！' },
+      { who: 'cursor', text: '史官別哭！在時之書裡，只要曾經封存過的時刻，就算從主史冊消失，都會留在隱藏的**時光殘影 `git reflog`** 裡——它忠實記下了時間指針每一次跳躍的足跡！' },
+      { who: 'cursor', text: '先翻一眼簡潔史冊確認條約確實不見了，再展開時光殘影找出和平條約那一刻的殘影代碼（像 `HEAD@{1}` 或短雜湊），用強力倒帶跳回那個殘影，最後親眼讀一遍失而復得的和平條約吧！' },
     ],
     objectives: [
-      { text: '先用 `git log --oneline` 確認和平條約確實從表面史冊消失了', check: (s) => ev(s, 'git', (e) => e.sub === 'log' && e.ok) },
-      { text: '施放時光殘影 `git reflog`，找出「封存王國和平條約」那一刻的代碼', check: (s) => ev(s, 'git', (e) => e.sub === 'reflog' && e.ok) },
+      { text: '先用 `git log --oneline` 確認和平條約確實從表面史冊消失了', clue: '確認和平條約已從表面史冊消失', check: (s) => ev(s, 'git', (e) => e.sub === 'log' && e.ok) },
+      { text: '施放時光殘影 `git reflog`，找出「封存王國和平條約」那一刻的代碼', clue: '翻開時光殘影找回消失的足跡', check: (s) => ev(s, 'git', (e) => e.sub === 'reflog' && e.ok) },
       {
         text: '用 `git reset --hard HEAD@{1}`（或該筆雜湊）救回 `peace_treaty.txt`',
+        clue: '把和平條約從時空裂縫撈回來',
         check: (s) => !!headFile(s, 'peace_treaty.txt')?.includes('永久和平'),
         live: true,
       },
-      { text: '用 `cat peace_treaty.txt` 親眼見證失而復得的和平條約', check: (s) => evSeq(s, gitOk('reset'), readNamed('peace_treaty.txt')) },
+      { text: '用 `cat peace_treaty.txt` 親眼見證失而復得的和平條約', clue: '親眼查驗失而復得的和平條約', check: (s) => evSeq(s, gitOk('reset'), readNamed('peace_treaty.txt')) },
     ],
     hints: [
       '先輸入 git log --oneline，你會發現只剩下第 1 筆提交，和平條約不見了。',

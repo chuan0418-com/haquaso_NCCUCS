@@ -5,10 +5,10 @@
 > **即時進度（12/05 16:50 起）**：每個角色在 [logs/](logs/README.md) 有自己的檔案，**邊做邊寫、寫完就推**，額度突然用完也看得到停在哪一步、半成品在哪個 `wip/<角色>` 分支。接手時先看本檔「目前狀態」，再看 `logs/` 各檔最上面一筆。
 
 ## 目前狀態（每次更新時一併改這段）
-- 更新時間：12/05 18:24（遊戲敘事與音訊設計師完成 Bash 15 關劇情改寫＋50 條 clue）
+- 更新時間：12/05 18:26（遊戲敘事與音訊設計師完成 Git 16 關劇情改寫＋62 條 clue，三路線 58 關共 200 條 clue 全數到位）
 - **接手先看**：`logs/` 各角色檔最上面一筆（停在哪一步、半成品分支 `wip/<角色>`）。
-- 已上 main：58 關全部可玩、行內終端機（含手機 16px 與 Tab/↑/↓ 輔助鍵、P1 手機撐寬已修）、完全靜音（所有音樂與互動音效皆已移除）、`tldr`、24 勳章＋星露藥舖、冒險筆記＋兩層提示（330570e、5fc0f6d）、UNIX 27 關劇情改寫＋88 條 clue（979039e）、Bash 15 關劇情改寫＋50 條 clue、**「為什麼錯？」錯誤分析（`explain.ts`＋`why.ts` 卡片）**、**三路線自由沙盒練習模式（`sandbox.ts`）**、**`rich()` Markdown 粗體＋行內程式碼渲染修復（9c5903f）**、**左側看板重排為 STEP 1 先讀劇情 → STEP 2 冒險筆記＋底部固定操作列（31f1469）**、**全 58 關檔案與地點保護＋互動式 `rm -i`／`rm -r` 風險提醒（WORKLOG 0.5）**、後端 QA 測試已併入、假私鑰字樣已徹底清除。
-- 進行中（見 logs/）：敘事改寫 Git 16 關劇情與 clue（`levels-git.ts`）與全 58 關對稿清單 `STORY_REVIEW_1926db6.md`。
+- 已上 main：58 關全部可玩、行內終端機（含手機 16px 與 Tab/↑/↓ 輔助鍵、P1 手機撐寬已修）、完全靜音（所有音樂與互動音效皆已移除）、`tldr`、24 勳章＋星露藥舖、冒險筆記＋兩層提示（330570e、5fc0f6d）、**三路線全 58 關劇情改寫＋200 條劇情式 clue**（UNIX 88 條 `979039e`、Bash 50 條 `2c9cfe0`、Git 62 條）、**「為什麼錯？」錯誤分析（`explain.ts`＋`why.ts` 卡片）**、**三路線自由沙盒練習模式（`sandbox.ts`）**、**`rich()` Markdown 粗體＋行內程式碼渲染修復（9c5903f）**、**左側看板重排為 STEP 1 先讀劇情 → STEP 2 冒險筆記＋底部固定操作列（31f1469）**、**全 58 關檔案與地點保護＋互動式 `rm -i`／`rm -r` 風險提醒（WORKLOG 0.5）**、後端 QA 測試已併入、假私鑰字樣已徹底清除。
+- 進行中（見 logs/）：敘事產出全 58 關＋勳章對稿清單 `STORY_REVIEW_1926db6.md`。
 - 待做：`ls /root` 權限與過關判斷放寬（0.6）、後端 QA 36 項 skip 修復、58 關最終驗收與重新打包 zip。
 - 上傳測試包：`Shared\haquaso-qa\builds\ShellQuest_c181f54_20261205_1637.zip`（金鑰掃描 0 命中，**未逐關驗收、不含冒險筆記改版**）。最終版要等驗收後重打。
 - Higgsfield Plus 尚餘 **439.0 點**。本機預覽：`npx vite --port 5180` → http://127.0.0.1:5180/
@@ -68,6 +68,7 @@
 直接推 `main`、不要 force push；推之前 `git pull --rebase`；每一版都要能 build；每加一個指令就加測試。
 
 ## 工作紀錄（新的在上面）
+- **12/05 18:26｜遊戲敘事與音訊設計師**：Git 路線 16 關改成「看劇情就能自己推理」——改寫 `src/game/levels-git.ts` 的 `story` 並為 62 個目標補上劇情式子任務 `clue`（8～20 字、不含指令／參數／路徑／檔名，順序對應 `check`），至此三路線 58 關共 200 條 clue 全數補齊。只改 `story`／`clue`。驗證：`tsc --noEmit`、vitest 18 檔 829 passed／36 skipped（含 `clues.test.ts`、`dom.test.ts`）、`npm run build` 全過，零簡體字、零 Terminus 禁詞、無 `less`。下一步：完成勳章對照與全案掃描，產出 `Shared\haquaso-story\STORY_REVIEW_1926db6.md` 交給前端與專案管理員。
 - **12/05 18:24｜遊戲敘事與音訊設計師**：Bash 路線 15 關改成「看劇情就能自己推理」——改寫 `src/game/levels-bash.ts` 的 `story` 並為 50 個目標補上劇情式子任務 `clue`（8～20 字、不含指令／參數／路徑／檔名，順序對應 `check`）。只改 `story`／`clue`。驗證：`tsc --noEmit`、vitest 18 檔 829 passed／36 skipped（含 `clues.test.ts`、`dom.test.ts`）、`npm run build` 全過，零簡體字、零 Terminus 禁詞、無 `less` 指令。下一步：Git 16 關劇情改寫＋clue，再產出 `Shared\haquaso-story\STORY_REVIEW_1926db6.md`。
 - **12/05 18:01｜Antigravity AI 助手（agy）**：完成 WORKLOG 0.5 關卡檔案與地點保護機制（不動敘事進行中的 `levels-bash.ts`/`levels-git.ts`）——新增 `src/engine/protect.ts`、`src/game/protect-rules.ts` 與 `Level.protected?: string[]`，自動保護全 58 關初始地點與重要文物（只放行劇情指定要刪／搬／改的檔案，玩家自建檔案仍可自由刪改）；統一攔截 `rm`/`rm -r`/`rm -rf`/`rm *.txt`/`mv`/`cp` 蓋檔/`>`/`>>`/`git rm`/`find -delete`/`sed -i`/`gzip`/`ln -sf`/`tar -x`/`edit`；實作真實互動式 `rm -i`（`(y/n)?` 提示）與 `rm -r` 刪非空自建資料夾風險提醒，並於 `explain.ts` 補保護拒絕說明卡片；新增 `tests/protect.test.ts`（7 項，驗證全 58 關 `rm -rf *`、`rm -rf ~/*`、`rm -r ..` 後受保護檔不消失且重新開始皆可過關）。驗證：`tsc --noEmit`、vitest 18 檔 829 passed / 36 skipped、`npm run build` 全過。
 - **12/05 17:45｜Antigravity AI 助手（agy）**：依 Sean 需求全面移除所有互動音效與靜音按鈕——刪除 `src/ui/audio.ts`、`public/assets/audio/`（10 檔 `sfx_*.mp3`）與 `dist/assets/audio/`，移除 `src/ui/app.ts` 內全部 `AudioManager` 呼叫與 `.audio-btn`。驗證：`tsc --noEmit`、vitest、`npm run build` 全過。

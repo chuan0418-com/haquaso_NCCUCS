@@ -1,7 +1,15 @@
 # 遊戲敘事設計師｜即時進度紀錄
 > 寫法見 [README.md](README.md)。新的寫在最上面。
 
-### 12/05 18:24｜🟡 進行中｜Git 16 關：改寫 story＋補 clue
+### 12/05 18:26｜🟡 進行中｜全 58 關＋勳章對稿與產出 `STORY_REVIEW_1926db6.md`
+- 範圍：對照 `docs/story/BADGES.md` 與 `src/game/badges.ts`，整合全 58 關對稿結果（hints、check 判定、用語、簡體字／Terminus／`less` 掃描），寫入 `Shared\haquaso-story\STORY_REVIEW_1926db6.md` 並通知前端與專案管理員。
+
+### 12/05 18:26｜✅ 完成｜Git 16 關：改寫 story＋補 62 條 clue（三路線 58 關全數完成）
+- 改了：`src/game/levels-git.ts`、`WORKLOG.md`、`logs/story.md`
+- 測試：tsc 通過、vitest 18 檔 829 passed／36 skipped（含 `clues.test.ts`、`dom.test.ts`）、build 通過；零簡體字、零 Terminus 禁詞、無 `less`。
+- 程式在哪：已準備推送至 `main`（基底 `2c9cfe0`）。
+
+### 12/05 18:24｜✅ 完成（已併入上一筆）｜Git 16 關：改寫 story＋補 clue
 - 會動：`src/game/levels-git.ts`（只改 `story` 與新增 `clue`）、`WORKLOG.md`、`logs/story.md`。
 - 做法：劇情與 clue 先寫在 repo 外的 `tools\story_git.json`，用 `tools\apply_story.py` 套進 TS，再跑 tsc／vitest／build 與簡體字掃描。
 - 下一步：Git 16 關推上後，完成勳章對照與全 58 關掃描，產出 `Shared\haquaso-story\STORY_REVIEW_1926db6.md` 交給前端與專案管理員。
