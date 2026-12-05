@@ -110,7 +110,8 @@ export const COMMANDS: Record<string, Cmd> = {
       if (!fs.exists(p)) {
         ctx.err.push(line(`ls: 無法存取 '${t}'：沒有這個檔案或資料夾`, 'err'));
         code = 2;
-      } else if (fs.isSymlink(p) || fs.isFile(p)) fileHits.push({ name: t, path: p });
+      } else if (fs.isSymlink(p) && (long || !fs.isDir(p))) fileHits.push({ name: t, path: p });
+      else if (fs.isFile(p)) fileHits.push({ name: t, path: p });
       else dirHits.push({ label: t, path: p });
     }
     const cls = (e: { name: string; path: string; dir: boolean; symlink?: string }) =>
@@ -285,6 +286,11 @@ export const COMMANDS: Record<string, Cmd> = {
       if (fs.exists(p)) continue;
       if (!fs.isDir(dirname(p))) {
         ctx.err.push(line(`touch: 無法建立 '${t}'：上層資料夾不存在`, 'err'));
+        code = 1;
+        continue;
+      }
+      if (!fs.can(dirname(p), 'w', ctx.world.user)) {
+        ctx.err.push(line(`touch: 無法建立 '${t}'：Permission denied（權限不足）`, 'err'));
         code = 1;
         continue;
       }

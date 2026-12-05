@@ -212,7 +212,7 @@ describe('錯誤訊息與結束碼', () => {
     expect(r.lines.map((l) => l.text).join('\n')).toContain('權限不足');
   });
 
-  it.skip('對唯讀資料夾 touch 或用 > 建檔要出現 Permission denied', () => {
+  it('對唯讀資料夾 touch 或用 > 建檔要出現 Permission denied', () => {
     // QA-U02（未修）：touch 與 > 沒有檢查上層資料夾的寫入權限，chmod 555 之後仍能在裡面建檔
     // bash：chmod 555 dir; touch dir/new.txt → touch: cannot touch 'dir/new.txt': Permission denied
     const w = world();
