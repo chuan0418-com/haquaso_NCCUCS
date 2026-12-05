@@ -2485,6 +2485,27 @@ code {
     gap: 12px;
   }
 
+  /* 手機：場景圖改當章節標題的背景，讓冒險筆記與劇情多一點空間 */
+  .mission-head {
+    position: relative;
+    isolation: isolate;
+    margin: -12px -12px 0;
+    padding: 14px 12px 10px;
+  }
+
+  .mission-scene {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    height: auto;
+    margin: 0;
+    border-radius: 0;
+  }
+
+  .mission-scene::after {
+    background: linear-gradient(180deg, rgba(20, 17, 42, 0.5), rgba(20, 17, 42, 0.92));
+  }
+
   .stage[data-tab='mission'] > .viz,
   .stage[data-tab='tree'] > .mission,
   .stage[data-tab='graph'] > .mission,
