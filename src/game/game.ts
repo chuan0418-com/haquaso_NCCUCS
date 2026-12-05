@@ -3,6 +3,7 @@ import { HOME, isInside } from '../engine/path';
 import { runLine, type RunResult } from '../engine/shell';
 import type { GameEvent, World, WorldJSON } from '../engine/types';
 import { Vfs } from '../engine/vfs';
+import { directionHint } from './hints';
 import { LEVELS, STAGES, TRACKS, levelById, levelsOfStage, levelsOfTrack, type Level, type TrackId } from './levels';
 import { load, save } from './storage';
 
@@ -22,6 +23,10 @@ interface Snapshot {
   history: string[];
   done: boolean[];
   hintIndex: number;
+  /** 看過完整提示（第 2 層）沒有；舊存檔沒有這個欄位時用 hintIndex 推算 */
+  usedHint?: boolean;
+  /** 已經給過方向提示（第 1 層）的子任務編號 */
+  hintDirFor?: number;
   commandCount: number;
   reveal: { dirs: string[]; hidden: string[]; known: string[] };
 }
@@ -41,8 +46,13 @@ export class Game {
   done: boolean[] = [];
   hintIndex = 0;
   commandCount = 0;
+  /** 看過完整提示（第 2 層）：星數少 1 顆，也不算「無提示」 */
   usedHint = false;
   freeHints = 0;
+  /** 已經給過方向提示（第 1 層）的子任務編號；再按一次提示才會給完整提示 */
+  hintDirFor = -1;
+  /** 最近一次提示是第幾層（0＝還沒看過） */
+  lastHintLayer: 0 | 1 | 2 = 0;
   bonusPar = 0;
   completed = false;
   revealDirs = new Set<string>();
@@ -69,6 +79,8 @@ export class Game {
     this.commandCount = 0;
     this.usedHint = false;
     this.freeHints = 0;
+    this.hintDirFor = -1;
+    this.lastHintLayer = 0;
     this.bonusPar = 0;
     this.completed = false;
     this.pending = [];
@@ -104,7 +116,9 @@ export class Game {
     this.done = this.level.objectives.map((_, i) => s.done[i] ?? false);
     this.hintIndex = s.hintIndex;
     this.commandCount = s.commandCount;
-    this.usedHint = s.hintIndex > 0;
+    this.usedHint = s.usedHint ?? s.hintIndex > 0;
+    this.hintDirFor = s.hintDirFor ?? -1;
+    this.lastHintLayer = 0;
     this.freeHints = 0;
     this.bonusPar = 0;
     this.completed = false;
@@ -133,6 +147,8 @@ export class Game {
       history: this.history.slice(-100),
       done: this.done,
       hintIndex: this.hintIndex,
+      usedHint: this.usedHint,
+      hintDirFor: this.hintDirFor,
       commandCount: this.commandCount,
       reveal: { dirs: [...this.revealDirs], hidden: [...this.revealHidden], known: [...this.known] },
     };
@@ -207,25 +223,62 @@ export class Game {
     return i;
   }
 
-  nextHint(): string {
-    if (this.freeHints > 0) this.freeHints--;
-    else this.usedHint = true;
-    const stuck = this.level.stuckHint?.({ world: this.world, events: this.events, history: this.history });
-    if (stuck) return stuck;
-    const hints = this.level.hints;
-    const cur = this.currentObjective();
-    // 優先給目前目標對應的提示，再往後給更多
-    const idx = Math.max(Math.min(this.hintIndex, hints.length - 1), cur >= 0 ? Math.min(cur, hints.length - 1) : 0);
-    this.hintIndex = idx + 1;
-    this.persist();
-    return hints[idx] ?? '你已經完成所有目標了！';
+  /**
+   * 畫面上子任務的打勾狀態。狀態型目標（live）要等前面的目標都完成才顯示為達成，
+   * 避免像「回到小屋」這種開場就成立的狀態，一下指令就自動打勾。過關判定仍然只看 done。
+   */
+  shownDone(): boolean[] {
+    return this.level.objectives.map((o, i) => this.done[i] && (!o.live || this.done.slice(0, i).every(Boolean)));
   }
 
+  /** 下一次按「提示」會拿到第幾層：1＝方向（不扣星）、2＝完整提示。 */
+  nextHintLayer(): 1 | 2 {
+    const state = { world: this.world, events: this.events, history: this.history };
+    if (this.level.stuckHint?.(state)) return 1;
+    const cur = this.currentObjective();
+    if (cur < 0) return 1;
+    return this.hintDirFor === cur ? 2 : 1;
+  }
+
+  /**
+   * 分層提示：同一個子任務第 1 次只給方向（線索＋可以翻的 tldr，不扣星），
+   * 第 2 次起才給關卡原本的完整提示（看過這關少 1 顆星；澄澈思路藥水可以抵一次）。
+   * 玩家走進無法挽回的狀態時，優先給「重新開始」的補救提示（不扣星）。
+   */
+  nextHint(): string {
+    const stuck = this.level.stuckHint?.({ world: this.world, events: this.events, history: this.history });
+    if (stuck) {
+      this.lastHintLayer = 1;
+      return stuck;
+    }
+    const cur = this.currentObjective();
+    if (cur < 0) {
+      this.lastHintLayer = 1;
+      return '所有線索都達成了！';
+    }
+    if (this.hintDirFor !== cur) {
+      this.hintDirFor = cur;
+      this.lastHintLayer = 1;
+      this.persist();
+      return directionHint(this.level, cur, { usedFull: this.usedHint, free: this.freeHints > 0 });
+    }
+    if (this.freeHints > 0) this.freeHints--;
+    else this.usedHint = true;
+    const hints = this.level.hints;
+    // 優先給目前目標對應的提示，再按就往後給更多
+    const idx = Math.max(Math.min(this.hintIndex, hints.length - 1), Math.min(cur, hints.length - 1));
+    this.hintIndex = idx + 1;
+    this.lastHintLayer = 2;
+    this.persist();
+    return hints[idx] ?? '所有線索都達成了！';
+  }
+
+  /** 星數：指令數在目標內 3 星、兩倍內 2 星，其餘 1 星；看過完整提示再少 1 星（最低 1 星）。 */
   stars(): number {
     const par = this.level.par + this.bonusPar;
-    if (this.commandCount <= par) return 3;
-    if (this.commandCount <= par * 2) return 2;
-    return 1;
+    let s = this.commandCount <= par ? 3 : this.commandCount <= par * 2 ? 2 : 1;
+    if (this.usedHint) s = Math.max(1, s - 1);
+    return s;
   }
 
   private recordCompletion(): void {

@@ -86,7 +86,7 @@ const item = (id: string, kind: ShopKind, name: string, price: number, desc: str
 
 export const SHOP_ITEMS: ShopItem[] = [
   // 1. 魔法藥水（消耗品）
-  item('potion_clarity', 'potion', '澄澈思路藥水', 30, '喝下後，本關下一次查看 hint 提示不計入提示次數。'),
+  item('potion_clarity', 'potion', '澄澈思路藥水', 30, '喝下後，本關下一次查看完整提示不扣星。'),
   item('potion_grace', 'potion', '微風寬限藥水', 45, '本關三星步數門檻寬限 +3 步，多試幾次照樣拿三星。'),
   item('potion_hourglass', 'potion', '時光重整露', 35, '立刻將本關檔案場景還原回開場狀態，重新來過。'),
   item('potion_cheat_sheet', 'potion', '游標特調筆記茶', 60, '在終端機印出目前路線的完整咒語速查小抄。'),

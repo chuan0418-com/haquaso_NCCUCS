@@ -4,7 +4,7 @@ import { currentBranch, headId } from '../engine/git';
 import { displayPath } from '../engine/path';
 import { Game, type TurnResult } from '../game/game';
 import { LEVELS, STAGES, TRACKS, levelLabel, levelsOfStage, levelsOfTrack, nextLevel, stageOf, trackOf, type Level, type Speaker, type TrackId } from '../game/levels';
-import { save } from '../game/storage';
+import { load, save } from '../game/storage';
 import { spellName } from '../engine/docs';
 import { BADGES, RewardStore, SHOP_ITEMS, type BadgeDef, type ShopItem } from '../game/badges';
 import { APOTHECARY_SCENE, HERO_BANNER, ICONS, SCENE_ART, STARDUST_COIN, TRACK_ART, VICTORY_BANNER, characterImg, cursorImg, noteSvg, pearlSvg, setActiveFlame } from './art';
@@ -54,6 +54,11 @@ export class App {
   private audio = new AudioManager();
   private readonly rewards = new RewardStore();
   private lastReward: { coinsEarned: number; newBadges: BadgeDef[] } | null = null;
+  private hintBtn: HTMLButtonElement | null = null;
+  /** 上一次畫面顯示的子任務達成狀態（用來找出「新達成」的線索、播動畫） */
+  private lastShown: boolean[] = [];
+  /** 玩家自己勾選的冒險筆記（只影響畫面，過關仍只看 check） */
+  private clueNotes = new Set<number>();
 
   constructor(private readonly root: HTMLElement) {
     this.game = new Game();
@@ -61,7 +66,7 @@ export class App {
     this.header = el('header', 'topbar');
     this.stage = el('main', 'stage');
     this.mission = el('aside', 'panel mission');
-    this.mission.setAttribute('aria-label', '任務');
+    this.mission.setAttribute('aria-label', '劇情與冒險筆記');
     this.tabs = el('nav', 'tabs');
     this.tabs.setAttribute('aria-label', '切換畫面');
     this.toastHost = el('div', 'toasts');
@@ -132,7 +137,7 @@ export class App {
 
   private buildTabs(): void {
     const items: Array<[Tab, string]> = [
-      ['mission', '任務'],
+      ['mission', '劇情'],
       ['tree', '資料夾'],
       ['graph', '分支圖'],
     ];
@@ -167,7 +172,9 @@ export class App {
   // ───────────── 關卡 ─────────────
 
   private enterLevel(level: Level, fresh: boolean): void {
-    if (fresh || this.game.level.id !== level.id) this.game.start(level);
+    const restarted = fresh || this.game.level.id !== level.id;
+    if (restarted) this.game.start(level);
+    this.loadClueNotes(restarted);
     save('lastLevel', level.id);
     this.shell.dataset.track = trackOf(level).id;
     const hasVars = trackOf(level).id === 'bash' || !!level.vars;
@@ -212,29 +219,115 @@ export class App {
       list.append(el('div', `say say-${d.who}`, `<div class="avatar">${AVATAR[d.who]()}</div><div class="bubble"><div class="who">${SPEAKER_NAME[d.who]}</div><p>${rich(d.text)}</p></div>`));
     }
     story.append(list);
-    const goals = el('section', 'goals');
-    goals.innerHTML = `<h2>任務目標</h2>`;
-    goals.append(el('ol', 'goal-list'));
+    // 冒險筆記：只顯示劇情式線索（clue），絕不顯示含指令的 objective.text
+    const notes = el('section', 'quest-notes');
+    notes.setAttribute('aria-labelledby', 'notes-title');
+    notes.innerHTML = `<div class="notes-head"><h2 id="notes-title">冒險筆記</h2><span class="notes-count"></span></div>`;
+    const ol = el('ol', 'clue-list');
+    level.objectives.forEach((o, i) => {
+      const li = el('li', 'clue');
+      const input = el('input', 'clue-check');
+      input.type = 'checkbox';
+      input.id = `clue-${i}`;
+      input.dataset.i = String(i);
+      const row = el(
+        'label',
+        'clue-row',
+        `<span class="clue-mark" aria-hidden="true"></span><span class="clue-text">${o.clue?.trim() ? rich(o.clue.trim()) : '<span class="clue-unknown" aria-label="尚未揭曉的線索">？？？</span>'}</span><span class="clue-tag"></span>`,
+      );
+      row.htmlFor = input.id;
+      li.append(input, row);
+      ol.append(li);
+    });
+    ol.addEventListener('change', (e) => this.onClueToggle(e));
+    notes.append(ol, el('p', 'notes-tip', '線索達成時會自動打勾；還沒達成的也可以自己勾選，當作冒險筆記。'));
     const actions = el('div', 'mission-actions');
-    actions.append(
-      button('btn', `${ICONS.bulb}<span>提示</span>`, () => this.showHint()),
-      button('btn ghost', `${ICONS.restart}<span>重新開始</span>`, () => this.restartLevel()),
-    );
+    this.hintBtn = button('btn hint-btn', '', () => this.showHint());
+    actions.append(this.hintBtn, button('btn ghost', `${ICONS.restart}<span>重新開始</span>`, () => this.restartLevel()));
     const hintBox = el('div', 'hint-box');
     hintBox.hidden = true;
-    this.mission.append(head, goals, actions, hintBox, story);
-    this.renderGoals();
+    this.mission.append(head, notes, actions, hintBox, story);
+    this.lastShown = this.game.shownDone();
+    this.updateClues();
+    this.updateHintButton();
   }
 
-  private renderGoals(): void {
-    const ol = this.mission.querySelector('.goal-list');
-    if (!ol) return;
-    const cur = this.game.currentObjective();
-    ol.innerHTML = '';
-    this.game.level.objectives.forEach((o, i) => {
-      const done = this.game.done[i];
-      ol.append(el('li', `goal${done ? ' done' : ''}${i === cur ? ' current' : ''}`, `<span class="goal-mark">${done ? ICONS.check : i + 1}</span><span class="goal-text">${rich(o.text)}</span>`));
+  /** 依遊戲判定與玩家筆記更新子任務清單；新達成的線索會播放打勾動畫。 */
+  private updateClues(): void {
+    const items = [...this.mission.querySelectorAll<HTMLLIElement>('.clue')];
+    if (!items.length) return;
+    const shown = this.game.shownDone();
+    const prev = this.lastShown;
+    let notesChanged = false;
+    shown.forEach((v, i) => {
+      if (v && this.clueNotes.delete(i)) notesChanged = true;
     });
+    if (notesChanged) this.saveClueNotes();
+    const checked = shown.map((v, i) => v || this.clueNotes.has(i));
+    const cur = checked.findIndex((c) => !c);
+    items.forEach((li, i) => {
+      const verified = !!shown[i];
+      const input = li.querySelector<HTMLInputElement>('.clue-check');
+      if (input) {
+        input.checked = checked[i];
+        input.disabled = verified;
+        input.title = verified ? '這條線索已經達成' : '自己勾選或取消，當作冒險筆記（不影響過關判定）';
+      }
+      li.classList.toggle('verified', verified);
+      li.classList.toggle('noted', !verified && checked[i]);
+      li.classList.toggle('current', i === cur);
+      if (verified && !prev[i]) {
+        li.classList.remove('fresh');
+        void li.offsetWidth;
+        li.classList.add('fresh');
+      } else if (!verified) li.classList.remove('fresh');
+      const mark = li.querySelector('.clue-mark');
+      if (mark) mark.innerHTML = checked[i] ? ICONS.check : String(i + 1);
+      const tag = li.querySelector('.clue-tag');
+      if (tag) tag.textContent = verified ? '達成' : checked[i] ? '筆記' : '';
+    });
+    const count = this.mission.querySelector('.notes-count');
+    if (count) count.textContent = `${shown.filter(Boolean).length}/${shown.length}`;
+    this.lastShown = shown;
+  }
+
+  private onClueToggle(e: Event): void {
+    const input = e.target as HTMLInputElement;
+    if (!input.classList?.contains('clue-check')) return;
+    const i = Number(input.dataset.i);
+    if (this.game.shownDone()[i]) {
+      input.checked = true;
+      return;
+    }
+    if (input.checked) this.clueNotes.add(i);
+    else this.clueNotes.delete(i);
+    this.saveClueNotes();
+    this.audio.play('button_click');
+    this.updateClues();
+  }
+
+  private loadClueNotes(restarted: boolean): void {
+    const saved = load<{ levelId: string; marks: number[] } | null>('clueNotes', null);
+    this.clueNotes = new Set(!restarted && saved?.levelId === this.game.level.id && Array.isArray(saved.marks) ? saved.marks : []);
+    if (restarted) this.saveClueNotes();
+  }
+
+  private saveClueNotes(): void {
+    save('clueNotes', { levelId: this.game.level.id, marks: [...this.clueNotes] });
+  }
+
+  /** 提示按鈕標出下一次是方向提示（不扣星）還是完整提示（−1★）。 */
+  private updateHintButton(): void {
+    const b = this.hintBtn;
+    if (!b) return;
+    const full = this.game.nextHintLayer() === 2;
+    const cost = full && !this.game.usedHint ? (this.game.freeHints > 0 ? '免費' : '−1★') : '';
+    b.innerHTML = `${ICONS.bulb}<span>${full ? '完整提示' : '提示'}</span>${cost ? `<small class="hint-cost">${cost}</small>` : ''}`;
+    b.classList.toggle('full', full);
+    b.setAttribute(
+      'aria-label',
+      full ? `完整提示${cost === '−1★' ? '（看了這關少 1 顆星）' : cost === '免費' ? '（藥水生效，這次不扣星）' : ''}` : '提示（只給方向，不扣星）',
+    );
   }
 
   private refresh(): void {
@@ -249,7 +342,8 @@ export class App {
     this.tree.render(this.game, gitBadges(world));
     if (this.shell.dataset.vars === 'on') this.vars.render(world);
     this.graph.render(this.game);
-    this.renderGoals();
+    this.updateClues();
+    this.updateHintButton();
   }
 
   private submit(cmd: string): void {
@@ -279,19 +373,30 @@ export class App {
     this.afterTurn(res);
   }
 
-  private afterTurn(res: Pick<TurnResult, 'newlyDone' | 'completed'>): void {
-    for (const i of res.newlyDone) {
-      const text = this.game.level.objectives[i].text;
-      this.term.printHtml('goal-done', `${ICONS.check}<span>目標完成：${rich(text)}</span>`);
+  private afterTurn(res: Pick<TurnResult, 'completed'>): void {
+    // 只用劇情式線索（clue）回饋，絕不顯示含指令的 objective.text
+    const shown = this.game.shownDone();
+    const newly = shown.flatMap((v, i) => (v && !this.lastShown[i] ? [i] : []));
+    if (newly.length) {
+      const total = shown.length;
+      const count = shown.filter(Boolean).length;
+      const clues = newly.map((i) => this.game.level.objectives[i].clue?.trim() ?? '');
+      for (const clue of clues) {
+        this.term.printHtml(
+          'goal-done',
+          `<span class="spark" aria-hidden="true">✦</span><span>${clue ? `線索達成：<b>${rich(clue)}</b>` : '王國起了變化……'}（${count}/${total}）</span>`,
+        );
+      }
       this.pingTab('mission');
+      if (!res.completed) {
+        const plain = (t: string) => t.replace(/\*\*/g, '');
+        this.toast(
+          newly.length > 1 ? `一次達成 ${newly.length} 條線索！（${count}/${total}）` : clues[0] ? `線索達成：${plain(clues[0])}` : `王國起了變化……（${count}/${total}）`,
+          'spark',
+        );
+        this.audio.play('spell_cast');
+      }
     }
-    if (res.newlyDone.length === 1) {
-      const text = this.game.level.objectives[res.newlyDone[0]].text;
-      this.toast(`完成：${text.replace(/`/g, '')}`);
-    } else if (res.newlyDone.length > 1) {
-      this.toast(`一次完成 ${res.newlyDone.length} 個目標！`);
-    }
-    if (res.newlyDone.length > 0 && !res.completed) this.audio.play('spell_cast');
     this.refresh();
     if (res.completed) {
       this.lastReward = this.rewards.onLevelClear(this.game.level, this.game.stars(), this.game.usedHint, this.game.progress.completed);
@@ -308,12 +413,14 @@ export class App {
   private showHint(): void {
     this.audio.play('cursor_chirp');
     const text = this.game.nextHint();
-    this.term.printHtml('hint-line', `${cursorImg(24, 'thinking')}<span>${rich(text)}</span>`);
+    const tag = this.game.lastHintLayer === 2 ? '<b class="hint-tag full">完整提示</b>' : '<b class="hint-tag">方向提示</b>';
+    this.term.printHtml('hint-line', `${cursorImg(24, 'thinking')}<span>${tag}${rich(text)}</span>`);
     const box = this.mission.querySelector<HTMLElement>('.hint-box');
     if (box) {
       box.hidden = false;
-      box.innerHTML = `${ICONS.bulb}<p>${rich(text)}</p>`;
+      box.innerHTML = `${ICONS.bulb}<p>${tag}${rich(text)}</p>`;
     }
+    this.updateHintButton();
   }
 
   private restartLevel(): void {
@@ -492,6 +599,7 @@ export class App {
     const { level } = this.game;
     const track = trackOf(level);
     const stars = this.game.stars();
+    const par = level.par + this.game.bonusPar;
     const next = nextLevel(level.id);
     const box = el('div', 'modal complete');
     const oldTitle = this.header.querySelector('.player-title b')?.textContent ?? '';
@@ -502,7 +610,8 @@ export class App {
       <div class="complete-pearl">${cursorImg(88, 'happy', 'jump')}</div>
       <div class="big-stars" aria-label="${stars} 顆星">${[0, 1, 2].map((i) => `<span class="${i < stars ? 'on' : ''}">${ICONS.star}</span>`).join('')}</div>
       <h2>過關！</h2>
-      <p class="complete-stat">你用了 <b>${this.game.commandCount}</b> 個指令（三星目標：${level.par} 個以內）</p>
+      <p class="complete-stat">你用了 <b>${this.game.commandCount}</b> 個指令（三星目標：${par} 個以內）${this.game.usedHint ? '・看過完整提示 <b>−1★</b>' : ''}</p>
+      <p class="star-rule">星數規則：${par} 個指令內 3 星、${par * 2} 個內 2 星，其餘 1 星；看過「完整提示」少 1 星（最低 1 星），只看「方向提示」不扣星。</p>
       <p class="outro">${rich(level.outro)}</p>
       <div class="learned">${level.learned.map((c) => { const sp = spellName(c); return `<code>${esc(c)}${sp ? `｜${esc(sp)}` : ''}</code>`; }).join('')}</div>
       ${newTitle !== oldTitle ? `<div class="new-title">獲得 ${esc(track.name)} 新稱號：<b>${esc(newTitle)}</b></div>` : ''}
@@ -787,8 +896,9 @@ export class App {
     this.closeOverlay(true);
     if (it.id === 'potion_clarity') {
       this.game.freeHints += 1;
-      this.toast('已喝下澄澈思路藥水：下一次查看提示不計入提示次數！');
-      this.term.print([{ text: '✨ 澄澈思路藥水生效：下一次 hint 不計入提示次數。', kind: 'ok' }]);
+      this.toast('已喝下澄澈思路藥水：下一次看完整提示不扣星！');
+      this.term.print([{ text: '✨ 澄澈思路藥水生效：下一次看完整提示不扣星。', kind: 'ok' }]);
+      this.updateHintButton();
     } else if (it.id === 'potion_grace') {
       this.game.bonusPar += 3;
       this.toast(`已喝下微風寬限藥水：本關三星門檻寬限至 ${this.game.level.par + this.game.bonusPar} 步！`);
@@ -813,8 +923,9 @@ export class App {
     this.buildHeader();
   }
 
-  private toast(text: string): void {
-    const t = el('div', 'toast', `${ICONS.check}<span>${esc(text)}</span>`);
+  private toast(text: string, icon: 'check' | 'spark' = 'check'): void {
+    const mark = icon === 'spark' ? '<span class="toast-spark" aria-hidden="true">✦</span>' : ICONS.check;
+    const t = el('div', `toast${icon === 'spark' ? ' clue-toast' : ''}`, `${mark}<span>${esc(text)}</span>`);
     this.toastHost.replaceChildren(t);
     window.setTimeout(() => t.classList.add('out'), 2200);
     window.setTimeout(() => t.remove(), 2700);

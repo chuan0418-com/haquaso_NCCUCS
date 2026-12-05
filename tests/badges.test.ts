@@ -90,15 +90,22 @@ describe('勳章殿堂與星露藥舖系統', () => {
     g.run('tldr pwd');
     expect(g.commandCount).toBe(0);
 
+    // 澄澈思路藥水抵一次「完整提示」；方向提示本來就不扣星，不會用掉藥水
     g.freeHints = 1;
     g.nextHint();
+    expect(g.lastHintLayer).toBe(1);
+    expect(g.freeHints).toBe(1);
+    g.nextHint();
+    expect(g.lastHintLayer).toBe(2);
+    expect(g.freeHints).toBe(0);
     expect(g.usedHint).toBe(false);
     g.nextHint();
     expect(g.usedHint).toBe(true);
 
+    // 看過完整提示少 1 顆星；微風寬限藥水放寬三星門檻
     g.commandCount = g.level.par + 2;
-    expect(g.stars()).toBe(2);
+    expect(g.stars()).toBe(1);
     g.bonusPar = 3;
-    expect(g.stars()).toBe(3);
+    expect(g.stars()).toBe(2);
   });
 });

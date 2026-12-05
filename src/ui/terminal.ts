@@ -201,9 +201,6 @@ export class Terminal {
     this.scrollBottom();
   }
 
-  /** 不再於終端機下方顯示預填指令按鈕，保留介面相容性。 */
-  setChips(_cmds: string[], _onPick: (cmd: string) => void): void {}
-
   snapshot(): string {
     return this.log.innerHTML;
   }
