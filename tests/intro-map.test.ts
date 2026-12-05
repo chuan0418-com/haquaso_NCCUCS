@@ -31,9 +31,19 @@ describe('Linux 環境介紹（src/ui/linux-intro.ts）', () => {
 
     setLocale('en');
     expect(t('intro.title')).toBe('Linux Basics');
+    expect(t('intro.levelId')).toBe('0-0');
+    expect(t('intro.levelTitle')).toBe('Linux Basics');
+    expect(t('intro.chapterTitle')).not.toMatch(/\p{Script=Han}/u);
+    expect(t('intro.chapterRank')).not.toMatch(/\p{Script=Han}/u);
+    expect(t('intro.chapterSub')).not.toMatch(/\p{Script=Han}/u);
+    expect(t('intro.chapterCount')).not.toMatch(/\p{Script=Han}/u);
+    expect(t('intro.levelMeta')).not.toMatch(/\p{Script=Han}/u);
+    expect(t('intro.startUnix1')).not.toMatch(/\p{Script=Han}/u);
     expect(t('intro.nudgeOpen')).not.toMatch(/\p{Script=Han}/u);
     expect(t('map.tabTree')).toBe('File Tree');
     expect(t('map.tabMap')).toBe('Kingdom Map');
+    // 0-0 屬行前準備選讀卡片，不計入全站 61 關
+    expect(LEVELS.length).toBe(61);
   });
 
   it('hasSeenLinuxIntro / markLinuxIntroSeen 可正確讀寫且無 localStorage 時不報錯', () => {

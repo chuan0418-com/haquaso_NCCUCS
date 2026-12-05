@@ -6231,3 +6231,43 @@ kbd {
     flex-wrap: wrap;
   }
 }
+
+
+/* ═══════════════ UNIX 0-0 行前準備卡片（關卡選單） ═══════════════ */
+
+.chapter-prep {
+  border-color: rgba(62, 230, 196, 0.36);
+  background: linear-gradient(135deg, rgba(62, 230, 196, 0.09), rgba(255, 200, 87, 0.05));
+}
+
+.chapter-prep .prep-no {
+  background: rgba(62, 230, 196, 0.2);
+  color: var(--teal);
+  border-color: rgba(62, 230, 196, 0.45);
+}
+
+.chapter-prep .rank[data-rank='行前準備'] {
+  background: rgba(62, 230, 196, 0.16);
+  color: var(--teal);
+  border-color: rgba(62, 230, 196, 0.38);
+}
+
+.prep-grid {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.prep-level-btn {
+  border-color: rgba(62, 230, 196, 0.35);
+  background: rgba(62, 230, 196, 0.08);
+}
+
+.prep-level-btn:hover {
+  border-color: var(--teal);
+  background: rgba(62, 230, 196, 0.16);
+}
+
+.prep-level-btn .lv-prep-tag {
+  font-size: 12px;
+  color: var(--teal);
+  letter-spacing: 0;
+}

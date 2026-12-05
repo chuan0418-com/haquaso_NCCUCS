@@ -77,7 +77,7 @@ export class App {
     | { kind: 'rewards'; tab: 'badges' | 'shop'; fromTitle: boolean }
     | { kind: 'shortcuts'; fromTitle: boolean }
     | { kind: 'devtools'; tab: DevTab; fromTitle: boolean }
-    | { kind: 'linux-intro'; step: number; fromTitle: boolean; isFirstStart: boolean } = null;
+    | { kind: 'linux-intro'; step: number; returnTo: 'none' | 'title' | 'unix-levels'; isFirstStart: boolean } = null;
   private lastWinOldTitle: string | null = null;
   /** 目前對話框的關閉方式（null 代表這個對話框不能用 Esc／點外面關，例如首頁） */
   private overlayClose: (() => void) | null = null;
@@ -215,7 +215,7 @@ export class App {
       else if (curOv.kind === 'rewards') this.showRewardsModal(curOv.tab, curOv.fromTitle);
       else if (curOv.kind === 'shortcuts') this.showShortcuts(curOv.fromTitle);
       else if (curOv.kind === 'devtools') this.showDevTools(curOv.tab, curOv.fromTitle);
-      else if (curOv.kind === 'linux-intro') this.showLinuxIntro(curOv.fromTitle, curOv.step, curOv.isFirstStart);
+      else if (curOv.kind === 'linux-intro') this.showLinuxIntro(curOv.returnTo, curOv.step, curOv.isFirstStart);
     }
   }
 
@@ -585,7 +585,7 @@ export class App {
       this.hintBtn,
       button('btn ghost', `${ICONS.restart}<span>${esc(t('mission.restart'))}</span>`, () => this.restartLevel()),
       button('btn ghost tour-replay-btn', esc(t('mission.tour')), () => this.tour.start(), t('mission.tourAria')),
-      button('btn ghost intro-replay-btn', esc(t('mission.linuxIntro')), () => this.showLinuxIntro(false, 0, false), t('mission.linuxIntroAria')),
+      button('btn ghost intro-replay-btn', esc(t('mission.linuxIntro')), () => this.showLinuxIntro('none', 0, false), t('mission.linuxIntroAria')),
     );
     const hintBox = el('div', 'hint-box');
     hintBox.hidden = true;
@@ -601,7 +601,7 @@ export class App {
       nudgeActs.append(
         button('btn primary sm intro-nudge-open', esc(t('intro.nudgeOpen')), () => {
           nudge.remove();
-          this.showLinuxIntro(false, 0, true);
+          this.showLinuxIntro('none', 0, true);
         }),
         button('btn ghost sm intro-nudge-skip', esc(t('intro.nudgeSkip')), () => {
           markLinuxIntroSeen();
@@ -830,27 +830,35 @@ export class App {
     this.term.focus();
   }
 
-  /** 第 1 關前的「Linux 環境介紹」（4 卡片圖文指南，支援即時雙語切換）。 */
-  private showLinuxIntro(fromTitle = false, initialStep = 0, isFirstStart = false): void {
+  /** 第 1 關前的「Linux 環境介紹」（4 卡片圖文指南，支援即時雙語切換；從 UNIX 0-0 開啟時最後一頁可直接進 1-1）。 */
+  private showLinuxIntro(returnTo: 'none' | 'title' | 'unix-levels' = 'none', initialStep = 0, isFirstStart = false): void {
     const close = () => {
       markLinuxIntroSeen();
-      if (fromTitle) this.showTitle();
+      if (returnTo === 'title') this.showTitle();
+      else if (returnTo === 'unix-levels') this.showLevelSelect('unix');
       else {
         this.closeOverlay(true);
         this.mission.querySelector('.intro-nudge')?.remove();
       }
     };
+    const startUnix1 = () => {
+      markLinuxIntroSeen();
+      const firstUnix = LEVELS.find((l) => l.id === 'unix-1-1') ?? LEVELS[0];
+      this.startLevel(firstUnix);
+    };
     const modal = buildLinuxIntroModal({
       initialStep,
       isFirstStart,
+      finishLabel: returnTo === 'unix-levels' ? t('intro.startUnix1') : undefined,
       onStepChange: (step) => {
         if (this.overlayKind?.kind === 'linux-intro') this.overlayKind.step = step;
       },
+      onFinish: returnTo === 'unix-levels' ? startUnix1 : undefined,
       onClose: close,
       onLangToggle: () => this.switchLocale(),
     });
     this.openOverlay(modal, 'center linux-intro-overlay', t('intro.title'), true, close);
-    this.overlayKind = { kind: 'linux-intro', step: initialStep, fromTitle, isFirstStart };
+    this.overlayKind = { kind: 'linux-intro', step: initialStep, returnTo, isFirstStart };
   }
 
   /** 點了 help／man／tldr 清單裡的指令名：直接在終端機顯示那個指令的說明。只顯示，不執行、不填入、不算嘗試。 */
@@ -1122,9 +1130,6 @@ export class App {
       button('btn', `${ICONS.map}<span>${esc(t('app.levelSelect'))}</span>`, () => {
         this.showLevelSelect(trackOf(resume).id);
       }),
-      button('btn intro-entry', `<span aria-hidden="true">📖</span><span>${esc(t('app.linuxIntro'))}</span>`, () => {
-        this.showLinuxIntro(true, 0, false);
-      }),
       button('btn', `<span>${esc(t('app.sandboxEntry'))}</span>`, () => {
         this.showSandboxPicker();
       }),
@@ -1172,6 +1177,28 @@ export class App {
       ),
     );
     const list = el('div', 'chapter-list');
+    // UNIX 路線最前面收納「0-0 Linux 環境介紹」（不計入 61 關、不改動過關判定與星數）
+    if (trackId === 'unix') {
+      const prepSec = el('section', 'chapter chapter-prep');
+      prepSec.dataset.prep = 'unix-0-0';
+      prepSec.append(
+        el(
+          'div',
+          'chapter-head',
+          `<span class="chapter-no prep-no">0</span><div><h3>${esc(t('intro.chapterTitle'))}<span class="rank" data-rank="行前準備">${esc(t('intro.chapterRank'))}</span></h3><p>${esc(t('intro.chapterSub'))}</p></div><span class="chapter-count">${esc(t('intro.chapterCount'))}</span>`,
+        ),
+      );
+      const prepGrid = el('div', 'level-grid prep-grid');
+      const prepBtn = button(
+        'level-btn prep-level-btn',
+        `<span class="lv-id">${esc(t('intro.levelId'))}</span><span class="lv-title">${esc(t('intro.levelTitle'))}</span><span class="lv-stars lv-prep-tag">${esc(t('intro.levelMeta'))}</span>`,
+        () => this.showLinuxIntro('unix-levels', 0, true),
+      );
+      prepBtn.dataset.introLevel = '0-0';
+      prepGrid.append(prepBtn);
+      prepSec.append(prepGrid);
+      list.append(prepSec);
+    }
     for (const s of STAGES.filter((x) => x.track === trackId)) {
       const levels = levelsOfStage(s.id);
       const cdone = levels.filter((l) => this.game.progress.completed[l.id]).length;
