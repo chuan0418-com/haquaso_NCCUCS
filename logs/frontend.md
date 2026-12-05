@@ -1,6 +1,15 @@
 # 前端工程師｜即時進度紀錄
 > 寫法見 [README.md](README.md)。新的寫在最上面。
 
+### 12/05 18:28｜✅ 完成｜1440／390／320 實測 agy 最新改動（@5ed0407）並修復 3 項 UI/UX 問題
+- 改了：`src/ui/why.ts`、`src/styles.css`、`src/ui/app.ts`（另清理本機過期 `dist/assets/audio/` 並重建 `dist/`）。未碰 `src/game/levels-bash.ts`、`src/game/levels-git.ts`、`tests/qa-*.test.ts`。
+- 實測與修復：
+  1. 修復 `.why-card` 在終端機 `white-space: pre-wrap` 下展開出現大片換行空白的問題（`src/ui/why.ts` 改單行輸出、`.why-card` 加 `white-space: normal`），並以 CSS `::after` 讓按鈕文字在展開／收合時正確切換為「展開」／「收合」。
+  2. 修復手機版（`<= 720px`）`.mission-sticky` 底部固定操作列在較矮的劇情面板內遮住 STEP 1 首條對話的問題（手機版改 `position: static` 隨捲動自然排列）。
+  3. 沙盒模式於手機版將頁籤名稱由「劇情」動態切換為「沙盒」，回到正式關卡再切回「劇情」。
+- 驗證：`npx tsc --noEmit` 0 錯誤、`npx vitest run` 18 檔 829 passed / 36 skipped、`npm run build` 通過；離線 `file://` Playwright 1440／390／320 全項目 75/75 通過（STEP 1/2 看板、沙盒模式與重置、錯誤分析卡片、`rm -i`/`rm -r` 互動確認、手機 16px 輸入框與 `Tab`/`↑`/`↓`/`^C` 輔助鍵、UNIX 4-3 長標題 `scrollWidth === innerWidth`、0 JS/console 錯誤、0 音訊請求與 0 404），截圖已目視確認（前端工作資料夾 `preview/sq/verify-5ed0407/`）。
+- 下一步：依專案管理員指示待命；敘事設計師另交付 `STORY_REVIEW_1926db6.md`（9 項待修）待排程處理。
+
 ### 12/05 17:11｜⏸ 暫停｜Astra 五小時額度剩 7%
 - 已核對：本機 main 已同步至 61590b5，已讀 frontend、agy 與 QA 交接。冒險筆記與兩層提示已交付。此次只有讀取原始碼，沒有修改功能，也沒有待推的 WIP 或本輪啟動的測試程序。
 - 未驗：尚未重現 UNIX 4-3 手機長標題，未操作過關與關閉按鈕，未測行內輸入、真機鍵盤，也未跑型別檢查、單元測試與建置。

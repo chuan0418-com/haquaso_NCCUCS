@@ -2543,6 +2543,13 @@ code {
 }
 
 @media (max-width: 720px) {
+  .mission-sticky {
+    position: static;
+    margin: 4px 0 0;
+    padding: 10px 0 0;
+    background: none;
+  }
+
   .topbar {
     gap: 8px;
     padding: 6px 10px;
@@ -3133,6 +3140,7 @@ code {
   font-family: var(--sans);
   font-size: 13.5px;
   line-height: 1.5;
+  white-space: normal;
 }
 
 .why-sum {
@@ -3171,8 +3179,16 @@ code {
   font-size: 12px;
 }
 
+.why-toggle::after {
+  content: '展開';
+}
+
 .why-card[open] .why-toggle {
-  opacity: 0.6;
+  opacity: 0.72;
+}
+
+.why-card[open] .why-toggle::after {
+  content: '收合';
 }
 
 .why-body {

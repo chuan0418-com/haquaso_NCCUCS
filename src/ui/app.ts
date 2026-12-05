@@ -170,6 +170,8 @@ export class App {
     this.shell.dataset.track = trackOf(level).id;
     const hasVars = trackOf(level).id === 'bash' || !!level.vars;
     this.shell.dataset.vars = hasVars ? 'on' : 'off';
+    const missionTab = this.tabs.querySelector<HTMLButtonElement>('.tab[data-tab="mission"]');
+    if (missionTab) missionTab.textContent = '劇情';
     const treeTab = this.tabs.querySelector<HTMLButtonElement>('.tab[data-tab="tree"]');
     if (treeTab) treeTab.textContent = hasVars ? '資料夾／變數' : '資料夾';
     this.vars.reset();
@@ -200,6 +202,8 @@ export class App {
     this.shell.dataset.track = track;
     const hasVars = track === 'bash';
     this.shell.dataset.vars = hasVars ? 'on' : 'off';
+    const missionTab = this.tabs.querySelector<HTMLButtonElement>('.tab[data-tab="mission"]');
+    if (missionTab) missionTab.textContent = '沙盒';
     const treeTab = this.tabs.querySelector<HTMLButtonElement>('.tab[data-tab="tree"]');
     if (treeTab) treeTab.textContent = hasVars ? '資料夾／變數' : '資料夾';
     this.vars.reset();
