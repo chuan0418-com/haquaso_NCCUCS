@@ -1,6 +1,10 @@
 # Sean 另一台電腦（agy／Antigravity）｜即時進度紀錄
 > 寫法見 [README.md](README.md)。新的寫在最上面。開工前先 `git pull --rebase origin main`，看其他 log 最上面一筆，避開別人 `🟡 進行中` 的檔案。
 
+### 12/05 17:27｜✅ 完成｜修復 rich() 粗體內含反引號漏出原始 `**` 的渲染 bug
+- 原因：`src/ui/dom.ts` 的 `rich()` 先用反引號把字串切開，導致 `**定位術 \`pwd\`**` 或 `**\`root\`**` 被切成三段後匹配不到成對 `**`，畫面直接印出原始 `**`。
+- 已修：改為先將行內程式碼轉成佔位符 → 轉換 `**...**` 成 `<strong>` → 還原 `<code>`；新增 `tests/dom.test.ts` 驗證全 58 關劇情／outro／提示渲染後 0 殘留 `**`。
+
 ### 12/05 17:24｜✅ 完成｜完成前端與後端暫停項目：手機 P1 修復＋錯誤分析＋沙盒練習模式
 - 避開：未動 `src/game/levels-bash.ts`、`src/game/levels-git.ts`（敘事設計師 🟡 進行中）。
 - 已做：
