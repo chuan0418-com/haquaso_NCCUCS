@@ -6,7 +6,8 @@ import { Game, type TurnResult } from '../game/game';
 import { LEVELS, STAGES, TRACKS, levelLabel, levelsOfStage, levelsOfTrack, nextLevel, stageOf, trackOf, type Level, type Speaker, type TrackId } from '../game/levels';
 import { save } from '../game/storage';
 import { spellName } from '../engine/docs';
-import { HERO_BANNER, ICONS, SCENE_ART, TRACK_ART, VICTORY_BANNER, characterImg, cursorImg, noteSvg, pearlSvg } from './art';
+import { BADGES, RewardStore, SHOP_ITEMS, type BadgeDef, type ShopItem } from '../game/badges';
+import { APOTHECARY_SCENE, HERO_BANNER, ICONS, SCENE_ART, STARDUST_COIN, TRACK_ART, VICTORY_BANNER, characterImg, cursorImg, noteSvg, pearlSvg, setActiveFlame } from './art';
 import { AudioManager } from './audio';
 import { button, el, esc, rich } from './dom';
 import { FsTreeView, gitBadges } from './fstree';
@@ -51,6 +52,8 @@ export class App {
   private overlay: HTMLElement | null = null;
   private tab: Tab = 'mission';
   private audio = new AudioManager();
+  private readonly rewards = new RewardStore();
+  private lastReward: { coinsEarned: number; newBadges: BadgeDef[] } | null = null;
 
   constructor(private readonly root: HTMLElement) {
     this.game = new Game();
@@ -75,6 +78,7 @@ export class App {
     this.term.onCancel = () => this.game.cancelPending();
     this.term.onTab = (value) => complete(this.game.world, value);
 
+    this.applyAppearance();
     this.enterLevel(this.game.level, false);
     this.showTitle();
   }
@@ -95,7 +99,16 @@ export class App {
     );
     pill.dataset.track = track.id;
     const right = el('div', 'top-right');
-    right.append(el('span', 'player-title', `<small>${esc(track.name)} 稱號</small><b>${esc(this.game.titleFor(track.id))}</b>`), this.makeAudioBtn());
+    const coinBtn = button(
+      'coin-pill',
+      `<img class="pixel-art coin-icon" src="${STARDUST_COIN}" width="18" height="18" alt="" aria-hidden="true" /><b>${this.rewards.state.coins}</b><span class="coin-label">・勳章 ${this.rewards.state.unlocked.length}/${BADGES.length}</span>`,
+      () => {
+        this.audio.play('page_turn');
+        this.showRewardsModal('badges', false);
+      },
+      '開啟勳章殿堂與星露藥舖',
+    );
+    right.append(coinBtn, el('span', 'player-title', `<small>${esc(track.name)} 稱號</small><b>${esc(this.game.titleFor(track.id))}</b>`), this.makeAudioBtn());
     this.header.append(brand, pill, right);
   }
 
@@ -250,7 +263,14 @@ export class App {
     if (res.effects.clear) this.term.clear();
     this.term.print(res.lines);
     if (res.effects.hint) this.showHint();
-    if (res.effects.tldr) this.audio.play('cursor_chirp');
+    if (res.effects.tldr) {
+      this.audio.play('cursor_chirp');
+      const r = this.rewards.onTldrUsed();
+      if (r.newBadges.length) {
+        this.announceBadges(r.newBadges);
+        this.buildHeader();
+      }
+    }
     if (res.effects.edit) this.openEditor(res.effects.edit);
     if (!res.ok) this.audio.play('syntax_error');
     else if (res.events.some((e) => e.type === 'git' && e.ok && (e.sub === 'commit' || e.sub === 'merge'))) this.audio.play('git_commit');
@@ -273,6 +293,11 @@ export class App {
     if (res.newlyDone.length > 0 && !res.completed) this.audio.play('spell_cast');
     this.refresh();
     if (res.completed) {
+      this.lastReward = this.rewards.onLevelClear(this.game.level, this.game.stars(), this.game.usedHint, this.game.progress.completed);
+      this.buildHeader();
+      if (this.lastReward.newBadges.length) {
+        window.setTimeout(() => this.audio.play('badge_unlock'), 500);
+      }
       this.audio.play('level_clear');
       this.term.printHtml('level-clear', `${cursorImg(28, 'happy')}<span>過關！輸入 <code>next</code> 或按畫面上的按鈕前往下一關。</span>`);
       window.setTimeout(() => this.showComplete(), 650);
@@ -389,6 +414,14 @@ export class App {
         this.audio.play('page_turn');
         this.showLevelSelect(trackOf(resume).id);
       }),
+      button(
+        'btn',
+        `<img class="pixel-art coin-icon" src="${STARDUST_COIN}" width="18" height="18" alt="" aria-hidden="true" /><span>勳章與藥舖（${this.rewards.state.unlocked.length}/${BADGES.length}）</span>`,
+        () => {
+          this.audio.play('page_turn');
+          this.showRewardsModal('badges', true);
+        },
+      ),
     );
     card.append(actions);
     const wrap = el('div', 'title-wrap');
@@ -471,7 +504,8 @@ export class App {
       <p class="complete-stat">你用了 <b>${this.game.commandCount}</b> 個指令（三星目標：${level.par} 個以內）</p>
       <p class="outro">${rich(level.outro)}</p>
       <div class="learned">${level.learned.map((c) => { const sp = spellName(c); return `<code>${esc(c)}${sp ? `｜${esc(sp)}` : ''}</code>`; }).join('')}</div>
-      ${newTitle !== oldTitle ? `<div class="new-title">獲得 ${esc(track.name)} 新稱號：<b>${esc(newTitle)}</b></div>` : ''}`;
+      ${newTitle !== oldTitle ? `<div class="new-title">獲得 ${esc(track.name)} 新稱號：<b>${esc(newTitle)}</b></div>` : ''}
+      ${this.renderCompleteRewards()}`;
     const actions = el('div', 'modal-actions');
     const primary = next
       ? button('btn primary', `下一關：${esc(levelLabel(next))} ${esc(next.title)}`, () => this.goNext())
@@ -532,6 +566,250 @@ export class App {
     }
     this.shell.append(host);
     window.setTimeout(() => host.remove(), 3200);
+  }
+
+  private applyAppearance(): void {
+    setActiveFlame(this.rewards.state.flame);
+    if (this.rewards.state.theme) this.shell.dataset.theme = this.rewards.state.theme;
+    else delete this.shell.dataset.theme;
+  }
+
+  private announceBadges(badges: BadgeDef[]): void {
+    if (!badges.length) return;
+    this.audio.play('badge_unlock');
+    const names = badges.map((b) => `「${b.name}」`).join('、');
+    this.toast(`獲得勳章：${names}（+50 星塵幣）`);
+    this.term.printHtml('goal-done', `${ICONS.star}<span>解鎖勳章：<b>${esc(names)}</b></span>`);
+  }
+
+  private renderCompleteRewards(): string {
+    const r = this.lastReward;
+    this.lastReward = null;
+    if (!r || (r.coinsEarned <= 0 && r.newBadges.length === 0)) return '';
+    const coinHtml =
+      r.coinsEarned > 0
+        ? `<div class="complete-coins"><img class="pixel-art coin-icon" src="${STARDUST_COIN}" width="20" height="20" alt="" aria-hidden="true" />獲得 <b>+${r.coinsEarned}</b> 星塵幣（目前共 ${this.rewards.state.coins} 枚）</div>`
+        : '';
+    const badgesHtml = r.newBadges.length
+      ? `<div class="complete-badges">${r.newBadges
+          .map((b) => `<span class="complete-badge"><img class="pixel-art" src="${b.img}" width="28" height="28" alt="" aria-hidden="true" /><b>${esc(b.name)}</b></span>`)
+          .join('')}</div>`
+      : '';
+    return `<div class="complete-reward">${coinHtml}${badgesHtml}</div>`;
+  }
+
+  private showRewardsModal(tab: 'badges' | 'shop', fromTitle = false): void {
+    const box = el('div', 'modal rewards-modal');
+    const close = () => {
+      if (fromTitle) this.showTitle();
+      else this.closeOverlay(true);
+    };
+    const head = el('div', 'modal-head');
+    head.append(
+      el('h2', '', '勳章殿堂與星露藥舖'),
+      el(
+        'div',
+        'rewards-head-right',
+        `<span class="coin-summary"><img class="pixel-art coin-icon" src="${STARDUST_COIN}" width="20" height="20" alt="" aria-hidden="true" /><b>${this.rewards.state.coins}</b> 星塵幣</span>`,
+      ),
+      button('icon-btn', ICONS.close, close, '關閉勳章與藥舖'),
+    );
+    box.append(head);
+
+    const tabs = el('div', 'track-tabs rewards-tabs');
+    tabs.setAttribute('role', 'tablist');
+    const bTab = button(
+      `track-tab${tab === 'badges' ? ' on' : ''}`,
+      `勳章殿堂（${this.rewards.state.unlocked.length}/${BADGES.length}）`,
+      () => this.showRewardsModal('badges', fromTitle),
+    );
+    bTab.setAttribute('role', 'tab');
+    bTab.setAttribute('aria-selected', String(tab === 'badges'));
+    const sTab = button(
+      `track-tab${tab === 'shop' ? ' on' : ''}`,
+      '星露藥舖（道具與外觀）',
+      () => this.showRewardsModal('shop', fromTitle),
+    );
+    sTab.setAttribute('role', 'tab');
+    sTab.setAttribute('aria-selected', String(tab === 'shop'));
+    tabs.append(bTab, sTab);
+    box.append(tabs);
+
+    const body = el('div', 'rewards-body');
+    if (tab === 'badges') {
+      const renderGroup = (title: string, list: BadgeDef[]) => {
+        const sec = el('section', 'rewards-section');
+        const got = list.filter((b) => this.rewards.state.unlocked.includes(b.id)).length;
+        sec.append(el('h3', 'rewards-sec-title', `${esc(title)}<span>${got}/${list.length}</span>`));
+        const grid = el('div', 'badge-grid');
+        for (const b of list) {
+          const unlocked = this.rewards.state.unlocked.includes(b.id);
+          grid.append(
+            el(
+              'div',
+              `badge-card${unlocked ? ' unlocked' : ' locked'}`,
+              `<img class="pixel-art badge-img" src="${b.img}" width="56" height="56" alt="" aria-hidden="true" decoding="async" /><div class="badge-info"><b>${esc(b.name)}</b><p>${esc(b.desc)}</p><span class="badge-tag">${unlocked ? '已解鎖' : '未解鎖'}</span></div>`,
+            ),
+          );
+        }
+        sec.append(grid);
+        return sec;
+      };
+      body.append(
+        renderGroup('章節通關勳章（15 枚）', BADGES.filter((b) => b.group === 'chapter')),
+        renderGroup('特殊與彩蛋勳章（9 枚）', BADGES.filter((b) => b.group === 'special')),
+      );
+    } else {
+      body.append(
+        el(
+          'div',
+          'shop-banner',
+          `<img class="pixel-art" src="${APOTHECARY_SCENE}" alt="" aria-hidden="true" decoding="async" /><div class="shop-banner-text"><b>星露藥舖</b><p>首次過關 +30、三星 +20、每枚勳章 +50 星塵幣。永久外觀可隨時免費切換！</p></div>`,
+        ),
+      );
+      const renderShopGroup = (title: string, items: ShopItem[], resetKind?: 'flame' | 'theme') => {
+        const sec = el('section', 'rewards-section');
+        const heading = el('div', 'rewards-sec-head');
+        heading.append(el('h3', 'rewards-sec-title', esc(title)));
+        if (resetKind === 'flame' && this.rewards.state.flame) {
+          heading.append(
+            button('btn ghost sm', '恢復預設火焰', () => {
+              this.rewards.equipFlame(null);
+              this.applyAppearance();
+              this.renderMission();
+              this.toast('已恢復預設小火精火焰');
+              this.showRewardsModal('shop', fromTitle);
+            }),
+          );
+        }
+        if (resetKind === 'theme' && this.rewards.state.theme) {
+          heading.append(
+            button('btn ghost sm', '恢復預設石板', () => {
+              this.rewards.equipTheme(null);
+              this.applyAppearance();
+              this.toast('已恢復預設星夜終端機主題');
+              this.showRewardsModal('shop', fromTitle);
+            }),
+          );
+        }
+        sec.append(heading);
+
+        const grid = el('div', 'shop-grid');
+        for (const it of items) {
+          const owned = this.rewards.state.owned.includes(it.id);
+          const count = this.rewards.state.potions[it.id] ?? 0;
+          const active =
+            (it.kind === 'flame' && this.rewards.state.flame === it.id) ||
+            (it.kind === 'theme' && this.rewards.state.theme === it.id);
+          const card = el('div', `shop-card${owned || count > 0 ? ' owned' : ''}${active ? ' active' : ''}`);
+          card.innerHTML = `<img class="pixel-art shop-img" src="${it.img}" width="56" height="56" alt="" aria-hidden="true" decoding="async" /><div class="shop-info"><b>${esc(it.name)}</b><p>${esc(it.desc)}</p></div>`;
+          const act = el('div', 'shop-actions');
+          if (it.kind === 'potion') {
+            if (count > 0) act.append(el('span', 'owned-count', `持有 ${count} 瓶`));
+            const buyBtn = button('btn sm', `兌換 ${it.price} 幣`, () => {
+              const r = this.rewards.buy(it.id);
+              if (!r.ok) {
+                this.audio.play('syntax_error');
+                this.toast(r.reason ?? '無法兌換');
+                return;
+              }
+              this.audio.play('badge_unlock');
+              this.buildHeader();
+              this.toast(`已兌換「${it.name}」`);
+              this.showRewardsModal('shop', fromTitle);
+            });
+            buyBtn.disabled = this.rewards.state.coins < it.price;
+            act.append(buyBtn);
+            if (count > 0) {
+              const useBtn = button('btn primary sm', fromTitle ? '進關使用' : '立即使用', () => {
+                if (fromTitle) {
+                  this.toast('進入關卡後就能使用魔法藥水！');
+                  return;
+                }
+                this.applyPotionEffect(it);
+              });
+              act.append(useBtn);
+            }
+          } else if (owned) {
+            if (active) {
+              act.append(el('span', 'equipped-tag', '套用中'));
+            } else {
+              act.append(
+                button('btn primary sm', '立即套用', () => {
+                  if (it.kind === 'flame') this.rewards.equipFlame(it.id);
+                  else this.rewards.equipTheme(it.id);
+                  this.applyAppearance();
+                  this.renderMission();
+                  this.audio.play('spell_cast');
+                  this.toast(`已套用「${it.name}」`);
+                  this.showRewardsModal('shop', fromTitle);
+                }),
+              );
+            }
+          } else {
+            const buyBtn = button('btn sm', `解鎖 ${it.price} 幣`, () => {
+              const r = this.rewards.buy(it.id);
+              if (!r.ok) {
+                this.audio.play('syntax_error');
+                this.toast(r.reason ?? '無法兌換');
+                return;
+              }
+              this.applyAppearance();
+              this.renderMission();
+              this.buildHeader();
+              this.audio.play('badge_unlock');
+              this.toast(`已解鎖並套用「${it.name}」`);
+              this.showRewardsModal('shop', fromTitle);
+            });
+            buyBtn.disabled = this.rewards.state.coins < it.price;
+            act.append(buyBtn);
+          }
+          card.append(act);
+          grid.append(card);
+        }
+        sec.append(grid);
+        return sec;
+      };
+      body.append(
+        renderShopGroup('魔法藥水（消耗品）', SHOP_ITEMS.filter((i) => i.kind === 'potion')),
+        renderShopGroup('小火精「游標」火焰外觀（永久）', SHOP_ITEMS.filter((i) => i.kind === 'flame'), 'flame'),
+        renderShopGroup('符文石板終端機主題（永久）', SHOP_ITEMS.filter((i) => i.kind === 'theme'), 'theme'),
+      );
+    }
+    box.append(body);
+    this.openOverlay(box, 'sheet', '勳章殿堂與星露藥舖');
+  }
+
+  private applyPotionEffect(it: ShopItem): void {
+    if (!this.rewards.usePotion(it.id)) return;
+    this.audio.play('spell_cast');
+    this.closeOverlay(true);
+    if (it.id === 'potion_clarity') {
+      this.game.freeHints += 1;
+      this.toast('已喝下澄澈思路藥水：下一次查看提示不計入提示次數！');
+      this.term.print([{ text: '✨ 澄澈思路藥水生效：下一次 hint 不計入提示次數。', kind: 'ok' }]);
+    } else if (it.id === 'potion_grace') {
+      this.game.bonusPar += 3;
+      this.toast(`已喝下微風寬限藥水：本關三星門檻寬限至 ${this.game.level.par + this.game.bonusPar} 步！`);
+      this.term.print([{ text: `✨ 微風寬限藥水生效：本關三星步數門檻 +3（目前為 ${this.game.level.par + this.game.bonusPar} 步）。`, kind: 'ok' }]);
+    } else if (it.id === 'potion_hourglass') {
+      this.restartLevel();
+      this.toast('時光重整露生效：已還原本關初始狀態！');
+    } else if (it.id === 'potion_cheat_sheet') {
+      const track = trackOf(this.game.level);
+      const cmds = [...new Set(levelsOfTrack(track.id).flatMap((l) => l.learned))];
+      const lines = [
+        { text: `=== 游標特調筆記茶：${track.name} 路線咒語速查 ===`, kind: 'info' as const },
+        ...cmds.map((c) => {
+          const sp = spellName(c);
+          return { text: `  ${c.padEnd(18)}${sp ? `｜${sp}` : ''}`, kind: 'out' as const };
+        }),
+        { text: '提示：輸入 tldr <指令> 可查看詳細用法與範例。', kind: 'dim' as const },
+      ];
+      this.term.print(lines);
+      this.toast('已在終端機印出本路線咒語速查小抄！');
+    }
+    this.buildHeader();
   }
 
   private toast(text: string): void {

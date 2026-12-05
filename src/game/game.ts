@@ -26,7 +26,7 @@ interface Snapshot {
   reveal: { dirs: string[]; hidden: string[]; known: string[] };
 }
 
-const META_COMMANDS = new Set(['help', 'hint', 'man', 'clear']);
+const META_COMMANDS = new Set(['help', 'hint', 'man', 'clear', 'tldr']);
 
 export interface TurnResult extends RunResult {
   newlyDone: number[];
@@ -41,6 +41,9 @@ export class Game {
   done: boolean[] = [];
   hintIndex = 0;
   commandCount = 0;
+  usedHint = false;
+  freeHints = 0;
+  bonusPar = 0;
   completed = false;
   revealDirs = new Set<string>();
   revealHidden = new Set<string>();
@@ -64,6 +67,9 @@ export class Game {
     this.done = level.objectives.map(() => false);
     this.hintIndex = 0;
     this.commandCount = 0;
+    this.usedHint = false;
+    this.freeHints = 0;
+    this.bonusPar = 0;
     this.completed = false;
     this.pending = [];
     this.revealDirs = new Set();
@@ -86,6 +92,9 @@ export class Game {
     this.done = this.level.objectives.map((_, i) => s.done[i] ?? false);
     this.hintIndex = s.hintIndex;
     this.commandCount = s.commandCount;
+    this.usedHint = s.hintIndex > 0;
+    this.freeHints = 0;
+    this.bonusPar = 0;
     this.completed = false;
     this.revealDirs = new Set(s.reveal.dirs);
     this.revealHidden = new Set(s.reveal.hidden);
@@ -174,6 +183,8 @@ export class Game {
   }
 
   nextHint(): string {
+    if (this.freeHints > 0) this.freeHints--;
+    else this.usedHint = true;
     const stuck = this.level.stuckHint?.({ world: this.world, events: this.events, history: this.history });
     if (stuck) return stuck;
     const hints = this.level.hints;
@@ -186,7 +197,7 @@ export class Game {
   }
 
   stars(): number {
-    const { par } = this.level;
+    const par = this.level.par + this.bonusPar;
     if (this.commandCount <= par) return 3;
     if (this.commandCount <= par * 2) return 2;
     return 1;

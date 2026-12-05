@@ -5,6 +5,13 @@ export type CursorMood = 'normal' | 'thinking' | 'happy' | 'surprised';
 
 export const HERO_BANNER = './assets/images/banners/hero_banner.webp';
 export const VICTORY_BANNER = './assets/images/banners/victory_banner.webp';
+export const STARDUST_COIN = './assets/images/items/stardust_coin.webp';
+export const APOTHECARY_SCENE = './assets/images/scenes/scene_apothecary.webp';
+
+let activeFlameSkin: string | null = null;
+export function setActiveFlame(id: string | null): void {
+  activeFlameSkin = id;
+}
 
 export const TRACK_ART: Record<TrackId, { src: string; place: string }> = {
   unix: { src: './assets/images/tracks/track_unix.webp', place: '霧語森林・指令王國' },
@@ -36,9 +43,13 @@ const NPC_ART: Record<string, string> = {
   golem: './assets/images/characters/golem_rogue.webp',
 };
 
-/** 小火精「游標」16-bit 像素立繪（4 種表情）。 */
+/** 小火精「游標」16-bit 像素立繪（支援星露藥舖兌換的火焰外觀與 4 種表情）。 */
 export function cursorImg(size = 40, mood: CursorMood = 'normal', extraClass = ''): string {
-  return `<img class="pixel-art cursor-sprite pearl ${extraClass}" src="./assets/images/characters/cursor_${mood}.webp" width="${size}" height="${size}" alt="" aria-hidden="true" decoding="async" />`;
+  const src =
+    activeFlameSkin && (mood === 'normal' || mood === 'happy')
+      ? `./assets/images/items/${activeFlameSkin}.webp`
+      : `./assets/images/characters/cursor_${mood}.webp`;
+  return `<img class="pixel-art cursor-sprite pearl ${extraClass}" src="${src}" width="${size}" height="${size}" alt="" aria-hidden="true" decoding="async" />`;
 }
 
 /** 角色頭像：支援奇幻王國 NPC 與小火精「游標」。 */
@@ -72,21 +83,6 @@ export function _legacyPearlSvg(size = 40, extraClass = ''): string {
 </svg>`;
 }
 
-/** 阿嬤：灰髮包頭、圓眼鏡。 */
-export function grandmaSvg(size = 40): string {
-  return `<svg class="grandma" viewBox="0 0 64 64" width="${size}" height="${size}" aria-hidden="true" focusable="false">
-<circle cx="32" cy="12" r="9" fill="#d9d4cf"/>
-<circle cx="32" cy="35" r="22" fill="#d9d4cf"/>
-<circle cx="32" cy="38" r="18" fill="#f3c9a4"/>
-<path d="M14 33 q18 -18 36 0 q-4 -12 -18 -12 q-14 0 -18 12z" fill="#d9d4cf"/>
-<circle cx="25" cy="38" r="5.2" fill="none" stroke="#5a4636" stroke-width="2"/>
-<circle cx="39" cy="38" r="5.2" fill="none" stroke="#5a4636" stroke-width="2"/>
-<path d="M30.2 38 h3.6" stroke="#5a4636" stroke-width="2"/>
-<circle cx="25" cy="38.5" r="1.6" fill="#3a2a20"/><circle cx="39" cy="38.5" r="1.6" fill="#3a2a20"/>
-<ellipse cx="20" cy="46" rx="3.4" ry="2" fill="#ff9e9e" opacity=".6"/><ellipse cx="44" cy="46" rx="3.4" ry="2" fill="#ff9e9e" opacity=".6"/>
-<path d="M28 48 q4 3.4 8 0" stroke="#7a4a36" stroke-width="2" fill="none" stroke-linecap="round"/>
-</svg>`;
-}
 
 /** 紙條圖示。 */
 export function noteSvg(size = 40): string {

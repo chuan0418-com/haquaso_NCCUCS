@@ -180,6 +180,9 @@ code {
 .pill-text small {
   color: var(--muted);
   font-size: 11.5px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .pill-text b {
@@ -2420,5 +2423,457 @@ code {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
+  }
+}
+
+/* ───────────── 星塵幣按鈕、勳章殿堂、星露藥舖與 4 套終端機主題 ───────────── */
+
+.coin-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 200, 87, 0.35);
+  background: rgba(255, 200, 87, 0.12);
+  color: var(--amber);
+  font-size: 13px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.15s ease, transform 0.12s ease;
+}
+
+.coin-pill:hover {
+  background: rgba(255, 200, 87, 0.22);
+  transform: translateY(-1px);
+}
+
+.coin-pill b {
+  font-variant-numeric: tabular-nums;
+}
+
+.coin-label {
+  color: var(--text);
+  font-size: 12px;
+}
+
+.coin-icon {
+  display: inline-block;
+  vertical-align: middle;
+  flex-shrink: 0;
+}
+
+.complete-reward {
+  margin: 12px 0 4px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 200, 87, 0.3);
+  background: rgba(255, 200, 87, 0.08);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  align-items: center;
+}
+
+.complete-coins {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+  color: var(--amber);
+}
+
+.complete-badges {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+
+.complete-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(124, 196, 255, 0.14);
+  border: 1px solid rgba(124, 196, 255, 0.35);
+  font-size: 13px;
+}
+
+.rewards-modal {
+  width: min(860px, 100%);
+  max-height: min(88vh, 820px);
+  display: flex;
+  flex-direction: column;
+}
+
+.rewards-head-right {
+  margin-left: auto;
+  margin-right: 8px;
+}
+
+.coin-summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(255, 200, 87, 0.14);
+  border: 1px solid rgba(255, 200, 87, 0.35);
+  color: var(--amber);
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.rewards-body {
+  overflow-y: auto;
+  padding-right: 2px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.rewards-section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.rewards-sec-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.rewards-sec-title {
+  margin: 0;
+  font-size: 15px;
+  color: var(--amber);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.rewards-sec-title span {
+  font-size: 12px;
+  color: var(--muted);
+  font-weight: 500;
+}
+
+.badge-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 10px;
+}
+
+.badge-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.badge-card.unlocked {
+  border-color: rgba(255, 200, 87, 0.45);
+  background: rgba(255, 200, 87, 0.08);
+}
+
+.badge-card.locked .badge-img {
+  filter: grayscale(1) brightness(0.55);
+  opacity: 0.65;
+}
+
+.badge-img {
+  flex-shrink: 0;
+  border-radius: 8px;
+}
+
+.badge-info {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.badge-info b {
+  font-size: 14px;
+}
+
+.badge-info p {
+  margin: 0;
+  font-size: 12px;
+  color: var(--muted);
+  line-height: 1.45;
+}
+
+.badge-tag {
+  align-self: flex-start;
+  margin-top: 2px;
+  font-size: 11px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--muted);
+}
+
+.badge-card.unlocked .badge-tag {
+  background: rgba(62, 230, 196, 0.16);
+  color: var(--teal);
+}
+
+.shop-banner {
+  position: relative;
+  border-radius: 12px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  min-height: 108px;
+  display: flex;
+  align-items: flex-end;
+}
+
+.shop-banner img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0.55;
+}
+
+.shop-banner-text {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  padding: 12px 14px;
+  background: linear-gradient(180deg, transparent, rgba(12, 10, 28, 0.92));
+}
+
+.shop-banner-text b {
+  font-size: 16px;
+  color: var(--amber);
+}
+
+.shop-banner-text p {
+  margin: 4px 0 0;
+  font-size: 12.5px;
+  color: var(--text);
+}
+
+.shop-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 10px;
+}
+
+.shop-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.shop-card.active {
+  border-color: rgba(62, 230, 196, 0.55);
+  background: rgba(62, 230, 196, 0.08);
+}
+
+.shop-card .shop-img {
+  border-radius: 8px;
+}
+
+.shop-info {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.shop-info b {
+  font-size: 14px;
+}
+
+.shop-info p {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--muted);
+  line-height: 1.45;
+}
+
+.shop-actions {
+  margin-top: auto;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.btn.sm {
+  padding: 6px 10px;
+  font-size: 12.5px;
+}
+
+.owned-count {
+  font-size: 12px;
+  color: var(--teal);
+  margin-right: auto;
+}
+
+.equipped-tag {
+  font-size: 12px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(62, 230, 196, 0.18);
+  color: var(--teal);
+  font-weight: 600;
+}
+
+/* 4 套符文石板終端機配色主題 */
+.app[data-theme='theme_mistwood'] {
+  --bg: #0c1a16;
+  --panel: #132821;
+  --panel-2: #1b382e;
+  --term-bg: #081310;
+  --text: #e9faf3;
+  --muted: #98cbb8;
+  --accent: #5ef2c8;
+}
+
+.app[data-theme='theme_academy'] {
+  --bg: #0d102b;
+  --panel: #171c46;
+  --panel-2: #222962;
+  --term-bg: #080a1f;
+  --text: #f1eeff;
+  --muted: #b4b2e6;
+  --accent: #ffd166;
+}
+
+.app[data-theme='theme_parchment'] .term {
+  background: #f5ebd6;
+  color: #2c2015;
+  border-color: rgba(110, 74, 38, 0.35);
+}
+
+.app[data-theme='theme_parchment'] .term .panel-bar {
+  background: #ead9b7;
+  color: #3e2b18;
+  border-bottom-color: rgba(110, 74, 38, 0.25);
+}
+
+.app[data-theme='theme_parchment'] .term-out,
+.app[data-theme='theme_parchment'] .term-input {
+  color: #2b1e12;
+}
+
+.app[data-theme='theme_parchment'] .term .line.dim,
+.app[data-theme='theme_parchment'] .term .banner-tip {
+  color: #6b533b;
+}
+
+.app[data-theme='theme_parchment'] .term .line.err {
+  color: #b52b20;
+}
+
+.app[data-theme='theme_parchment'] .term .line.ok,
+.app[data-theme='theme_parchment'] .term .p-path {
+  color: #1c6b4d;
+}
+
+.app[data-theme='theme_parchment'] .term .line.info,
+.app[data-theme='theme_parchment'] .term .p-branch {
+  color: #7a4208;
+}
+
+.app[data-theme='theme_parchment'] .term-form {
+  background: #efe1c4;
+  border-top-color: rgba(110, 74, 38, 0.25);
+}
+
+.app[data-theme='theme_parchment'] .chip {
+  background: #e6d4b0;
+  color: #362413;
+  border-color: rgba(110, 74, 38, 0.3);
+}
+
+.app[data-theme='theme_echomine'] {
+  --bg: #100e0d;
+  --panel: #1c1816;
+  --panel-2: #29221e;
+  --term-bg: #080707;
+  --text: #f7ece0;
+  --muted: #c2aa94;
+  --amber: #ffb84d;
+  --accent: #ff944d;
+}
+
+@media (max-width: 640px) {
+  .coin-label {
+    display: none;
+  }
+
+  .coin-pill {
+    padding: 4px 8px;
+    font-size: 12px;
+  }
+
+  .badge-grid,
+  .shop-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 400px) {
+  .topbar {
+    gap: 4px;
+    padding: 6px;
+    padding-top: max(6px, env(safe-area-inset-top));
+  }
+
+  .top-right {
+    gap: 4px;
+    flex-shrink: 0;
+  }
+
+  .player-title {
+    display: none;
+  }
+
+  .level-pill {
+    flex: 1 1 0;
+    min-width: 0;
+    padding: 4px 6px;
+    gap: 4px;
+  }
+
+  .level-pill > svg:first-child {
+    display: none;
+  }
+
+  .audio-btn {
+    width: 32px;
+    height: 32px;
+  }
+
+  .coin-pill {
+    padding: 4px 6px;
+    gap: 3px;
+    font-size: 12px;
+  }
+
+  .rewards-head-right {
+    margin-right: 4px;
+  }
+
+  .coin-summary {
+    font-size: 12px;
+    padding: 3px 8px;
   }
 }
