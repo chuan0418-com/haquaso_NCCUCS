@@ -1,7 +1,14 @@
 # 後端工程師｜即時進度紀錄
 > 寫法見 [README.md](README.md)。新的寫在最上面。
 
-### 12/05 18:20｜🟡 進行中｜交接 36 項 QA 模擬器差異清單＋補齊 `explain.ts` 缺漏項目與測試
+### 12/05 18:27｜🟡 進行中｜修復高優先 QA 模擬器差異（`it.skip` 轉正）
+- 已完成 WORKLOG 0.6（未動 `explain.ts`、`levels-bash.ts`、`levels-git.ts`）：
+  1. `/root` 權限阻擋：`ls`、`cd`、`tree`、`find`、`grep`、`head`/`tail`、`wc`、`sort`、`uniq` 均檢查 `fs.can(..., 'r'/'x', user)`，普通學徒存取 `/root` 一律回 `Permission denied（權限不足）`，`sudo` 仍正常通過。
+  2. UNIX 關卡過關自由度放寬：`unix-2-1`（支援 `grep -i -n` 分開寫、引號與管線）、`unix-2-2`（支援 `head -3`/`tail -3`、`cat | wc -l`）、`unix-2-3`（支援 `sort -u`、`cat | sort | uniq -c`）、`unix-2-4`（管線與 `ev('read')`）、`unix-3-2`（管線 `tail`）、`unix-6-3`（`ln -s` 後直接 `ls -l` 不指定檔名即可過關）。
+  3. 新增回歸測試 `tests/qa-freedom.test.ts`（6 項全過），vitest 19 檔 835 passed / 36 skipped、`tsc --noEmit`、`npm run build` 全過。
+- 下一步：依序修復高優先 QA 模擬器差異（`curl -o`、`ln -s` 連資料夾、`sudo cd`/`sudo echo >`、`grep` 預設 BRE、`tar -C`、`jq .[0]`、`sed` `&`/`\1`、`awk` `$NF`/串接/`&&`、heredoc `$()`）並取消對應 `it.skip`。
+
+### 12/05 18:20｜✅ 已轉向（依緊急同步還原 explain.ts）｜交接 36 項 QA 模擬器差異清單＋補齊 `explain.ts` 缺漏項目與測試
 - 已做：將 `qa/tests` rebase 對齊 `origin/main`（`5ed0407`，已透過 GitHub 確認為遠端最新）；核對 `logs/agy.md` 確認 agy 已於 `61d10c4`／`5ed0407` 建立初版 `src/engine/explain.ts`、`src/ui/why.ts` 與 `tests/explain.test.ts`（7 項）；重跑 vitest 18 檔 829 passed / 36 skipped。
 - 會動：`src/engine/explain.ts`、`tests/explain.test.ts`、`WORKLOG.md`、`logs/backend.md`（不碰 UI，完整保留 `5ed0407` 關卡保護卡片與 `why.ts` 介面）。
 - 要補齊：`explain.ts` 目前缺 `knownPaths` 近似檔名／大小寫建議、相對／絕對路徑與 `cwd` 說明、Git 子指令拼字建議、Git detached HEAD、區分「忘了 `git add`」與「沒有改動」、`fi`/`done` 漏寫、`$` 變數未加引號、`>` 與 `>>` 差別、`|` 後接不吃 stdin 的指令、以及游標口吻與完整分類測試。

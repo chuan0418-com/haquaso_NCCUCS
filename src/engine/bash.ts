@@ -3173,6 +3173,7 @@ const BUILTINS: Record<string, Builtin> = {
       const b = iname ? namePat.toLowerCase() : namePat;
       return globMatch(b, a);
     };
+    let walkCode = 0;
     const walk = (abs: string, disp: string) => {
       const isDir = fs.isDir(abs);
       const isFile = fs.isFile(abs);
@@ -3180,6 +3181,11 @@ const BUILTINS: Record<string, Builtin> = {
       const typeOk = !typeFilter || (typeFilter === 'd' ? isDir : isFile);
       if (typeOk && matchName(bname)) hits.push(disp);
       if (isDir) {
+        if (!fs.can(abs, 'r', it.world.user)) {
+          it.fail(io, `find: '${disp}'：Permission denied（權限不足）`);
+          walkCode = 1;
+          return;
+        }
         for (const e of fs.children(abs)) {
           if (e.name === '.git') continue;
           const nextDisp = disp === '.' ? `./${e.name}` : disp === '/' ? `/${e.name}` : `${disp}/${e.name}`;
@@ -3195,7 +3201,7 @@ const BUILTINS: Record<string, Builtin> = {
       }
       walk(abs, r.replace(/\/+$/, '') || '/');
     }
-    let code = 0;
+    let code = walkCode;
     if (doDelete) {
       for (const h of [...hits].reverse()) {
         const abs = resolvePath(cwd, h);

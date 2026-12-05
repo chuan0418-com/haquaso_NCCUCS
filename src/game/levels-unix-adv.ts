@@ -118,7 +118,13 @@ export const UNIX_ADV_LEVELS: Level[] = [
     ],
     objectives: [
       { text: '用 `cd /var/log` 走到守望塔日誌庫並用 `ls` 查看日誌清單', clue: '走進日誌庫查看日誌清單', check: (s) => ev(s, 'cd', (e) => e.path === '/var/log') && ev(s, 'ls', (e) => e.path === '/var/log') },
-      { text: '用 `tail -n 5 gate.log` 查看南門最近發生的 5 筆事件', clue: '查看城門日誌最新的動靜', check: (s) => typed(s, /\btail\b.*gate\.log/) && ev(s, 'read', (e) => e.path === '/var/log/gate.log') },
+      {
+        text: '用 `tail -n 5 gate.log` 查看南門最近發生的 5 筆事件',
+        clue: '查看城門日誌最新的動靜',
+        check: (s) =>
+          (typed(s, /\btail\b.*gate\.log/) || typed(s, /\bcat\b.*gate\.log.*\|\s*tail\b/)) &&
+          ev(s, 'read', (e) => e.path === '/var/log/gate.log'),
+      },
       { text: '用 `grep ERROR gate.log` 精準列出報錯紀錄', clue: '揪出城門日誌裡的報錯紀錄', check: (s) => ev(s, 'grep', (e) => e.pattern.includes('ERROR') && e.hits >= 1) },
     ],
     hints: [
@@ -549,7 +555,16 @@ export const UNIX_ADV_LEVELS: Level[] = [
         check: (s) => s.world.fs.readlink(H('workshop/quick_ore.txt')) === '/mnt/echomine/level3/deep_shaft/ore_config.txt',
         live: true,
       },
-      { text: '用 `ls -l quick_ore.txt` 觀察開頭的 `l` 與箭頭 `->` 指向', clue: '詳查傳送門指向哪裡', check: (s) => ev(s, 'ls', (e) => e.long && e.path === H('workshop/quick_ore.txt')) },
+      {
+        text: '用 `ls -l quick_ore.txt` 觀察開頭的 `l` 與箭頭 `->` 指向',
+        clue: '詳查傳送門指向哪裡',
+        check: (s) =>
+          evSeq(
+            s,
+            (e) => e.type === 'extra' && e.name === 'ln' && e.ok,
+            (e) => e.type === 'ls' && e.long && (e.path === H('workshop/quick_ore.txt') || e.path === H('workshop')),
+          ),
+      },
       { text: '透過 `cat quick_ore.txt` 直接讀出礦坑深處的設定內容', clue: '穿過傳送門讀出礦坑設定', check: (s) => ev(s, 'read', (e) => e.path === H('workshop/quick_ore.txt')) },
     ],
     hints: [

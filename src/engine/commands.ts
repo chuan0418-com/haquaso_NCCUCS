@@ -102,6 +102,11 @@ export const COMMANDS: Record<string, Cmd> = {
         continue;
       }
       const p = resolvePath(cwd, t);
+      if (p !== '/' && !fs.can(dirname(p), 'x', ctx.world.user)) {
+        ctx.err.push(line(`ls: 無法存取 '${t}'：Permission denied（權限不足）`, 'err'));
+        code = 2;
+        continue;
+      }
       if (!fs.exists(p)) {
         ctx.err.push(line(`ls: 無法存取 '${t}'：沒有這個檔案或資料夾`, 'err'));
         code = 2;
@@ -140,6 +145,11 @@ export const COMMANDS: Record<string, Cmd> = {
       render(fileHits.map((f) => ({ ...f, dir: false, symlink: fs.readlink(f.path) })));
     }
     dirHits.forEach((d, i) => {
+      if (!fs.can(d.path, 'r', ctx.world.user)) {
+        ctx.err.push(line(`ls: 無法開啟資料夾 '${d.label}'：Permission denied（權限不足）`, 'err'));
+        code = 2;
+        return;
+      }
       ctx.events.push({ type: 'ls', path: d.path, all, long });
       if (targets.length > 1) {
         if (i || fileHits.length) ctx.out.push(line(''));
@@ -174,6 +184,10 @@ export const COMMANDS: Record<string, Cmd> = {
     }
     if (!ctx.world.fs.isDir(p)) {
       ctx.err.push(line(`cd: ${t}：不是資料夾（想看內容請用 cat）`, 'err'));
+      return 1;
+    }
+    if (!ctx.world.fs.can(p, 'x', ctx.world.user)) {
+      ctx.err.push(line(`cd: ${t}：Permission denied（權限不足）`, 'err'));
       return 1;
     }
     ctx.world.cwd = p;
@@ -440,9 +454,22 @@ export const COMMANDS: Record<string, Cmd> = {
             code = 2;
             continue;
           }
-          for (const file of [...fs.files.keys()].filter((x) => isInside(x, p) && !x.includes('/.git/')).sort()) list.push(file);
-        } else if (fs.isFile(p)) list.push(p);
-        else {
+          if (!fs.can(p, 'r', ctx.world.user)) {
+            ctx.err.push(line(`grep: ${f}：Permission denied（權限不足）`, 'err'));
+            code = 2;
+            continue;
+          }
+          for (const file of [...fs.files.keys()].filter((x) => isInside(x, p) && !x.includes('/.git/')).sort()) {
+            if (fs.can(file, 'r', ctx.world.user)) list.push(file);
+          }
+        } else if (fs.isFile(p)) {
+          if (!fs.can(p, 'r', ctx.world.user)) {
+            ctx.err.push(line(`grep: ${f}：Permission denied（權限不足）`, 'err'));
+            code = 2;
+            continue;
+          }
+          list.push(p);
+        } else {
           ctx.err.push(line(`grep: ${f}：沒有這個檔案或資料夾`, 'err'));
           code = 2;
         }
@@ -498,6 +525,11 @@ export const COMMANDS: Record<string, Cmd> = {
         code = 1;
         continue;
       }
+      if (!ctx.world.fs.can(p, 'r', ctx.world.user)) {
+        ctx.err.push(line(`wc: ${f}：Permission denied（權限不足）`, 'err'));
+        code = 1;
+        continue;
+      }
       sources.push({ name: f, text: ctx.world.fs.read(p)! });
     }
     for (const s of sources) {
@@ -530,6 +562,11 @@ export const COMMANDS: Record<string, Cmd> = {
         const p = resolvePath(ctx.world.cwd, f);
         if (!ctx.world.fs.isFile(p)) {
           ctx.err.push(line(`sort: ${f}：${ctx.world.fs.isDir(p) ? '是資料夾' : '沒有這個檔案或資料夾'}`, 'err'));
+          code = 1;
+          continue;
+        }
+        if (!ctx.world.fs.can(p, 'r', ctx.world.user)) {
+          ctx.err.push(line(`sort: ${f}：Permission denied（權限不足）`, 'err'));
           code = 1;
           continue;
         }
@@ -568,6 +605,11 @@ export const COMMANDS: Record<string, Cmd> = {
           code = 1;
           continue;
         }
+        if (!ctx.world.fs.can(p, 'r', ctx.world.user)) {
+          ctx.err.push(line(`uniq: ${f}：Permission denied（權限不足）`, 'err'));
+          code = 1;
+          continue;
+        }
         sources.push({ name: f, text: ctx.world.fs.read(p)! });
       }
       if (code) return code;
@@ -599,6 +641,10 @@ export const COMMANDS: Record<string, Cmd> = {
       ctx.err.push(line(`tree: ${t}：${fs.isFile(p) ? '不是資料夾' : '沒有這個資料夾'}`, 'err'));
       return 1;
     }
+    if (!fs.can(p, 'r', ctx.world.user)) {
+      ctx.err.push(line(`tree: ${t}：Permission denied（權限不足）`, 'err'));
+      return 1;
+    }
     let dirs = 0;
     let files = 0;
     ctx.out.push(segs({ text: t, cls: 'dir' }));
@@ -606,6 +652,11 @@ export const COMMANDS: Record<string, Cmd> = {
       const entries = fs.children(dir).filter((e) => flags.has('a') || !e.name.startsWith('.'));
       entries.forEach((e, i) => {
         const last = i === entries.length - 1;
+        if (e.dir && !fs.can(e.path, 'r', ctx.world.user)) {
+          ctx.out.push(segs({ text: prefix + (last ? '└── ' : '├── '), cls: 'dim' }, { text: `${e.name}/ [Permission denied]`, cls: 'err' }));
+          dirs++;
+          return;
+        }
         ctx.out.push(segs({ text: prefix + (last ? '└── ' : '├── '), cls: 'dim' }, { text: e.dir ? e.name + '/' : e.name, cls: e.dir ? 'dir' : 'file' }));
         if (e.dir) {
           dirs++;
@@ -785,6 +836,10 @@ function headTail(ctx: Ctx, args: string[], name: 'head' | 'tail'): number {
     const p = resolvePath(ctx.world.cwd, rest[0]);
     if (!ctx.world.fs.isFile(p)) {
       ctx.err.push(line(`${name}: ${rest[0]}：${ctx.world.fs.isDir(p) ? '是資料夾' : '沒有這個檔案或資料夾'}`, 'err'));
+      return 1;
+    }
+    if (!ctx.world.fs.can(p, 'r', ctx.world.user)) {
+      ctx.err.push(line(`${name}: ${rest[0]}：Permission denied（權限不足）`, 'err'));
       return 1;
     }
     text = ctx.world.fs.read(p)!;
