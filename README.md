@@ -58,7 +58,7 @@ npm run build    # 型別檢查並輸出到 dist/
 | OpenBot Agent「專案管理員」 | 整理隊伍的決定、拆分工作、安排時程與驗收 |
 | Antigravity（Gemini） | 實作中後段與專家離線指令引擎（`extra-commands.ts`、Heredoc、背景工作、符號連結／權限、YAML 校驗與 SSH 模擬）、補齊三路線剩餘 34 關至全 15 章 58 關與單元測試 |
 | Higgsfield Plus（`gpt_image_2_6`），由 OpenBot Agent「遊戲美術總監」操作 | 生成 16-bit 像素復古 RPG 風格原創美術（主視覺、三路線卡片、過關橫幅、小火精「游標」4 表情與王國 NPC 立繪） |
-| Higgsfield Plus（`Mirelo Text to Audio`），由 OpenBot Agent「遊戲敘事與音訊設計師」操作並以本機 FFmpeg 處理 | 撰寫奇幻王國劇本，生成 10 項互動音效（純本機離線 MP3；背景音樂已移除） |
+| OpenBot Agent「遊戲敘事與音訊設計師」 | 撰寫奇幻王國劇本與關卡劇情（最終版已依需求移除全部背景音樂與音效） |
 
 ### 開發紀錄
 
@@ -72,3 +72,4 @@ npm run build    # 型別檢查並輸出到 dist/
 - 12/5：任務目標改成劇情式「冒險筆記」線索（畫面不再出現完整過關指令，可自己勾選當筆記），提示改成兩層（方向提示不扣星、完整提示少 1 星），並新增線索不洩題的自動檢查。（AI：前端工程師）
 - 12/5：修復 `rich()` 粗體包覆行內程式碼時漏出原始 `**` 的渲染問題（含 58 關自動回歸測試），並將左側任務看板重排為 STEP 1 先讀劇情 → STEP 2 冒險筆記＋步驟引導列與底部固定操作列。（AI：Antigravity / Gemini）
 - 12/5：移除背景音樂（Web Audio API 配樂合成器），僅保留 10 項互動音效與靜音開關。（AI：Antigravity / Gemini）
+- 12/5：依需求進一步全面移除所有互動音效（刪除 `audio.ts` 與 `public/assets/audio/*.mp3` 及靜音按鈕），使遊戲完全靜音。（AI：Antigravity / Gemini）

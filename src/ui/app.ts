@@ -9,7 +9,6 @@ import { COMMAND_DOCS, spellName } from '../engine/docs';
 import { BADGES, RewardStore, SHOP_ITEMS, type BadgeDef, type ShopItem } from '../game/badges';
 import { SANDBOX_PRESETS } from '../game/sandbox';
 import { APOTHECARY_SCENE, HERO_BANNER, ICONS, SCENE_ART, STARDUST_COIN, TRACK_ART, VICTORY_BANNER, characterImg, cursorImg, noteSvg, pearlSvg, setActiveFlame } from './art';
-import { AudioManager } from './audio';
 import { button, el, esc, rich } from './dom';
 import { FsTreeView, gitBadges } from './fstree';
 import { GraphView } from './graph';
@@ -53,7 +52,6 @@ export class App {
   private readonly toastHost: HTMLElement;
   private overlay: HTMLElement | null = null;
   private tab: Tab = 'mission';
-  private audio = new AudioManager();
   private readonly rewards = new RewardStore();
   private lastReward: { coinsEarned: number; newBadges: BadgeDef[] } | null = null;
   private hintBtn: HTMLButtonElement | null = null;
@@ -119,31 +117,12 @@ export class App {
       'coin-pill',
       `<img class="pixel-art coin-icon" src="${STARDUST_COIN}" width="18" height="18" alt="" aria-hidden="true" /><b>${this.rewards.state.coins}</b><span class="coin-label">・勳章 ${this.rewards.state.unlocked.length}/${BADGES.length}</span>`,
       () => {
-        this.audio.play('page_turn');
         this.showRewardsModal('badges', false);
       },
       '開啟勳章殿堂與星露藥舖',
     );
-    right.append(coinBtn, el('span', 'player-title', `<small>${esc(track.name)} 稱號</small><b>${esc(this.game.titleFor(track.id))}</b>`), this.makeAudioBtn());
+    right.append(coinBtn, el('span', 'player-title', `<small>${esc(track.name)} 稱號</small><b>${esc(this.game.titleFor(track.id))}</b>`));
     this.header.append(brand, pill, right);
-  }
-
-  private makeAudioBtn(): HTMLButtonElement {
-    const muted = this.audio.isMuted();
-    const b = button('icon-btn audio-btn', muted ? ICONS.mute : ICONS.sound, () => {
-      const m = this.audio.toggleMute();
-      this.syncAudioButtons(m);
-    }, muted ? '開啟音效' : '靜音');
-    b.setAttribute('aria-pressed', String(muted));
-    return b;
-  }
-
-  private syncAudioButtons(muted: boolean): void {
-    for (const b of this.shell.querySelectorAll<HTMLButtonElement>('.audio-btn')) {
-      b.innerHTML = muted ? ICONS.mute : ICONS.sound;
-      b.setAttribute('aria-label', muted ? '開啟音效' : '靜音');
-      b.setAttribute('aria-pressed', String(muted));
-    }
   }
 
   private buildTabs(): void {
@@ -155,7 +134,6 @@ export class App {
     this.tabs.innerHTML = '';
     for (const [id, label] of items) {
       const b = button('tab', esc(label), () => {
-        this.audio.play('button_click');
         this.setTab(id);
       });
       b.dataset.tab = id;
@@ -252,7 +230,6 @@ export class App {
     const switcher = el('div', 'sb-tracks');
     for (const t of TRACKS) {
       const b = button(`btn sm ${t.id === track ? 'primary' : 'ghost'}`, esc(t.name), () => {
-        this.audio.play('page_turn');
         this.enterSandbox(t.id);
       });
       switcher.append(b);
@@ -260,12 +237,10 @@ export class App {
     const actions = el('div', 'mission-actions');
     actions.append(
       button('btn ghost', `${ICONS.restart}<span>重置沙盒世界</span>`, () => {
-        this.audio.play('page_turn');
         this.enterSandbox(track);
         this.toast('沙盒世界已重置');
       }),
       button('btn', `${ICONS.map}<span>回到冒險</span>`, () => {
-        this.audio.play('page_turn');
         this.enterLevel(this.savedCampaignLevel ?? LEVELS[0], false);
         this.term.focus();
       }),
@@ -299,7 +274,6 @@ export class App {
       const p = SANDBOX_PRESETS[t.id];
       grid.append(
         button('sb-pick-card', `<b>${esc(p.title)}</b><span>${esc(p.subtitle)}</span>`, () => {
-          this.audio.play('page_turn');
           this.enterSandbox(t.id);
         }),
       );
@@ -421,7 +395,6 @@ export class App {
     if (input.checked) this.clueNotes.add(i);
     else this.clueNotes.delete(i);
     this.saveClueNotes();
-    this.audio.play('button_click');
     this.updateClues();
   }
 
@@ -481,7 +454,6 @@ export class App {
       else this.showHint();
     }
     if (res.effects.tldr) {
-      this.audio.play('cursor_chirp');
       if (!this.game.sandbox) {
         const r = this.rewards.onTldrUsed();
         if (r.newBadges.length) {
@@ -492,7 +464,6 @@ export class App {
     }
     if (res.effects.edit) this.openEditor(res.effects.edit);
     if (!res.ok) {
-      this.audio.play('syntax_error');
       const stderr = res.lines
         .filter((l) => l.kind === 'err' || l.kind === 'warn')
         .map((l) => l.text)
@@ -510,8 +481,7 @@ export class App {
         this.game.sandbox ? undefined : this.game.level,
       );
       if (card) this.term.printHtml('why-line', card);
-    } else if (res.events.some((e) => e.type === 'git' && e.ok && (e.sub === 'commit' || e.sub === 'merge'))) this.audio.play('git_commit');
-    else if (!res.newlyDone.length && res.events.some((e) => (e.type === 'ls' && e.all) || e.type === 'cd')) this.audio.play('fog_clear');
+    }
     this.afterTurn(res);
   }
 
@@ -536,24 +506,18 @@ export class App {
           newly.length > 1 ? `一次達成 ${newly.length} 條線索！（${count}/${total}）` : clues[0] ? `線索達成：${plain(clues[0])}` : `王國起了變化……（${count}/${total}）`,
           'spark',
         );
-        this.audio.play('spell_cast');
       }
     }
     this.refresh();
     if (res.completed) {
       this.lastReward = this.rewards.onLevelClear(this.game.level, this.game.stars(), this.game.usedHint, this.game.progress.completed);
       this.buildHeader();
-      if (this.lastReward.newBadges.length) {
-        window.setTimeout(() => this.audio.play('badge_unlock'), 500);
-      }
-      this.audio.play('level_clear');
       this.term.printHtml('level-clear', `${cursorImg(28, 'happy')}<span>過關！輸入 <code>next</code> 或按畫面上的按鈕前往下一關。</span>`);
       window.setTimeout(() => this.showComplete(), 650);
     }
   }
 
   private showHint(): void {
-    this.audio.play('cursor_chirp');
     const text = this.game.nextHint();
     const tag = this.game.lastHintLayer === 2 ? '<b class="hint-tag full">完整提示</b>' : '<b class="hint-tag">方向提示</b>';
     this.term.printHtml('hint-line', `${cursorImg(24, 'thinking')}<span>${tag}${rich(text)}</span>`);
@@ -627,7 +591,6 @@ export class App {
         <p class="tagline">在指令王國 Shellandia，用真實終端機咒語從新手練到專家</p>
         <p class="title-story">這裡沒有滑鼠，王國的一磚一瓦全由<b>資料夾與檔案</b>編織而成。<br>帶著小火精「游標」，任選一條路線展開冒險！</p>
       </div>`;
-    hero.append(this.makeAudioBtn());
     card.append(hero);
     const cards = el('div', 'track-cards');
     for (const t of TRACKS) {
@@ -638,7 +601,6 @@ export class App {
         'track-card',
         `<span class="track-art"><img class="pixel-art" src="${art.src}" alt="" aria-hidden="true" decoding="async" /><span class="track-place">${esc(art.place)}</span></span><span class="track-body"><span class="track-name">${esc(t.name)}</span><span class="track-tag">${esc(t.tagline)}</span><span class="track-desc">${esc(t.desc)}</span><span class="track-meta">${ready ? `稱號：<b>${esc(this.game.titleFor(t.id))}</b>・${p.done}/${p.total} 關・${ICONS.star}${p.stars}` : '關卡製作中'}</span><span class="track-go">${ready ? (p.done ? '繼續' : '開始') : '敬請期待'}${ICONS.chevron}</span></span>`,
         () => {
-          this.audio.play('page_turn');
           const lv = this.game.nextInTrack(t.id);
           if (lv) this.startLevel(lv);
         },
@@ -651,7 +613,6 @@ export class App {
     const actions = el('div', 'title-actions');
     const resume = this.savedCampaignLevel ?? this.game.level;
     const cont = button('btn primary', `繼續上次：${esc(trackOf(resume).name)} ${esc(levelLabel(resume))} ${esc(resume.title)}`, () => {
-      this.audio.play('page_turn');
       if (this.game.sandbox) this.enterLevel(resume, false);
       this.closeOverlay();
       this.term.focus();
@@ -660,18 +621,15 @@ export class App {
     actions.append(
       cont,
       button('btn', `${ICONS.map}<span>關卡選單</span>`, () => {
-        this.audio.play('page_turn');
         this.showLevelSelect(trackOf(resume).id);
       }),
       button('btn', `<span>自由沙盒練習</span>`, () => {
-        this.audio.play('page_turn');
         this.showSandboxPicker();
       }),
       button(
         'btn',
         `<img class="pixel-art coin-icon" src="${STARDUST_COIN}" width="18" height="18" alt="" aria-hidden="true" /><span>勳章與藥舖（${this.rewards.state.unlocked.length}/${BADGES.length}）</span>`,
         () => {
-          this.audio.play('page_turn');
           this.showRewardsModal('badges', true);
         },
       ),
@@ -749,7 +707,6 @@ export class App {
     const box = el('div', 'modal complete');
     const oldTitle = this.header.querySelector('.player-title b')?.textContent ?? '';
     const newTitle = this.game.titleFor(track.id);
-    if (newTitle !== oldTitle) window.setTimeout(() => this.audio.play('badge_unlock'), 450);
     box.innerHTML = `
       <div class="complete-banner"><img class="pixel-art" src="${VICTORY_BANNER}" alt="" aria-hidden="true" decoding="async" /></div>
       <div class="complete-pearl">${cursorImg(88, 'happy', 'jump')}</div>
@@ -831,7 +788,6 @@ export class App {
 
   private announceBadges(badges: BadgeDef[]): void {
     if (!badges.length) return;
-    this.audio.play('badge_unlock');
     const names = badges.map((b) => `「${b.name}」`).join('、');
     this.toast(`獲得勳章：${names}（+50 星塵幣）`);
     this.term.printHtml('goal-done', `${ICONS.star}<span>解鎖勳章：<b>${esc(names)}</b></span>`);
@@ -964,11 +920,9 @@ export class App {
             const buyBtn = button('btn sm', `兌換 ${it.price} 幣`, () => {
               const r = this.rewards.buy(it.id);
               if (!r.ok) {
-                this.audio.play('syntax_error');
                 this.toast(r.reason ?? '無法兌換');
                 return;
               }
-              this.audio.play('badge_unlock');
               this.buildHeader();
               this.toast(`已兌換「${it.name}」`);
               this.showRewardsModal('shop', fromTitle);
@@ -995,7 +949,6 @@ export class App {
                   else this.rewards.equipTheme(it.id);
                   this.applyAppearance();
                   this.renderMission();
-                  this.audio.play('spell_cast');
                   this.toast(`已套用「${it.name}」`);
                   this.showRewardsModal('shop', fromTitle);
                 }),
@@ -1005,14 +958,12 @@ export class App {
             const buyBtn = button('btn sm', `解鎖 ${it.price} 幣`, () => {
               const r = this.rewards.buy(it.id);
               if (!r.ok) {
-                this.audio.play('syntax_error');
                 this.toast(r.reason ?? '無法兌換');
                 return;
               }
               this.applyAppearance();
               this.renderMission();
               this.buildHeader();
-              this.audio.play('badge_unlock');
               this.toast(`已解鎖並套用「${it.name}」`);
               this.showRewardsModal('shop', fromTitle);
             });
@@ -1037,7 +988,6 @@ export class App {
 
   private applyPotionEffect(it: ShopItem): void {
     if (!this.rewards.usePotion(it.id)) return;
-    this.audio.play('spell_cast');
     this.closeOverlay(true);
     if (it.id === 'potion_clarity') {
       this.game.freeHints += 1;
