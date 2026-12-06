@@ -5,10 +5,11 @@ import { manLines, tldrLines } from '../engine/commands';
 import { displayPath } from '../engine/path';
 import { isProtectedFor } from '../engine/protect';
 import { Game, type TurnResult } from '../game/game';
-import { LEVELS, STAGES, TRACKS, levelLabel, levelsOfStage, levelsOfTrack, nextLevel, stageOf, trackOf, type Level, type Speaker, type TrackId } from '../game/levels';
+import { LEVELS, STAGES, TRACKS, levelById, levelLabel, levelsOfStage, levelsOfTrack, nextLevel, stageOf, trackOf, type Level, type Speaker, type TrackId } from '../game/levels';
 import { load, save } from '../game/storage';
 import { COMMAND_DOCS, spellName } from '../engine/docs';
-import { BADGES, RewardStore, SHOP_ITEMS, badgeProgress, badgeSummary, type BadgeDef, type ShopItem } from '../game/badges';
+import { BADGES, RewardStore, SHOP_ITEMS, type BadgeDef, type ShopItem } from '../game/badges';
+import type { AchievementFilter } from '../game/achievement-wall';
 import {
   SAMPLE_CUSTOM_PACK_JSON,
   SANDBOX_PRESETS,
@@ -39,6 +40,7 @@ import { Prologue, hasSeenPrologue } from './prologue';
 import { buildLinuxIntroModal, hasSeenLinuxIntro, markLinuxIntroSeen } from './linux-intro';
 import { VimView } from './vim-view';
 import { buildWhyCardHtml } from './why';
+import { renderAchievementWall } from './achievement-wall';
 import { DockLayout } from './dock';
 import { devGroupLabel, devGroupOf, learnedToastText, type DevGroup, type DevTab } from '../game/learned-meta';
 import { deferSeedLearned, ensureDevToolsPack, isDevToolsPackLoaded, recordLearnedLazy } from '../lazy/devtools-pack';
@@ -113,6 +115,7 @@ export class App {
   private vimView: VimView | null = null;
   private tab: Tab = 'mission';
   private readonly rewards = new RewardStore();
+  private badgeWallFilter: AchievementFilter = 'all';
   private lastReward: { coinsEarned: number; newBadges: BadgeDef[] } | null = null;
   private hintBtn: HTMLButtonElement | null = null;
   /** 上一次畫面顯示的子任務達成狀態（用來找出「新達成」的線索、播動畫） */
@@ -1949,13 +1952,15 @@ export class App {
       else this.closeOverlay(true);
     };
     const head = el('div', 'modal-head');
+    const headRight = el(
+      'div',
+      'rewards-head-right',
+      `<span class="coin-summary"><img class="pixel-art coin-icon" src="${STARDUST_COIN}" width="20" height="20" alt="" aria-hidden="true" /><b>${this.rewards.state.coins}</b> ${esc(t('rewards.coins'))}</span>`,
+    );
+    headRight.append(this.makeLangBtn('ghost sm'));
     head.append(
       el('h2', '', esc(t('rewards.title'))),
-      el(
-        'div',
-        'rewards-head-right',
-        `<span class="coin-summary"><img class="pixel-art coin-icon" src="${STARDUST_COIN}" width="20" height="20" alt="" aria-hidden="true" /><b>${this.rewards.state.coins}</b> ${esc(t('rewards.coins'))}</span>`,
-      ),
+      headRight,
       button('icon-btn', ICONS.close, close, t('rewards.close')),
     );
     box.append(head);
@@ -1981,41 +1986,23 @@ export class App {
 
     const body = el('div', 'rewards-body');
     if (tab === 'badges') {
-      const sum = badgeSummary(this.rewards.state.unlocked);
-      const summaryEl = el(
-        'div',
-        'rewards-progress-summary',
-        `<div class="rps-main"><div class="rps-row"><b>${esc(t('rewards.totalProgress'))}</b><span>${sum.total.current}/${sum.total.target}（${sum.total.pct}%）</span></div><div class="rps-bar" role="progressbar" aria-label="${esc(t('rewards.totalProgress'))}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${sum.total.pct}"><i style="width:${sum.total.pct}%"></i></div></div><div class="rps-subs"><div class="rps-sub"><div class="rps-row"><span>${esc(t('rewards.chapterProgress'))}</span><b>${sum.chapter.current}/${sum.chapter.target}</b></div><div class="rps-bar sm"><i style="width:${sum.chapter.pct}%"></i></div></div><div class="rps-sub"><div class="rps-row"><span>${esc(t('rewards.specialProgress'))}</span><b>${sum.special.current}/${sum.special.target}</b></div><div class="rps-bar sm special"><i style="width:${sum.special.pct}%"></i></div></div></div>`,
-      );
-      body.append(summaryEl);
-
-      const renderGroup = (title: string, list: BadgeDef[]) => {
-        const sec = el('section', 'rewards-section');
-        const got = list.filter((b) => this.rewards.state.unlocked.includes(b.id)).length;
-        sec.append(el('h3', 'rewards-sec-title', `${esc(title)}<span>${got}/${list.length}</span>`));
-        const grid = el('div', 'badge-grid');
-        for (const badge of list) {
-          const b = localReward(badge);
-          const unlocked = this.rewards.state.unlocked.includes(b.id);
-          const prog = !unlocked ? badgeProgress(b.id, this.game.progress.completed, this.rewards.state) : null;
-          const pct = prog && prog.target > 0 ? Math.min(100, Math.round((prog.current / prog.target) * 100)) : 0;
-          const progHtml = prog
-            ? `<div class="badge-prog"><div class="badge-prog-bar"><i style="width:${pct}%"></i></div><span class="badge-prog-lbl">${esc(prog.label)}</span></div>`
-            : '';
-          grid.append(
-            el(
-              'div',
-              `badge-card${unlocked ? ' unlocked' : ' locked'}`,
-              `<img class="pixel-art badge-img" src="${b.img}" width="56" height="56" alt="" aria-hidden="true" loading="lazy" decoding="async" /><div class="badge-info"><b>${esc(b.name)}</b><p>${esc(b.desc)}</p>${progHtml}<span class="badge-tag">${esc(unlocked ? t('rewards.unlocked') : t('rewards.locked'))}</span></div>`,
-            ),
-          );
-        }
-        sec.append(grid);
-        return sec;
-      };
       body.append(
-        renderGroup(t('rewards.chapterGroup'), BADGES.filter((b) => b.group === 'chapter')),
-        renderGroup(t('rewards.specialGroup'), BADGES.filter((b) => b.group === 'special')),
+        renderAchievementWall({
+          completed: this.game.progress.completed,
+          state: this.rewards.state,
+          initialFilter: this.badgeWallFilter,
+          onFilterChange: (f) => {
+            this.badgeWallFilter = f;
+          },
+          onSelectLevel: (levelId) => {
+            const lv = levelById(levelId);
+            if (lv) this.startLevel(lv);
+          },
+          onTryTerminal: () => {
+            if (fromTitle) this.startLevel(this.game.level);
+            else this.closeOverlay(true);
+          },
+        }),
       );
     } else {
       body.append(
