@@ -185,6 +185,10 @@ export function pickTreeRoot(cwd: string, extraPaths?: Iterable<string>): string
 }
 
 /** 純函式建構資料夾樹顯示模型與快照簽章（無 DOM 依賴，方便單元測試）。 */
+export function formatDirLabel(name: string, dir: boolean): string {
+  return dir && name !== '~' && name !== '/' ? `${name}/` : name;
+}
+
 export function buildTreeModel(game: Game, rawBadges: TreeBadges = {}, opts: TreeBuildOptions = {}): TreeModel {
   const { fs, cwd } = game.world;
   const collapseOverrides = opts.collapseOverrides ?? new Map<string, boolean>();
@@ -522,7 +526,7 @@ export class FsTreeView {
 
     node.innerHTML =
       caret +
-      `<span class="fs-icon">${icon}</span><span class="fs-name">${esc(entry.name)}${entry.dir && entry.name !== '~' ? '/' : ''}</span>` +
+      `<span class="fs-icon">${icon}</span><span class="fs-name">${esc(formatDirLabel(entry.name, entry.dir))}</span>` +
       (note ? `<span class="fs-note">${esc(note)}</span>` : '') +
       collapsedCount +
       linkHint +

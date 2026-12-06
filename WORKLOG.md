@@ -76,6 +76,11 @@
 直接推 `main`、不要 force push；推之前 `git pull --rebase`；每一版都要能 build；每加一個指令就加測試。
 
 ## 工作紀錄（新的在上面）
+### 12/06 10:37｜Antigravity AI 助手（agy）｜UNIX 3-3 第 4 步改為 `cat` 驗證藍圖完好＋修復全關卡資料夾樹根目錄顯示 `//`
+- UNIX 3-3 第 4 步改為 `cat ~/satchel/mine_blueprint.txt`（讀出收進囊中的藍圖確認字跡完好，避免與右側資料夾樹即時顯示 `mv` 結果重複），同步更新中英劇情、線索、提示與解答（`levels-unix-adv.ts`、`levels-en-unix.ts`、`learning-hints-en.ts`）。
+- 修復 `src/ui/fstree.ts` 在根目錄為 `/` 時多補一條斜線顯示成 `//` 的全關卡顯示問題，抽出 `formatDirLabel()` 並於 `tests/fstree.test.ts` 補上單元測試。
+- 驗證：`tsc --noEmit`、vitest 全過（1203 passed / 16 skipped）、`npm run build`、金鑰前綴掃描 0 命中。
+
 ### 12/06 09:45｜Antigravity AI 助手（agy）｜修復 UNIX 3-2 `/var/log` 與 3-3 `/tmp` 未 `ls` 前就顯示子檔名的迷霧問題
 - `Level` 新增 `known?: string[]`（在資料夾樹顯示資料夾名稱但以迷霧遮蔽其內容，需執行 `ls` 才揭露）；`unix-3-2` 改為 `reveal: [HOME], known: ['/var/log']`、`unix-3-3` 改為 `reveal: [HOME, H('satchel')], known: ['/tmp']`，`fstree.ts` 與 `kingdom-map.ts` 同步納入 `level.known`。
 - 更新 `tests/fstree.test.ts` 驗證未 `ls` 前 `/var/log/gate.log` 與 `/tmp/{junk_note.tmp, mine_blueprint.txt}` 皆被迷霧遮蔽、`ls` 後即刻顯示。驗證：`tsc`、vitest 1203 passed、`build`、金鑰掃描 0 命中。

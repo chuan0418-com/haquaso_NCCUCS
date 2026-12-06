@@ -152,7 +152,7 @@ export const UNIX_ADV_LEVELS: Level[] = [
       { who: 'mog', text: '喂，學徒！你是不是把新畫好的礦坑藍圖忘在**晨露營地 `/tmp`** 裡了？' },
       { who: 'cursor', text: '糟糕！`/tmp`（temporary）是暫存目錄，只要王國一到黎明重新開機，清風就會把 `/tmp` 裡的東西全部掃光光！' },
       { who: 'mog', text: '天快亮了！先看看營地裡還留著哪些東西，把藍圖搬回你家目錄的冒險行囊裡，再把那張被露水淋濕的廢紙清掉。' },
-      { who: 'cursor', text: '搬完別忘了打開行囊看一眼，確認藍圖真的平安到家！' },
+      { who: 'cursor', text: '搬完別忘了讀一下行囊裡的藍圖內容，確認文字沒有被露水暈開！' },
     ],
     objectives: [
       { text: '用 `ls /tmp` 確認晨露營地裡有哪些暫存檔', clue: '看看晨露營地留了什麼', check: (s) => ev(s, 'ls', (e) => e.path === '/tmp') },
@@ -163,13 +163,13 @@ export const UNIX_ADV_LEVELS: Level[] = [
         live: true,
       },
       { text: '用 `rm /tmp/junk_note.tmp` 清理掉營地裡的廢紙', clue: '清掉營地裡的濕廢紙', check: (s) => !s.world.fs.exists('/tmp/junk_note.tmp'), live: true },
-      { text: '用 `ls ~/satchel` 確認藍圖已經平安到家', clue: '打開行囊確認藍圖到家', check: (s) => evSeq(s, (e) => e.type === 'mv', (e) => e.type === 'ls' && e.path === H('satchel')) },
+      { text: '用 `cat ~/satchel/mine_blueprint.txt` 讀出藍圖內容，確認字跡完好', clue: '讀出收進囊中的藍圖確認完好', check: (s) => evSeq(s, (e) => e.type === 'mv', (e) => e.type === 'read' && e.path === H('satchel/mine_blueprint.txt')) },
     ],
     hints: [
       '先輸入 ls /tmp 查看暫存區裡有什麼。',
       '輸入 mv /tmp/mine_blueprint.txt ~/satchel/ 把重要藍圖搬回家目錄。',
       '輸入 rm /tmp/junk_note.tmp 清掉廢紙。',
-      '最後輸入 ls ~/satchel 確認藍圖平安到位！',
+      '最後輸入 cat ~/satchel/mine_blueprint.txt 讀出藍圖內容確認完好！',
     ],
     setup: () =>
       kingdomFs(
@@ -185,8 +185,8 @@ export const UNIX_ADV_LEVELS: Level[] = [
     par: 4,
     learned: ['/tmp', '/home', 'mv', 'rm'],
     outro: '呼，千鈞一髮！以後記住：暫時要丟的檔案才放 `/tmp`，重要的作品永遠存在 `/home` 底下的家目錄裡！',
-    solution: ['ls /tmp', 'mv /tmp/mine_blueprint.txt ~/satchel/', 'rm /tmp/junk_note.tmp', 'ls ~/satchel'],
-    quick: ['ls /tmp', 'mv /tmp/mine_blueprint.txt ~/satchel/', 'rm /tmp/junk_note.tmp', 'ls ~/satchel'],
+    solution: ['ls /tmp', 'mv /tmp/mine_blueprint.txt ~/satchel/', 'rm /tmp/junk_note.tmp', 'cat ~/satchel/mine_blueprint.txt'],
+    quick: ['ls /tmp', 'mv /tmp/mine_blueprint.txt ~/satchel/', 'rm /tmp/junk_note.tmp', 'cat ~/satchel/mine_blueprint.txt'],
   },
   // ───── 第 4 章：權限、王璽與法師環境 ─────
   {

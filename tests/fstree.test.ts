@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Game } from '../src/game/game';
-import { DIR_BATCH_LIMIT, buildTreeModel, gitBadges } from '../src/ui/fstree';
+import { DIR_BATCH_LIMIT, buildTreeModel, formatDirLabel, gitBadges } from '../src/ui/fstree';
 
 describe('資料夾樹效能優化（簽章快取、折疊與分批渲染）', () => {
   it('唯讀指令（pwd / echo / cat）不改變快照簽章，確保 0 DOM 重繪', () => {
@@ -145,5 +145,12 @@ describe('資料夾樹效能優化（簽章快取、折疊與分批渲染）', (
     const g11 = new Game('unix-1-1');
     g11.start(g11.level);
     expect(buildTreeModel(g11).treeRoot).toBe('/home/apprentice');
+
+    // 根目錄 `/` 與家目錄 `~` 不會多補斜線變成 `//` 或 `~/`
+    expect(formatDirLabel('/', true)).toBe('/');
+    expect(formatDirLabel('~', true)).toBe('~');
+    expect(formatDirLabel('tmp', true)).toBe('tmp/');
+    expect(formatDirLabel('/home', true)).toBe('/home/');
+    expect(formatDirLabel('gate.log', false)).toBe('gate.log');
   });
 });

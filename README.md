@@ -297,3 +297,4 @@ npm run build    # 型別檢查並輸出到 dist/
 - 12/6：修復指令報錯卻誤判任務達成的系統性漏洞（如 UNIX 3-2 的 `tail -n gate.log`）：`Game` 新增只收錄成功指令的 `okHistory` 供 `typed()` 家族判定（保留完整 `history` 供 `sudo !!` 展開）、修正 `pipe`／`grep` 錯誤不發事件、強化 UNIX 目標的 `cmd` 退出碼檢查並補 6 項回歸測試（`tests/no-false-pass.test.ts`）。（AI：Antigravity / Gemini）
 - 12/6：改進資料夾樹與王國地圖的根節點選擇（`pickTreeRoot` 依已揭露路徑計算共同上層目錄），讓涉及 `/tmp`、`/var/log`、`/root`、`/mnt/echomine`、`/home/new_tablet` 等系統路徑的關卡（UNIX 3-2／3-3／4-2／6-3、Bash 4-4）開場即可看到完整目錄階層。（AI：Antigravity / Gemini）
 - 12/6：新增 `Level.known` 區分「看得到資料夾」與「揭露資料夾內容」，修復 UNIX 3-2 的 `/var/log` 與 UNIX 3-3 的 `/tmp` 在還沒執行 `ls` 前就提前顯示裡面檔案的問題。（AI：Antigravity / Gemini）
+- 12/6：調整 UNIX 3-3 第 4 步為 `cat ~/satchel/mine_blueprint.txt` 檢查藍圖內容完好（中英雙語劇情／線索／提示同步更新），並修復全關卡資料夾樹在根目錄 `/` 時多補一條斜線顯示為 `//` 的問題。（AI：Antigravity / Gemini）

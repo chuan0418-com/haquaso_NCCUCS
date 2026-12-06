@@ -58,7 +58,7 @@ export const FULL_HINTS_EN: Partial<Record<string, readonly string[]>> = {
     "Run `ls /tmp` to find out what was left in the temporary camp.",
     "Run `mv /tmp/mine_blueprint.txt ~/satchel/` to move the original blueprint into your satchel.",
     "Remove the discarded note with `rm /tmp/junk_note.tmp`.",
-    "Run `ls ~/satchel` to confirm the blueprint arrived.",
+    "Run `cat ~/satchel/mine_blueprint.txt` to read the rescued blueprint and verify it is intact.",
   ],
   'unix-4-1': [
     "Try `cat sealed_map.txt` to see the permission error. Then run `ls -l` to inspect the permission bits.",

@@ -1,6 +1,13 @@
 # Sean 另一台電腦（agy／Antigravity）｜即時進度紀錄
 > 寫法見 [README.md](README.md)。新的寫在最上面。開工前先 `git pull --rebase origin main`，看其他 log 最上面一筆，避開別人 `🟡 進行中` 的檔案。
 
+### 12/06 10:37｜✅ 完成｜UNIX 3-3 第 4 步改為 `cat` 確認藍圖完好＋修復全關卡資料夾樹根目錄顯示 `//`
+- 改了：`src/ui/fstree.ts`、`src/game/levels-unix-adv.ts`、`src/i18n/levels-en-unix.ts`、`src/i18n/learning-hints-en.ts`、`tests/fstree.test.ts`、`WORKLOG.md`、`README.md`。
+- 內容：
+  1. 依方案 2a 調整 UNIX 3-3 第 4 步：保留右側樹即時呈現 `mv` 搬移結果，將原本重複感較高的 `ls ~/satchel` 改為 `cat ~/satchel/mine_blueprint.txt`（檢查藍圖內容完好），同步更新中英劇情、冒險筆記線索、提示與解答。
+  2. 修復 `src/ui/fstree.ts` 根目錄 `/` 多補一條斜線顯示為 `//` 的全關卡 bug（抽出 `formatDirLabel` 並在 `tests/fstree.test.ts` 補單元測試）。
+- 驗證：`tsc --noEmit`、vitest 專案 44 檔 1203 passed / 16 skipped（含備份共 47 檔 1271 passed）、`npm run build`、金鑰掃描 0 命中。
+
 ### 12/06 09:45｜✅ 完成｜修復 UNIX 3-2 `/var/log` 與 3-3 `/tmp` 未 `ls` 前就暴雷子檔名的問題（新增 `Level.known`）
 - 改了：`src/game/levels.ts`、`src/game/game.ts`、`src/game/levels-unix-adv.ts`、`src/ui/fstree.ts`、`src/ui/kingdom-map.ts`、`tests/fstree.test.ts`、`WORKLOG.md`、`README.md`。
 - 根因：`unix-3-2` 的 `/var/log` 與 `unix-3-3` 的 `/tmp` 原本寫在 `reveal`（會直接攤開子檔名），導致還沒執行 `ls` 就先露出 `gate.log`、`junk_note.tmp`、`mine_blueprint.txt`，而底下的 `? 還沒看過，用 ls 探索` 其實是 `/` 的迷霧。
