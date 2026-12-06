@@ -8818,3 +8818,144 @@ summary,
     grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) minmax(0, 0.7fr);
   }
 }
+
+/* ───────────────────────── 載入中的空狀態骨架框架（skeleton） ───────────────────────── */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+.skeleton {
+  --skel-a: rgba(255, 255, 255, 0.06);
+  --skel-b: rgba(255, 255, 255, 0.14);
+  padding: 8px 0;
+}
+.skel-bar,
+.skel-dot {
+  display: block;
+  border-radius: 6px;
+  background: linear-gradient(90deg, var(--skel-a) 0%, var(--skel-b) 50%, var(--skel-a) 100%);
+  background-size: 200% 100%;
+  animation: skel-shine 1.4s ease-in-out infinite;
+}
+.skel-line {
+  height: 12px;
+  margin: 10px 0;
+}
+.skel-sub {
+  height: 9px;
+  margin: 6px 0 0;
+  opacity: 0.7;
+}
+.skel-title {
+  height: 20px;
+  margin-bottom: 14px;
+}
+.skel-tabs {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+.skel-chip {
+  width: 72px;
+  height: 26px;
+  border-radius: 999px;
+}
+.skel-block {
+  height: 120px;
+  margin-bottom: 8px;
+  border-radius: 10px;
+}
+.skel-table {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.skel-row {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+.skel-cell {
+  flex: 1;
+  height: 12px;
+}
+.skel-wide {
+  flex: 3;
+  height: 12px;
+}
+.skel-head .skel-bar {
+  height: 10px;
+  opacity: 0.6;
+}
+.skel-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.skel-item {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+.skel-dot {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+}
+.skel-item-text {
+  flex: 1;
+}
+.skel-item-text .skel-line {
+  margin: 0;
+}
+.devtools-loading.skeleton {
+  padding: 20px 24px;
+  text-align: left;
+}
+@keyframes skel-shine {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: -100% 0;
+  }
+}
+/* 延遲載入的圖片：載入前顯示閃光底色。動畫只跑有限次數，就算漏接 load 事件也會自動消失，不會卡在透明角色圖背後 */
+img[loading='lazy']:not(.is-loaded) {
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0.05) 0%, rgba(255, 255, 255, 0.13) 50%, rgba(255, 255, 255, 0.05) 100%);
+  background-size: 200% 100%;
+  border-radius: 6px;
+  animation:
+    skel-img 1.4s ease-in-out 8,
+    skel-img-off 0.01s linear 11.2s forwards;
+}
+@keyframes skel-img {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: -100% 0;
+  }
+}
+@keyframes skel-img-off {
+  to {
+    background: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .skel-bar,
+  .skel-dot {
+    animation: none;
+  }
+  img[loading='lazy']:not(.is-loaded) {
+    animation: skel-img-off 0.01s linear 11.2s forwards;
+  }
+}

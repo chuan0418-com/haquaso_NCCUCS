@@ -76,6 +76,11 @@
 直接推 `main`、不要 force push；推之前 `git pull --rebase`；每一版都要能 build；每加一個指令就加測試。
 
 ## 工作紀錄（新的在上面）
+### 12/06｜Claude Code（前端）｜載入中顯示空狀態骨架框架
+- 新共用元件 `src/ui/skeleton.ts`：`skeleton({ kind: 'lines'|'table'|'list'|'panel', rows, cols, label })` 回傳骨架元素（`role=status`、`aria-busy`、骨架 aria-hidden、狀態文字給螢幕閱讀器）；行列數有上限。之後新的非同步畫面請沿用它。
+- 套用：`index.html` 開機骨架（inline CSS，App 啟動時 `replaceChildren` 換掉）；咒語工具分包載入（panel）；排行榜（table）、班級（list）、學生名單（table）；`img[loading=lazy]` 載入前閃光底色（`installImageSkeletons` 在 load／error 加 `is-loaded`，動畫 8 輪後自動去底色當保險）。
+- 驗證：tsc、vitest 1271 passed／16 skipped、build、金鑰掃描 src 0 命中（dist 唯一命中是既有 `flame_aurora.webp` 二進位內容）；headless Chrome 截圖看過開機骨架與三種版型。
+
 ### 12/06｜Claude Code（前端）｜終端機大量輸出批次寫入
 - `Terminal.print()` 原本每行 append 並讀 `scrollHeight`（每行強制排版一次）；改成建好所有行後用 `appendBatch` 一次寫入、裁到 600 行、只捲動一次；超過上限的輸出只建最後 600 行。邏輯抽到 `src/ui/log-batch.ts`（不依賴 DOM，node 可測）。
 - 驗證：tsc、vitest 1265 passed／16 skipped、build、金鑰掃描 0 命中。未在瀏覽器實測毫秒數。

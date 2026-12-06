@@ -7,6 +7,7 @@ import { NAME_MAX, trackTotals } from '../cloud/model';
 import { cloud, type BoardRow, type ClassInfo, type StudentRow } from '../cloud/service';
 import { button, el, esc } from './dom';
 import { ICONS } from './art';
+import { skeleton } from './skeleton';
 
 export type CloudTab = 'account' | 'board' | 'class';
 
@@ -622,7 +623,7 @@ export class CloudView {
     bar.append(this.act(bilingual('重新整理', 'Refresh'), () => void this.loadBoard()));
     box.append(bar);
     if (!this.board) {
-      box.append(el('p', 'cloud-note', esc(this.busy ? bilingual('讀取中…', 'Loading…') : '—')));
+      box.append(this.busy ? skeleton({ kind: 'table', rows: 6, cols: 7, label: bilingual('讀取排行榜中…', 'Loading leaderboard…') }) : el('p', 'cloud-note', '—'));
       return;
     }
     if (!this.board.length) {
@@ -677,7 +678,7 @@ export class CloudView {
       return;
     }
     if (!this.joined && this.busy) {
-      box.append(el('p', 'cloud-note', esc(bilingual('讀取中…', 'Loading…'))));
+      box.append(skeleton({ kind: 'list', rows: 3, label: bilingual('讀取班級中…', 'Loading classes…') }));
       return;
     }
 
@@ -754,7 +755,7 @@ export class CloudView {
     box.append(head);
     const list = this.students;
     if (!list) {
-      box.append(el('p', 'cloud-note', esc(bilingual('讀取中…', 'Loading…'))));
+      box.append(skeleton({ kind: 'table', rows: 4, cols: 6, label: bilingual('讀取學生名單中…', 'Loading students…') }));
       return;
     }
     if (!list.length) {

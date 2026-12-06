@@ -12,9 +12,35 @@
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="mobile-web-app-capable" content="yes" />
     <title>Shell Quest：指令冒險</title>
+    <style>
+      /* 開機骨架：JS 還沒跑完前先畫出版型，App 啟動後整塊換掉 */
+      html, body { margin: 0; background: #120f26; }
+      .boot { display: flex; flex-direction: column; gap: 12px; height: 100vh; height: 100dvh; padding: 12px; box-sizing: border-box; }
+      .boot-top { height: 44px; flex: none; }
+      .boot-main { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) minmax(0, 1fr); gap: 12px; min-height: 0; }
+      .boot-top, .boot-panel { border-radius: 14px; background: #1c1840; border: 1px solid rgba(255, 255, 255, 0.08); }
+      .boot-panel { padding: 16px; display: flex; flex-direction: column; gap: 10px; }
+      .boot-bar { display: block; height: 12px; border-radius: 6px; background: linear-gradient(90deg, #262054 0%, #332c6b 50%, #262054 100%); background-size: 200% 100%; animation: boot-shine 1.4s ease-in-out infinite; }
+      .boot-bar.t { height: 18px; width: 55%; }
+      .boot-term { background: #0c0a1c; }
+      .boot-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+      @keyframes boot-shine { from { background-position: 100% 0; } to { background-position: -100% 0; } }
+      @media (max-width: 760px) { .boot-main { grid-template-columns: 1fr; grid-template-rows: auto 1fr; } .boot-side { display: none; } }
+      @media (prefers-reduced-motion: reduce) { .boot-bar { animation: none; } }
+    </style>
   </head>
   <body>
-    <div id="app"></div>
+    <div id="app" aria-busy="true">
+      <div class="boot" role="status">
+        <span class="boot-sr">Shell Quest 載入中…</span>
+        <div class="boot-top" aria-hidden="true"></div>
+        <div class="boot-main" aria-hidden="true">
+          <div class="boot-panel"><span class="boot-bar t"></span><span class="boot-bar" style="width: 90%"></span><span class="boot-bar" style="width: 75%"></span><span class="boot-bar" style="width: 82%"></span></div>
+          <div class="boot-panel boot-term"><span class="boot-bar" style="width: 40%"></span><span class="boot-bar" style="width: 65%"></span></div>
+          <div class="boot-panel boot-side"><span class="boot-bar t"></span><span class="boot-bar" style="width: 70%"></span><span class="boot-bar" style="width: 50%"></span></div>
+        </div>
+      </div>
+    </div>
     <noscript>這個遊戲需要開啟 JavaScript 才能玩。</noscript>
     <script type="module" src="./src/main.ts"></script>
   </body>

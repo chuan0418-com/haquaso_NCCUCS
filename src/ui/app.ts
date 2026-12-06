@@ -45,6 +45,7 @@ import { DockLayout } from './dock';
 import { devGroupLabel, devGroupOf, learnedToastText, type DevGroup, type DevTab } from '../game/learned-meta';
 import { deferSeedLearned, ensureDevToolsPack, isDevToolsPackLoaded, recordLearnedLazy } from '../lazy/devtools-pack';
 import { ensureEnPack, isEnPackLoaded } from '../lazy/en-pack';
+import { installImageSkeletons, skeleton } from './skeleton';
 import { PlacementView, placementLabel } from './placement-view';
 import { loadPlacement } from '../game/placement';
 import { BASH_LABS, loadBashLabProgress, type BashLabId } from '../game/bash-labs';
@@ -176,8 +177,11 @@ export class App {
     this.term.input.addEventListener('input', () => {
       if (this.tour.active) this.tour.close(true);
     });
-    this.root.append(this.shell);
+    // 換掉 index.html 裡的開機骨架
+    this.root.replaceChildren(this.shell);
+    this.root.removeAttribute('aria-busy');
     installPressFeedback(this.shell);
+    if (typeof document !== 'undefined') installImageSkeletons(document);
 
     this.buildTabs();
     this.term.onSubmit = (cmd) => this.submit(cmd);
@@ -1509,7 +1513,7 @@ export class App {
       void ensureDevToolsPack().then(openWith);
       return;
     }
-    const loading = el('div', 'devtools-loading', `<p>${esc(bilingual('正在開啟咒語工具…', 'Loading tools…'))}</p>`);
+    const loading = skeleton({ kind: 'panel', rows: 5, label: bilingual('正在開啟咒語工具…', 'Loading tools…'), className: 'devtools-loading' });
     this.openOverlay(loading, 'sheet devtools-sheet', devGroupLabel(devGroupOf(tab)), true, close);
     this.overlayKind = { kind: 'devtools', tab, fromTitle };
     void ensureDevToolsPack()
