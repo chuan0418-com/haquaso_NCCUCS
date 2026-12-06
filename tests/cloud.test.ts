@@ -1,12 +1,14 @@
 /** 雲端（Firebase REST）：欄位轉換、進度合併、班級代碼，以及用假伺服器跑登入、同步、排行榜、導生流程。 */
-import { afterEach, describe, expect, it } from 'vitest';
-import { CloudError, setFetch } from '../src/cloud/api';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { classifyCloudError, CloudError, setFetch } from '../src/cloud/api';
 import { cleanName, makeClassCode, mergeProgress, normalizeClassCode, progressFromCloud, progressToCloud, summarize } from '../src/cloud/model';
 import { CloudService } from '../src/cloud/service';
 import { decodeFields, decodeValue, encodeFields, type Plain } from '../src/cloud/value';
 import { loadProgress } from '../src/game/game';
 import { LEVELS, levelsOfTrack } from '../src/game/levels';
 import { save } from '../src/game/storage';
+import { setLocale } from '../src/i18n/locale';
+import { cloudRecoveryInfo, errorText } from '../src/ui/cloud-view';
 
 const [L1, L2, L3] = LEVELS.map((l) => l.id);
 
@@ -119,7 +121,11 @@ function fakeFirebase() {
   return { docs, fetcher };
 }
 
-afterEach(() => setFetch(null));
+afterEach(() => {
+  setFetch(null);
+  setLocale('zh-TW');
+  vi.useRealTimers();
+});
 
 describe('雲端服務流程（假伺服器）', () => {
   it('註冊、上傳進度到排行榜；另一台裝置登入時合併雲端與本機進度', async () => {
@@ -247,5 +253,198 @@ describe('錯誤代碼（真實 API 的錯誤格式）', () => {
     await expect(signIn('a@b.c', 'x')).rejects.toMatchObject({ code: 'WEAK_PASSWORD' });
     setFetch((async () => body([{ error: { code: 403, message: 'Missing or insufficient permissions.', status: 'PERMISSION_DENIED' } }], 403)) as typeof fetch);
     await expect(getDoc('t', 'users/y')).rejects.toMatchObject({ code: 'PERMISSION_DENIED' });
+  });
+});
+
+describe('權杖到期、撤銷、權限拒絕與離線錯誤回饋、存檔保護與防重試循環', () => {
+  const jsonRes = (body: unknown, status = 200) =>
+    new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
+
+  it('權杖中途到期（401 UNAUTHENTICATED）時只換新 1 次並成功恢復同步', async () => {
+    const fb = fakeFirebase();
+    let refreshCalls = 0;
+    let rejectedOnce = false;
+    setFetch((async (input, init) => {
+      const url = new URL(String(input));
+      if (url.hostname === 'securetoken.googleapis.com') {
+        refreshCalls++;
+        return jsonRes({ user_id: 'uid-alice', id_token: 'fresh-tok', refresh_token: 'fresh-ref', expires_in: '3600' });
+      }
+      const auth = (init?.headers as Record<string, string> | undefined)?.Authorization;
+      if (url.hostname === 'firestore.googleapis.com' && auth === 'Bearer stale-tok' && !rejectedOnce) {
+        rejectedOnce = true;
+        return jsonRes({ error: { code: 401, message: 'Request had invalid authentication credentials.', status: 'UNAUTHENTICATED' } }, 401);
+      }
+      return fb.fetcher(input, init);
+    }) as typeof fetch);
+
+    save('progress', { completed: { [L1]: { stars: 3, commands: 4 } } });
+    const svc = new CloudService();
+    svc.session = { uid: 'uid-alice', email: 'alice@example.test', idToken: 'stale-tok', refreshToken: 'r-1', expiresAt: Date.now() + 3600_000 };
+    svc.name = '愛麗絲';
+
+    await svc.sync();
+    expect(refreshCalls).toBe(1);
+    expect(svc.syncState).toBe('ok');
+    expect(svc.session?.idToken).toBe('fresh-tok');
+    expect(svc.autoSyncPaused).toBe(false);
+    expect(loadProgress().completed).toEqual({ [L1]: { stars: 3, commands: 4 } });
+  });
+
+  it('權杖到期且換新失敗（TOKEN_EXPIRED）時停止重試、安全登出並完整保留本機存檔與信箱', async () => {
+    let refreshCalls = 0;
+    setFetch((async (input) => {
+      const url = new URL(String(input));
+      if (url.hostname === 'securetoken.googleapis.com') {
+        refreshCalls++;
+        return jsonRes({ error: { code: 400, message: 'TOKEN_EXPIRED', status: 'INVALID_ARGUMENT' } }, 400);
+      }
+      return jsonRes({ error: { code: 401, status: 'UNAUTHENTICATED' } }, 401);
+    }) as typeof fetch);
+
+    save('progress', { completed: { [L1]: { stars: 2, commands: 5 }, [L2]: { stars: 3, commands: 7 } } });
+    const svc = new CloudService();
+    svc.session = { uid: 'uid-bob', email: 'bob@example.test', idToken: 'old', refreshToken: 'expired-ref', expiresAt: Date.now() - 10_000 };
+
+    await svc.sync();
+    expect(refreshCalls).toBe(1);
+    expect(svc.signedIn).toBe(false);
+    expect(svc.syncState).toBe('error');
+    expect(svc.lastError).toBe('TOKEN_EXPIRED');
+    expect(svc.lastErrorKind).toBe('expired');
+    expect(svc.lastEmail).toBe('bob@example.test');
+    expect(svc.autoSyncPaused).toBe(true);
+    // 本機存檔不受影響
+    expect(loadProgress().completed).toEqual({ [L1]: { stars: 2, commands: 5 }, [L2]: { stars: 3, commands: 7 } });
+  });
+
+  it('權杖遭撤銷（TOKEN_REVOKED / INVALID_REFRESH_TOKEN）時安全登出，重新登入後恢復同步', async () => {
+    const fb = fakeFirebase();
+    let revoked = true;
+    let refreshCalls = 0;
+    setFetch((async (input, init) => {
+      const url = new URL(String(input));
+      if (url.hostname === 'securetoken.googleapis.com') {
+        refreshCalls++;
+        if (revoked) return jsonRes({ error: { code: 400, message: 'TOKEN_REVOKED', status: 'INVALID_ARGUMENT' } }, 400);
+      }
+      return fb.fetcher(input, init);
+    }) as typeof fetch);
+
+    save('progress', { completed: { [L1]: { stars: 3, commands: 3 } } });
+    const svc = new CloudService();
+    await svc.register('小華', 'hua@example.test', 'secret1');
+    // 模擬權杖快過期並遭撤銷
+    svc.session!.expiresAt = Date.now() - 5_000;
+    await svc.sync();
+
+    expect(refreshCalls).toBe(1);
+    expect(svc.signedIn).toBe(false);
+    expect(svc.lastErrorKind).toBe('revoked');
+    expect(svc.autoSyncPaused).toBe(true);
+    expect(loadProgress().completed).toEqual({ [L1]: { stars: 3, commands: 3 } });
+
+    // 復原：重新登入後清除錯誤並恢復同步
+    revoked = false;
+    await svc.login('hua@example.test', 'secret1');
+    expect(svc.signedIn).toBe(true);
+    expect(svc.syncState).toBe('ok');
+    expect(svc.lastError).toBe('');
+    expect(svc.autoSyncPaused).toBe(false);
+  });
+
+  it('權限拒絕（PERMISSION_DENIED）時暫停自動背景上傳避免重試循環，本機存檔仍安全保留', async () => {
+    vi.useFakeTimers();
+    let firestoreCalls = 0;
+    setFetch((async (input) => {
+      const url = new URL(String(input));
+      if (url.hostname === 'firestore.googleapis.com') {
+        firestoreCalls++;
+        return jsonRes({ error: { code: 403, message: 'Missing or insufficient permissions.', status: 'PERMISSION_DENIED' } }, 403);
+      }
+      return jsonRes({});
+    }) as typeof fetch);
+
+    save('progress', { completed: { [L1]: { stars: 1, commands: 10 } } });
+    const svc = new CloudService();
+    svc.session = { uid: 'uid-perm', email: 'perm@example.test', idToken: 'tok', refreshToken: 'ref', expiresAt: Date.now() + 3600_000 };
+    svc.name = '測試員';
+
+    await svc.sync();
+    expect(firestoreCalls).toBe(1);
+    expect(svc.signedIn).toBe(true);
+    expect(svc.syncState).toBe('error');
+    expect(svc.lastError).toBe('PERMISSION_DENIED');
+    expect(svc.lastErrorKind).toBe('permission');
+    expect(svc.autoSyncPaused).toBe(true);
+
+    // 之後即使再次觸發自動排程也不應進入重試循環
+    (svc as unknown as { schedulePush: () => void }).schedulePush();
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(firestoreCalls).toBe(1);
+    expect(loadProgress().completed).toEqual({ [L1]: { stars: 1, commands: 10 } });
+  });
+
+  it('離線／網路失敗時暫停自動同步並保留登入與本機存檔，網路恢復後手動重試即復原', async () => {
+    const fb = fakeFirebase();
+    let online = false;
+    let attempts = 0;
+    setFetch((async (input, init) => {
+      attempts++;
+      if (!online) throw new TypeError('Failed to fetch');
+      return fb.fetcher(input, init);
+    }) as typeof fetch);
+
+    save('progress', { completed: { [L2]: { stars: 3, commands: 6 } } });
+    const svc = new CloudService();
+    svc.session = { uid: 'uid-off', email: 'off@example.test', idToken: 'tok', refreshToken: 'ref', expiresAt: Date.now() + 3600_000 };
+    svc.name = '離線勇者';
+
+    await svc.sync();
+    expect(attempts).toBe(1);
+    expect(svc.signedIn).toBe(true);
+    expect(svc.syncState).toBe('error');
+    expect(svc.lastErrorKind).toBe('offline');
+    expect(svc.autoSyncPaused).toBe(true);
+    expect(loadProgress().completed).toEqual({ [L2]: { stars: 3, commands: 6 } });
+
+    // 網路恢復後手動重試成功
+    online = true;
+    await svc.sync();
+    expect(svc.syncState).toBe('ok');
+    expect(svc.lastError).toBe('');
+    expect(svc.autoSyncPaused).toBe(false);
+    expect(loadProgress().completed).toEqual({ [L2]: { stars: 3, commands: 6 } });
+  });
+
+  it('繁中／EN 雙語錯誤回饋與復原建議涵蓋到期、撤銷、權限拒絕與離線，且 EN 無殘留漢字', () => {
+    const cases: Array<[string, ReturnType<typeof classifyCloudError>]> = [
+      ['TOKEN_EXPIRED', 'expired'],
+      ['UNAUTHENTICATED', 'expired'],
+      ['TOKEN_REVOKED', 'revoked'],
+      ['INVALID_REFRESH_TOKEN', 'revoked'],
+      ['PERMISSION_DENIED', 'permission'],
+      ['OFFLINE', 'offline'],
+      ['NETWORK', 'offline'],
+    ];
+    const hasHan = /\p{Script=Han}/u;
+
+    for (const [code, expectedKind] of cases) {
+      expect(classifyCloudError(new CloudError(code))).toBe(expectedKind);
+
+      setLocale('zh-TW');
+      const zhMsg = errorText(new CloudError(code));
+      const zhInfo = cloudRecoveryInfo(code);
+      expect(zhInfo.kind).toBe(expectedKind);
+      expect(zhMsg).toContain('本機存檔');
+      expect(zhInfo.localSafe).toContain('本機');
+
+      setLocale('en');
+      const enMsg = errorText(new CloudError(code));
+      const enInfo = cloudRecoveryInfo(code);
+      expect(enInfo.kind).toBe(expectedKind);
+      expect(enMsg).toContain('local progress');
+      expect([enMsg, enInfo.title, enInfo.detail, enInfo.localSafe].join(' ')).not.toMatch(hasHan);
+    }
   });
 });

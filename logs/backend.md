@@ -6,6 +6,15 @@
 - 會動：`src/engine/bash.ts`、`src/engine/types.ts`、`src/engine/docs.ts`、新測試 `tests/bash-arrays.test.ts`（不動 `src/ui/`）。
 - 程式在哪：分支 `feat/parser-arrays`（worktree `../hq-parser`），通過測試後推 main。
 
+### 12/06 12:34｜✅ 完成｜Firebase 權杖到期／撤銷／權限拒絕／離線之繁中／EN 回饋與復原
+- 程式在獨立工作區 `wt-cloud-recovery`，分支 `backend/cloud-recovery`，基底 `577b4d6`（未推遠端、未更動線上資料或部署、無任何真金鑰）。
+- **雲端錯誤分類與防重試循環**（`src/cloud/api.ts`、`src/cloud/service.ts`）：
+  - 新增 `classifyCloudError` 區分 `expired`（`TOKEN_EXPIRED`／`UNAUTHENTICATED`／`HTTP_401`）、`revoked`（`TOKEN_REVOKED`／`INVALID_REFRESH_TOKEN`／`USER_DISABLED`／`USER_NOT_FOUND`）、`permission`（`PERMISSION_DENIED`／`HTTP_403`）、`offline`（`OFFLINE`／`NETWORK`／`UNAVAILABLE`／`HTTP_503`），並於 `navigator.onLine === false` 即早回報 `OFFLINE`。
+  - 新增 `withToken` 與共享 `refreshInFlight`：遇中途 `401` 最多強制換新權杖重試 **1 次**（絕不重試循環）；換新失敗或遭撤銷時以 `expireSession` 安全登出並保留 `lastError`／`lastErrorKind`／`lastEmail`；遇 `permission`／`offline` 自動設 `autoSyncPaused = true` 停止背景上傳，**全程絕不更動本機 `progress` 與 `snapshot`**。
+- **繁中／EN 雙語 UI 回饋與復原操作**（`src/ui/cloud-view.ts`）：
+  - 補齊 `errorText` 與 `cloudRecoveryInfo` 雙語說明（明確告知「本機存檔完整保留」）；新增復原卡片（已登入與到期登出皆顯示、預填 `lastEmail`），提供「手動重試同步／恢復連線後重試」、「重新登入」與「繼續離線遊玩」操作，同步狀態膠囊區分離線／權限不足已暫停。
+- **驗證**：擴充 `tests/cloud.test.ts` 新增 6 組測試（單次換權杖恢復、到期失敗、撤銷重登、權限拒絕無循環、離線恢復、雙語檢查）；`npx tsc --noEmit`、`npx vitest run`（**45 檔、1214 passed | 16 skipped**）、`npm run build` 全數通過，OpenCC `s2tw` 0 簡體字。
+
 ### 12/06｜✅ 完成｜GitHub Actions 自動部署到 Firebase Hosting
 - 已做：`firebase init hosting:github` 建好服務帳戶並寫入 repo Secret `FIREBASE_SERVICE_ACCOUNT_SHELL_QUEST_WEB`；新增 `.github/workflows/firebase-hosting-merge.yml`（推 main → 測試 → build → 部署 live）與 `firebase-hosting-pull-request.yml`（PR 預覽）。
 - 改動：加 Node 22；build 前從 `https://shell-quest-web.web.app/__/firebase/init.json` 讀 Firebase 網頁設定（不需額外 Secret、repo 不放金鑰，log 會遮蔽）；測試失敗就不部署；連續推送時只部署最新一次。

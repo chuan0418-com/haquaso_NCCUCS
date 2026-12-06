@@ -10,7 +10,7 @@
 import { loadProgress, type Progress } from '../game/game';
 import { load, onSave, remove, save } from '../game/storage';
 import * as api from './api';
-import { CloudError, type Doc, type Session } from './api';
+import { classifyCloudError, CloudError, type CloudErrorKind, type Doc, type Session } from './api';
 import { cloudEnabled } from './config';
 import { googleSignIn, type GoogleResult } from './google';
 import { cleanName, makeClassCode, mergeProgress, normalizeClassCode, progressFromCloud, progressToCloud, summarize } from './model';
@@ -86,9 +86,15 @@ export class CloudService {
   syncState: SyncState = 'idle';
   lastSync = 0;
   lastError = '';
+  lastErrorKind: CloudErrorKind | null = null;
+  /** 發生權杖失效、權限拒絕或離線錯誤時暫停自動背景上傳，避免重試循環；使用者手動同步或重新登入後恢復。 */
+  autoSyncPaused = false;
+  /** 權杖到期／撤銷時暫存帳號信箱，方便重新登入表單預填（不存密碼或權杖）。 */
+  lastEmail = '';
   private listeners = new Set<() => void>();
   private applyProgress: ((p: Progress) => void) | null = null;
   private pushTimer: ReturnType<typeof setTimeout> | null = null;
+  private refreshInFlight: Promise<Session> | null = null;
   private started = false;
   /** 雲端還沒有名稱時用的預設名稱（Google 帳號名稱） */
   private suggestedName = '';
@@ -112,7 +118,7 @@ export class CloudService {
     this.started = true;
     this.applyProgress = applyProgress;
     onSave((key) => {
-      if (key === 'progress' && this.session) this.schedulePush();
+      if (key === 'progress' && this.session && !this.autoSyncPaused) this.schedulePush();
     });
     const saved = load<unknown>(SESSION_KEY, null);
     if (isSession(saved)) {
@@ -127,19 +133,108 @@ export class CloudService {
     save('cloud-name', this.name);
   }
 
-  private async token(): Promise<string> {
+  /** 清除目前的錯誤提示狀態（使用者選擇暫時離線遊玩時呼叫）；不會更動本機存檔。 */
+  clearError(): void {
+    this.lastError = '';
+    this.lastErrorKind = null;
+    if (this.syncState === 'error') this.syncState = this.session ? 'idle' : 'idle';
+    this.emit();
+  }
+
+  /**
+   * 權杖到期或遭撤銷時安全結束登入狀態：
+   * - 只清除雲端登入階段，絕不動本機進度（progress / snapshot）
+   * - 保留 lastError、lastErrorKind 與 lastEmail，讓 UI 顯示明確復原指引
+   * - 暫停自動背景同步，避免任何重試循環
+   */
+  private expireSession(code: string, kind: CloudErrorKind): void {
+    if (this.pushTimer) clearTimeout(this.pushTimer);
+    this.pushTimer = null;
+    this.refreshInFlight = null;
+    if (this.session?.email) this.lastEmail = this.session.email;
+    this.session = null;
+    this.name = '';
+    this.suggestedName = '';
+    this.classes = [];
+    this.lastSync = 0;
+    this.autoSyncPaused = true;
+    this.lastError = code;
+    this.lastErrorKind = kind;
+    this.syncState = 'error';
+    remove(SESSION_KEY);
+    remove('cloud-name');
+    this.emit();
+  }
+
+  private async token(forceRefresh = false): Promise<string> {
     if (!this.session) throw new CloudError('NOT_SIGNED_IN');
-    if (this.session.expiresAt - 60_000 < Date.now()) {
+    if (forceRefresh || this.session.expiresAt - 60_000 < Date.now()) {
+      const target = this.session;
       try {
-        this.session = await api.refreshSession(this.session);
-        this.persistSession();
+        if (!this.refreshInFlight) {
+          this.refreshInFlight = api.refreshSession(target).finally(() => {
+            this.refreshInFlight = null;
+          });
+        }
+        const refreshed = await this.refreshInFlight;
+        if (this.session && this.session.uid === refreshed.uid) {
+          this.session = refreshed;
+          this.persistSession();
+        }
       } catch (e) {
-        // 權杖被撤銷或帳號被刪：登出；網路問題則保留登入，下次再試
-        if (e instanceof CloudError && e.code !== 'NETWORK') this.logout();
+        const kind = classifyCloudError(e);
+        const code = e instanceof CloudError ? e.code : String(e);
+        if (kind === 'expired' || kind === 'revoked') {
+          this.expireSession(code, kind);
+        } else if (kind === 'offline') {
+          this.autoSyncPaused = true;
+          this.lastError = code;
+          this.lastErrorKind = kind;
+        }
         throw e;
       }
     }
     return this.session.idToken;
+  }
+
+  /**
+   * 帶權杖執行雲端請求：若伺服器回應 UNAUTHENTICATED / TOKEN_EXPIRED，最多強制換新權杖重試 1 次，
+   * 絕不進入重試循環；換新或重試仍失敗時安全登出並保留本機存檔。
+   */
+  private async withToken<T>(op: (token: string) => Promise<T>): Promise<T> {
+    const tok = await this.token(false);
+    try {
+      return await op(tok);
+    } catch (e) {
+      const kind = classifyCloudError(e);
+      if (kind === 'expired' && this.session) {
+        const fresh = await this.token(true);
+        try {
+          return await op(fresh);
+        } catch (retryErr) {
+          const retryKind = classifyCloudError(retryErr);
+          const retryCode = retryErr instanceof CloudError ? retryErr.code : String(retryErr);
+          if (retryKind === 'expired' || retryKind === 'revoked') {
+            this.expireSession(retryCode, retryKind);
+          }
+          throw retryErr;
+        }
+      }
+      if (kind === 'revoked') {
+        const code = e instanceof CloudError ? e.code : String(e);
+        this.expireSession(code, kind);
+      } else if (kind === 'permission' || kind === 'offline') {
+        this.autoSyncPaused = true;
+      }
+      throw e;
+    }
+  }
+
+  private resetRecoveryOnSignIn(): void {
+    this.autoSyncPaused = false;
+    this.lastError = '';
+    this.lastErrorKind = null;
+    if (this.session?.email) this.lastEmail = this.session.email;
   }
 
   async register(name: string, email: string, password: string): Promise<void> {
@@ -148,6 +243,7 @@ export class CloudService {
     this.session = await api.signUp(email.trim(), password);
     this.name = n;
     this.classes = [];
+    this.resetRecoveryOnSignIn();
     this.persistSession();
     this.emit();
     await this.sync();
@@ -155,6 +251,7 @@ export class CloudService {
 
   async login(email: string, password: string): Promise<void> {
     this.session = await api.signIn(email.trim(), password);
+    this.resetRecoveryOnSignIn();
     this.persistSession();
     this.emit();
     await this.sync();
@@ -166,6 +263,7 @@ export class CloudService {
     this.session = session;
     this.name = '';
     this.suggestedName = cleanName(displayName) ?? '';
+    this.resetRecoveryOnSignIn();
     this.persistSession();
     this.emit();
     await this.sync();
@@ -175,15 +273,21 @@ export class CloudService {
     return api.sendPasswordReset(email.trim());
   }
 
-  logout(): void {
+  logout(keepEmail = false): void {
     if (this.pushTimer) clearTimeout(this.pushTimer);
     this.pushTimer = null;
+    this.refreshInFlight = null;
+    if (keepEmail && this.session?.email) this.lastEmail = this.session.email;
+    else if (!keepEmail) this.lastEmail = '';
     this.session = null;
     this.name = '';
     this.suggestedName = '';
     this.classes = [];
     this.syncState = 'idle';
     this.lastSync = 0;
+    this.lastError = '';
+    this.lastErrorKind = null;
+    this.autoSyncPaused = false;
     remove(SESSION_KEY);
     remove('cloud-name');
     this.emit();
@@ -200,10 +304,16 @@ export class CloudService {
   /** 下載雲端進度、和本機合併（每關取較好的成績），再上傳。換電腦登入就能接著玩。 */
   async sync(): Promise<void> {
     if (!this.session) return;
+    if (this.pushTimer) {
+      clearTimeout(this.pushTimer);
+      this.pushTimer = null;
+    }
+    this.autoSyncPaused = false;
     this.setState('syncing');
     try {
-      const token = await this.token();
-      const doc = await api.getDoc(token, `users/${this.session.uid}`);
+      const uid = this.session.uid;
+      const doc = await this.withToken((tok) => api.getDoc(tok, `users/${uid}`));
+      if (!this.session) return;
       if (doc) {
         if (!this.name) this.name = str(doc.data.name);
         const cls = doc.data.classes;
@@ -225,15 +335,18 @@ export class CloudService {
   }
 
   private schedulePush(): void {
+    if (this.autoSyncPaused || !this.session) return;
     if (this.pushTimer) clearTimeout(this.pushTimer);
     this.pushTimer = setTimeout(() => {
       this.pushTimer = null;
+      if (this.autoSyncPaused || !this.session) return;
       void this.push();
     }, 1500);
   }
 
   async push(): Promise<void> {
     if (!this.session) return;
+    this.autoSyncPaused = false;
     this.setState('syncing');
     try {
       await this.pushNow();
@@ -244,31 +357,34 @@ export class CloudService {
 
   /** joining：正在加入的班級代碼（只有它可以新建學生文件） */
   private async pushNow(joining?: string): Promise<void> {
-    const token = await this.token();
-    const uid = this.session!.uid;
+    if (!this.session) throw new CloudError('NOT_SIGNED_IN');
+    const uid = this.session.uid;
     const progress = loadProgress();
     const sum = summarize(progress);
     const now = Date.now();
     const board = { name: this.name, stars: sum.stars, cleared: sum.cleared, unix: sum.tracks.unix, bash: sum.tracks.bash, git: sum.tracks.git, updatedAt: now };
     const cloudProgress = progressToCloud(progress);
     const current = str(load<{ levelId?: unknown } | null>('snapshot', null)?.levelId);
-    // 班級若被導師移除或代碼失效，就從自己的清單拿掉
+    // 班級若被導師移除（NOT_FOUND），就從自己的清單拿掉；權限／認證／離線錯誤必須往外拋出
     const kept: string[] = [];
     for (const code of this.classes) {
       try {
-        // 只有剛加入的班級可以建立學生文件；其他班級只更新已存在的文件，
-        // 導師移除學生（刪掉文件）後這裡會 NOT_FOUND，班級就從清單拿掉，不會自己又加回去。
-        await api.setDoc(token, `classes/${code}/students/${uid}`, { ...board, current, progress: cloudProgress }, code === joining ? undefined : 'existing');
+        await this.withToken((tok) =>
+          api.setDoc(tok, `classes/${code}/students/${uid}`, { ...board, current, progress: cloudProgress }, code === joining ? undefined : 'existing'),
+        );
         kept.push(code);
       } catch (e) {
-        if (!(e instanceof CloudError) || e.code === 'NETWORK') throw e;
+        if (e instanceof CloudError && (e.code === 'NOT_FOUND' || e.code === 'HTTP_404')) continue;
+        throw e;
       }
     }
     this.classes = kept;
-    await api.setDoc(token, `users/${uid}`, { name: this.name, classes: kept, progress: cloudProgress, updatedAt: now });
-    await api.setDoc(token, `leaderboard/${uid}`, board);
+    await this.withToken((tok) => api.setDoc(tok, `users/${uid}`, { name: this.name, classes: kept, progress: cloudProgress, updatedAt: now }));
+    await this.withToken((tok) => api.setDoc(tok, `leaderboard/${uid}`, board));
     this.lastSync = now;
     this.lastError = '';
+    this.lastErrorKind = null;
+    this.autoSyncPaused = false;
     this.setState('ok');
   }
 
@@ -278,15 +394,26 @@ export class CloudService {
   }
 
   private fail(e: unknown): void {
-    this.lastError = e instanceof CloudError ? e.code : String(e);
+    const code = e instanceof CloudError ? e.code : String(e);
+    const kind = classifyCloudError(e);
+    this.lastError = code;
+    this.lastErrorKind = kind;
+    if (kind === 'expired' || kind === 'revoked' || kind === 'permission' || kind === 'offline') {
+      this.autoSyncPaused = true;
+      if (this.pushTimer) {
+        clearTimeout(this.pushTimer);
+        this.pushTimer = null;
+      }
+    }
     this.setState('error');
   }
 
   // ---- 排行榜 ----
 
   async leaderboard(limit = 50): Promise<BoardRow[]> {
-    const token = this.session ? await this.token() : null;
-    const docs = await api.runQuery(token, { collection: 'leaderboard', orderBy: ['stars', 'DESCENDING'], limit });
+    const docs = this.session
+      ? await this.withToken((tok) => api.runQuery(tok, { collection: 'leaderboard', orderBy: ['stars', 'DESCENDING'], limit }))
+      : await api.runQuery(null, { collection: 'leaderboard', orderBy: ['stars', 'DESCENDING'], limit });
     return docs.map(toBoardRow).sort((a, b) => b.stars - a.stars || b.cleared - a.cleared || a.updatedAt - b.updatedAt);
   }
 
@@ -295,8 +422,7 @@ export class CloudService {
   async joinClass(input: string): Promise<ClassInfo> {
     const code = normalizeClassCode(input);
     if (!code) throw new CloudError('BAD_CODE');
-    const token = await this.token();
-    const doc = await api.getDoc(token, `classes/${code}`);
+    const doc = await this.withToken((tok) => api.getDoc(tok, `classes/${code}`));
     if (!doc) throw new CloudError('CLASS_NOT_FOUND');
     if (!this.classes.includes(code)) this.classes.push(code);
     await this.pushNow(code);
@@ -305,18 +431,19 @@ export class CloudService {
   }
 
   async leaveClass(code: string): Promise<void> {
-    const token = await this.token();
+    const uid = this.session?.uid;
+    if (!uid) throw new CloudError('NOT_SIGNED_IN');
     try {
-      await api.deleteDoc(token, `classes/${code}/students/${this.session!.uid}`);
+      await this.withToken((tok) => api.deleteDoc(tok, `classes/${code}/students/${uid}`));
     } catch (e) {
-      if (!(e instanceof CloudError) || e.code === 'NETWORK') throw e;
+      if (!(e instanceof CloudError) || (e.code !== 'NOT_FOUND' && e.code !== 'HTTP_404')) throw e;
     }
     this.classes = this.classes.filter((c) => c !== code);
     await this.pushNow();
   }
 
   async classInfo(code: string): Promise<ClassInfo | null> {
-    const doc = await api.getDoc(await this.token(), `classes/${code}`);
+    const doc = await this.withToken((tok) => api.getDoc(tok, `classes/${code}`));
     return doc ? toClass(doc) : null;
   }
 
@@ -325,13 +452,12 @@ export class CloudService {
   async createClass(name: string): Promise<ClassInfo> {
     const n = cleanName(name);
     if (!n) throw new CloudError('BAD_NAME');
-    const token = await this.token();
     for (let i = 0; i < 5; i++) {
       const code = makeClassCode();
-      const info = { name: n, mentorUid: this.session!.uid, mentorName: this.name, createdAt: Date.now() };
+      const info = { name: n, mentorUid: this.session?.uid ?? '', mentorName: this.name, createdAt: Date.now() };
       try {
-        await api.setDoc(token, `classes/${code}`, info, 'new');
-        return { code, ...info };
+        await this.withToken((tok) => api.setDoc(tok, `classes/${code}`, { ...info, mentorUid: this.session!.uid }, 'new'));
+        return { code, ...info, mentorUid: this.session!.uid };
       } catch (e) {
         // 代碼撞到已存在的班級就換一個
         if (e instanceof CloudError && (e.code === 'ALREADY_EXISTS' || e.code === 'FAILED_PRECONDITION' || e.code === 'HTTP_409')) continue;
@@ -342,17 +468,17 @@ export class CloudService {
   }
 
   async myClasses(): Promise<ClassInfo[]> {
-    const docs = await api.runQuery(await this.token(), { collection: 'classes', where: ['mentorUid', this.session!.uid] });
+    const docs = await this.withToken((tok) => api.runQuery(tok, { collection: 'classes', where: ['mentorUid', this.session!.uid] }));
     return docs.map(toClass).sort((a, b) => b.createdAt - a.createdAt);
   }
 
   async classStudents(code: string): Promise<StudentRow[]> {
-    const docs = await api.listDocs(await this.token(), `classes/${code}/students`);
+    const docs = await this.withToken((tok) => api.listDocs(tok, `classes/${code}/students`));
     return docs.map((d) => ({ ...toBoardRow(d), current: str(d.data.current), progress: progressFromCloud(d.data.progress) }));
   }
 
   async removeStudent(code: string, uid: string): Promise<void> {
-    await api.deleteDoc(await this.token(), `classes/${code}/students/${uid}`);
+    await this.withToken((tok) => api.deleteDoc(tok, `classes/${code}/students/${uid}`));
   }
 }
 
