@@ -148,9 +148,12 @@ export async function getDoc(token: string | null, path: string): Promise<Doc | 
   }
 }
 
-/** 整份覆寫（不存在就建立）。mustNotExist：只在文件不存在時建立。 */
-export async function setDoc(token: string, path: string, data: { [k: string]: Plain }, mustNotExist = false): Promise<void> {
-  const q = mustNotExist ? '?currentDocument.exists=false' : '';
+/**
+ * 整份覆寫（不存在就建立）。must：'new' 只在文件不存在時建立（已存在 → ALREADY_EXISTS）；
+ * 'existing' 只覆寫已存在的文件（不存在 → NOT_FOUND，不會重新建立）。
+ */
+export async function setDoc(token: string, path: string, data: { [k: string]: Plain }, must?: 'new' | 'existing'): Promise<void> {
+  const q = must ? `?currentDocument.exists=${must === 'existing'}` : '';
   await send(docUrl(path) + q, { method: 'PATCH', headers: headers(token, true), body: JSON.stringify({ fields: encodeFields(data) }) });
 }
 

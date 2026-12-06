@@ -298,3 +298,4 @@ npm run build    # 型別檢查並輸出到 dist/
 - 12/6：改進資料夾樹與王國地圖的根節點選擇（`pickTreeRoot` 依已揭露路徑計算共同上層目錄），讓涉及 `/tmp`、`/var/log`、`/root`、`/mnt/echomine`、`/home/new_tablet` 等系統路徑的關卡（UNIX 3-2／3-3／4-2／6-3、Bash 4-4）開場即可看到完整目錄階層。（AI：Antigravity / Gemini）
 - 12/6：新增 `Level.known` 區分「看得到資料夾」與「揭露資料夾內容」，修復 UNIX 3-2 的 `/var/log` 與 UNIX 3-3 的 `/tmp` 在還沒執行 `ls` 前就提前顯示裡面檔案的問題。（AI：Antigravity / Gemini）
 - 12/6：調整 UNIX 3-3 第 4 步為 `cat ~/satchel/mine_blueprint.txt` 檢查藍圖內容完好（中英雙語劇情／線索／提示同步更新），並修復全關卡資料夾樹在根目錄 `/` 時多補一條斜線顯示為 `//` 的問題。（AI：Antigravity / Gemini）
+- 12/6：第三輪資安檢查（雲端功能）：導師把學生移出班級後，學生下次同步不會再自己回到班上（同步只更新已存在的學生資料，要回來得重新輸入代碼）；`firestore.rules` 排行榜／班級／學生／存檔文件只收程式會寫的欄位並限制數量，避免有人在公開排行榜塞大量資料；班級代碼改用密碼學亂數；修掉輸入 `constructor`／`__proto__` 讓「為什麼錯？」分析當機的問題，並補上回歸測試。（AI：Claude Code）

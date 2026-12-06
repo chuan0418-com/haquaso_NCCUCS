@@ -106,6 +106,7 @@ function fakeFirebase() {
     if (method === 'GET') return docs.has(path) ? json({ name: name(path), fields: docs.get(path) }) : json({ error: { code: 404, message: `Document "${name(path)}" not found.`, status: 'NOT_FOUND' } }, 404);
     if (method === 'PATCH') {
       if (url.searchParams.get('currentDocument.exists') === 'false' && docs.has(path)) return json({ error: { code: 409, message: `Document already exists: ${name(path)}`, status: 'ALREADY_EXISTS' } }, 409);
+      if (url.searchParams.get('currentDocument.exists') === 'true' && !docs.has(path)) return json({ error: { code: 404, message: `No document to update: ${name(path)}`, status: 'NOT_FOUND' } }, 404);
       docs.set(path, body.fields);
       return json({ name: name(path), fields: body.fields });
     }
@@ -182,6 +183,18 @@ describe('雲端服務流程（假伺服器）', () => {
 
     await mentor.removeStudent(cls.code, roster[0].uid);
     expect(await mentor.classStudents(cls.code)).toEqual([]);
+
+    // 被移除的學生下次同步不會自己回到班上，而且班級從自己的清單拿掉
+    save('progress', { completed: { [L1]: { stars: 3, commands: 3 }, [L2]: { stars: 3, commands: 5 } } });
+    await student.push();
+    expect(student.syncState).toBe('ok');
+    expect(await mentor.classStudents(cls.code)).toEqual([]);
+    expect(student.classes).toEqual([]);
+    expect(decodeFields(fb.docs.get('users/uid-hua')).classes).toEqual([]);
+
+    // 想回來要重新輸入代碼加入
+    await student.joinClass(cls.code);
+    expect(await mentor.classStudents(cls.code)).toHaveLength(1);
   });
 
   it('學生退出班級後，導師清單與學生的班級清單都移除', async () => {

@@ -76,6 +76,12 @@
 直接推 `main`、不要 force push；推之前 `git pull --rebase`；每一版都要能 build；每加一個指令就加測試。
 
 ## 工作紀錄（新的在上面）
+### 12/06｜Claude Code（資安）｜第三輪資安檢查：雲端功能與錯誤分析
+- **導師移除學生無效**：學生每次同步都整份覆寫 `classes/<代碼>/students/<uid>`，導師刪掉後下次同步又建回來。改成只有「加入班級」時可以建立，其他同步帶 `currentDocument.exists=true`，文件被刪就 NOT_FOUND → 從自己的班級清單拿掉（`api.setDoc` 第 4 個參數改成 `'new' | 'existing'`）。
+- **`firestore.rules`**：排行榜、學生、班級、存檔文件加 `keys().hasOnly([...])` 欄位白名單；路線過關數 0～200、`progress` 最多 200 項、`current` 最多 40 字；班級更新也要檢查名稱。原本任何人都能在公開排行榜那筆塞約 1 MB 的額外欄位，看排行榜的人都要下載。`firebase deploy --only firestore:rules --dry-run` 編譯通過。**規則要另外發布**（GitHub Actions 只部署 Hosting）：`firebase deploy --only firestore:rules`。
+- 班級代碼改用 `crypto.getRandomValues`。
+- `explain.ts`：`WINDOWS_ALIASES[lower]` 改 `Object.hasOwn`，輸入 `constructor`／`__proto__` 不再丟 TypeError。
+- 測試：`tests/cloud.test.ts`（假伺服器支援 `exists=true`、移除後再同步不會回來）、`tests/security-2.test.ts`（+1）。
 ### 12/06 10:37｜Antigravity AI 助手（agy）｜UNIX 3-3 第 4 步改為 `cat` 驗證藍圖完好＋修復全關卡資料夾樹根目錄顯示 `//`
 - UNIX 3-3 第 4 步改為 `cat ~/satchel/mine_blueprint.txt`（讀出收進囊中的藍圖確認字跡完好，避免與右側資料夾樹即時顯示 `mv` 結果重複），同步更新中英劇情、線索、提示與解答（`levels-unix-adv.ts`、`levels-en-unix.ts`、`learning-hints-en.ts`）。
 - 修復 `src/ui/fstree.ts` 在根目錄為 `/` 時多補一條斜線顯示成 `//` 的全關卡顯示問題，抽出 `formatDirLabel()` 並於 `tests/fstree.test.ts` 補上單元測試。

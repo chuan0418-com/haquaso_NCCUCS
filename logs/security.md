@@ -1,9 +1,12 @@
 # 資安修補（Claude Code）｜即時進度紀錄
 > 寫法見 [README.md](README.md)。新的寫在最上面。
 
-### 12/06｜🟡 進行中｜第三輪檢查：雲端功能（Firestore 規則、班級）與錯誤分析當機
-- 要做：① 導師「移除」學生後，學生下次同步又自動回到班上；② `firestore.rules` 排行榜／學生／班級文件沒限制欄位，公開排行榜可被塞大量資料；③ 輸入 `constructor`／`__proto__` 讓 `explain.ts` 當機（上一輪留下的待辦）。
-- 會動：`src/cloud/api.ts`、`src/cloud/service.ts`、`firestore.rules`、`src/engine/explain.ts`（一行）、`tests/cloud.test.ts`、`tests/security-2.test.ts`、README、WORKLOG。在獨立 worktree 做，不動主工作目錄。
+### 12/06｜✅ 完成｜第三輪檢查：雲端功能（Firestore 規則、班級）與錯誤分析當機
+- 改了：`src/cloud/api.ts`、`service.ts`、`model.ts`、`firestore.rules`、`src/engine/explain.ts`（一行）、`tests/cloud.test.ts`、`tests/security-2.test.ts`、README、WORKLOG。在獨立 worktree 做，沒動主工作目錄。
+- 修了：① 導師移除學生後學生下次同步又回到班上；② 規則加欄位白名單與數量上限（公開排行榜原本可塞約 1 MB）；③ 班級代碼改密碼學亂數；④ `constructor`／`__proto__` 讓 explain.ts 當機。
+- 驗證：tsc 0 錯誤、vitest 1205 passed／16 skipped、build 通過、金鑰掃描 0 命中；規則 `--dry-run` 編譯通過。
+- **待人處理**：規則還沒發布到線上（CI 只部署 Hosting），要有權限的人跑 `firebase deploy --only firestore:rules`。
+- 檢查過沒問題：雲端畫面所有玩家名稱／班級名稱都有跳脫（沒有 XSS）；學生看不到同學；文件路徑有編碼。
 
 ### 12/05 21:10｜✅ 完成｜第二輪資安修補：萬用字元卡死、展開爆量、權限繞過、偽造 tar、檔案系統總量
 - 做法：這次在獨立 worktree（`origin/main` 為底）修改與測試，**完全沒動主工作目錄**（裡面有前端未提交的半成品）。

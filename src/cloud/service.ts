@@ -242,7 +242,8 @@ export class CloudService {
     }
   }
 
-  private async pushNow(): Promise<void> {
+  /** joining：正在加入的班級代碼（只有它可以新建學生文件） */
+  private async pushNow(joining?: string): Promise<void> {
     const token = await this.token();
     const uid = this.session!.uid;
     const progress = loadProgress();
@@ -255,7 +256,9 @@ export class CloudService {
     const kept: string[] = [];
     for (const code of this.classes) {
       try {
-        await api.setDoc(token, `classes/${code}/students/${uid}`, { ...board, current, progress: cloudProgress });
+        // 只有剛加入的班級可以建立學生文件；其他班級只更新已存在的文件，
+        // 導師移除學生（刪掉文件）後這裡會 NOT_FOUND，班級就從清單拿掉，不會自己又加回去。
+        await api.setDoc(token, `classes/${code}/students/${uid}`, { ...board, current, progress: cloudProgress }, code === joining ? undefined : 'existing');
         kept.push(code);
       } catch (e) {
         if (!(e instanceof CloudError) || e.code === 'NETWORK') throw e;
@@ -296,7 +299,7 @@ export class CloudService {
     const doc = await api.getDoc(token, `classes/${code}`);
     if (!doc) throw new CloudError('CLASS_NOT_FOUND');
     if (!this.classes.includes(code)) this.classes.push(code);
-    await this.pushNow();
+    await this.pushNow(code);
     if (!this.classes.includes(code)) throw new CloudError('CLASS_NOT_FOUND');
     return toClass(doc);
   }
@@ -327,7 +330,7 @@ export class CloudService {
       const code = makeClassCode();
       const info = { name: n, mentorUid: this.session!.uid, mentorName: this.name, createdAt: Date.now() };
       try {
-        await api.setDoc(token, `classes/${code}`, info, true);
+        await api.setDoc(token, `classes/${code}`, info, 'new');
         return { code, ...info };
       } catch (e) {
         // 代碼撞到已存在的班級就換一個

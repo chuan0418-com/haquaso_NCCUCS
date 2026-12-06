@@ -72,7 +72,14 @@ export function progressFromCloud(raw: Plain | undefined): Progress {
 /** 班級代碼：6 碼，去掉容易看錯的 0/O、1/I/L。 */
 const CODE_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 
-export function makeClassCode(rand: () => number = Math.random): string {
+/** 班級代碼等於入班鑰匙，用密碼學亂數（Math.random 可被推算） */
+function secureRandom(): number {
+  const buf = new Uint32Array(1);
+  globalThis.crypto.getRandomValues(buf);
+  return buf[0] / 2 ** 32;
+}
+
+export function makeClassCode(rand: () => number = secureRandom): string {
   let s = '';
   for (let i = 0; i < 6; i++) s += CODE_CHARS[Math.floor(rand() * CODE_CHARS.length) % CODE_CHARS.length];
   return s;

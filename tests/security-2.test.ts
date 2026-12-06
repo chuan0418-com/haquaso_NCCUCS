@@ -1,5 +1,6 @@
 /** 第二輪資安修補的回歸測試：萬用字元回溯卡死、大括號展開爆量、遞迴過深、原型鍵、權限繞過、偽造 tar、檔案系統總量。 */
 import { beforeEach, describe, expect, it } from 'vitest';
+import { explainError } from '../src/engine/explain';
 import { compileGlob, compileIgnoreGlob } from '../src/engine/glob';
 import { Game } from '../src/game/game';
 import { remove } from '../src/game/storage';
@@ -107,6 +108,12 @@ describe('__proto__、constructor 這類名稱', () => {
     const g = sandbox();
     for (const n of ['__proto__', 'constructor', 'toString']) {
       expect(text(g.run(n))).not.toMatch(/\[object|native code|function /);
+    }
+  });
+
+  it('「為什麼錯？」分析不會因為原型名稱當機', () => {
+    for (const n of ['__proto__', 'constructor', 'toString', 'hasOwnProperty']) {
+      expect(() => explainError({ input: n, stderr: `${n}: command not found`, exitCode: 127, cwd: '/home/player' })).not.toThrow();
     }
   });
 });

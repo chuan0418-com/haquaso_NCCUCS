@@ -325,7 +325,8 @@ export function explainError(ctx: ExplainInput): ErrorExplanation | null {
   }
 
   // 8. Windows 指令誤用
-  if (WINDOWS_ALIASES[lower]) {
+  // 用 hasOwn：輸入 constructor／__proto__ 時不能撈到 Object 原型上的東西（會當機）
+  if (Object.hasOwn(WINDOWS_ALIASES, lower)) {
     const unixEq = WINDOWS_ALIASES[lower];
     return {
       title: (isEngineEnglish() ? `"${cmd}" is a Windows command` : `「${cmd}」是 Windows 指令`),

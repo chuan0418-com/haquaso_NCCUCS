@@ -12,8 +12,26 @@ service cloud.firestore {
       return validName(d.name)
         && d.stars is int && d.stars >= 0 && d.stars <= 600
         && d.cleared is int && d.cleared >= 0 && d.cleared <= 200
-        && d.unix is int && d.bash is int && d.git is int
+        && d.unix is int && d.unix >= 0 && d.unix <= 200
+        && d.bash is int && d.bash >= 0 && d.bash <= 200
+        && d.git is int && d.git >= 0 && d.git <= 200
         && d.updatedAt is int;
+    }
+    // 只收程式會寫的欄位：排行榜大家都能讀，不能讓人塞額外的大量資料
+    function boardKeys(d) {
+      return d.keys().hasOnly(['name', 'stars', 'cleared', 'unix', 'bash', 'git', 'updatedAt']);
+    }
+    function studentDoc(d) {
+      return validScore(d)
+        && d.keys().hasOnly(['name', 'stars', 'cleared', 'unix', 'bash', 'git', 'updatedAt', 'current', 'progress'])
+        && (!('current' in d) || (d.current is string && d.current.size() <= 40))
+        && (!('progress' in d) || (d.progress is map && d.progress.size() <= 200));
+    }
+    function classInfo(d) {
+      return d.keys().hasOnly(['name', 'mentorUid', 'mentorName', 'createdAt'])
+        && validName(d.name)
+        && (!('mentorName' in d) || (d.mentorName is string && d.mentorName.size() <= 20))
+        && (!('createdAt' in d) || d.createdAt is int);
     }
     function classDoc(code) { return get(/databases/$(database)/documents/classes/$(code)).data; }
 
@@ -23,14 +41,15 @@ service cloud.firestore {
       allow write: if isMe(uid)
         && validName(request.resource.data.name)
         && request.resource.data.classes is list && request.resource.data.classes.size() <= 20
-        && request.resource.data.progress is map;
+        && request.resource.data.progress is map && request.resource.data.progress.size() <= 200
+        && request.resource.data.keys().hasOnly(['name', 'classes', 'progress', 'updatedAt']);
     }
 
     // 排行榜：大家都能看，只能寫自己那一筆
     match /leaderboard/{uid} {
       allow read: if true;
       allow delete: if isMe(uid);
-      allow write: if isMe(uid) && validScore(request.resource.data);
+      allow write: if isMe(uid) && validScore(request.resource.data) && boardKeys(request.resource.data);
     }
 
     // 班級：登入者知道代碼就能讀班級名稱；建立者就是導師，只有導師能改或刪
@@ -39,17 +58,18 @@ service cloud.firestore {
       allow list: if signedIn() && resource.data.mentorUid == request.auth.uid;
       allow create: if signedIn()
         && request.resource.data.mentorUid == request.auth.uid
-        && validName(request.resource.data.name)
+        && classInfo(request.resource.data)
         && code.matches('^[A-Z2-9]{6}$');
       allow update: if signedIn() && resource.data.mentorUid == request.auth.uid
-        && request.resource.data.mentorUid == resource.data.mentorUid;
+        && request.resource.data.mentorUid == resource.data.mentorUid
+        && classInfo(request.resource.data);
       allow delete: if signedIn() && resource.data.mentorUid == request.auth.uid;
 
       // 學生進度：學生本人寫；導師和本人能讀；導師可以移除學生
       match /students/{uid} {
         allow read: if isMe(uid) || (signedIn() && classDoc(code).mentorUid == request.auth.uid);
         allow write: if isMe(uid) && exists(/databases/$(database)/documents/classes/$(code))
-          && validScore(request.resource.data);
+          && studentDoc(request.resource.data);
         allow delete: if isMe(uid) || (signedIn() && classDoc(code).mentorUid == request.auth.uid);
       }
     }
