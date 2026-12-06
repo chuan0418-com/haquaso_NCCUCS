@@ -56,6 +56,7 @@ export class OnboardingTour {
 
   start(): void {
     this.close(false);
+    this.host.querySelectorAll('.overlay.leaving').forEach((n) => n.remove());
     this.step = 0;
     this.spot = new Spotlight();
     this.host.append(this.spot.root);

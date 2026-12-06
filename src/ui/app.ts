@@ -497,6 +497,7 @@ export class App {
   private maybeStartTour(): void {
     if (this.game.sandbox || this.overlay) return;
     if (!hasSeenTour()) {
+      this.shell.querySelectorAll('.overlay.leaving').forEach((n) => n.remove());
       this.tour.start();
     }
   }
@@ -1221,7 +1222,7 @@ export class App {
   }
 
   private startLevel(level: Level): void {
-    this.closeOverlay();
+    this.closeOverlay(false, hasSeenTour());
     const same = level.id === this.game.level.id;
     this.enterLevel(level, !same || this.game.completed);
     if (!this.tour.active) this.term.focus();
@@ -1599,7 +1600,7 @@ export class App {
           this.startLevel(upNext);
           return;
         }
-        this.closeOverlay();
+        this.closeOverlay(false, hasSeenTour());
         if (this.game.sandbox) this.enterLevel(resume, false);
         else this.maybeStartTour();
         if (!this.tour.active) this.term.focus();
