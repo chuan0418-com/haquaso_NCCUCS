@@ -10,13 +10,13 @@ export interface TourStep {
   selector: string;
   titleKey: I18nKey;
   bodyKey: I18nKey;
-  /** 手機版切到哪個頁籤才能看見此區塊（null 表示常駐終端機） */
-  mobileTab?: 'mission' | 'tree' | null;
+  /** 手機版切到哪個頁籤才能看見此區塊 */
+  mobileTab?: 'mission' | 'term' | 'tree' | null;
 }
 
 export const TOUR_STEPS: TourStep[] = [
   { selector: '.quest-notes', titleKey: 'tour.s1.title', bodyKey: 'tour.s1.body', mobileTab: 'mission' },
-  { selector: '.term-live', titleKey: 'tour.s2.title', bodyKey: 'tour.s2.body', mobileTab: null },
+  { selector: '.term-live', titleKey: 'tour.s2.title', bodyKey: 'tour.s2.body', mobileTab: 'term' },
   { selector: '.fs-mode-bar', titleKey: 'tour.s3.title', bodyKey: 'tour.s3.body', mobileTab: 'tree' },
 ];
 
@@ -45,7 +45,7 @@ export class OnboardingTour {
 
   constructor(
     private readonly host: HTMLElement,
-    private readonly onSwitchMobileTab: (tab: 'mission' | 'tree') => void,
+    private readonly onSwitchMobileTab: (tab: 'mission' | 'term' | 'tree') => void,
   ) {}
 
   private readonly onResize = () => this.focusStep();
@@ -106,7 +106,7 @@ export class OnboardingTour {
     }
     const current = this.step === 0 ? this.host.querySelector<HTMLElement>('.now-goal') : null;
     const target = current?.getClientRects().length ? current : this.host.querySelector<HTMLElement>(s.selector);
-    // 手機上終端機常駐、不用捲；其他區塊在任務分頁裡，要捲進畫面
+    // 手機上終端機分頁整頁就是終端機、不用捲；任務分頁裡的區塊要捲進畫面
     this.spot?.focus(target, window.innerWidth > 720 || s.mobileTab === 'mission');
 
   }

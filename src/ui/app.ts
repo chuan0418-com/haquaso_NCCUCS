@@ -57,7 +57,7 @@ import { cloud } from '../cloud/service';
 import { cloudEnabled } from '../cloud/config';
 import { restartProgress } from './local-reset-actions';
 
-type Tab = 'mission' | 'tree' | 'graph';
+type Tab = 'mission' | 'term' | 'tree' | 'graph';
 
 const AVATAR: Record<Speaker, () => string> = {
   cursor: () => characterImg('cursor', 42) ?? pearlSvg(40),
@@ -343,6 +343,8 @@ export class App {
       : trackOf(this.game.level).id === 'bash' || !!this.game.level.vars;
     const missionTab = this.tabs.querySelector<HTMLButtonElement>('.tab[data-tab="mission"]');
     if (missionTab) missionTab.textContent = this.game.sandbox ? t('tab.sandbox') : t('tab.mission');
+    const termTab = this.tabs.querySelector<HTMLButtonElement>('.tab[data-tab="term"]');
+    if (termTab) termTab.textContent = t('tab.term');
     const treeTab = this.tabs.querySelector<HTMLButtonElement>('.tab[data-tab="tree"]');
     if (treeTab) treeTab.textContent = hasVars ? t('tab.treeVars') : t('tab.tree');
     const graphTab = this.tabs.querySelector<HTMLButtonElement>('.tab[data-tab="graph"]');
@@ -433,6 +435,7 @@ export class App {
   private buildTabs(): void {
     const items: Array<[Tab, string]> = [
       ['mission', t('tab.mission')],
+      ['term', t('tab.term')],
       ['tree', t('tab.tree')],
       ['graph', t('tab.graph')],
     ];
@@ -440,6 +443,8 @@ export class App {
     for (const [id, label] of items) {
       const b = button('tab', esc(label), () => {
         this.setTab(id);
+        // 手機點「終端機」分頁就直接叫出輸入框
+        if (id === 'term' && window.innerWidth <= 720) this.term.focus();
       });
       b.dataset.tab = id;
       this.tabs.append(b);

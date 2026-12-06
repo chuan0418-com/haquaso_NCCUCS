@@ -2728,27 +2728,41 @@ code {
     text-align: right;
   }
 
+  /* 手機：分頁列在底部（拇指好按），一次只顯示一頁 */
+  .app {
+    grid-template-rows: auto minmax(0, 1fr) auto;
+  }
+
   .tabs {
+    grid-row: 3;
     display: flex;
-    gap: 6px;
-    padding: 12px 8px 0;
+    gap: 4px;
+    padding: 6px 8px;
+    padding-bottom: max(6px, env(safe-area-inset-bottom));
+    border-top: 1px solid var(--line);
+    background: rgba(18, 15, 38, 0.96);
   }
 
   .tab {
     position: relative;
     flex: 1;
-    min-height: 38px;
-    border: 1px solid var(--line);
-    border-bottom: 0;
-    border-radius: 10px 10px 0 0;
-    background: rgba(255, 255, 255, 0.03);
+    min-width: 0;
+    min-height: 44px;
+    padding: 0 4px;
+    border: 1px solid transparent;
+    border-radius: 10px;
+    background: transparent;
     color: var(--muted);
     font-weight: 700;
     cursor: pointer;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 
   .tab.on {
     background: var(--panel);
+    border-color: var(--line);
     color: var(--text);
   }
 
@@ -2765,22 +2779,35 @@ code {
   }
 
   .stage {
+    grid-row: 2;
     grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: minmax(0, 40fr) minmax(0, 60fr);
+    grid-template-rows: minmax(0, 1fr);
     gap: 8px;
-    padding: 0 8px 8px;
-    padding-bottom: max(8px, env(safe-area-inset-bottom));
+    padding: 8px 8px 0;
   }
 
   .stage > .mission,
-  .stage > .viz {
+  .stage > .viz,
+  .stage > .term {
     grid-row: 1;
     grid-column: 1;
     max-height: none;
   }
 
+  .stage[data-tab='mission'] > .viz,
+  .stage[data-tab='mission'] > .term,
+  .stage[data-tab='term'] > .mission,
+  .stage[data-tab='term'] > .viz,
+  .stage[data-tab='tree'] > .mission,
+  .stage[data-tab='tree'] > .term,
+  .stage[data-tab='graph'] > .mission,
+  .stage[data-tab='graph'] > .term,
+  .stage[data-tab='tree'] .graph-panel,
+  .stage[data-tab='graph'] .fs-panel {
+    display: none;
+  }
+
   .mission {
-    border-top-left-radius: 0;
     padding: 12px;
     gap: 12px;
   }
@@ -2812,17 +2839,8 @@ code {
     background: linear-gradient(180deg, rgba(20, 17, 42, 0.5), rgba(20, 17, 42, 0.92));
   }
 
-  .stage[data-tab='mission'] > .viz,
-  .stage[data-tab='tree'] > .mission,
-  .stage[data-tab='graph'] > .mission,
-  .stage[data-tab='tree'] .graph-panel,
-  .stage[data-tab='graph'] .fs-panel {
-    display: none;
-  }
-
   .viz > .panel {
     flex: 1 1 0;
-    border-top-left-radius: 0;
   }
 
   .viz > .vars-panel {
@@ -2837,10 +2855,6 @@ code {
   .vars-body {
     padding: 8px 10px 10px;
     gap: 6px;
-  }
-
-  .term {
-    grid-row: 2;
   }
 
   .level-title {
@@ -8650,6 +8664,10 @@ summary,
     display: none;
   }
 
+  .app {
+    grid-template-rows: auto auto minmax(0, 1fr);
+  }
+
   .stage {
     grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.3fr) minmax(0, 0.8fr);
     grid-template-rows: minmax(0, 1fr);
@@ -8681,6 +8699,7 @@ summary,
 
   .stage[data-tab] > .mission,
   .stage[data-tab] > .viz,
+  .stage[data-tab] > .term,
   .stage[data-tab] .fs-panel {
     display: flex;
   }

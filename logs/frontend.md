@@ -7,6 +7,11 @@
 - 測試：`tsc --noEmit` 0 錯誤、`vitest` 53 檔 1292 passed / 16 skipped、`npm run build` 通過、OpenCC `s2tw` 新改 UI 文案 0 簡體字；離線 `dist/index.html` Playwright 實測 1440×900、1280×800、390×844 共 22/22 通過（預設視野同框驗證、全景總覽 49% 完整納樹、`+`/`−`/`聚焦目前`、滾輪縮放、拖曳平移、點節點進關、清單模式、EN 模式 0 漢字、0 console 錯誤、0 外部請求、0 整頁橫向溢位），6 張截圖存於 `preview/sq/talent-tree-v2/` 並全部目視確認。
 - 程式在哪：worktree `wt-talent-tree-viewport` 分支 `frontend/talent-tree-viewport`（基於 `main @ 9b510f3`，未合回 main、未推遠端、未部署）
 
+### 12/06｜✅ 完成｜手機直式改底部分頁（任務／終端機／資料夾／分支圖）（Claude Code）
+- 已做：手機（≤720px）分頁列移到底部，新增「終端機」分頁，一次只顯示一頁、各自全高；導覽第 2 步改切到終端機分頁；點終端機分頁會自動聚焦輸入框；橫向版面（三欄同時顯示）不變。
+- 改了：`src/styles.css`（≤720px 段與橫向段）、`src/ui/app.ts`、`src/ui/tour.ts`、`src/i18n/locale.ts`。
+- 測試：tsc／vitest 1291 passed／build 通過。headless 只截到首頁，遊戲畫面未實測。已更新 README 並推 `main`。
+
 ### 12/06｜✅ 完成｜選擇路線與關卡升級 RPG 天賦樹（符文星盤）模式
 - 已做：於獨立 worktree 分支 `frontend/talent-tree` 實作純資料拓撲模組 `src/game/talent-tree.ts` 與 SVG 符文星盤渲染元件 `src/ui/talent-tree.ts`，並在 `showLevelSelect` 預設啟用天賦樹模式（提供「天賦樹／清單」切換存於 `localStorage`）。完整涵蓋 UNIX 30 關＋`0-0`（霧語初階幹→四系專精枝→大咒術師終極試煉）、Bash 15 關＋3 題腳本工坊（符文卷軸幹→結界迴圈／自創函式／實戰試煉三枝→自動化高塔終極試煉）、Git 16 關（時之書初頁幹→平行時間線／逆時修補雙枝→大史官時空秘技）；支援三狀態符文（已點亮／可挑戰／未探索皆可自由跳關）、專精分枝快捷列與已點天賦數、hover／選取前置能量路徑高光、固定底部 RPG 技能詳情卡（「習得咒語／指令」「點亮此天賦」）、桌機單擊進關／手機先預覽防誤觸、方向鍵空間導覽與繁中／EN 即時切換。未動引擎、存檔格式、雲端與 61 關判定。
 - 改了：`src/game/talent-tree.ts`、`src/ui/talent-tree.ts`、`tests/talent-tree.test.ts`（皆新）、`src/ui/app.ts`、`src/i18n/locale.ts`、`src/styles.css`、`logs/frontend.md`。
