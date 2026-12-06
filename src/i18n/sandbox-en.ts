@@ -157,7 +157,7 @@ const REFERENCE_EN: Record<string, string> = {
   'git rebase': 'Replay commits on a new base.',
   'git restore': 'Restore files in the working tree or remove changes from the staging area.',
   tldr: 'Show concise examples for a command.',
-  vim: 'Open a file in the interactive terminal editor.',
+  vim: 'Open a file in the interactive terminal editor (Normal, Insert, Visual/V-Line modes, word motions, counts, redo, search highlight, and relative line numbers).',
   docker: 'Build images, run containers, inspect logs, and manage Compose services in the offline simulation.',
   edit: 'Open a file in the basic editor.',
   hint: 'Show a hint when you are playing a campaign level.',

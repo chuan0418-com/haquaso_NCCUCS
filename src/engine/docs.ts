@@ -653,14 +653,16 @@ export const COMMAND_DOCS: CommandDoc[] = [
   },
   {
     group: 'unix', name: 'vim', spell: '符文刻台', aliases: ['vi'], usage: 'vim 檔案',
-    desc: '在終端機內開啟互動式文字編輯器。分三種模式：一般模式（移動／刪行）、按 i 進入插入模式打字、按 Esc 返回一般模式、輸入 :wq 存檔離開或 :q! 放棄離開',
+    desc: '在終端機內開啟互動式文字編輯器。支援一般（NORMAL）、插入（INSERT）、視覺選取（VISUAL／V-LINE）、指令與搜尋模式，含跳字、次數前綴、重做、搜尋高亮與相對行號',
     example: 'vim seal.txt',
     tldr: [
       { desc: '開啟檔案進入一般模式（NORMAL）', cmd: 'vim seal.txt' },
-      { desc: '按 i 進入插入模式打字，寫完按 Esc 回一般模式', cmd: 'i → 打字 → Esc' },
-      { desc: '存檔並離開（或只存檔用 :w）', cmd: ':wq' },
-      { desc: '放棄所有修改強制離開（不存檔）', cmd: ':q!' },
-      { desc: '一般模式常用：dd 刪整行、yy 複製、p 貼上、u 復原、/字 搜尋', cmd: 'dd / yy / p / u / /關鍵字' },
+      { desc: '按 i／I（行首）／A（行尾）／o（新行）進插入模式，按 Esc 或 Ctrl+c 返回', cmd: 'i / I / A / o → Esc' },
+      { desc: '存檔離開或放棄離開（也可用快捷鍵 ZZ 存檔離開、ZQ 放棄離開）', cmd: ':wq / :q! / ZZ / ZQ' },
+      { desc: '單字跳轉與次數前綴：w/b/e 跳字、^ 行首非空白、數字配動作（如 3j、2dd、4w）', cmd: 'w / b / e / ^ / 3j / 2dd' },
+      { desc: '視覺選取模式：v 選字元、V 選整行，拉出反白後按 y 複製、d 刪除、c 改寫', cmd: 'v / V → y / d / c' },
+      { desc: '常用編輯與重做：dd 刪行、dw/cw 刪改字、cc/D/C 改行、r 換字、J 併行、p/P 貼上、u 復原、Ctrl+r 重做', cmd: 'dd / dw / cw / r / J / p / u / Ctrl+r' },
+      { desc: '搜尋高亮與相對行號：/關鍵字 搜尋（n 下一個、N 上一個）、:noh 關高亮、:set rnu 切相對行號', cmd: '/word → n / N → :noh / :set rnu' },
     ],
   },
   {

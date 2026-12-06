@@ -1,6 +1,10 @@
 # 專案管理員｜即時進度紀錄
 > 寫法見 [README.md](README.md)。新的寫在最上面。
 
+### 12/06 15:25｜✅ 完成｜補齊 Vim 進階快捷鍵至 tldr／man／咒語書（中英雙語）
+- 更新 `src/engine/docs.ts`、`src/i18n/devtools.ts`、`src/i18n/sandbox-en.ts`，完整收錄跳字、次數前綴、視覺選取、進階編輯、`Ctrl+r` 重做、搜尋高亮、`:noh` 與 `:set rnu` 雙語教學範例。
+- 驗證：`npx tsc --noEmit` 0 錯誤、`npx vitest run` 53 檔 1,298 通過 / 16 略過、`npm run build` 通過。
+
 ### 12/06 15:20｜✅ 完成｜合併 Mini-Vim 深度升級進 main
 - 零衝突合併 `frontend/vim-depth`（`ca25d0d`）進 `main`：新增單字移動、常用組合編輯鍵、次數前綴、`Ctrl+r` 重做、`v`/`V` 視覺選取模式高亮、搜尋跨行高亮與 `:noh`、`:set rnu` 相對行號與 6 種模式狀態列色標。
 - 驗證：`npx tsc --noEmit` 0 錯誤、`npx vitest run` 53 檔 1,298 通過 / 16 略過、`npm run build` 通過；已目視檢視桌機視覺選取、搜尋高亮與手機 390 截圖，待 Sean 推送至正式站。
