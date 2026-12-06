@@ -1,6 +1,10 @@
 # 專案管理員｜即時進度紀錄
 > 寫法見 [README.md](README.md)。新的寫在最上面。
 
+### 12/06 13:47｜✅ 完成｜合併 RPG 天賦樹版關卡選單進 main
+- 合併 `frontend/talent-tree`（`02a2f92`）進 `main`，保留雙方 `logs/frontend.md` 與 `src/styles.css` 檔尾樣式。
+- 驗證：`npx tsc --noEmit` 0 錯誤、`npx vitest run` 53 檔 1,291 通過 / 16 略過、`npm run build` 通過；已目視檢視桌機（UNIX／Bash／Git／EN）與手機截圖，待 Sean `git push origin main` 推上正式站。
+
 ### 12/06 13:39｜✅ 完成｜修復序章進關卡導覽轉場殘影重疊
 - 原因：首次從序章／首頁進關卡時，`closeOverlay` 預設播放 0.34 秒離場動畫，`.overlay.title-screen.leaving` 仍留在畫面上，`OnboardingTour` 聚光燈已立刻開啟，導致標題頁卡片重疊在任務目標亮框裡。
 - 修正：尚未看過關卡導覽時立即關閉標題頁／選單（不播殘影動畫），並在 `maybeStartTour` 與 `OnboardingTour.start()` 啟動前清除任何殘留 `.overlay.leaving`。

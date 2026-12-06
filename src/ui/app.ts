@@ -41,6 +41,8 @@ import { buildLinuxIntroModal, hasSeenLinuxIntro, markLinuxIntroSeen } from './l
 import { VimView } from './vim-view';
 import { buildWhyCardHtml } from './why';
 import { renderAchievementWall } from './achievement-wall';
+import { loadLevelViewMode, saveLevelViewMode, type TalentViewMode } from '../game/talent-tree';
+import { renderTalentTreeView } from './talent-tree';
 import { DockLayout } from './dock';
 import { devGroupLabel, devGroupOf, learnedToastText, type DevGroup, type DevTab } from '../game/learned-meta';
 import { deferSeedLearned, ensureDevToolsPack, isDevToolsPackLoaded, recordLearnedLazy } from '../lazy/devtools-pack';
@@ -1702,9 +1704,35 @@ export class App {
   }
 
   private showLevelSelect(trackId: TrackId): void {
-    const box = el('div', 'modal level-select');
-    const head = el('div', 'modal-head');
-    head.append(el('h2', '', esc(t('levels.title'))), button('icon-btn', ICONS.close, () => this.dismiss(), t('levels.close')));
+    const viewMode: TalentViewMode = loadLevelViewMode();
+    const box = el('div', `modal level-select${viewMode === 'tree' ? ' talent-mode' : ''}`);
+    const head = el('div', 'modal-head level-select-head');
+    const headActions = el('div', 'level-head-actions');
+    const modeGroup = el('div', 'level-view-switch');
+    modeGroup.setAttribute('role', 'group');
+    modeGroup.setAttribute('aria-label', t('talent.modeGroupAria'));
+    const switchView = (mode: TalentViewMode) => {
+      if (mode === viewMode) return;
+      saveLevelViewMode(mode);
+      this.showLevelSelect(trackId);
+    };
+    const treeBtn = button(
+      `level-view-btn${viewMode === 'tree' ? ' on' : ''}`,
+      `<span>✦ ${esc(t('talent.modeTree'))}</span>`,
+      () => switchView('tree'),
+    );
+    treeBtn.dataset.viewMode = 'tree';
+    treeBtn.setAttribute('aria-pressed', String(viewMode === 'tree'));
+    const listBtn = button(
+      `level-view-btn${viewMode === 'list' ? ' on' : ''}`,
+      `<span>☰ ${esc(t('talent.modeList'))}</span>`,
+      () => switchView('list'),
+    );
+    listBtn.dataset.viewMode = 'list';
+    listBtn.setAttribute('aria-pressed', String(viewMode === 'list'));
+    modeGroup.append(treeBtn, listBtn);
+    headActions.append(modeGroup, this.makeLangBtn('ghost sm'), button('icon-btn', ICONS.close, () => this.dismiss(), t('levels.close')));
+    head.append(el('h2', '', esc(t('levels.title'))), headActions);
     box.append(head);
     const tabs = el('div', 'track-tabs');
     tabs.setAttribute('role', 'tablist');
@@ -1726,6 +1754,24 @@ export class App {
         `<div class="progress-text"><span>${t('levels.progress', { track: esc(track.name), title: esc(tPlayerTitle(this.game.titleFor(trackId))) })}</span><span>${esc(t('levels.doneCount', { done: p.done, total: p.total }))}${ICONS.star} ${p.stars}</span></div><div class="progress-bar" role="progressbar" aria-label="${esc(track.name)} ${bilingual("路線進度", "track progress")}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><i style="width:${pct}%"></i></div>`,
       ),
     );
+    if (viewMode === 'tree') {
+      const labProgress = trackId === 'bash' ? loadBashLabProgress() : undefined;
+      box.append(
+        renderTalentTreeView({
+          trackId,
+          completed: this.game.progress.completed,
+          currentLevelId: this.game.level.id,
+          introSeen: hasSeenLinuxIntro(),
+          bashLabSolved: labProgress?.solved,
+          onSelectLevel: (lv) => this.startLevel(lv),
+          onOpenIntro: () => this.showLinuxIntro('unix-levels', 0, true),
+          onOpenBashLab: (labId) => this.showBashLabs(labId, 'bash-levels'),
+        }),
+      );
+      this.openOverlay(box, 'sheet', t('levels.title'));
+      this.overlayKind = { kind: 'levels', track: trackId };
+      return;
+    }
     const list = el('div', 'chapter-list');
     // UNIX 路線最前面收納「0-0 Linux 環境介紹」（不計入 61 關、不改動過關判定與星數）
     if (trackId === 'unix') {

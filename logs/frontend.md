@@ -1,6 +1,12 @@
 # 前端工程師｜即時進度紀錄
 > 寫法見 [README.md](README.md)。新的寫在最上面。
 
+### 12/06｜✅ 完成｜選擇路線與關卡升級 RPG 天賦樹（符文星盤）模式
+- 已做：於獨立 worktree 分支 `frontend/talent-tree` 實作純資料拓撲模組 `src/game/talent-tree.ts` 與 SVG 符文星盤渲染元件 `src/ui/talent-tree.ts`，並在 `showLevelSelect` 預設啟用天賦樹模式（提供「天賦樹／清單」切換存於 `localStorage`）。完整涵蓋 UNIX 30 關＋`0-0`（霧語初階幹→四系專精枝→大咒術師終極試煉）、Bash 15 關＋3 題腳本工坊（符文卷軸幹→結界迴圈／自創函式／實戰試煉三枝→自動化高塔終極試煉）、Git 16 關（時之書初頁幹→平行時間線／逆時修補雙枝→大史官時空秘技）；支援三狀態符文（已點亮／可挑戰／未探索皆可自由跳關）、專精分枝快捷列與已點天賦數、hover／選取前置能量路徑高光、固定底部 RPG 技能詳情卡（「習得咒語／指令」「點亮此天賦」）、桌機單擊進關／手機先預覽防誤觸、方向鍵空間導覽與繁中／EN 即時切換。未動引擎、存檔格式、雲端與 61 關判定。
+- 改了：`src/game/talent-tree.ts`、`src/ui/talent-tree.ts`、`tests/talent-tree.test.ts`（皆新）、`src/ui/app.ts`、`src/i18n/locale.ts`、`src/styles.css`、`logs/frontend.md`。
+- 測試：`tsc --noEmit` 0 錯誤、`vitest` 52 檔 1278 passed / 16 skipped、`npm run build` 通過、OpenCC `s2tw` 新檔 0 簡體字；離線 `dist/index.html` Playwright 1440／390 實測 24/24 通過（UNIX／Bash／Git 節點完整、前置路徑高光、`0-0` 與 Bash 腳本工坊開啟、EN 模式 0 漢字、切換清單與自由跳關、手機觸控防誤觸、0 console 錯誤、0 外部請求、0 橫向溢位），6 張截圖存於 `preview/sq/talent-tree/` 並已目視確認。
+- 程式在哪：已合併至 `main`。
+
 ### 12/06｜✅ 完成｜登出清除本機紀錄、手動重新開始進度、班級代碼複製鈕（Claude Code）
 - 要做：手動登出前先上傳一次，再清掉本機進度／勳章／偏好以外的紀錄並重新載入；首頁 HUD 與任務區「?」選單加「重新開始進度」（有登入時雲端進度一起歸零）；班級代碼旁加「複製」。
 - 會動：`src/game/storage.ts`（新增 clearAll）、新 `src/game/local-reset.ts`、`src/cloud/service.ts`（登出前上傳）、`src/ui/cloud-view.ts`（只動登出鈕與班級代碼兩處，不碰骨架段）、`src/ui/app.ts`（只動 buildHud／buildHelpMenu）、`src/styles.css` 檔尾、新測試。在獨立 worktree 做；與上一筆骨架工作同檔但不同段落。
