@@ -5,9 +5,11 @@
 - 要做：手動登出前先上傳一次，再清掉本機進度／勳章／偏好以外的紀錄並重新載入；首頁 HUD 與任務區「?」選單加「重新開始進度」（有登入時雲端進度一起歸零）；班級代碼旁加「複製」。
 - 會動：`src/game/storage.ts`（新增 clearAll）、新 `src/game/local-reset.ts`、`src/cloud/service.ts`（登出前上傳）、`src/ui/cloud-view.ts`（只動登出鈕與班級代碼兩處，不碰骨架段）、`src/ui/app.ts`（只動 buildHud／buildHelpMenu）、`src/styles.css` 檔尾、新測試。在獨立 worktree 做；與上一筆骨架工作同檔但不同段落。
 
-### 12/06｜🟡 進行中｜骨架照介面實際長相畫（Claude Code）
+### 12/06｜✅ 完成｜骨架照介面實際長相畫（Claude Code）
 - 要做：開機骨架改成首頁真實版型（HUD、主視覺、路線卡）；咒語工具、排行榜、班級、學生名單骨架照各自實際欄位與排版。
 - 會動：`index.html`、`src/ui/skeleton.ts`、`src/ui/app.ts`、`src/ui/cloud-view.ts`、`src/styles.css` 檔尾骨架段、`tests/skeleton.test.ts`。在獨立 worktree 做。
+- 結果：tsc／vitest 1275 passed／build／金鑰掃描 0 命中；CDP 截圖逐一對照真實畫面。發現排行榜名次欄誤套 `.rank` 綠膠囊樣式（未修，見 WORKLOG）。
+- 程式在哪：main（見本筆 commit）
 
 ### 12/06｜✅ 完成｜載入中顯示空狀態骨架框架（Claude Code）
 - 要做：介面或元素還在載入時顯示骨架（shimmer 框）而不是空白或「讀取中…」文字：首屏開機、咒語工具分包、排行榜／班級／學生名單、場景圖。

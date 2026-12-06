@@ -13,31 +13,34 @@
     <meta name="mobile-web-app-capable" content="yes" />
     <title>Shell Quest：指令冒險</title>
     <style>
-      /* 開機骨架：JS 還沒跑完前先畫出版型，App 啟動後整塊換掉 */
+      /* 開機骨架：版型 class 沿用首頁（title-hud／title-hero／track-card…），由 style.css 提供；
+         這裡只放 JS 與樣式表都還沒到時的底色，避免白畫面 */
       html, body { margin: 0; background: #120f26; }
-      .boot { display: flex; flex-direction: column; gap: 12px; height: 100vh; height: 100dvh; padding: 12px; box-sizing: border-box; }
-      .boot-top { height: 44px; flex: none; }
-      .boot-main { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) minmax(0, 1fr); gap: 12px; min-height: 0; }
-      .boot-top, .boot-panel { border-radius: 14px; background: #1c1840; border: 1px solid rgba(255, 255, 255, 0.08); }
-      .boot-panel { padding: 16px; display: flex; flex-direction: column; gap: 10px; }
-      .boot-bar { display: block; height: 12px; border-radius: 6px; background: linear-gradient(90deg, #262054 0%, #332c6b 50%, #262054 100%); background-size: 200% 100%; animation: boot-shine 1.4s ease-in-out infinite; }
-      .boot-bar.t { height: 18px; width: 55%; }
-      .boot-term { background: #0c0a1c; }
-      .boot-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-      @keyframes boot-shine { from { background-position: 100% 0; } to { background-position: -100% 0; } }
-      @media (max-width: 760px) { .boot-main { grid-template-columns: 1fr; grid-template-rows: auto 1fr; } .boot-side { display: none; } }
-      @media (prefers-reduced-motion: reduce) { .boot-bar { animation: none; } }
     </style>
   </head>
   <body>
     <div id="app" aria-busy="true">
-      <div class="boot" role="status">
-        <span class="boot-sr">Shell Quest 載入中…</span>
-        <div class="boot-top" aria-hidden="true"></div>
-        <div class="boot-main" aria-hidden="true">
-          <div class="boot-panel"><span class="boot-bar t"></span><span class="boot-bar" style="width: 90%"></span><span class="boot-bar" style="width: 75%"></span><span class="boot-bar" style="width: 82%"></span></div>
-          <div class="boot-panel boot-term"><span class="boot-bar" style="width: 40%"></span><span class="boot-bar" style="width: 65%"></span></div>
-          <div class="boot-panel boot-side"><span class="boot-bar t"></span><span class="boot-bar" style="width: 70%"></span><span class="boot-bar" style="width: 50%"></span></div>
+      <div class="overlay title-screen boot-skel skeleton">
+        <span class="sr-only" role="status">Shell Quest 載入中…</span>
+        <div class="title-wrap" aria-hidden="true">
+          <div class="title-card">
+            <div class="title-hud">
+              <div class="hud-char"><span class="hud-avatar skel-fill"></span><span class="hud-char-text"><span class="skel-bar skel-inl" style="width:52px;height:9px"></span><span class="skel-bar skel-inl" style="width:72px;height:13px"></span></span><span class="hud-stats"><span class="skel-bar skel-inl" style="width:96px;height:12px"></span></span></div>
+              <div class="hud-menu"><div class="hud-item"><span class="skel-bar skel-inl" style="width:20px;height:20px"></span><span class="skel-bar skel-inl" style="width:36px;height:10px"></span></div><div class="hud-item"><span class="skel-bar skel-inl" style="width:20px;height:20px"></span><span class="skel-bar skel-inl" style="width:36px;height:10px"></span></div><div class="hud-item"><span class="skel-bar skel-inl" style="width:20px;height:20px"></span><span class="skel-bar skel-inl" style="width:36px;height:10px"></span></div></div>
+              <div class="hud-right"><span class="lang-btn title-lang"><span class="skel-bar skel-inl" style="width:54px;height:12px"></span></span></div>
+            </div>
+            <div class="title-hero">
+              <div class="hero-scrim"></div>
+              <div class="hero-content">
+                <div class="title-pearl"><span class="skel-bar skel-inl" style="width:104px;height:104px"></span></div>
+                <div class="logo"><span class="logo-en"><span class="skel-bar skel-inl" style="width:min(420px, 70vw);height:56px"></span></span><span class="logo-zh"><span class="skel-bar skel-inl" style="width:150px;height:20px"></span></span></div>
+                <p class="tagline"><span class="skel-bar skel-inl" style="width:min(340px, 80%);height:14px"></span></p>
+              </div>
+            </div>
+            <div class="title-start"><span class="btn primary title-go skel-btn"><span class="skel-bar skel-inl" style="width:min(260px, 60vw);height:16px"></span></span><span class="btn placement-entry skel-btn"><span class="skel-bar skel-inl" style="width:150px;height:14px"></span></span></div>
+            <p class="title-section"><span class="skel-bar skel-inl" style="width:110px;height:11px"></span></p>
+            <div class="track-cards"><div class="track-card" data-track="unix"><span class="track-art skel-fill"></span><span class="track-body"><span class="skel-bar" style="width:34%;height:26px"></span><span class="skel-bar" style="width:46%;height:14px"></span><span class="skel-bar" style="width:92%;height:12px"></span><span class="skel-bar" style="width:70%;height:12px"></span><span class="skel-bar" style="width:38%;height:11px"></span></span></div><div class="track-card" data-track="bash"><span class="track-art skel-fill"></span><span class="track-body"><span class="skel-bar" style="width:30%;height:26px"></span><span class="skel-bar" style="width:46%;height:14px"></span><span class="skel-bar" style="width:92%;height:12px"></span><span class="skel-bar" style="width:70%;height:12px"></span><span class="skel-bar" style="width:38%;height:11px"></span></span></div><div class="track-card" data-track="git"><span class="track-art skel-fill"></span><span class="track-body"><span class="skel-bar" style="width:24%;height:26px"></span><span class="skel-bar" style="width:46%;height:14px"></span><span class="skel-bar" style="width:92%;height:12px"></span><span class="skel-bar" style="width:70%;height:12px"></span><span class="skel-bar" style="width:38%;height:11px"></span></span></div></div>
+          </div>
         </div>
       </div>
     </div>

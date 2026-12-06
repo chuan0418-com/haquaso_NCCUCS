@@ -8819,7 +8819,8 @@ summary,
   }
 }
 
-/* ───────────────────────── 載入中的空狀態骨架框架（skeleton） ───────────────────────── */
+/* ───────────────────────── 載入中的空狀態骨架框架（skeleton） ─────────────────────────
+   骨架沿用真實畫面的 class（首頁、咒語書、表格…），這裡只定義閃光條本身與少數補位。 */
 .sr-only {
   position: absolute;
   width: 1px;
@@ -8831,53 +8832,112 @@ summary,
   white-space: nowrap;
   border: 0;
 }
-.skeleton {
-  --skel-a: rgba(255, 255, 255, 0.06);
-  --skel-b: rgba(255, 255, 255, 0.14);
-  padding: 8px 0;
-}
 .skel-bar,
-.skel-dot {
-  display: block;
-  border-radius: 6px;
-  background: linear-gradient(90deg, var(--skel-a) 0%, var(--skel-b) 50%, var(--skel-a) 100%);
+.skel-dot,
+.skel-fill {
+  background: linear-gradient(90deg, var(--skel-a, rgba(255, 255, 255, 0.07)) 0%, var(--skel-b, rgba(255, 255, 255, 0.15)) 50%, var(--skel-a, rgba(255, 255, 255, 0.07)) 100%);
   background-size: 200% 100%;
   animation: skel-shine 1.4s ease-in-out infinite;
 }
+.skel-bar {
+  display: block;
+  max-width: 100%;
+  border-radius: 6px;
+}
+.skel-bar.skel-inl {
+  display: inline-block;
+  vertical-align: middle;
+}
+/* 亮色按鈕上的閃光條改用深色，才看得出來 */
+.btn.primary .skel-bar {
+  --skel-a: rgba(10, 8, 30, 0.16);
+  --skel-b: rgba(10, 8, 30, 0.3);
+}
+.skeleton .skel-btn,
+.skeleton .dt-card,
+.skeleton .dt-tab,
+.skeleton .dt-chip,
+.skeleton .dt-seg-btn,
+.skeleton .hud-char,
+.skeleton .lang-btn {
+  pointer-events: none;
+}
+.skel-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+/* 開機骨架（index.html，沿用首頁 class） */
+.boot-skel {
+  animation: none;
+}
+.boot-skel .title-pearl .skel-bar {
+  border-radius: 32px;
+}
+.boot-skel .hud-char-text {
+  gap: 5px;
+}
+/* 路線卡圖片區保留真實的深色底，只疊一層淡淡的閃光 */
+.track-art.skel-fill {
+  background-color: #100d23;
+  --skel-a: rgba(255, 255, 255, 0.03);
+  --skel-b: rgba(255, 255, 255, 0.09);
+}
+.boot-skel .track-body .skel-bar {
+  margin: 2px 0;
+}
+.boot-skel .title-start .btn.placement-entry {
+  min-height: 50px;
+}
+/* 咒語書／試煉工坊骨架 */
+.skeleton .dt-card .skel-bar {
+  margin-top: 7px;
+}
+.skeleton .dt-card .dt-card-top .skel-bar {
+  margin-top: 0;
+}
+.skeleton .dt-intro .skel-bar,
+.skeleton .dt-sub .skel-bar {
+  margin: 3px 0;
+}
+.skel-input {
+  min-height: 70px;
+}
+.skeleton .dt-search,
+.skeleton .dt-select {
+  display: flex;
+  align-items: center;
+  min-height: 38px;
+}
+.skeleton .dt-search {
+  flex: 1;
+}
+/* 雲端：班級／名單骨架 */
+.skeleton .cloud-list li .skel-bar + .skel-bar {
+  margin-left: 6px;
+}
+.skeleton .cloud-table td > .skel-bar:not(.skel-inl) {
+  margin-top: 4px;
+}
+/* 通用版型（沒有對應真實畫面時） */
+.skel-generic {
+  padding: 8px 0;
+}
 .skel-line {
-  height: 12px;
   margin: 10px 0;
 }
 .skel-sub {
-  height: 9px;
   margin: 6px 0 0;
   opacity: 0.7;
 }
-.skel-title {
-  height: 20px;
-  margin-bottom: 14px;
-}
-.skel-tabs {
-  display: flex;
-  gap: 8px;
-  margin-bottom: 14px;
-}
-.skel-chip {
-  width: 72px;
-  height: 26px;
-  border-radius: 999px;
-}
-.skel-block {
-  height: 120px;
-  margin-bottom: 8px;
-  border-radius: 10px;
-}
-.skel-table {
+.skel-table,
+.skel-list {
   display: flex;
   flex-direction: column;
   gap: 10px;
 }
-.skel-row {
+.skel-row,
+.skel-item {
   display: flex;
   gap: 12px;
   align-items: center;
@@ -8894,16 +8954,6 @@ summary,
   height: 10px;
   opacity: 0.6;
 }
-.skel-list {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-.skel-item {
-  display: flex;
-  gap: 12px;
-  align-items: center;
-}
 .skel-dot {
   flex: none;
   width: 32px;
@@ -8915,10 +8965,6 @@ summary,
 }
 .skel-item-text .skel-line {
   margin: 0;
-}
-.devtools-loading.skeleton {
-  padding: 20px 24px;
-  text-align: left;
 }
 @keyframes skel-shine {
   from {
@@ -8932,18 +8978,9 @@ summary,
 img[loading='lazy']:not(.is-loaded) {
   background: linear-gradient(90deg, rgba(255, 255, 255, 0.05) 0%, rgba(255, 255, 255, 0.13) 50%, rgba(255, 255, 255, 0.05) 100%);
   background-size: 200% 100%;
-  border-radius: 6px;
   animation:
-    skel-img 1.4s ease-in-out 8,
+    skel-shine 1.4s ease-in-out 8,
     skel-img-off 0.01s linear 11.2s forwards;
-}
-@keyframes skel-img {
-  from {
-    background-position: 100% 0;
-  }
-  to {
-    background-position: -100% 0;
-  }
 }
 @keyframes skel-img-off {
   to {
@@ -8952,7 +8989,8 @@ img[loading='lazy']:not(.is-loaded) {
 }
 @media (prefers-reduced-motion: reduce) {
   .skel-bar,
-  .skel-dot {
+  .skel-dot,
+  .skel-fill {
     animation: none;
   }
   img[loading='lazy']:not(.is-loaded) {

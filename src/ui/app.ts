@@ -45,7 +45,7 @@ import { DockLayout } from './dock';
 import { devGroupLabel, devGroupOf, learnedToastText, type DevGroup, type DevTab } from '../game/learned-meta';
 import { deferSeedLearned, ensureDevToolsPack, isDevToolsPackLoaded, recordLearnedLazy } from '../lazy/devtools-pack';
 import { ensureEnPack, isEnPackLoaded } from '../lazy/en-pack';
-import { installImageSkeletons, skeleton } from './skeleton';
+import { devToolsSkeleton, installImageSkeletons } from './skeleton';
 import { PlacementView, placementLabel } from './placement-view';
 import { loadPlacement } from '../game/placement';
 import { BASH_LABS, loadBashLabProgress, type BashLabId } from '../game/bash-labs';
@@ -1513,7 +1513,14 @@ export class App {
       void ensureDevToolsPack().then(openWith);
       return;
     }
-    const loading = skeleton({ kind: 'panel', rows: 5, label: bilingual('正在開啟咒語工具…', 'Loading tools…'), className: 'devtools-loading' });
+    const group = devGroupOf(tab);
+    const loading = devToolsSkeleton(
+      group,
+      devGroupLabel(group),
+      group === 'spellbook' ? ICONS.book : ICONS.flask,
+      button('icon-btn', ICONS.close, close, bilingual('關閉', 'Close')),
+      bilingual(`正在開啟${devGroupLabel(group)}…`, `Opening ${devGroupLabel(group)}…`),
+    );
     this.openOverlay(loading, 'sheet devtools-sheet', devGroupLabel(devGroupOf(tab)), true, close);
     this.overlayKind = { kind: 'devtools', tab, fromTitle };
     void ensureDevToolsPack()

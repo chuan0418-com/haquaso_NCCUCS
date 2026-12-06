@@ -7,7 +7,7 @@ import { NAME_MAX, trackTotals } from '../cloud/model';
 import { cloud, type BoardRow, type ClassInfo, type StudentRow } from '../cloud/service';
 import { button, el, esc } from './dom';
 import { ICONS } from './art';
-import { skeleton } from './skeleton';
+import { busyShell, sk } from './skeleton';
 
 export type CloudTab = 'account' | 'board' | 'class';
 
@@ -623,7 +623,7 @@ export class CloudView {
     bar.append(this.act(bilingual('重新整理', 'Refresh'), () => void this.loadBoard()));
     box.append(bar);
     if (!this.board) {
-      box.append(this.busy ? skeleton({ kind: 'table', rows: 6, cols: 7, label: bilingual('讀取排行榜中…', 'Loading leaderboard…') }) : el('p', 'cloud-note', '—'));
+      box.append(this.busy ? boardSkeleton() : el('p', 'cloud-note', '—'));
       return;
     }
     if (!this.board.length) {
@@ -643,7 +643,7 @@ export class CloudView {
       el(
         'div',
         'cloud-table-wrap',
-        `<table class="cloud-table"><thead><tr><th>#</th><th>${esc(bilingual('玩家', 'Player'))}</th><th>${esc(bilingual('星數', 'Stars'))}</th><th>${esc(bilingual('過關', 'Cleared'))}</th><th>UNIX</th><th>Bash</th><th>Git</th></tr></thead><tbody>${rows}</tbody></table>`,
+        `<table class="cloud-table">${boardHead()}<tbody>${rows}</tbody></table>`,
       ),
     );
     if (!cloud.signedIn) box.append(el('p', 'cloud-note', esc(bilingual('登入後你的成績也會出現在榜上。', 'Sign in to appear on the leaderboard.'))));
@@ -678,7 +678,7 @@ export class CloudView {
       return;
     }
     if (!this.joined && this.busy) {
-      box.append(skeleton({ kind: 'list', rows: 3, label: bilingual('讀取班級中…', 'Loading classes…') }));
+      box.append(classesSkeleton());
       return;
     }
 
@@ -755,7 +755,7 @@ export class CloudView {
     box.append(head);
     const list = this.students;
     if (!list) {
-      box.append(skeleton({ kind: 'table', rows: 4, cols: 6, label: bilingual('讀取學生名單中…', 'Loading students…') }));
+      box.append(rosterSkeleton());
       return;
     }
     if (!list.length) {
@@ -771,12 +771,12 @@ export class CloudView {
       el(
         'div',
         'cloud-stats',
-        `<div><b>${list.length}</b><span>${esc(bilingual('學生', 'Students'))}</span></div><div><b>${avg}%</b><span>${esc(bilingual('平均完成率', 'Avg. completion'))}</span></div><div><b>${active}</b><span>${esc(bilingual('3 天內有進度', 'Active in 3 days'))}</span></div>`,
+        rosterStats([String(list.length), `${avg}%`, String(active)]),
       ),
     );
     const sorted = [...list].sort((a, b) => b.cleared - a.cleared || b.stars - a.stars);
     const table = el('table', 'cloud-table roster');
-    table.innerHTML = `<thead><tr><th>${esc(bilingual('學生', 'Student'))}</th>${(['unix', 'bash', 'git'] as TrackId[]).map((t) => `<th>${esc(trackName(t))}</th>`).join('')}<th>${esc(bilingual('星數', 'Stars'))}</th><th>${esc(bilingual('目前關卡', 'Current level'))}</th><th>${esc(bilingual('最後進度', 'Last update'))}</th><th></th></tr></thead>`;
+    table.innerHTML = rosterHead();
     const tbody = el('tbody');
     for (const s of sorted) {
       const idle = now - s.updatedAt >= IDLE_MS;
@@ -806,4 +806,55 @@ export class CloudView {
     wrap.append(table);
     box.append(wrap);
   }
+}
+
+// ───────────── 表頭與載入中骨架（骨架沿用真實表格／清單的 class 與表頭文字） ─────────────
+
+const TRACK_IDS: TrackId[] = ['unix', 'bash', 'git'];
+
+function boardHead(): string {
+  return `<thead><tr><th>#</th><th>${esc(bilingual('玩家', 'Player'))}</th><th>${esc(bilingual('星數', 'Stars'))}</th><th>${esc(bilingual('過關', 'Cleared'))}</th><th>UNIX</th><th>Bash</th><th>Git</th></tr></thead>`;
+}
+
+function rosterHead(): string {
+  return `<thead><tr><th>${esc(bilingual('學生', 'Student'))}</th>${TRACK_IDS.map((t) => `<th>${esc(trackName(t))}</th>`).join('')}<th>${esc(bilingual('星數', 'Stars'))}</th><th>${esc(bilingual('目前關卡', 'Current level'))}</th><th>${esc(bilingual('最後進度', 'Last update'))}</th><th></th></tr></thead>`;
+}
+
+/** 導師名單上方三格統計；values 已是安全字串或骨架 HTML */
+function rosterStats(values: [string, string, string]): string {
+  const labels = [bilingual('學生', 'Students'), bilingual('平均完成率', 'Avg. completion'), bilingual('3 天內有進度', 'Active in 3 days')];
+  return labels.map((l, i) => `<div><b>${values[i]}</b><span>${esc(l)}</span></div>`).join('');
+}
+
+const NAME_W = [96, 72, 120, 84, 104, 66];
+
+/** 排行榜讀取中：真實表格＋真實表頭，名次、玩家、數字欄換成閃光條 */
+export function boardSkeleton(): HTMLElement {
+  const rows = Array.from({ length: 6 }, (_, i) =>
+    `<tr><td>${sk(16, 16, { inline: true })}</td><td class="name">${sk(NAME_W[i], 13, { inline: true })}</td><td class="num">${sk(36, 13, { inline: true })}</td><td class="num">${sk(22, 13, { inline: true })}</td>${TRACK_IDS.map(() => `<td class="num dim">${sk(34, 12, { inline: true })}</td>`).join('')}</tr>`,
+  ).join('');
+  return busyShell('div', 'cloud-table-wrap', bilingual('讀取排行榜中…', 'Loading leaderboard…'), `<table class="cloud-table">${boardHead()}<tbody>${rows}</tbody></table>`);
+}
+
+/** 班級讀取中：「我加入的班級」「導師：我開的班級」兩個真實區塊，清單項目與班級按鈕換成閃光條 */
+export function classesSkeleton(): HTMLElement {
+  const li = (w: number) => `<li><span>${sk(w, 14, { inline: true })} ${sk(150, 12, { inline: true })}</span><span class="btn small skel-btn">${sk(28, 11, { inline: true })}</span></li>`;
+  const html =
+    `<section class="cloud-section"><h3>${esc(bilingual('我加入的班級', 'My classes'))}</h3><ul class="cloud-list">${li(96)}${li(72)}</ul></section>` +
+    `<section class="cloud-section"><h3>${esc(bilingual('導師：我開的班級', 'Mentor: classes I run'))}</h3><div class="cloud-seg wrap">${[120, 96].map((w) => `<span class="btn small skel-btn">${sk(w, 11, { inline: true })}</span>`).join('')}</div></section>`;
+  return busyShell('div', 'skel-classes', bilingual('讀取班級中…', 'Loading classes…'), html);
+}
+
+/** 學生名單讀取中：三格統計＋真實名單表頭，每列進度條留空、文字換成閃光條 */
+export function rosterSkeleton(): HTMLElement {
+  const v = sk(32, 20, { inline: true });
+  const rows = Array.from({ length: 4 }, (_, i) =>
+    `<tr><td class="name">${sk(NAME_W[i], 13, { inline: true })}</td>${TRACK_IDS.map(() => `<td><div class="cloud-bar"><i style="width:0"></i></div>${sk(30, 10)}</td>`).join('')}<td class="num">${sk(30, 13, { inline: true })}</td><td>${sk(92, 12, { inline: true })}</td><td class="dim">${sk(56, 12, { inline: true })}</td><td><span class="btn small skel-btn">${sk(28, 11, { inline: true })}</span></td></tr>`,
+  ).join('');
+  return busyShell(
+    'div',
+    'skel-roster',
+    bilingual('讀取學生名單中…', 'Loading students…'),
+    `<div class="cloud-stats">${rosterStats([v, v, v])}</div><div class="cloud-table-wrap"><table class="cloud-table roster">${rosterHead()}<tbody>${rows}</tbody></table></div>`,
+  );
 }

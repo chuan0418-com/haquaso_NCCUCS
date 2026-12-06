@@ -76,6 +76,14 @@
 直接推 `main`、不要 force push；推之前 `git pull --rebase`；每一版都要能 build；每加一個指令就加測試。
 
 ## 工作紀錄（新的在上面）
+### 12/06｜Claude Code（前端）｜骨架照介面實際長相畫
+- 原則：骨架外框沿用真實畫面的 class，只把文字／數字／圖換成 `sk(寬, 高)` 閃光條；`busyShell()` 包 aria-busy＋role=status 文字。新畫面要加骨架請照這個做法，不要用通用色塊。
+- 開機骨架（`index.html`）改用首頁 class：`title-hud`、`hud-item`×3、`title-hero`、`title-start`、`track-card`×3；樣式表在 `<head>`、JS 是 defer，所以首屏就有正確版型與手機斷點。
+- `devToolsSkeleton(group, …)`：咒語書（`dt-progress`／`dt-search`／`dt-grid` 卡片）與試煉工坊（`dt-select`／`dt-chips`／`dt-input`／按鈕）各一種；關閉鈕可用。
+- `cloud-view.ts`：`boardSkeleton`／`classesSkeleton`／`rosterSkeleton` 與真實表格共用 `boardHead()`／`rosterHead()`／`rosterStats()`。
+- 發現（未修）：`.rank`（關卡難度膠囊，`styles.css` 約 543 行）也套到排行榜 `td.rank`，名次欄會變綠色膠囊；骨架那格先不加 `rank` class。
+- 驗證：tsc、vitest 1275 passed／16 skipped、build、金鑰掃描 0 命中（dist 只有既有 `flame_aurora.webp` 二進位）；CDP 截圖對照真實首頁（1280×800、390×844）、咒語書、試煉工坊、雲端三種骨架；載入中按關閉會回首頁。
+
 ### 12/06｜Claude Code（前端）｜載入中顯示空狀態骨架框架
 - 新共用元件 `src/ui/skeleton.ts`：`skeleton({ kind: 'lines'|'table'|'list'|'panel', rows, cols, label })` 回傳骨架元素（`role=status`、`aria-busy`、骨架 aria-hidden、狀態文字給螢幕閱讀器）；行列數有上限。之後新的非同步畫面請沿用它。
 - 套用：`index.html` 開機骨架（inline CSS，App 啟動時 `replaceChildren` 換掉）；咒語工具分包載入（panel）；排行榜（table）、班級（list）、學生名單（table）；`img[loading=lazy]` 載入前閃光底色（`installImageSkeletons` 在 load／error 加 `is-loaded`，動畫 8 輪後自動去底色當保險）。
