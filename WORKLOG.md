@@ -76,6 +76,11 @@
 直接推 `main`、不要 force push；推之前 `git pull --rebase`；每一版都要能 build；每加一個指令就加測試。
 
 ## 工作紀錄（新的在上面）
+### 12/06｜Claude Code（前端）｜終端機大量輸出批次寫入
+- `Terminal.print()` 原本每行 append 並讀 `scrollHeight`（每行強制排版一次）；改成建好所有行後用 `appendBatch` 一次寫入、裁到 600 行、只捲動一次；超過上限的輸出只建最後 600 行。邏輯抽到 `src/ui/log-batch.ts`（不依賴 DOM，node 可測）。
+- 驗證：tsc、vitest 1265 passed／16 skipped、build、金鑰掃描 0 命中。未在瀏覽器實測毫秒數。
+- 其他效能建議（未做）：場景圖再壓縮（3.9 MB → 約 1.5 MB）；關卡資料依路線拆包（賽後再做）。
+
 ### 12/06｜Claude Code（前端）｜手機打橫：手遊式橫向版面
 - `src/styles.css` 檔尾新增兩段 `@media (orientation: landscape) and (max-height: 520px) and (min-width: 600px)`：細頂部列、三欄（任務／終端機／資料夾樹＋分支圖）、隱藏分頁、提示列釘底、`.stage` 指定 `grid-row: 3`（分頁隱藏後才不會跑到 auto 列）。≤760px 寬時右欄再窄。
 - 不動 JS；`dock.ts` 仍只在 >1100px 啟用，電腦矮視窗的分割版面不受影響（1280×500 截圖確認）。

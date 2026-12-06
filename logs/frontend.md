@@ -1,10 +1,11 @@
 # 前端工程師｜即時進度紀錄
 > 寫法見 [README.md](README.md)。新的寫在最上面。
 
-### 12/06｜🟡 進行中｜終端機大量輸出效能：批次寫入（Claude Code）
+### 12/06｜✅ 完成｜終端機大量輸出效能：批次寫入（Claude Code）
 - 要做：`print()` 原本每行 append 一次並讀 scrollHeight（強制排版），改成 DocumentFragment 一次寫入、只捲動一次。
 - 會動：`src/ui/terminal.ts`（print／append），新測試 `tests/terminal-batch.test.ts`。在獨立 worktree 做。
-- 程式在哪：分支 perf-terminal（尚未推）
+- 結果：tsc／vitest 1265 passed／build／金鑰掃描 0 命中。
+- 程式在哪：main（見本筆 commit）
 
 ### 12/06｜✅ 完成｜手機打橫：手遊式橫向版面（Claude Code）
 - 要做：手機橫放（矮螢幕）改用類似電腦的左右排版：左邊任務、右邊地圖＋終端機；縮小頂部列與圖示，顧及瀏海安全區。

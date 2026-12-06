@@ -2,6 +2,7 @@
 import type { OutLine, Seg } from '../engine/types';
 import { getLocale, t } from '../i18n/locale';
 import { el, esc } from './dom';
+import { appendBatch, tailForLimit } from './log-batch';
 
 const MAX_LINES = 600;
 
@@ -285,12 +286,17 @@ export class Terminal {
   }
 
   print(lines: OutLine[]): void {
-    for (const l of lines) {
+    // \u5148\u5efa\u597d\u6240\u6709\u884c\u518d\u4e00\u6b21\u5beb\u5165\u3001\u53ea\u6372\u52d5\u4e00\u6b21\uff1b\u6bcf\u884c\u5404\u81ea append \u6703\u8b93\u9577\u8f38\u51fa\u6392\u7248\u4e0a\u767e\u6b21
+    const rows: HTMLElement[] = [];
+    for (const l of tailForLimit(lines, MAX_LINES)) {
       const row = el('div', `line k-${l.kind ?? 'out'}`);
       if (l.segs) row.innerHTML = l.segs.map(segHtml).join('');
       else row.textContent = l.text === '' ? '\u00a0' : l.text;
-      this.append(row);
+      rows.push(row);
     }
+    if (rows.length === 0) return;
+    appendBatch(this.log, rows, MAX_LINES);
+    this.scrollBottom();
   }
 
   /** 插入一段 HTML（劇情、提示之類的訊息框）。 */
@@ -307,8 +313,7 @@ export class Terminal {
   }
 
   private append(node: HTMLElement): void {
-    this.log.append(node);
-    while (this.log.childElementCount > MAX_LINES) this.log.firstElementChild?.remove();
+    appendBatch(this.log, [node], MAX_LINES);
     this.scrollBottom();
   }
 
