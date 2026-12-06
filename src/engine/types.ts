@@ -20,12 +20,20 @@ export interface OutLine {
   nl?: false;
 }
 
+/** 一個陣列變數；assoc 為 true 是關聯陣列（declare -A） */
+export interface ShellArray {
+  assoc?: boolean;
+  items: Record<string, string>;
+}
+
 /** Bash 的狀態：變數、哪些變數有 export、函式、別名、上一個指令的結束狀態。 */
 export interface ShellState {
   vars: Record<string, string>;
   exported: string[];
   funcs: Record<string, FuncDef>;
   aliases?: Record<string, string>;
+  /** 陣列變數：arr=(a b c)、declare -A m。items 的鍵是索引（字串）或關聯陣列的鍵 */
+  arrays?: Record<string, ShellArray>;
   status: number;
   opts: { e?: boolean; x?: boolean; u?: boolean };
 }

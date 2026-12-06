@@ -10,10 +10,10 @@ import { COMMAND_DOCS, UNIX_COMMANDS, WINDOWS_ALIASES, suggest } from './docs';
 import { syncGitDir } from './gitcmd';
 import { HOME, basename, dirname, displayPath, isInside, join, resolvePath } from './path';
 import { compileGlob, type GlobMatcher } from './glob';
-import { MAX_BRACE_WORDS, MAX_INPUT_LEN, MAX_PATTERN_SUBJECT, MAX_PRINTF_WIDTH, MAX_VAR_LEN, ResourceLimit } from './limits';
+import { MAX_ARRAY_ITEMS, MAX_BRACE_WORDS, MAX_INPUT_LEN, MAX_PATTERN_SUBJECT, MAX_PRINTF_WIDTH, MAX_VAR_LEN, ResourceLimit } from './limits';
 import { isProtectedFor, protectMessage, rmPromptText } from './protect';
 import { UnsafeRegex, userRegExp } from './regex';
-import type { Ctx, Effects, GameEvent, OutLine, ShellState, World } from './types';
+import type { Ctx, Effects, GameEvent, OutLine, ShellArray, ShellState, World } from './types';
 import { line, pushLine, toText } from './types';
 
 // ───────────────────────── 詞法分析 ─────────────────────────
@@ -22,7 +22,7 @@ type Q = 0 | 1 | 2; // 0 沒有引號、1 單引號（或跳脫字元）、2 雙
 
 export type Part =
   | { k: 'lit'; v: string; q: Q }
-  | { k: 'var'; name: string; q: Q; op?: string; arg?: string }
+  | { k: 'var'; name: string; q: Q; op?: string; arg?: string; sub?: string; ind?: boolean }
   | { k: 'cmd'; src: string; q: Q }
   | { k: 'arith'; src: string; q: Q };
 
@@ -392,14 +392,34 @@ class Lexer {
 const PARAM_OPS = [':-', ':=', ':+', ':?', '##', '%%', '//', '^^', ',,', '-', '=', '+', '?', '#', '%', '/', ':', '^', ','];
 
 function braceParam(inner: string, q: Q, ln: number): Part {
-  let m = /^#([A-Za-z_][A-Za-z0-9_]*|[0-9]+|[@*])$/.exec(inner);
-  if (m) return { k: 'var', name: m[1], q, op: 'len' };
-  m = /^([A-Za-z_][A-Za-z0-9_]*|[0-9]+|[?#@*$!])([\s\S]*)$/.exec(inner);
-  if (!m) throw new BashSyntaxError((isEngineEnglish() ? `\${${inner}}: Invalid parameter expansion` : `\${${inner}}：看不懂的變數寫法`), false, ln);
-  const [, name, rest] = m;
-  if (!rest) return { k: 'var', name, q };
-  for (const op of PARAM_OPS) if (rest.startsWith(op)) return { k: 'var', name, q, op, arg: rest.slice(op.length) };
-  throw new BashSyntaxError((isEngineEnglish() ? `\${${inner}}: Invalid parameter expansion` : `\${${inner}}：看不懂的變數寫法`), false, ln);
+  const bad = () => new BashSyntaxError((isEngineEnglish() ? `\${${inner}}: Invalid parameter expansion` : `\${${inner}}：看不懂的變數寫法`), false, ln);
+  // ${#x}、${#arr[@]}、${#arr[2]}
+  let m = /^#([A-Za-z_][A-Za-z0-9_]*|[0-9]+|[@*])(?:\[([^\]]*)\])?$/.exec(inner);
+  if (m) {
+    if (m[2] !== undefined && !/^[A-Za-z_]/.test(m[1])) throw bad();
+    return { k: 'var', name: m[1], q, op: 'len', sub: m[2] };
+  }
+  // ${!arr[@]}：列出陣列的索引（關聯陣列是鍵）
+  m = /^!([A-Za-z_][A-Za-z0-9_]*)\[([@*])\]$/.exec(inner);
+  if (m) return { k: 'var', name: m[1], q, op: 'keys', sub: m[2] };
+  // ${!name}：間接展開，先取 name 的值，再把那個值當變數名稱
+  let ind = false;
+  let body = inner;
+  if (body.length > 1 && body[0] === '!') {
+    ind = true;
+    body = body.slice(1);
+  }
+  m = /^([A-Za-z_][A-Za-z0-9_]*|[0-9]+|[?#@*$!])(?:\[([^\]]*)\])?([\s\S]*)$/.exec(body);
+  if (!m) throw bad();
+  const [, name, sub, rest] = m;
+  if (sub !== undefined && !/^[A-Za-z_]/.test(name)) throw bad();
+  if (ind && (sub !== undefined || !/^([A-Za-z_][A-Za-z0-9_]*|[0-9]+)$/.test(name))) throw bad();
+  const base: Part = { k: 'var', name, q };
+  if (sub !== undefined) base.sub = sub;
+  if (ind) base.ind = true;
+  if (!rest) return base;
+  for (const op of PARAM_OPS) if (rest.startsWith(op)) return { ...base, op, arg: rest.slice(op.length) };
+  throw bad();
 }
 
 /** 沒有引號、也沒有任何展開的純文字詞；保留字（if、do…）一定是這種。 */
@@ -419,6 +439,10 @@ export interface Assign {
   name: string;
   value: Word;
   append: boolean;
+  /** arr[索引]=值 的索引原文（之後再展開／算） */
+  index?: string;
+  /** arr=(a b c) 的元素 */
+  list?: Word[];
 }
 
 export interface Redir {
@@ -462,7 +486,13 @@ function toAssign(w: Word): Assign | null {
   const first = w.parts[0];
   if (!first || first.k !== 'lit' || first.q !== 0) return null;
   const m = /^([A-Za-z_][A-Za-z0-9_]*)(\+?)=/.exec(first.v);
-  if (!m) return null;
+  if (!m) {
+    // arr[索引]=值：索引裡可以有 $i、$((i+1))，所以改用原文比對
+    if (!/^[A-Za-z_][A-Za-z0-9_]*\[/.test(first.v)) return null;
+    const mi = /^([A-Za-z_][A-Za-z0-9_]*)\[([^\]]*)\](\+?)=/.exec(w.raw);
+    if (!mi) return null;
+    return { name: mi[1], index: mi[2], append: mi[3] === '+', value: Lexer.inlineWord(w.raw.slice(mi[0].length)) };
+  }
   const rest = first.v.slice(m[0].length);
   const parts: Part[] = rest ? [{ k: 'lit', v: rest, q: 0 }, ...w.parts.slice(1)] : w.parts.slice(1);
   return { name: m[1], append: m[2] === '+', value: { parts, raw: w.raw.slice(m[0].length) } };
@@ -628,7 +658,14 @@ class Parser {
           redirs.push(this.redir());
           continue;
         }
-        if (t.v === '(' && !words.length && assigns.length) throw this.error(engineText('這個遊戲不支援陣列，可以改用空白分隔的字串，例如：list="a b c"', "This simulator does not support arrays. Try a space-separated string such as list=\"a b c\"."));
+        if (t.v === '(' && !words.length && assigns.length) {
+          const last = assigns[assigns.length - 1];
+          if (last.list || last.index !== undefined || last.value.raw !== '' || this.toks[this.pos - 1]?.t !== 'w') {
+            throw this.error(engineText('( 前面要緊接著「名稱=」才是陣列，例如：list=(a b c)', "An array needs name= right before (, for example: list=(a b c)"));
+          }
+          last.list = this.arrayItems();
+          continue;
+        }
         break;
       }
       if (t.t === 'arith') throw this.error(engineText('(( )) 要放在指令的開頭', "Put (( )) at the start of the command"));
@@ -645,6 +682,27 @@ class Parser {
     }
     if (!words.length && !assigns.length && !redirs.length) throw this.error(engineText('少了指令', "Missing command"));
     return { t: 'simple', assigns, words, redirs, line };
+  }
+
+  /** 讀 arr=( … ) 括號裡的元素，可以跨行 */
+  private arrayItems(): Word[] {
+    this.pos++; // (
+    const items: Word[] = [];
+    for (;;) {
+      const t = this.peek();
+      if (!t) throw this.error(engineText('陣列少了結尾的 )', "Array is missing the closing )"), true);
+      if (t.t === 'op' && t.v === '\n') {
+        this.pos++;
+        continue;
+      }
+      if (t.t === 'op' && t.v === ')') {
+        this.pos++;
+        return items;
+      }
+      if (t.t !== 'w') throw this.error(engineText('陣列的括號裡只能放值，例如：list=(a b c)', "Only values can go inside array parentheses, for example: list=(a b c)"));
+      items.push(t.w);
+      this.pos++;
+    }
   }
 
   private redir(): Redir {
@@ -1361,6 +1419,7 @@ interface Field {
 
 interface SavedState {
   vars: Record<string, string>;
+  arrays: Record<string, ShellArray> | undefined;
   exported: string[];
   funcs: Record<string, FuncDef>;
   opts: ShellState['opts'];
@@ -1638,21 +1697,169 @@ class Interp {
         return String(Math.floor(Math.random() * 32768));
     }
     if (/^\d+$/.test(name)) return this.frame.args[Number(name) - 1];
-    return has(this.sh.vars, name) ? this.sh.vars[name] : undefined;
+    if (has(this.sh.vars, name)) return this.sh.vars[name];
+    // $arr 等於 ${arr[0]}
+    const arr = this.getArray(name);
+    return arr && has(arr.items, '0') ? arr.items['0'] : undefined;
+  }
+
+  // ── 陣列 ──
+
+  getArray(name: string): ShellArray | undefined {
+    const all = this.sh.arrays;
+    return all && has(all, name) ? all[name] : undefined;
+  }
+
+  /** 建立（或取回）陣列；原本是一般變數的話，它的值變成第 0 個元素 */
+  ensureArray(name: string, assoc = false): ShellArray {
+    const existing = this.getArray(name);
+    if (existing) return existing;
+    const arr: ShellArray = { items: Object.create(null) as Record<string, string> };
+    if (assoc) arr.assoc = true;
+    if (has(this.sh.vars, name)) {
+      putItem(arr, '0', this.sh.vars[name]);
+      delete this.sh.vars[name];
+    }
+    defineOwn((this.sh.arrays ??= Object.create(null) as Record<string, ShellArray>), name, arr);
+    return arr;
+  }
+
+  /** 陣列的索引／鍵，照 Bash 的順序（一般陣列由小到大） */
+  arrayKeys(name: string): string[] {
+    const arr = this.getArray(name);
+    if (!arr) return this.getVar(name) !== undefined ? ['0'] : [];
+    const keys = Object.keys(arr.items);
+    return arr.assoc ? keys : keys.sort((a, b) => Number(a) - Number(b));
+  }
+
+  arrayValues(name: string): string[] {
+    const arr = this.getArray(name);
+    if (!arr) {
+      const v = this.getVar(name);
+      return v === undefined ? [] : [v];
+    }
+    return this.arrayKeys(name).map((k) => arr.items[k]);
+  }
+
+  /** 把索引原文變成真正的鍵：關聯陣列照字面展開，一般陣列當算式算（負數從尾巴數回來） */
+  arrayKey(name: string, sub: string, io: IO, forWrite: boolean): string {
+    const arr = this.getArray(name);
+    if (arr?.assoc) return this.expandNoSplit(Lexer.inlineWord(sub), io);
+    let idx = this.arithText(sub, io);
+    if (idx < 0) {
+      const keys = this.arrayKeys(name);
+      const top = keys.length ? Number(keys[keys.length - 1]) + 1 : 0;
+      idx += top;
+      if (idx < 0) throw new BashError((isEngineEnglish() ? `${name}[${sub}]: bad array subscript` : `${name}[${sub}]：陣列索引超出範圍`));
+    }
+    if (forWrite && !Number.isSafeInteger(idx)) throw new BashError((isEngineEnglish() ? `${name}[${sub}]: bad array subscript` : `${name}[${sub}]：陣列索引超出範圍`));
+    return String(idx);
+  }
+
+  getElement(name: string, sub: string, io: IO): string | undefined {
+    const key = this.arrayKey(name, sub, io, false);
+    const arr = this.getArray(name);
+    if (!arr) return key === '0' ? this.getVar(name) : undefined;
+    return has(arr.items, key) ? arr.items[key] : undefined;
+  }
+
+  setElement(name: string, sub: string, value: string, append: boolean, io: IO): void {
+    const key = this.arrayKey(name, sub, io, true);
+    const arr = this.ensureArray(name);
+    const next = append && has(arr.items, key) ? arr.items[key] + value : value;
+    this.checkVarLen(`${name}[${key}]`, next);
+    if (!has(arr.items, key) && Object.keys(arr.items).length >= MAX_ARRAY_ITEMS) this.arrayTooBig(name);
+    putItem(arr, key, next);
+    this.emit({ type: 'var', name, value: next }, `var:${name}`);
+  }
+
+  /** arr=(a b c)、arr+=(d)、m=([鍵]=值 …) */
+  setArrayList(a: Assign, io: IO): void {
+    const existing = this.getArray(a.name);
+    const assoc = !!existing?.assoc;
+    const arr: ShellArray = a.append && existing ? existing : { items: Object.create(null) as Record<string, string> };
+    if (assoc) arr.assoc = true;
+    if (a.append && !existing && has(this.sh.vars, a.name)) putItem(arr, '0', this.sh.vars[a.name]);
+    const keys = Object.keys(arr.items).map(Number).filter((n) => Number.isSafeInteger(n));
+    let next = assoc || !keys.length ? 0 : Math.max(...keys) + 1;
+    const put = (key: string, v: string) => {
+      this.checkVarLen(`${a.name}[${key}]`, v);
+      if (!has(arr.items, key) && Object.keys(arr.items).length >= MAX_ARRAY_ITEMS) this.arrayTooBig(a.name);
+      putItem(arr, key, v);
+    };
+    for (const w of a.list ?? []) {
+      const m = /^\[([^\]]*)\]=/.exec(w.raw);
+      if (m && w.parts[0]?.k === 'lit' && w.parts[0].q === 0) {
+        const v = this.expandNoSplit(Lexer.inlineWord(w.raw.slice(m[0].length)), io);
+        let key: string;
+        if (assoc) key = this.expandNoSplit(Lexer.inlineWord(m[1]), io);
+        else {
+          const idx = this.arithText(m[1], io);
+          if (idx < 0 || !Number.isSafeInteger(idx)) throw new BashError((isEngineEnglish() ? `${a.name}[${m[1]}]: bad array subscript` : `${a.name}[${m[1]}]：陣列索引超出範圍`));
+          key = String(idx);
+          next = idx + 1;
+        }
+        put(key, v);
+        continue;
+      }
+      if (assoc) throw new BashError((isEngineEnglish() ? `${a.name}: ${w.raw}: must use a subscript when assigning an associative array, e.g. ${a.name}=([key]=value)` : `${a.name}：${w.raw}：關聯陣列要寫成 [鍵]=值，例如 ${a.name}=([apple]=紅色)`));
+      for (const v of this.expand(w, io)) put(String(next++), v);
+    }
+    delete this.sh.vars[a.name];
+    defineOwn((this.sh.arrays ??= Object.create(null) as Record<string, ShellArray>), a.name, arr);
+    this.emit({ type: 'var', name: a.name, value: this.arrayValues(a.name).join(' ') }, `var:${a.name}`);
+  }
+
+  unsetVar(name: string, io: IO): void {
+    const m = /^([A-Za-z_][A-Za-z0-9_]*)\[([^\]]*)\]$/.exec(name);
+    if (m) {
+      const arr = this.getArray(m[1]);
+      if (m[2] === '@' || m[2] === '*') {
+        if (arr) delete this.sh.arrays![m[1]];
+        return;
+      }
+      if (arr) delete arr.items[this.arrayKey(m[1], m[2], io, false)];
+      else if (this.arrayKey(m[1], m[2], io, false) === '0') delete this.sh.vars[m[1]];
+      return;
+    }
+    delete this.sh.vars[name];
+    if (this.getArray(name)) delete this.sh.arrays![name];
+    this.sh.exported = this.sh.exported.filter((x) => x !== name);
+  }
+
+  /** 一般的 名稱=值（含 arr[i]=值、arr=(…)） */
+  assign(a: Assign, io: IO): void {
+    if (a.list) return this.setArrayList(a, io);
+    const v = this.expandNoSplit(a.value, io);
+    if (a.index !== undefined) return this.setElement(a.name, a.index, v, a.append, io);
+    this.setVar(a.name, a.append ? (this.getVar(a.name) ?? '') + v : v);
+  }
+
+  private arrayTooBig(name: string): never {
+    throw new ResourceLimit((isEngineEnglish() ? `Array ${name} exceeds the ${MAX_ARRAY_ITEMS.toLocaleString()}-item limit` : `陣列 ${name} 太大了（超過 ${MAX_ARRAY_ITEMS.toLocaleString()} 個元素），已停止`));
+  }
+
+  private checkVarLen(name: string, value: string): void {
+    if (value.length > MAX_VAR_LEN) throw new ResourceLimit((isEngineEnglish() ? `Variable ${name} exceeds the ${MAX_VAR_LEN.toLocaleString()}-character limit` : `變數 ${name} 太長了（超過 ${MAX_VAR_LEN.toLocaleString()} 個字），已停止`));
   }
 
   setVar(name: string, value: string): void {
-    if (value.length > MAX_VAR_LEN) throw new ResourceLimit((isEngineEnglish() ? `Variable ${name} exceeds the ${MAX_VAR_LEN.toLocaleString()}-character limit` : `變數 ${name} 太長了（超過 ${MAX_VAR_LEN.toLocaleString()} 個字），已停止`));
-    this.sh.vars[name] = value;
+    this.checkVarLen(name, value);
+    // 對陣列設定一般值 = 設定第 0 個元素（和 Bash 一樣）
+    const arr = this.getArray(name);
+    if (arr) putItem(arr, '0', value);
+    else this.sh.vars[name] = value;
     this.emit({ type: 'var', name, value }, `var:${name}`);
   }
 
   saveState(): SavedState {
-    return { vars: { ...this.sh.vars }, exported: [...this.sh.exported], funcs: { ...this.sh.funcs }, opts: { ...this.sh.opts }, cwd: this.world.cwd };
+    return { vars: { ...this.sh.vars }, arrays: cloneArrays(this.sh.arrays), exported: [...this.sh.exported], funcs: { ...this.sh.funcs }, opts: { ...this.sh.opts }, cwd: this.world.cwd };
   }
 
   restoreState(s: SavedState): void {
     this.sh.vars = s.vars;
+    if (s.arrays) this.sh.arrays = s.arrays;
+    else delete this.sh.arrays;
     this.sh.exported = s.exported;
     this.sh.funcs = s.funcs;
     this.sh.opts = s.opts;
@@ -1689,6 +1896,22 @@ class Interp {
       if (p.k === 'var' && p.name === '@' && !p.op && p.q === 2) {
         this.emit({ type: 'expand', name: '@', value: this.frame.args.join(' ') }, 'expand:@');
         this.frame.args.forEach((a, k) => {
+          if (k > 0) end();
+          const f = get();
+          f.text += a;
+          f.pat += escapeGlob(a);
+          f.keep = true;
+        });
+        return;
+      }
+      if (p.k === 'var' && p.q === 2 && p.sub === '@' && (!p.op || p.op === 'keys') && !p.ind) {
+        const items = p.op === 'keys' ? this.arrayKeys(p.name) : this.arrayValues(p.name);
+        this.emit({ type: 'expand', name: p.name, value: items.join(' ') }, `expand:${p.name}`);
+        if (!items.length) {
+          // "${arr[@]}" 是空陣列時一個字也不產生（"x${arr[@]}" 仍保留 x）
+          return;
+        }
+        items.forEach((a, k) => {
           if (k > 0) end();
           const f = get();
           f.text += a;
@@ -1756,8 +1979,25 @@ class Interp {
     return this.param(p, io);
   }
 
-  private param(p: { name: string; op?: string; arg?: string }, io: IO): string {
-    const val = this.getVar(p.name);
+  private param(p: { name: string; op?: string; arg?: string; sub?: string; ind?: boolean }, io: IO): string {
+    if (p.ind) {
+      // ${!ref}：ref 的值是另一個變數的名字（也可以是 arr[2]）
+      const ref = this.getVar(p.name) ?? '';
+      const m = /^([A-Za-z_][A-Za-z0-9_]*|[0-9]+)(?:\[([^\]]*)\])?$/.exec(ref);
+      if (!m) {
+        if (ref === '' && !p.op) return '';
+        throw new BashError((isEngineEnglish() ? `${p.name}: invalid indirect expansion (its value '${ref}' is not a variable name)` : `${p.name}：間接展開失敗（它的值「${ref}」不是變數名稱）`));
+      }
+      return this.param({ ...p, name: m[1], sub: m[2], ind: false }, io);
+    }
+    if (p.op === 'keys') return this.arrayKeys(p.name).join(' ');
+    let val: string | undefined;
+    if (p.sub === '@' || p.sub === '*') {
+      const vs = this.arrayValues(p.name);
+      if (p.op === 'len') return String(vs.length);
+      val = vs.length ? vs.join(' ') : undefined;
+    } else if (p.sub !== undefined) val = this.getElement(p.name, p.sub, io);
+    else val = this.getVar(p.name);
     this.emit({ type: 'expand', name: p.name, value: val ?? '' }, `expand:${p.name}`);
     if (this.sh.opts.u && val === undefined && !p.op) throw new BashError((isEngineEnglish() ? `${p.name}: unbound variable (set -u)` : `${p.name}：變數沒有設定（set -u）`));
     const op = p.op;
@@ -2118,16 +2358,17 @@ class Interp {
     const argv: string[] = [];
     for (const w of node.words) argv.push(...this.expand(w, io));
     if (!argv.length) {
-      for (const a of node.assigns) {
-        const v = this.expandNoSplit(a.value, io);
-        this.setVar(a.name, a.append ? (this.sh.vars[a.name] ?? '') + v : v);
-      }
+      for (const a of node.assigns) this.assign(a, io);
       if (node.redirs.length) return this.withRedirs(node.redirs, io, () => this.substStatus);
       return this.substStatus;
     }
     const restore: Array<[string, string | undefined, boolean]> = [];
     let lastValue = '';
     for (const a of node.assigns) {
+      if (a.list || a.index !== undefined) {
+        this.assign(a, io);
+        continue;
+      }
       const v = this.expandNoSplit(a.value, io);
       const nextVal = a.append ? (this.sh.vars[a.name] ?? '') + v : v;
       lastValue = nextVal;
@@ -2137,7 +2378,10 @@ class Interp {
     }
     if (this.sh.opts.x) pushLine(io.err, line('+ ' + argv.map(quoteIfNeeded).join(' '), 'dim'));
     try {
-      const code = this.withRedirs(node.redirs, io, (io2) => this.invoke(argv, io2));
+      // \ls、'ls'、"ls"：開頭有跳脫或引號時不套用別名（和 Bash 一樣）
+      const first = node.words[0]?.parts[0];
+      const noAlias = !!first && first.q !== 0;
+      const code = this.withRedirs(node.redirs, io, (io2) => this.invoke(argv, io2, noAlias ? { noAlias } : undefined));
       // ITEM=月光 藥水：少了引號，Bash 把「藥水」當成指令
       if (code === 127 && node.assigns.length && !this.resolvable(argv[0])) {
         const a = node.assigns[node.assigns.length - 1];
@@ -2329,7 +2573,7 @@ class Interp {
     }
   }
 
-  private resolveInPath(name: string): string | null {
+  resolveInPath(name: string): string | null {
     if (name.includes('/')) return null;
     const pathVar = this.sh.vars.PATH ?? '';
     for (const rawDir of pathVar.split(':')) {
@@ -2341,7 +2585,7 @@ class Interp {
     return null;
   }
 
-  invoke(argv: string[], io: IO): number {
+  invoke(argv: string[], io: IO, opts?: { noAlias?: boolean; noFunc?: boolean }): number {
     const [name, ...args] = argv;
     // 若已透過互動式 ssh 連上遠端主機，由遠端模擬處理一般指令直到 exit
     if (this.world.sshHost && name !== 'exit') {
@@ -2375,7 +2619,7 @@ class Interp {
       }
     }
     const aliases = this.sh.aliases;
-    if (aliases && has(aliases, name) && !this.aliasStack.has(name)) {
+    if (!opts?.noAlias && aliases && has(aliases, name) && !this.aliasStack.has(name)) {
       this.aliasStack.add(name);
       try {
         const expanded = `${aliases[name]}${args.length ? ' ' + args.map(quoteIfNeeded).join(' ') : ''}`;
@@ -2386,7 +2630,7 @@ class Interp {
         this.aliasStack.delete(name);
       }
     }
-    if (has(this.sh.funcs, name)) return this.callFunc(name, args, io);
+    if (!opts?.noFunc && has(this.sh.funcs, name)) return this.callFunc(name, args, io);
     const helpTarget = wantsHelp(name, args);
     if (helpTarget) return this.done(name, this.external(COMMANDS.man, helpTarget, io));
     if (has(BUILTINS, name)) return this.done(name, BUILTINS[name](this, args, io));
@@ -2656,6 +2900,49 @@ class Interp {
 
 const STATIC_COMMANDS = new Set(['seq', 'sleep', 'date', 'basename', 'dirname', 'env', 'printenv', 'which']);
 
+/** 用 defineProperty 寫入，鍵是 __proto__ 之類也只是普通的鍵，不會動到原型 */
+function defineOwn<T>(obj: Record<string, T>, key: string, value: T): void {
+  Object.defineProperty(obj, key, { value, writable: true, enumerable: true, configurable: true });
+}
+
+function putItem(arr: ShellArray, key: string, value: string): void {
+  defineOwn(arr.items, key, value);
+}
+
+function cloneArrays(all: Record<string, ShellArray> | undefined): Record<string, ShellArray> | undefined {
+  if (!all) return undefined;
+  const out = Object.create(null) as Record<string, ShellArray>;
+  for (const k of Object.keys(all)) {
+    const items = Object.create(null) as Record<string, string>;
+    for (const ik of Object.keys(all[k].items)) defineOwn(items, ik, all[k].items[ik]);
+    defineOwn(out, k, all[k].assoc ? { assoc: true, items } : { items });
+  }
+  return out;
+}
+
+function dq(v: string): string {
+  return `"${v.replace(/(["\\$`])/g, '\\$1')}"`;
+}
+
+/** declare -p：照 Bash 的格式印出變數／陣列 */
+function declarePrint(it: Interp, names: string[], io: IO): number {
+  const list = names.length ? names : [...Object.keys(it.sh.vars), ...Object.keys(it.sh.arrays ?? {})].sort();
+  let code = 0;
+  for (const n of list) {
+    const arr = it.getArray(n);
+    if (arr) {
+      const body = it.arrayKeys(n).map((k) => `[${arr.assoc ? dq(k).slice(1, -1) : k}]=${dq(arr.items[k])}`).join(' ');
+      pushLine(io.out, line(`declare -${arr.assoc ? 'A' : 'a'} ${n}=(${body})`));
+    } else if (has(it.sh.vars, n)) {
+      pushLine(io.out, line(`declare -${it.sh.exported.includes(n) ? 'x' : '-'} ${n}=${dq(it.sh.vars[n])}`));
+    } else {
+      it.fail(io, (isEngineEnglish() ? `declare: ${n}: not found` : `declare: ${n}：找不到這個變數`));
+      code = 1;
+    }
+  }
+  return code;
+}
+
 function varArg(a: string): RegExpExecArray | null {
   return /^([A-Za-z_][A-Za-z0-9_]*)(?:=([\s\S]*))?$/.exec(a);
 }
@@ -2773,14 +3060,11 @@ const BUILTINS: Record<string, Builtin> = {
     return code;
   },
 
-  unset(it, args) {
+  unset(it, args, io) {
     const funcs = args.includes('-f');
     for (const a of args.filter((x) => !x.startsWith('-'))) {
       if (funcs) delete it.sh.funcs[a];
-      else {
-        delete it.sh.vars[a];
-        it.sh.exported = it.sh.exported.filter((x) => x !== a);
-      }
+      else it.unsetVar(a, io);
     }
     return 0;
   },
@@ -2804,6 +3088,25 @@ const BUILTINS: Record<string, Builtin> = {
   declare(it, args, io) {
     const flags = args.filter((a) => a.startsWith('-')).join('');
     const names = args.filter((a) => !a.startsWith('-'));
+    if (flags.includes('p')) return declarePrint(it, names, io);
+    if (/[aA]/.test(flags)) {
+      // declare -a 名稱／declare -A 名稱：建立空陣列（之後用 名稱=(…) 或 名稱[鍵]=值 放東西）
+      for (const a of names) {
+        const m = /^([A-Za-z_][A-Za-z0-9_]*)$/.exec(a);
+        if (!m) {
+          it.fail(io, (isEngineEnglish() ? `declare: '${a}': give only the name here, then assign: declare -A colors; colors=([apple]=red)` : `declare: '${a}'：這裡只寫名稱，再另外設定值，例如：declare -A colors; colors=([apple]=紅色)`));
+          return 1;
+        }
+        const assoc = flags.includes('A');
+        const cur = it.getArray(a);
+        if (cur && !!cur.assoc !== assoc) {
+          it.fail(io, (isEngineEnglish() ? `declare: ${a}: cannot convert between indexed and associative arrays` : `declare: ${a}：一般陣列和關聯陣列不能互換，先 unset ${a}`));
+          return 1;
+        }
+        it.ensureArray(a, assoc);
+      }
+      return 0;
+    }
     if (!names.length) {
       for (const k of Object.keys(it.sh.vars).sort()) pushLine(io.out, line(`declare -- ${k}="${it.sh.vars[k]}"`));
       return 0;
@@ -3002,13 +3305,42 @@ const BUILTINS: Record<string, Builtin> = {
   type(it, args, io) {
     let code = 0;
     for (const a of args) {
-      if (has(it.sh.funcs, a)) pushLine(io.out, line((isEngineEnglish() ? `${a} is a shell function` : `${a} 是你定義的函式`)));
+      if (it.sh.aliases && has(it.sh.aliases, a)) pushLine(io.out, line((isEngineEnglish() ? `${a} is aliased to '${it.sh.aliases[a]}'` : `${a} 是別名，代表 '${it.sh.aliases[a]}'`)));
+      else if (has(it.sh.funcs, a)) pushLine(io.out, line((isEngineEnglish() ? `${a} is a shell function` : `${a} 是你定義的函式`)));
       else if (KEYWORDS.has(a)) pushLine(io.out, line((isEngineEnglish() ? `${a} is a shell keyword` : `${a} 是 shell 的關鍵字`)));
       else if (has(BUILTINS, a) && !STATIC_COMMANDS.has(a)) pushLine(io.out, line((isEngineEnglish() ? `${a} is a shell builtin` : `${a} 是 shell 內建指令`)));
       else if (has(COMMANDS, a) || STATIC_COMMANDS.has(a)) pushLine(io.out, line((isEngineEnglish() ? `${a} is /usr/bin/${a}` : `${a} 是 /usr/bin/${a}`)));
       else {
         it.fail(io, (isEngineEnglish() ? `type: ${a}: not found` : `type: ${a}：找不到`));
         code = 1;
+      }
+    }
+    return code;
+  },
+
+  /** command 指令：跳過別名和函式直接執行；command -v 名稱 顯示它會執行什麼 */
+  command(it, args, io) {
+    let i = 0;
+    let mode = '';
+    while (i < args.length && /^-[vVp]+$/.test(args[i])) {
+      if (args[i].includes('V')) mode = 'V';
+      else if (args[i].includes('v') && mode !== 'V') mode = 'v';
+      i++;
+    }
+    if (args[i] === '--') i++;
+    const rest = args.slice(i);
+    if (!rest.length) return 0;
+    if (!mode) return it.invoke(rest, io, { noAlias: true, noFunc: true });
+    if (mode === 'V') return BUILTINS.type(it, rest, io);
+    let code = 0;
+    for (const a of rest) {
+      if (it.sh.aliases && has(it.sh.aliases, a)) pushLine(io.out, line(`alias ${a}='${it.sh.aliases[a]}'`));
+      else if (has(it.sh.funcs, a) || KEYWORDS.has(a) || (has(BUILTINS, a) && !STATIC_COMMANDS.has(a))) pushLine(io.out, line(a));
+      else if (has(COMMANDS, a) || STATIC_COMMANDS.has(a)) pushLine(io.out, line(`/usr/bin/${a}`));
+      else {
+        const p = it.resolveInPath(a);
+        if (p) pushLine(io.out, line(p));
+        else code = 1;
       }
     }
     return code;

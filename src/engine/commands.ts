@@ -197,9 +197,10 @@ export const COMMANDS: Record<string, Cmd> = {
   },
 
   ls(ctx, args) {
-    const { flags, rest, bad } = parseFlags(args, 'alh1');
+    const { flags, rest, bad } = parseFlags(args, 'alh1F');
     if (bad) return badFlag(ctx, 'ls', bad);
     const { fs, cwd } = ctx.world;
+    const classify = flags.has('F');
     const all = flags.has('a');
     const long = flags.has('l');
     const targets = rest.length ? rest : ['.'];
@@ -240,15 +241,18 @@ export const COMMANDS: Record<string, Cmd> = {
         }
         return;
       }
+      // -F：資料夾加 /、可執行檔加 *、捷徑加 @（終端機畫面本來就會幫資料夾加 /）
+      const mark = (e: { name: string; path: string; dir: boolean; symlink?: string }) =>
+        e.dir ? (classify || ctx.tty ? '/' : '') : !classify ? '' : (e.symlink ?? fs.readlink(e.path)) ? '@' : fs.can(e.path, 'x', ctx.world.user) ? '*' : '';
       if (!ctx.tty) {
-        for (const e of entries) ctx.out.push(line(e.name));
+        for (const e of entries) ctx.out.push(line(e.name + mark(e)));
         return;
       }
       if (!entries.length) return;
       const parts: Seg[] = [];
       entries.forEach((e, i) => {
         if (i) parts.push({ text: '  ' });
-        parts.push({ text: e.dir ? e.name + '/' : e.name, cls: cls(e) });
+        parts.push({ text: e.name + mark(e), cls: cls(e) });
       });
       ctx.out.push(segs(...parts));
     };

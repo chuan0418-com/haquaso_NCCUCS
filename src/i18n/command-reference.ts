@@ -42,6 +42,8 @@ const USAGE_EN: Record<string, string> = {
   check_yaml: 'check_yaml FILE.yml',
   yamllint: 'yamllint [-s|--strict] FILE.yml [MORE_FILES...]',
   variable: 'NAME=value; echo "$NAME"',
+  array: 'NAME=(A B); ${NAME[INDEX]}; "${NAME[@]}"',
+  command: 'command [-v] COMMAND',
   quote: "echo \"$NAME\"; echo '$NAME'",
   '&&': 'COMMAND && COMMAND | COMMAND || COMMAND',
   '$( )': '$(COMMAND)',
@@ -114,6 +116,7 @@ export function referenceName(name: string): string {
     case '引號': return 'quote';
     case '函式': return 'function';
     case '腳本': return 'script';
+    case '陣列': return 'array';
     default: return name;
   }
 }
