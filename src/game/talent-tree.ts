@@ -185,54 +185,54 @@ const UNIX_NODES: TalentNodeSpec[] = [
     branchId: 'unix-trunk',
     code: '0-0',
     shape: 'keystone',
-    x: 530,
-    y: 78,
+    x: 480,
+    y: 62,
     prereqs: [],
     optionalPrereq: true,
   },
-  lvNode('unix-1-1', 'unix-1', 'unix-trunk', 300, 188, ['unix-0-0']),
-  lvNode('unix-1-2', 'unix-1', 'unix-trunk', 530, 188, ['unix-1-1']),
-  lvNode('unix-1-3', 'unix-1', 'unix-trunk', 760, 188, ['unix-1-2']),
-  lvNode('unix-1-4', 'unix-1', 'unix-trunk', 530, 302, ['unix-1-3'], { shape: 'keystone' }),
+  lvNode('unix-1-1', 'unix-1', 'unix-trunk', 275, 164, ['unix-0-0']),
+  lvNode('unix-1-2', 'unix-1', 'unix-trunk', 480, 164, ['unix-1-1']),
+  lvNode('unix-1-3', 'unix-1', 'unix-trunk', 685, 164, ['unix-1-2']),
+  lvNode('unix-1-4', 'unix-1', 'unix-trunk', 480, 266, ['unix-1-3'], { shape: 'keystone' }),
 
   // 專精枝 1：文字偵探枝（Ch2，4 關）
-  lvNode('unix-2-1', 'unix-2', 'unix-detective', 140, 470, ['unix-1-4']),
-  lvNode('unix-2-2', 'unix-2', 'unix-detective', 140, 610, ['unix-2-1']),
-  lvNode('unix-2-3', 'unix-2', 'unix-detective', 140, 750, ['unix-2-2']),
-  lvNode('unix-2-4', 'unix-2', 'unix-detective', 140, 890, ['unix-2-3'], { shape: 'keystone' }),
+  lvNode('unix-2-1', 'unix-2', 'unix-detective', 120, 412, ['unix-1-4']),
+  lvNode('unix-2-2', 'unix-2', 'unix-detective', 120, 534, ['unix-2-1']),
+  lvNode('unix-2-3', 'unix-2', 'unix-detective', 120, 656, ['unix-2-2']),
+  lvNode('unix-2-4', 'unix-2', 'unix-detective', 120, 778, ['unix-2-3'], { shape: 'keystone' }),
 
   // 專精枝 2：王國探索枝（Ch3，3 關）
-  lvNode('unix-3-1', 'unix-3', 'unix-realm', 400, 495, ['unix-1-4']),
-  lvNode('unix-3-2', 'unix-3', 'unix-realm', 400, 675, ['unix-3-1']),
-  lvNode('unix-3-3', 'unix-3', 'unix-realm', 400, 855, ['unix-3-2'], { shape: 'keystone' }),
+  lvNode('unix-3-1', 'unix-3', 'unix-realm', 360, 434, ['unix-1-4']),
+  lvNode('unix-3-2', 'unix-3', 'unix-realm', 360, 592, ['unix-3-1']),
+  lvNode('unix-3-3', 'unix-3', 'unix-realm', 360, 750, ['unix-3-2'], { shape: 'keystone' }),
 
   // 專精枝 3：權限與程序枝（Ch4 4 關 → Ch5 3 關）
-  lvNode('unix-4-1', 'unix-4', 'unix-ward', 660, 470, ['unix-1-4']),
-  lvNode('unix-4-2', 'unix-4', 'unix-ward', 660, 586, ['unix-4-1']),
-  lvNode('unix-4-3', 'unix-4', 'unix-ward', 660, 702, ['unix-4-2']),
-  lvNode('unix-4-4', 'unix-4', 'unix-ward', 660, 818, ['unix-4-3'], { shape: 'keystone' }),
-  lvNode('unix-5-1', 'unix-5', 'unix-ward', 660, 938, ['unix-4-4']),
-  lvNode('unix-5-2', 'unix-5', 'unix-ward', 660, 1054, ['unix-5-1']),
-  lvNode('unix-5-3', 'unix-5', 'unix-ward', 660, 1170, ['unix-5-2'], { shape: 'keystone' }),
+  lvNode('unix-4-1', 'unix-4', 'unix-ward', 600, 412, ['unix-1-4']),
+  lvNode('unix-4-2', 'unix-4', 'unix-ward', 600, 512, ['unix-4-1']),
+  lvNode('unix-4-3', 'unix-4', 'unix-ward', 600, 612, ['unix-4-2']),
+  lvNode('unix-4-4', 'unix-4', 'unix-ward', 600, 712, ['unix-4-3'], { shape: 'keystone' }),
+  lvNode('unix-5-1', 'unix-5', 'unix-ward', 600, 816, ['unix-4-4']),
+  lvNode('unix-5-2', 'unix-5', 'unix-ward', 600, 916, ['unix-5-1']),
+  lvNode('unix-5-3', 'unix-5', 'unix-ward', 600, 1016, ['unix-5-2'], { shape: 'keystone' }),
 
   // 專精枝 4：工匠工具枝（Ch6 含 Vim，7 關）
-  lvNode('unix-6-1', 'unix-6', 'unix-craft', 920, 470, ['unix-1-4']),
-  lvNode('unix-6-2', 'unix-6', 'unix-craft', 920, 586, ['unix-6-1']),
-  lvNode('unix-6-3', 'unix-6', 'unix-craft', 920, 702, ['unix-6-2']),
-  lvNode('unix-6-4', 'unix-6', 'unix-craft', 920, 818, ['unix-6-3'], { shape: 'keystone' }),
-  lvNode('unix-6-5', 'unix-6', 'unix-craft', 920, 938, ['unix-6-4']),
-  lvNode('unix-6-6', 'unix-6', 'unix-craft', 920, 1054, ['unix-6-5']),
-  lvNode('unix-6-7', 'unix-6', 'unix-craft', 920, 1170, ['unix-6-6'], { shape: 'keystone' }),
+  lvNode('unix-6-1', 'unix-6', 'unix-craft', 840, 412, ['unix-1-4']),
+  lvNode('unix-6-2', 'unix-6', 'unix-craft', 840, 512, ['unix-6-1']),
+  lvNode('unix-6-3', 'unix-6', 'unix-craft', 840, 612, ['unix-6-2']),
+  lvNode('unix-6-4', 'unix-6', 'unix-craft', 840, 712, ['unix-6-3'], { shape: 'keystone' }),
+  lvNode('unix-6-5', 'unix-6', 'unix-craft', 840, 816, ['unix-6-4']),
+  lvNode('unix-6-6', 'unix-6', 'unix-craft', 840, 916, ['unix-6-5']),
+  lvNode('unix-6-7', 'unix-6', 'unix-craft', 840, 1016, ['unix-6-6'], { shape: 'keystone' }),
 
   // 終極匯聚：大咒術師終極試煉（Ch7，5 關）
-  lvNode('unix-7-1', 'unix-7', 'unix-apex', 530, 1340, ['unix-2-4', 'unix-3-3', 'unix-5-3', 'unix-6-7'], {
+  lvNode('unix-7-1', 'unix-7', 'unix-apex', 480, 1164, ['unix-2-4', 'unix-3-3', 'unix-5-3', 'unix-6-7'], {
     shape: 'keystone',
     prereqMode: 'any',
   }),
-  lvNode('unix-7-2', 'unix-7', 'unix-apex', 290, 1465, ['unix-7-1']),
-  lvNode('unix-7-3', 'unix-7', 'unix-apex', 530, 1465, ['unix-7-1']),
-  lvNode('unix-7-4', 'unix-7', 'unix-apex', 770, 1465, ['unix-7-1']),
-  lvNode('unix-7-5', 'unix-7', 'unix-apex', 530, 1595, ['unix-7-2', 'unix-7-3', 'unix-7-4'], {
+  lvNode('unix-7-2', 'unix-7', 'unix-apex', 260, 1268, ['unix-7-1']),
+  lvNode('unix-7-3', 'unix-7', 'unix-apex', 480, 1268, ['unix-7-1']),
+  lvNode('unix-7-4', 'unix-7', 'unix-apex', 700, 1268, ['unix-7-1']),
+  lvNode('unix-7-5', 'unix-7', 'unix-apex', 480, 1376, ['unix-7-2', 'unix-7-3', 'unix-7-4'], {
     shape: 'apex',
     prereqMode: 'all',
   }),
@@ -244,8 +244,8 @@ const UNIX_BRANCHES: TalentBranchSpec[] = [
     title: { zh: '霧語初階幹', en: 'Mistwood Trunk' },
     subtitle: { zh: 'Ch1 基礎起手式・點亮後解鎖四系專精', en: 'Ch1 Core Spells · Branches into 4 Specs' },
     accent: 'teal',
-    badgeX: 195,
-    badgeY: 78,
+    badgeX: 175,
+    badgeY: 64,
     nodeIds: ['unix-1-1', 'unix-1-2', 'unix-1-3', 'unix-1-4'],
   },
   {
@@ -253,8 +253,8 @@ const UNIX_BRANCHES: TalentBranchSpec[] = [
     title: { zh: '文字偵探枝', en: 'Text Detective' },
     subtitle: { zh: 'Ch2 grep・管線・排序篩選', en: 'Ch2 grep · Pipes · Sorting' },
     accent: 'cyan',
-    badgeX: 140,
-    badgeY: 392,
+    badgeX: 120,
+    badgeY: 340,
     nodeIds: ['unix-2-1', 'unix-2-2', 'unix-2-3', 'unix-2-4'],
   },
   {
@@ -262,8 +262,8 @@ const UNIX_BRANCHES: TalentBranchSpec[] = [
     title: { zh: '王國探索枝', en: 'Realm Explorer' },
     subtitle: { zh: 'Ch3 Linux 目錄結構地圖', en: 'Ch3 Linux Directory Map' },
     accent: 'teal',
-    badgeX: 400,
-    badgeY: 392,
+    badgeX: 360,
+    badgeY: 340,
     nodeIds: ['unix-3-1', 'unix-3-2', 'unix-3-3'],
   },
   {
@@ -271,8 +271,8 @@ const UNIX_BRANCHES: TalentBranchSpec[] = [
     title: { zh: '權限與程序枝', en: 'Wards & Processes' },
     subtitle: { zh: 'Ch4 權限環境 → Ch5 魔像鎮壓', en: 'Ch4 Permissions → Ch5 Processes' },
     accent: 'violet',
-    badgeX: 660,
-    badgeY: 392,
+    badgeX: 600,
+    badgeY: 340,
     nodeIds: ['unix-4-1', 'unix-4-2', 'unix-4-3', 'unix-4-4', 'unix-5-1', 'unix-5-2', 'unix-5-3'],
   },
   {
@@ -280,8 +280,8 @@ const UNIX_BRANCHES: TalentBranchSpec[] = [
     title: { zh: '工匠工具枝', en: 'Artificer Craft' },
     subtitle: { zh: 'Ch6 壓縮連結・Vim 編輯', en: 'Ch6 Archives · Links · Vim' },
     accent: 'amber',
-    badgeX: 920,
-    badgeY: 392,
+    badgeX: 840,
+    badgeY: 340,
     nodeIds: ['unix-6-1', 'unix-6-2', 'unix-6-3', 'unix-6-4', 'unix-6-5', 'unix-6-6', 'unix-6-7'],
   },
   {
@@ -289,8 +289,8 @@ const UNIX_BRANCHES: TalentBranchSpec[] = [
     title: { zh: '大咒術師終極試煉', en: 'Archmage Apex' },
     subtitle: { zh: 'Ch7 find・sed・awk・jq・SSH', en: 'Ch7 find · sed · awk · jq · SSH' },
     accent: 'gold',
-    badgeX: 530,
-    badgeY: 1264,
+    badgeX: 480,
+    badgeY: 1092,
     nodeIds: ['unix-7-1', 'unix-7-2', 'unix-7-3', 'unix-7-4', 'unix-7-5'],
   },
 ];
@@ -320,35 +320,35 @@ function labNode(
 
 const BASH_NODES: TalentNodeSpec[] = [
   // 基礎幹：符文卷軸幹（Ch1，4 關）
-  lvNode('bash-1-1', 'bash-1', 'bash-trunk', 270, 126, []),
-  lvNode('bash-1-2', 'bash-1', 'bash-trunk', 510, 126, ['bash-1-1']),
-  lvNode('bash-1-3', 'bash-1', 'bash-trunk', 750, 126, ['bash-1-2']),
-  lvNode('bash-1-4', 'bash-1', 'bash-trunk', 510, 244, ['bash-1-3'], { shape: 'keystone' }),
+  lvNode('bash-1-1', 'bash-1', 'bash-trunk', 240, 114, []),
+  lvNode('bash-1-2', 'bash-1', 'bash-trunk', 460, 114, ['bash-1-1']),
+  lvNode('bash-1-3', 'bash-1', 'bash-trunk', 680, 114, ['bash-1-2']),
+  lvNode('bash-1-4', 'bash-1', 'bash-trunk', 460, 218, ['bash-1-3'], { shape: 'keystone' }),
 
   // 專精枝 1：結界迴圈枝（Ch2，4 關）
-  lvNode('bash-2-1', 'bash-2', 'bash-loops', 185, 420, ['bash-1-4']),
-  lvNode('bash-2-2', 'bash-2', 'bash-loops', 185, 536, ['bash-2-1']),
-  lvNode('bash-2-3', 'bash-2', 'bash-loops', 185, 652, ['bash-2-2']),
-  lvNode('bash-2-4', 'bash-2', 'bash-loops', 185, 768, ['bash-2-3'], { shape: 'keystone' }),
+  lvNode('bash-2-1', 'bash-2', 'bash-loops', 165, 366, ['bash-1-4']),
+  lvNode('bash-2-2', 'bash-2', 'bash-loops', 165, 468, ['bash-2-1']),
+  lvNode('bash-2-3', 'bash-2', 'bash-loops', 165, 570, ['bash-2-2']),
+  lvNode('bash-2-4', 'bash-2', 'bash-loops', 165, 672, ['bash-2-3'], { shape: 'keystone' }),
 
   // 專精枝 2：自創函式枝（Ch3，3 關）
-  lvNode('bash-3-1', 'bash-3', 'bash-funcs', 510, 442, ['bash-1-4']),
-  lvNode('bash-3-2', 'bash-3', 'bash-funcs', 510, 588, ['bash-3-1']),
-  lvNode('bash-3-3', 'bash-3', 'bash-funcs', 510, 734, ['bash-3-2'], { shape: 'keystone' }),
+  lvNode('bash-3-1', 'bash-3', 'bash-funcs', 460, 386, ['bash-1-4']),
+  lvNode('bash-3-2', 'bash-3', 'bash-funcs', 460, 512, ['bash-3-1']),
+  lvNode('bash-3-3', 'bash-3', 'bash-funcs', 460, 638, ['bash-3-2'], { shape: 'keystone' }),
 
   // 實戰試煉枝：Bash 腳本工坊（3 題）
-  labNode('mana-grade', 'LAB 1', 835, 442, ['bash-1-4']),
-  labNode('log-summary', 'LAB 2', 835, 588, ['lab:mana-grade']),
-  labNode('supply-total', 'LAB 3', 835, 734, ['lab:log-summary']),
+  labNode('mana-grade', 'LAB 1', 755, 386, ['bash-1-4']),
+  labNode('log-summary', 'LAB 2', 755, 512, ['lab:mana-grade']),
+  labNode('supply-total', 'LAB 3', 755, 638, ['lab:log-summary']),
 
   // 終極匯聚：自動化高塔終極試煉（Ch4，4 關）
-  lvNode('bash-4-1', 'bash-4', 'bash-apex', 510, 928, ['bash-2-4', 'bash-3-3'], {
+  lvNode('bash-4-1', 'bash-4', 'bash-apex', 460, 816, ['bash-2-4', 'bash-3-3'], {
     shape: 'keystone',
     prereqMode: 'any',
   }),
-  lvNode('bash-4-2', 'bash-4', 'bash-apex', 330, 1052, ['bash-4-1']),
-  lvNode('bash-4-3', 'bash-4', 'bash-apex', 690, 1052, ['bash-4-1']),
-  lvNode('bash-4-4', 'bash-4', 'bash-apex', 510, 1178, ['bash-4-2', 'bash-4-3'], {
+  lvNode('bash-4-2', 'bash-4', 'bash-apex', 290, 920, ['bash-4-1']),
+  lvNode('bash-4-3', 'bash-4', 'bash-apex', 630, 920, ['bash-4-1']),
+  lvNode('bash-4-4', 'bash-4', 'bash-apex', 460, 1028, ['bash-4-2', 'bash-4-3'], {
     shape: 'apex',
     prereqMode: 'all',
   }),
@@ -360,8 +360,8 @@ const BASH_BRANCHES: TalentBranchSpec[] = [
     title: { zh: '符文卷軸幹', en: 'Rune Scroll Trunk' },
     subtitle: { zh: 'Ch1 變數・引號・展開基礎', en: 'Ch1 Variables · Quoting · Expansion' },
     accent: 'violet',
-    badgeX: 510,
-    badgeY: 42,
+    badgeX: 460,
+    badgeY: 38,
     nodeIds: ['bash-1-1', 'bash-1-2', 'bash-1-3', 'bash-1-4'],
   },
   {
@@ -369,8 +369,8 @@ const BASH_BRANCHES: TalentBranchSpec[] = [
     title: { zh: '結界迴圈枝', en: 'Wards & Loops' },
     subtitle: { zh: 'Ch2 if 判斷・for / while 迴圈', en: 'Ch2 Conditionals · for / while' },
     accent: 'cyan',
-    badgeX: 185,
-    badgeY: 342,
+    badgeX: 165,
+    badgeY: 294,
     nodeIds: ['bash-2-1', 'bash-2-2', 'bash-2-3', 'bash-2-4'],
   },
   {
@@ -378,8 +378,8 @@ const BASH_BRANCHES: TalentBranchSpec[] = [
     title: { zh: '自創函式枝', en: 'Custom Spells' },
     subtitle: { zh: 'Ch3 函式・參數・.sh 卷軸', en: 'Ch3 Functions · Args · .sh Scripts' },
     accent: 'teal',
-    badgeX: 510,
-    badgeY: 342,
+    badgeX: 460,
+    badgeY: 294,
     nodeIds: ['bash-3-1', 'bash-3-2', 'bash-3-3'],
   },
   {
@@ -387,8 +387,8 @@ const BASH_BRANCHES: TalentBranchSpec[] = [
     title: { zh: '實戰試煉枝', en: 'Script Forge Labs' },
     subtitle: { zh: '腳本工坊・多組測資實作', en: 'Hands-on Multi-Case Script Labs' },
     accent: 'amber',
-    badgeX: 835,
-    badgeY: 342,
+    badgeX: 755,
+    badgeY: 294,
     nodeIds: ['lab:mana-grade', 'lab:log-summary', 'lab:supply-total'],
     optional: true,
   },
@@ -397,8 +397,8 @@ const BASH_BRANCHES: TalentBranchSpec[] = [
     title: { zh: '自動化高塔終極試煉', en: 'Automation Spire Apex' },
     subtitle: { zh: 'Ch4 set -e・YAML・Dotfiles', en: 'Ch4 set -e · YAML · Dotfiles' },
     accent: 'gold',
-    badgeX: 510,
-    badgeY: 852,
+    badgeX: 460,
+    badgeY: 744,
     nodeIds: ['bash-4-1', 'bash-4-2', 'bash-4-3', 'bash-4-4'],
   },
 ];
@@ -407,31 +407,31 @@ const BASH_BRANCHES: TalentBranchSpec[] = [
 
 const GIT_NODES: TalentNodeSpec[] = [
   // 基礎幹：時之書初頁幹（Ch1，4 關）
-  lvNode('git-1-1', 'git-1', 'git-trunk', 240, 126, []),
-  lvNode('git-1-2', 'git-1', 'git-trunk', 480, 126, ['git-1-1']),
-  lvNode('git-1-3', 'git-1', 'git-trunk', 720, 126, ['git-1-2']),
-  lvNode('git-1-4', 'git-1', 'git-trunk', 480, 244, ['git-1-3'], { shape: 'keystone' }),
+  lvNode('git-1-1', 'git-1', 'git-trunk', 220, 114, []),
+  lvNode('git-1-2', 'git-1', 'git-trunk', 440, 114, ['git-1-1']),
+  lvNode('git-1-3', 'git-1', 'git-trunk', 660, 114, ['git-1-2']),
+  lvNode('git-1-4', 'git-1', 'git-trunk', 440, 218, ['git-1-3'], { shape: 'keystone' }),
 
   // 專精枝 1：平行時間線枝（Ch2，4 關）
-  lvNode('git-2-1', 'git-2', 'git-timelines', 260, 420, ['git-1-4']),
-  lvNode('git-2-2', 'git-2', 'git-timelines', 260, 536, ['git-2-1']),
-  lvNode('git-2-3', 'git-2', 'git-timelines', 260, 652, ['git-2-2']),
-  lvNode('git-2-4', 'git-2', 'git-timelines', 260, 768, ['git-2-3'], { shape: 'keystone' }),
+  lvNode('git-2-1', 'git-2', 'git-timelines', 240, 366, ['git-1-4']),
+  lvNode('git-2-2', 'git-2', 'git-timelines', 240, 468, ['git-2-1']),
+  lvNode('git-2-3', 'git-2', 'git-timelines', 240, 570, ['git-2-2']),
+  lvNode('git-2-4', 'git-2', 'git-timelines', 240, 672, ['git-2-3'], { shape: 'keystone' }),
 
   // 專精枝 2：逆時修補枝（Ch3，4 關）
-  lvNode('git-3-1', 'git-3', 'git-mending', 700, 420, ['git-1-4']),
-  lvNode('git-3-2', 'git-3', 'git-mending', 700, 536, ['git-3-1']),
-  lvNode('git-3-3', 'git-3', 'git-mending', 700, 652, ['git-3-2']),
-  lvNode('git-3-4', 'git-3', 'git-mending', 700, 768, ['git-3-3'], { shape: 'keystone' }),
+  lvNode('git-3-1', 'git-3', 'git-mending', 640, 366, ['git-1-4']),
+  lvNode('git-3-2', 'git-3', 'git-mending', 640, 468, ['git-3-1']),
+  lvNode('git-3-3', 'git-3', 'git-mending', 640, 570, ['git-3-2']),
+  lvNode('git-3-4', 'git-3', 'git-mending', 640, 672, ['git-3-3'], { shape: 'keystone' }),
 
   // 終極匯聚：大史官時空秘技（Ch4，4 關）
-  lvNode('git-4-1', 'git-4', 'git-apex', 480, 928, ['git-2-4', 'git-3-4'], {
+  lvNode('git-4-1', 'git-4', 'git-apex', 440, 816, ['git-2-4', 'git-3-4'], {
     shape: 'keystone',
     prereqMode: 'any',
   }),
-  lvNode('git-4-2', 'git-4', 'git-apex', 300, 1052, ['git-4-1']),
-  lvNode('git-4-3', 'git-4', 'git-apex', 660, 1052, ['git-4-1']),
-  lvNode('git-4-4', 'git-4', 'git-apex', 480, 1178, ['git-4-2', 'git-4-3'], {
+  lvNode('git-4-2', 'git-4', 'git-apex', 270, 920, ['git-4-1']),
+  lvNode('git-4-3', 'git-4', 'git-apex', 610, 920, ['git-4-1']),
+  lvNode('git-4-4', 'git-4', 'git-apex', 440, 1028, ['git-4-2', 'git-4-3'], {
     shape: 'apex',
     prereqMode: 'all',
   }),
@@ -443,8 +443,8 @@ const GIT_BRANCHES: TalentBranchSpec[] = [
     title: { zh: '時之書初頁幹', en: 'Book of Time Trunk' },
     subtitle: { zh: 'Ch1 init・add・commit・.gitignore', en: 'Ch1 init · add · commit · .gitignore' },
     accent: 'amber',
-    badgeX: 480,
-    badgeY: 42,
+    badgeX: 440,
+    badgeY: 38,
     nodeIds: ['git-1-1', 'git-1-2', 'git-1-3', 'git-1-4'],
   },
   {
@@ -452,8 +452,8 @@ const GIT_BRANCHES: TalentBranchSpec[] = [
     title: { zh: '平行時間線枝', en: 'Parallel Timelines' },
     subtitle: { zh: 'Ch2 branch・merge・衝突・stash', en: 'Ch2 branch · merge · Conflicts · stash' },
     accent: 'cyan',
-    badgeX: 260,
-    badgeY: 342,
+    badgeX: 240,
+    badgeY: 294,
     nodeIds: ['git-2-1', 'git-2-2', 'git-2-3', 'git-2-4'],
   },
   {
@@ -461,8 +461,8 @@ const GIT_BRANCHES: TalentBranchSpec[] = [
     title: { zh: '逆時修補枝', en: 'Time Mending' },
     subtitle: { zh: 'Ch3 restore・reset・revert・密鑰搶救', en: 'Ch3 restore · reset · revert · Rescue' },
     accent: 'rose',
-    badgeX: 700,
-    badgeY: 342,
+    badgeX: 640,
+    badgeY: 294,
     nodeIds: ['git-3-1', 'git-3-2', 'git-3-3', 'git-3-4'],
   },
   {
@@ -470,8 +470,8 @@ const GIT_BRANCHES: TalentBranchSpec[] = [
     title: { zh: '大史官時空秘技', en: 'Grand Chronicler Apex' },
     subtitle: { zh: 'Ch4 rebase・cherry-pick・bisect・reflog', en: 'Ch4 rebase · cherry-pick · bisect · reflog' },
     accent: 'gold',
-    badgeX: 480,
-    badgeY: 852,
+    badgeX: 440,
+    badgeY: 744,
     nodeIds: ['git-4-1', 'git-4-2', 'git-4-3', 'git-4-4'],
   },
 ];
@@ -479,24 +479,24 @@ const GIT_BRANCHES: TalentBranchSpec[] = [
 export const TALENT_TREES: Record<TrackId, TalentTreeSpec> = {
   unix: {
     track: 'unix',
-    width: 1060,
-    height: 1690,
+    width: 960,
+    height: 1455,
     branches: UNIX_BRANCHES,
     nodes: UNIX_NODES,
     edges: buildEdges(UNIX_NODES),
   },
   bash: {
     track: 'bash',
-    width: 1020,
-    height: 1270,
+    width: 920,
+    height: 1105,
     branches: BASH_BRANCHES,
     nodes: BASH_NODES,
     edges: buildEdges(BASH_NODES),
   },
   git: {
     track: 'git',
-    width: 960,
-    height: 1270,
+    width: 880,
+    height: 1105,
     branches: GIT_BRANCHES,
     nodes: GIT_NODES,
     edges: buildEdges(GIT_NODES),
@@ -636,4 +636,46 @@ export function findNearestNodeInDirection(
   }
 
   return bestId;
+}
+
+export const TALENT_ZOOM_MIN = 0.4;
+export const TALENT_ZOOM_MAX = 1.35;
+export const TALENT_ZOOM_STEP = 0.12;
+
+/** 將縮放倍率限制於安全區間並四捨五入至小數點後兩位。 */
+export function clampTalentZoom(zoom: number): number {
+  if (!Number.isFinite(zoom)) return 1;
+  const clamped = Math.min(TALENT_ZOOM_MAX, Math.max(TALENT_ZOOM_MIN, zoom));
+  return Math.round(clamped * 100) / 100;
+}
+
+/** 計算「全景總覽（Fit）」縮放倍率：讓整棵天賦樹從起點到終極試煉完整映入眼簾。 */
+export function computeFitZoom(
+  spec: Pick<TalentTreeSpec, 'width' | 'height'>,
+  viewportWidth: number,
+  viewportHeight: number,
+  padding = 24,
+): number {
+  const w = Math.max(120, viewportWidth - padding);
+  const h = Math.max(120, viewportHeight - padding);
+  const raw = Math.min(w / spec.width, h / spec.height, 1);
+  return clampTalentZoom(raw);
+}
+
+/**
+ * 計算開啟天賦樹時的預設舒適縮放倍率：
+ * 桌機上自動讓「起點主幹＋往下分岔的專精支線開頭」一眼映入眼簾；手機則維持好點擊的閱讀比例。
+ */
+export function computeDefaultZoom(
+  spec: Pick<TalentTreeSpec, 'width' | 'height'>,
+  viewportWidth: number,
+  viewportHeight: number,
+): number {
+  if (viewportWidth < 640) return 0.86;
+  const fitW = (viewportWidth - 28) / spec.width;
+  // 確保至少能同框看見上方 ~620px 邏輯高度（含 0-0、Ch1 主幹、專精浮標與各支線開頭節點）
+  const forkSpanY = spec.height > 1200 ? 640 : 580;
+  const fitForkH = (viewportHeight - 16) / forkSpanY;
+  const raw = Math.min(fitW, fitForkH, 0.96);
+  return clampTalentZoom(Math.max(0.68, raw));
 }

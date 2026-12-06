@@ -1705,7 +1705,7 @@ export class App {
 
   private showLevelSelect(trackId: TrackId): void {
     const viewMode: TalentViewMode = loadLevelViewMode();
-    const box = el('div', `modal level-select${viewMode === 'tree' ? ' talent-mode' : ''}`);
+    const box = el('div', `modal level-select${viewMode === 'tree' ? ' talent-mode mode-tree' : ''}`);
     const head = el('div', 'modal-head level-select-head');
     const headActions = el('div', 'level-head-actions');
     const modeGroup = el('div', 'level-view-switch');
@@ -1732,8 +1732,8 @@ export class App {
     listBtn.setAttribute('aria-pressed', String(viewMode === 'list'));
     modeGroup.append(treeBtn, listBtn);
     headActions.append(modeGroup, this.makeLangBtn('ghost sm'), button('icon-btn', ICONS.close, () => this.dismiss(), t('levels.close')));
-    head.append(el('h2', '', esc(t('levels.title'))), headActions);
-    box.append(head);
+    head.append(el('h2', '', esc(t('levels.title'))));
+
     const tabs = el('div', 'track-tabs');
     tabs.setAttribute('role', 'tablist');
     for (const tr of TRACKS) {
@@ -1743,18 +1743,19 @@ export class App {
       b.setAttribute('aria-selected', String(tr.id === trackId));
       tabs.append(b);
     }
-    box.append(tabs);
+
     const track = TRACKS.find((t) => t.id === trackId)!;
     const p = this.game.trackProgress(trackId);
     const pct = p.total ? Math.round((p.done / p.total) * 100) : 0;
-    box.append(
-      el(
-        'div',
-        'progress-card',
-        `<div class="progress-text"><span>${t('levels.progress', { track: esc(track.name), title: esc(tPlayerTitle(this.game.titleFor(trackId))) })}</span><span>${esc(t('levels.doneCount', { done: p.done, total: p.total }))}${ICONS.star} ${p.stars}</span></div><div class="progress-bar" role="progressbar" aria-label="${esc(track.name)} ${bilingual("路線進度", "track progress")}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><i style="width:${pct}%"></i></div>`,
-      ),
+    const progressEl = el(
+      'div',
+      'progress-card',
+      `<div class="progress-text"><span>${t('levels.progress', { track: esc(track.name), title: esc(tPlayerTitle(this.game.titleFor(trackId))) })}</span><span>${esc(t('levels.doneCount', { done: p.done, total: p.total }))}${ICONS.star} ${p.stars}</span></div><div class="progress-bar" role="progressbar" aria-label="${esc(track.name)} ${bilingual("路線進度", "track progress")}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><i style="width:${pct}%"></i></div>`,
     );
+
     if (viewMode === 'tree') {
+      head.append(tabs, progressEl, headActions);
+      box.append(head);
       const labProgress = trackId === 'bash' ? loadBashLabProgress() : undefined;
       box.append(
         renderTalentTreeView({
@@ -1772,6 +1773,9 @@ export class App {
       this.overlayKind = { kind: 'levels', track: trackId };
       return;
     }
+
+    head.append(headActions);
+    box.append(head, tabs, progressEl);
     const list = el('div', 'chapter-list');
     // UNIX 路線最前面收納「0-0 Linux 環境介紹」（不計入 61 關、不改動過關判定與星數）
     if (trackId === 'unix') {
