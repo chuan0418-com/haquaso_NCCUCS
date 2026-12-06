@@ -1,6 +1,10 @@
 # 資安修補（Claude Code）｜即時進度紀錄
 > 寫法見 [README.md](README.md)。新的寫在最上面。
 
+### 12/06｜🟡 進行中｜第三輪檢查：雲端功能（Firestore 規則、班級）與錯誤分析當機
+- 要做：① 導師「移除」學生後，學生下次同步又自動回到班上；② `firestore.rules` 排行榜／學生／班級文件沒限制欄位，公開排行榜可被塞大量資料；③ 輸入 `constructor`／`__proto__` 讓 `explain.ts` 當機（上一輪留下的待辦）。
+- 會動：`src/cloud/api.ts`、`src/cloud/service.ts`、`firestore.rules`、`src/engine/explain.ts`（一行）、`tests/cloud.test.ts`、`tests/security-2.test.ts`、README、WORKLOG。在獨立 worktree 做，不動主工作目錄。
+
 ### 12/05 21:10｜✅ 完成｜第二輪資安修補：萬用字元卡死、展開爆量、權限繞過、偽造 tar、檔案系統總量
 - 做法：這次在獨立 worktree（`origin/main` 為底）修改與測試，**完全沒動主工作目錄**（裡面有前端未提交的半成品）。
 - 改了：`src/engine/glob.ts`（新）、`bash.ts`（萬用字元、`${x#%…}`、大括號展開上限、遞迴訊息、Windows 別名查表）、`ignore.ts`、`commands.ts`（chmod／mkdir／cp／mv 權限）、`extra-commands.ts`（tar／ln／ssh-keygen 權限與 tar 內容驗證）、`vfs.ts`（檔案系統總量）、`limits.ts`、`src/game/checks.ts`（codeView 快取）、`src/ui/fstree.ts`（一行：特殊檔名）、`tests/security-2.test.ts`（新，13 項）、README、WORKLOG。
