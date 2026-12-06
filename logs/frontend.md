@@ -1,6 +1,10 @@
 # 前端工程師｜即時進度紀錄
 > 寫法見 [README.md](README.md)。新的寫在最上面。
 
+### 12/06｜🟡 進行中｜載入中顯示空狀態骨架框架（Claude Code）
+- 要做：介面或元素還在載入時顯示骨架（shimmer 框）而不是空白或「讀取中…」文字：首屏開機、咒語工具分包、排行榜／班級／學生名單、場景圖。
+- 會動：新 `src/ui/skeleton.ts`、`index.html`（#app 內開機骨架）、`src/ui/app.ts`（devtools 載入一行）、`src/ui/cloud-view.ts`（三處讀取中）、`src/styles.css` 檔尾、新測試 `tests/skeleton.test.ts`。在獨立 worktree 做。
+
 ### 12/06｜✅ 完成｜終端機大量輸出效能：批次寫入（Claude Code）
 - 要做：`print()` 原本每行 append 一次並讀 scrollHeight（強制排版），改成 DocumentFragment 一次寫入、只捲動一次。
 - 會動：`src/ui/terminal.ts`（print／append），新測試 `tests/terminal-batch.test.ts`。在獨立 worktree 做。
