@@ -92,4 +92,45 @@ describe('資料夾樹效能優化（簽章快取、折疊與分批渲染）', (
     expect(deepRow?.collapsed).toBe(true);
     expect(model.rows.some((r) => r.entry.path === '/home/apprentice/notes/deep_archive/log_1.txt')).toBe(false);
   });
+
+  it('關卡涉及家目錄以外的系統路徑（unix-3-2 / unix-3-3 / unix-4-2 / unix-6-3 / bash-4-4）時，資料夾樹自動從共同上層根目錄顯示', () => {
+    // unix-3-3：同時顯示 /home/apprentice/satchel 與 /tmp/{junk_note.tmp, mine_blueprint.txt}
+    const g33 = new Game('unix-3-3');
+    g33.start(g33.level);
+    const m33 = buildTreeModel(g33);
+    expect(m33.treeRoot).toBe('/');
+    const paths33 = m33.rows.filter((r) => !r.fog).map((r) => r.entry.path);
+    expect(paths33).toContain('/home');
+    expect(paths33).toContain('/home/apprentice');
+    expect(paths33).toContain('/home/apprentice/satchel');
+    expect(paths33).toContain('/tmp');
+    expect(paths33).toContain('/tmp/junk_note.tmp');
+    expect(paths33).toContain('/tmp/mine_blueprint.txt');
+
+    // unix-3-2：同時顯示 /home/apprentice 與 /var/log/gate.log
+    const g32 = new Game('unix-3-2');
+    g32.start(g32.level);
+    const m32 = buildTreeModel(g32);
+    expect(m32.treeRoot).toBe('/');
+    expect(m32.rows.some((r) => r.entry.path === '/var/log/gate.log')).toBe(true);
+
+    // unix-4-2：同時顯示 /home/apprentice 與 /root
+    const g42 = new Game('unix-4-2');
+    g42.start(g42.level);
+    const m42 = buildTreeModel(g42);
+    expect(m42.treeRoot).toBe('/');
+    expect(m42.rows.some((r) => r.entry.path === '/root')).toBe(true);
+
+    // bash-4-4：同時顯示 /home/apprentice 與 /home/new_tablet
+    const gb44 = new Game('bash-4-4');
+    gb44.start(gb44.level);
+    const mb44 = buildTreeModel(gb44);
+    expect(mb44.treeRoot).toBe('/home');
+    expect(mb44.rows.some((r) => r.entry.path === '/home/new_tablet')).toBe(true);
+
+    // unix-1-1（純家目錄內關卡）維持從 ~ 顯示
+    const g11 = new Game('unix-1-1');
+    g11.start(g11.level);
+    expect(buildTreeModel(g11).treeRoot).toBe('/home/apprentice');
+  });
 });

@@ -1,6 +1,11 @@
 # Sean 另一台電腦（agy／Antigravity）｜即時進度紀錄
 > 寫法見 [README.md](README.md)。新的寫在最上面。開工前先 `git pull --rebase origin main`，看其他 log 最上面一筆，避開別人 `🟡 進行中` 的檔案。
 
+### 12/06 08:03｜✅ 完成｜資料夾樹與王國地圖改依已揭露路徑自動拉升共同上層根目錄（修復 UNIX 3-2／3-3／4-2／6-3、Bash 4-4 看不到系統路徑）
+- 改了：`src/ui/fstree.ts`、`src/ui/kingdom-map.ts`、`src/game/levels-unix-adv.ts`（`unix-6-3` 補上 `/mnt/echomine/level3/deep_shaft` 揭露）、`tests/fstree.test.ts`、`WORKLOG.md`、`README.md`。
+- 內容：`pickTreeRoot(cwd, extraPaths)` 會同時考量目前位置與 `level.reveal`／`revealDirs` 裡所有已揭露路徑並取共同上層目錄（LCA），讓涉及 `/tmp`、`/var/log`、`/root`、`/mnt/echomine`、`/home/new_tablet` 的關卡從一開始就正確顯示完整階層（例如 UNIX 3-3 直接呈現 `/` → `home/apprentice/satchel` 與 `tmp/{junk_note.tmp, mine_blueprint.txt}`），而純家目錄關卡仍維持從 `~` 顯示。
+- 驗證：`tsc --noEmit`、vitest 專案 44 檔 **1203 passed / 16 skipped**、`npm run build`、金鑰掃描 0 命中。
+
 ### 12/06 07:50｜✅ 完成｜修復指令執行錯誤仍誤判任務達成的系統性漏洞（如 UNIX 3-2 `tail -n gate.log`）
 - 改了：`src/game/levels.ts`、`src/game/game.ts`、`src/game/checks.ts`、`src/game/levels-unix.ts`、`src/game/levels-unix-adv.ts`、`src/engine/bash.ts`、`src/engine/commands.ts`、`tests/no-false-pass.test.ts`（新，6 項）、`WORKLOG.md`、`README.md`。
 - 根因：原本 `typed()`／`typedAll()`／`typedWithText()` 檢查的是包含失敗指令的 `history`，導致只要先前曾讀過同檔案（或同關其他條件已成立），接著下一個報錯指令（例如 UNIX 3-2 少打數字的 `tail -n gate.log`，或錯誤目錄／錯誤選項的 `head`/`tail`/`wc`/`sort`/`grep`）也會讓目標被誤判達成；此外管線 `pipe` 與 `grep` 發生錯誤時也會提早發出事件。

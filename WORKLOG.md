@@ -76,6 +76,9 @@
 直接推 `main`、不要 force push；推之前 `git pull --rebase`；每一版都要能 build；每加一個指令就加測試。
 
 ## 工作紀錄（新的在上面）
+### 12/06 08:03｜Antigravity AI 助手（agy）｜資料夾樹與王國地圖自動拉升至共同上層根目錄（修復 UNIX 3-2／3-3／4-2／6-3、Bash 4-4 看不到系統路徑）
+- `src/ui/fstree.ts` 的 `pickTreeRoot(cwd, extraPaths)` 改為計算 `cwd` 基底與所有已揭露路徑（`level.reveal`、`revealDirs`）的共同上層目錄，並同步接入 `src/ui/kingdom-map.ts`；`unix-6-3` 補上 `/mnt/echomine/level3/deep_shaft` 揭露。
+- 現在如 UNIX 3-3 開場即顯示 `/` → `home/apprentice/satchel` 與 `tmp/{junk_note.tmp, mine_blueprint.txt}`（UNIX 3-2 顯示 `/var/log`、4-2 顯示 `/root`、Bash 4-4 顯示 `/home/{apprentice,new_tablet}`），純家目錄關卡維持從 `~` 顯示。新增 `tests/fstree.test.ts` 測試；`tsc`、vitest 1203 passed、`build` 全過。
 ### 12/06 07:50｜Antigravity AI 助手（agy）｜修復指令錯誤卻誤判任務達成的系統性 bug（UNIX 3-2 `tail -n gate.log` 等）
 - 根因：`typed()`／`typedAll()`／`typedWithText()` 原本讀取完整 `history`（含退出碼非 0 的錯誤指令），導致如 UNIX 3-2 打錯 `tail -n gate.log`（缺行數報錯）仍觸發目標達成；且 `runPipe` 與 `grep` 錯誤時也會發出成功事件。
 - 修法：`Game` 與 `CheckState` 新增 `okHistory`（只收錄 `res.ok === true` 的指令，完整 `history` 仍留給 `history`／`sudo !!`），`typed()` 家族全面改查 `okHistory`；`runPipe` 與 `grep` 僅在無錯誤時發事件；`unix-3-2`、`unix-2-2`、`unix-2-3` 補上 `ev(s, 'cmd', code === 0)` 雙重檢核。新增 `tests/no-false-pass.test.ts`（6 項回歸測試）。

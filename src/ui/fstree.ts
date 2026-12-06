@@ -143,16 +143,45 @@ export function gitBadges(world: World): TreeBadges {
   return out;
 }
 
-/** 依目前所在目錄決定資料夾樹顯示的根節點。 */
-export function pickTreeRoot(cwd: string): string {
-  if (isInside(cwd, HOME)) return HOME;
-  if (isInside(cwd, '/opt/staracademy')) return '/opt/staracademy';
-  if (isInside(cwd, '/srv/whitetower')) return '/srv/whitetower';
-  if (isInside(cwd, '/mnt/echomine')) return '/mnt/echomine';
-  if (isInside(cwd, '/srv/webapp')) return '/srv/webapp';
-  if (isInside(cwd, '/srv/docker-app')) return '/srv/docker-app';
-  if (isInside(cwd, '/workspace')) return '/workspace';
-  return '/';
+function commonAncestor(a: string, b: string): string {
+  if (a === b) return a;
+  if (isInside(b, a)) return a;
+  if (isInside(a, b)) return b;
+  const pa = a.split('/').filter(Boolean);
+  const pb = b.split('/').filter(Boolean);
+  const shared: string[] = [];
+  for (let i = 0; i < Math.min(pa.length, pb.length); i++) {
+    if (pa[i] !== pb[i]) break;
+    shared.push(pa[i]);
+  }
+  return shared.length ? '/' + shared.join('/') : '/';
+}
+
+/** 依目前所在目錄與已揭露（reveal）路徑決定資料夾樹顯示的根節點；若關卡涉及家目錄以外的系統路徑（如 /tmp、/var/log、/root），自動拉升至共同上層根目錄。 */
+export function pickTreeRoot(cwd: string, extraPaths?: Iterable<string>): string {
+  let root = isInside(cwd, HOME)
+    ? HOME
+    : isInside(cwd, '/opt/staracademy')
+      ? '/opt/staracademy'
+      : isInside(cwd, '/srv/whitetower')
+        ? '/srv/whitetower'
+        : isInside(cwd, '/mnt/echomine')
+          ? '/mnt/echomine'
+          : isInside(cwd, '/srv/webapp')
+            ? '/srv/webapp'
+            : isInside(cwd, '/srv/docker-app')
+              ? '/srv/docker-app'
+              : isInside(cwd, '/workspace')
+                ? '/workspace'
+                : '/';
+  if (extraPaths) {
+    for (const p of extraPaths) {
+      if (!p || p === '*' || !p.startsWith('/')) continue;
+      if (!isInside(p, root)) root = commonAncestor(root, p);
+      if (root === '/') break;
+    }
+  }
+  return root;
 }
 
 /** 純函式建構資料夾樹顯示模型與快照簽章（無 DOM 依賴，方便單元測試）。 */
@@ -162,7 +191,7 @@ export function buildTreeModel(game: Game, rawBadges: TreeBadges = {}, opts: Tre
   const expandedBatches = opts.expandedBatches ?? new Set<string>();
   const limit = opts.batchLimit ?? DIR_BATCH_LIMIT;
 
-  const treeRoot = pickTreeRoot(cwd);
+  const treeRoot = pickTreeRoot(cwd, [...(game.level.reveal ?? []), ...game.revealDirs]);
   const rootLabel = treeRoot === HOME ? '~' : treeRoot;
   const rows: TreeRow[] = [];
 

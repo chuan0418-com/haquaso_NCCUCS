@@ -579,7 +579,7 @@ export const UNIX_ADV_LEVELS: Level[] = [
       return w;
     },
     fog: true,
-    reveal: [HOME, H('workshop')],
+    reveal: [HOME, H('workshop'), '/mnt/echomine/level3/deep_shaft'],
     par: 3,
     learned: ['ln -s', 'ls -l'],
     outro: '呼呼，一步直達地下三百公尺！這招在管理個人設定檔（Dotfiles）跟切換版本時也超級常用喔！',
