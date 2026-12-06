@@ -273,6 +273,13 @@ export class CloudService {
     return api.sendPasswordReset(email.trim());
   }
 
+  /** 手動登出前把本機進度上傳一次，避免清除本機紀錄時遺失還沒同步的成績。回傳是否成功（沒登入視為成功）。 */
+  async flushBeforeSignOut(): Promise<boolean> {
+    if (!this.session) return true;
+    await this.push();
+    return this.session !== null && this.syncState !== 'error';
+  }
+
   logout(keepEmail = false): void {
     if (this.pushTimer) clearTimeout(this.pushTimer);
     this.pushTimer = null;

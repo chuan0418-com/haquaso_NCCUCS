@@ -8997,3 +8997,9 @@ img[loading='lazy']:not(.is-loaded) {
     animation: skel-img-off 0.01s linear 11.2s forwards;
   }
 }
+
+/* 班級代碼「複製」鈕：複製成功時短暫變色 */
+.copy-code-btn.copied {
+  color: var(--green, #3fb950);
+  border-color: currentColor;
+}

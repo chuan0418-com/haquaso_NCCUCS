@@ -76,6 +76,12 @@
 直接推 `main`、不要 force push；推之前 `git pull --rebase`；每一版都要能 build；每加一個指令就加測試。
 
 ## 工作紀錄（新的在上面）
+### 12/06｜Claude Code（前端）｜登出清除本機紀錄、重新開始進度、班級代碼複製
+- `src/game/storage.ts` 新增 `clearAll(keep)`／`restoreAll(backup)`；新 `src/game/local-reset.ts` 的 `clearLocalRecords({ keepSession })` 清掉所有 `git-adventure:` 存檔與 `sq_prologue_seen`／`sq_panel_tour_seen`／`sq_linux_intro_seen`，保留 `dockLayout.v2` 與 `sq_locale`，回傳備份。之後新增「偏好」類存檔要加進 `KEEP_PREFS`，否則登出／重新開始會被清掉。
+- `src/ui/local-reset-actions.ts`：`signOutAndClear()`（`cloud.flushBeforeSignOut()` 先上傳 → 失敗就 confirm → logout → 清除 → reload）、`restartProgress()`（confirm → 清除本機但保留登入 → 有登入就 push 讓雲端歸零 → 失敗還原備份並提示）。權杖失效的「重新登入」仍用 `cloud.logout(true)`、不清本機。
+- 入口：帳號頁登出鈕、首頁 HUD「重新開始」、關卡頁「?」選單「重新開始進度」；`cloud-view.ts` 新增 `copyText`／`copyCodeBtn`。
+- 驗證：tsc、vitest 1284 passed／16 skipped（新 `tests/local-reset.test.ts` 9 項）、build、金鑰掃描 src 0 命中（dist 唯一命中仍是既有 `flame_aurora.webp`）；headless Chrome 截圖看過首頁 HUD。
+
 ### 12/06｜Claude Code（前端）｜骨架照介面實際長相畫
 - 原則：骨架外框沿用真實畫面的 class，只把文字／數字／圖換成 `sk(寬, 高)` 閃光條；`busyShell()` 包 aria-busy＋role=status 文字。新畫面要加骨架請照這個做法，不要用通用色塊。
 - 開機骨架（`index.html`）改用首頁 class：`title-hud`、`hud-item`×3、`title-hero`、`title-start`、`track-card`×3；樣式表在 `<head>`、JS 是 defer，所以首屏就有正確版型與手機斷點。

@@ -8,6 +8,7 @@ import { cloud, type BoardRow, type ClassInfo, type StudentRow } from '../cloud/
 import { button, el, esc } from './dom';
 import { ICONS } from './art';
 import { busyShell, sk } from './skeleton';
+import { signOutAndClear } from './local-reset-actions';
 
 export type CloudTab = 'account' | 'board' | 'class';
 
@@ -512,13 +513,13 @@ export class CloudView {
 
     const foot = el('div', 'account-foot');
     foot.append(
-      el('span', 'dim', esc(bilingual('登出後本機進度仍會保留。', 'Local progress stays after you sign out.'))),
+      el('span', 'dim', esc(bilingual('登出時會先上傳進度，再清除這台裝置上的遊戲紀錄。', 'Signing out uploads your progress first, then clears game records on this device.'))),
       this.act(bilingual('登出', 'Sign out'), () => {
-        cloud.logout();
-        this.joined = this.mine = this.students = null;
-        this.selected = null;
-        this.msg = { text: bilingual('已登出。本機進度仍保留。', 'Signed out. Local progress is kept.'), kind: 'ok' };
-        this.render();
+        void this.run(async () => {
+          // 成功會重新載入頁面；使用者取消時留在原畫面
+          if (!(await signOutAndClear())) return bilingual('已取消登出。', 'Sign-out cancelled.');
+          return bilingual('已登出，本機紀錄已清除。', 'Signed out. Local records cleared.');
+        });
       }, 'btn ghost danger'),
     );
     box.append(save, rename, foot);
@@ -689,6 +690,7 @@ export class CloudView {
       for (const c of this.joined) {
         const li = el('li', '', `<span><strong>${esc(c.name)}</strong> <span class="dim">${esc(bilingual(`導師 ${c.mentorName}`, `Mentor ${c.mentorName}`))} · <code>${esc(c.code)}</code></span></span>`);
         li.append(
+          copyCodeBtn(c.code),
           this.act(bilingual('退出', 'Leave'), () => {
             if (!confirm(bilingual(`確定退出「${c.name}」？導師將看不到你的進度。`, `Leave “${c.name}”? Your mentor will no longer see your progress.`))) return;
             void this.run(async () => {
@@ -751,7 +753,7 @@ export class CloudView {
   /** 導師看全班：人數、平均完成率、近 3 天有活動的人數，以及每位學生各路線進度與目前關卡 */
   private renderRoster(box: HTMLElement, cls: ClassInfo): void {
     const head = el('div', 'cloud-roster-head', `<span>${esc(bilingual('班級代碼', 'Class code'))} <code class="cloud-code">${esc(cls.code)}</code></span>`);
-    head.append(this.act(bilingual('重新整理', 'Refresh'), () => void this.openClass(cls.code), 'btn small'));
+    head.append(copyCodeBtn(cls.code), this.act(bilingual('重新整理', 'Refresh'), () => void this.openClass(cls.code), 'btn small'));
     box.append(head);
     const list = this.students;
     if (!list) {
@@ -857,4 +859,47 @@ export function rosterSkeleton(): HTMLElement {
     bilingual('讀取學生名單中…', 'Loading students…'),
     `<div class="cloud-stats">${rosterStats([v, v, v])}</div><div class="cloud-table-wrap"><table class="cloud-table roster">${rosterHead()}<tbody>${rows}</tbody></table></div>`,
   );
+}
+
+/** 把文字複製到剪貼簿；不支援 Clipboard API 時退回 execCommand。 */
+export async function copyText(text: string): Promise<boolean> {
+  try {
+    if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(text);
+      return true;
+    }
+  } catch {
+    /* 退回下面的作法 */
+  }
+  try {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.setAttribute('readonly', '');
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.append(ta);
+    ta.select();
+    const ok = document.execCommand('copy');
+    ta.remove();
+    return ok;
+  } catch {
+    return false;
+  }
+}
+
+/** 班級代碼旁的「複製」按鈕：按下後短暫顯示「已複製」。 */
+export function copyCodeBtn(code: string): HTMLButtonElement {
+  const label = bilingual('複製', 'Copy');
+  const b = button('btn small copy-code-btn', esc(label), () => {
+    void copyText(code).then((ok) => {
+      b.textContent = ok ? bilingual('已複製', 'Copied') : bilingual('複製失敗', 'Copy failed');
+      b.classList.toggle('copied', ok);
+      window.setTimeout(() => {
+        b.textContent = label;
+        b.classList.remove('copied');
+      }, 1600);
+    });
+  });
+  b.title = bilingual(`複製班級代碼 ${code}`, `Copy class code ${code}`);
+  return b;
 }

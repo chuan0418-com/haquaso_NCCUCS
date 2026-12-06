@@ -53,6 +53,7 @@ import { BashLabsView, bashLabsLabel } from './bash-labs-view';
 import { CloudView, cloudLabel, type CloudTab } from './cloud-view';
 import { cloud } from '../cloud/service';
 import { cloudEnabled } from '../cloud/config';
+import { restartProgress } from './local-reset-actions';
 
 type Tab = 'mission' | 'tree' | 'graph';
 
@@ -747,6 +748,7 @@ export class App {
     pop.append(
       button('flow-help-btn tour-replay-btn', `${ICONS.compass}<span>${esc(t('mission.tour'))}</span>`, () => (close(), this.tour.start()), t('mission.tourAria')),
       button('flow-help-btn intro-replay-btn', `${ICONS.terminal}<span>${esc(t('mission.linuxIntro'))}</span>`, () => (close(), this.showLinuxIntro('none', 0, false)), t('mission.linuxIntroAria')),
+      button('flow-help-btn restart-progress-btn', `${ICONS.restart}<span>${esc(bilingual('重新開始進度', 'Restart progress'))}</span>`, () => (close(), void restartProgress())),
     );
     menu.append(pop);
     const outside = (e: Event): void => {
@@ -1559,6 +1561,7 @@ export class App {
             item(ICONS.users, cloudLabel('class'), () => this.showCloud('class'), 'class-btn'),
           ]
         : []),
+      item(ICONS.restart, bilingual('重新開始', 'Restart'), () => void restartProgress(), 'restart-progress-btn'),
     );
     const right = el('div', 'hud-right');
     const account = this.makeAccountBtn('hud-account');

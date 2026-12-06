@@ -61,3 +61,50 @@ export function remove(key: string): void {
   }
   memory.delete(key);
 }
+
+/** 刪掉的存檔：鍵名（不含前綴）→ 原始 JSON 字串，可用 restoreAll 還原 */
+export type StorageBackup = Map<string, string>;
+
+/**
+ * 刪掉所有遊戲存檔（本模組前綴下的鍵與記憶體備援），keep 裡的鍵保留。
+ * 回傳刪掉的內容，必要時可用 restoreAll 放回去。
+ */
+export function clearAll(keep: readonly string[] = []): StorageBackup {
+  const keepSet = new Set(keep);
+  const removed: StorageBackup = new Map();
+  try {
+    if (backend) {
+      const keys: string[] = [];
+      for (let i = 0; i < backend.length; i++) {
+        const k = backend.key(i);
+        if (k && k.startsWith(PREFIX)) keys.push(k.slice(PREFIX.length));
+      }
+      for (const k of keys) {
+        if (keepSet.has(k)) continue;
+        const raw = backend.getItem(PREFIX + k);
+        backend.removeItem(PREFIX + k);
+        if (raw !== null) removed.set(k, raw);
+      }
+    }
+  } catch {
+    /* 忽略 */
+  }
+  for (const k of [...memory.keys()]) {
+    if (keepSet.has(k)) continue;
+    if (!removed.has(k)) removed.set(k, memory.get(k)!);
+    memory.delete(k);
+  }
+  return removed;
+}
+
+/** 把 clearAll 刪掉的存檔放回去（不觸發 onSave）。 */
+export function restoreAll(backup: StorageBackup): void {
+  for (const [k, raw] of backup) {
+    try {
+      if (backend) backend.setItem(PREFIX + k, raw);
+      else memory.set(k, raw);
+    } catch {
+      memory.set(k, raw);
+    }
+  }
+}
