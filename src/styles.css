@@ -1580,6 +1580,61 @@ code {
   position: relative;
 }
 
+.graph-pager {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 5px 10px;
+  border-bottom: 1px solid var(--line);
+  background: rgba(124, 196, 255, 0.06);
+  font-size: 12px;
+}
+
+.graph-pager[hidden] {
+  display: none;
+}
+
+.graph-pager-label {
+  color: var(--muted);
+  font-family: var(--mono);
+  font-size: 11.5px;
+}
+
+.graph-pager-btns {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.graph-pager-btn {
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid rgba(124, 196, 255, 0.35);
+  background: rgba(124, 196, 255, 0.1);
+  color: var(--blue);
+  font-family: var(--sans);
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.graph-pager-btn:hover:not(:disabled) {
+  background: rgba(124, 196, 255, 0.22);
+  border-color: var(--blue);
+}
+
+.graph-pager-btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.graph-pager-btn:focus-visible {
+  outline: 2px solid var(--amber);
+  outline-offset: 2px;
+}
+
 .graph-empty {
   display: grid;
   place-content: center;
@@ -1633,6 +1688,11 @@ code {
   stroke: #6f6895 !important;
   stroke-dasharray: 4 5;
   opacity: 0.6;
+}
+
+.edge.truncated-edge {
+  stroke-dasharray: 4 4;
+  opacity: 0.65;
 }
 
 .pending-edge {
@@ -1703,6 +1763,15 @@ code {
 
 .node:hover .node-body {
   filter: brightness(1.35);
+}
+
+.node:focus-visible {
+  outline: none;
+}
+
+.node:focus-visible .ring {
+  stroke: var(--amber);
+  stroke-width: 4;
 }
 
 .tag rect {
@@ -4420,6 +4489,12 @@ code {
   background: rgba(255, 255, 255, 0.05);
 }
 
+.fs-row.is-collapsible:focus-visible {
+  outline: 2px solid var(--amber);
+  outline-offset: -2px;
+  background: rgba(255, 200, 87, 0.1);
+}
+
 .fs-caret {
   display: inline-flex;
   align-items: center;
@@ -4469,6 +4544,11 @@ code {
 .fs-more-btn:hover {
   background: rgba(124, 196, 255, 0.18);
   border-color: var(--blue);
+}
+
+.fs-more-btn:focus-visible {
+  outline: 2px solid var(--amber);
+  outline-offset: 2px;
 }
 
 /* ───────────── 多語系切換按鈕（中文 / EN）與英文模式劇情標示 ───────────── */

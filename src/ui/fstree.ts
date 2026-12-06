@@ -12,6 +12,14 @@ import { KingdomMapView } from './kingdom-map';
 
 /** 單一目錄預設最多一次顯示幾筆項目，超過改以「顯示其餘 N 項」按鈕分批展開。 */
 export const DIR_BATCH_LIMIT = 24;
+/** 每次點擊「再顯示」按鈕增量展開的項目數，避免一次湧入上千列。 */
+export const DIR_BATCH_STEP = 24;
+/** 整棵資料夾樹預設最多一次顯示的列數上限（目前所在路徑 cwd 與祖先一律保留可見）。 */
+export const TREE_MAX_ROWS = 120;
+/** 每次點擊「載入更多項目」增加的整棵樹列數預算。 */
+export const TREE_ROW_STEP = 80;
+/** 全域列數預算折疊列的保留鍵名。 */
+export const TREE_MORE_KEY = '__tree__';
 
 /** 首次載入時，與目前位置無關且項目數達此門檻的深層資料夾預設折疊。 */
 export const AUTO_COLLAPSE_DEPTH = 2;
@@ -86,9 +94,10 @@ export interface TreeRow {
   entry: Entry;
   depth: number;
   fog?: boolean;
-  /** 大目錄分批顯示的「顯示其餘 N 項」列 */
+  /** 大目錄分批顯示的「顯示其餘 N 項」列（若為 TREE_MORE_KEY 則代表整棵樹列數上限） */
   moreFor?: string;
   moreCount?: number;
+  moreShown?: number;
   /** 資料夾是否目前為折疊狀態、以及內含可見子項數量 */
   collapsed?: boolean;
   childCount?: number;
@@ -111,9 +120,13 @@ export interface TreeModel {
 export interface TreeBuildOptions {
   /** 手動展開／折疊覆寫：true＝折疊、false＝展開 */
   collapseOverrides?: ReadonlyMap<string, boolean>;
-  /** 已點開「顯示其餘 N 項」的目錄集合 */
+  /** 已一次展開全部項目的目錄集合（相容舊呼叫端） */
   expandedBatches?: ReadonlySet<string>;
+  /** 各目錄目前的分批顯示上限（點擊「再顯示」逐批遞增） */
+  batchLimits?: ReadonlyMap<string, number>;
   batchLimit?: number;
+  /** 整棵樹的總列數上限（預設 TREE_MAX_ROWS；若傳入 expandedBatches 且未指定則不限制） */
+  maxRows?: number;
 }
 
 /** Git 狀態標記：U 未追蹤、M 改過還沒 add、A／M（青色）已暫存、衝突、忽略；資料夾裡有變動就加一個點。 */
@@ -193,13 +206,21 @@ export function buildTreeModel(game: Game, rawBadges: TreeBadges = {}, opts: Tre
   const { fs, cwd } = game.world;
   const collapseOverrides = opts.collapseOverrides ?? new Map<string, boolean>();
   const expandedBatches = opts.expandedBatches ?? new Set<string>();
+  const batchLimits = opts.batchLimits ?? new Map<string, number>();
   const limit = opts.batchLimit ?? DIR_BATCH_LIMIT;
+  const maxRows =
+    opts.maxRows !== undefined ? opts.maxRows : expandedBatches.size > 0 ? Number.POSITIVE_INFINITY : TREE_MAX_ROWS;
 
   const treeRoot = pickTreeRoot(cwd, [...(game.level.reveal ?? []), ...(game.level.known ?? []), ...game.revealDirs]);
   const rootLabel = treeRoot === HOME ? '~' : treeRoot;
   const rows: TreeRow[] = [];
+  let omittedByBudget = 0;
 
+  // 單次 build 內快取各目錄可見子項，避免同目錄重複走訪 VFS
+  const childrenCache = new Map<string, { shown: Entry[]; unseen: boolean }>();
   const getShownChildren = (dir: string) => {
+    const cached = childrenCache.get(dir);
+    if (cached) return cached;
     const all = fs.children(dir);
     const revealed = game.isRevealed(dir);
     const showHidden = game.showsHidden(dir);
@@ -209,7 +230,9 @@ export function buildTreeModel(game: Game, rawBadges: TreeBadges = {}, opts: Tre
       return !e.name.startsWith('.') || showHidden;
     });
     const unseen = all.length > shown.length && !revealed;
-    return { shown, unseen };
+    const res = { shown, unseen };
+    childrenCache.set(dir, res);
+    return res;
   };
 
   const isCollapsed = (dirPath: string, depth: number, childCount: number): boolean => {
@@ -224,7 +247,8 @@ export function buildTreeModel(game: Game, rawBadges: TreeBadges = {}, opts: Tre
   const visit = (dir: string, depth: number) => {
     const { shown, unseen } = getShownChildren(dir);
     const expandAll = expandedBatches.has(dir);
-    const cap = expandAll ? shown.length : Math.min(shown.length, limit);
+    const dirLimit = batchLimits.get(dir) ?? limit;
+    const cap = expandAll ? shown.length : Math.min(shown.length, dirLimit);
     const remaining = shown.length - cap;
     const slice = shown.slice(0, cap);
 
@@ -236,7 +260,31 @@ export function buildTreeModel(game: Game, rawBadges: TreeBadges = {}, opts: Tre
     const renderList = extraAncestors.length ? [...slice, ...extraAncestors] : slice;
     const actualRemaining = shown.length - renderList.length;
 
-    renderList.forEach((e, i) => {
+    let stoppedInDir = false;
+    for (let i = 0; i < renderList.length; i++) {
+      const e = renderList[i];
+      const onCwdPath = e.path === cwd || (e.dir && isInside(cwd, e.path));
+      if (rows.length >= maxRows && !onCwdPath) {
+        omittedByBudget += renderList.length - i + actualRemaining;
+        stoppedInDir = true;
+        // 若後方還有 cwd 祖先尚未渲染，只補上該祖先路徑
+        for (let j = i + 1; j < renderList.length; j++) {
+          const cand = renderList[j];
+          if (cand.path === cwd || (cand.dir && isInside(cwd, cand.path))) {
+            omittedByBudget = Math.max(0, omittedByBudget - 1);
+            const symlink = fs.readlink(cand.path);
+            if (cand.dir && cand.name !== '.git') {
+              const sub = getShownChildren(cand.path);
+              rows.push({ entry: cand, depth, collapsed: false, childCount: sub.shown.length, symlink, last: false });
+              visit(cand.path, depth + 1);
+            } else {
+              rows.push({ entry: cand, depth, symlink, last: false });
+            }
+          }
+        }
+        break;
+      }
+
       const isLast = i === renderList.length - 1 && !unseen && actualRemaining === 0;
       const symlink = fs.readlink(e.path);
       if (e.dir && e.name !== '.git') {
@@ -248,9 +296,9 @@ export function buildTreeModel(game: Game, rawBadges: TreeBadges = {}, opts: Tre
       } else {
         rows.push({ entry: e, depth, symlink, last: isLast });
       }
-    });
+    }
 
-    if (actualRemaining > 0) {
+    if (!stoppedInDir && actualRemaining > 0) {
       rows.push({
         entry: { name: '', path: `${dir}/__more__`, dir: false },
         depth,
@@ -259,12 +307,23 @@ export function buildTreeModel(game: Game, rawBadges: TreeBadges = {}, opts: Tre
         last: !unseen,
       });
     }
-    if (unseen) {
+    if (!stoppedInDir && unseen) {
       rows.push({ entry: { name: '', path: dir + '/…', dir: false }, depth, fog: true, last: true });
     }
   };
 
   visit(treeRoot, 1);
+
+  if (omittedByBudget > 0) {
+    rows.push({
+      entry: { name: '', path: `${treeRoot}/${TREE_MORE_KEY}`, dir: false },
+      depth: 1,
+      moreFor: TREE_MORE_KEY,
+      moreCount: omittedByBudget,
+      moreShown: rows.length,
+      last: true,
+    });
+  }
 
   // chmod +x 過的檔案標上 x（Git 標記優先）
   const badges: TreeBadges = { ...rawBadges };
@@ -319,7 +378,8 @@ export class FsTreeView {
   private lastLevelId = '';
   private lastCwd = '';
   private collapseOverrides = new Map<string, boolean>();
-  private expandedBatches = new Set<string>();
+  private batchLimits = new Map<string, number>();
+  private rowBudget = TREE_MAX_ROWS;
   private lastGame: Game | null = null;
   private lastRawBadges: TreeBadges = {};
   private _renderCount = 0;
@@ -352,7 +412,33 @@ export class FsTreeView {
     this.mapView.root.hidden = true;
     this.root.append(bar, this.modeBar, this.body, this.mapView.root);
 
-    // 單一事件委派處理資料夾展開／折疊與「顯示其餘 N 項」
+    // 單一事件委派處理資料夾展開／折疊與分批載入
+    const activateMore = (dir: string) => {
+      if (!this.lastGame) return;
+      if (dir === TREE_MORE_KEY) {
+        this.rowBudget += TREE_ROW_STEP;
+      } else {
+        const cur = this.batchLimits.get(dir) ?? DIR_BATCH_LIMIT;
+        this.batchLimits.set(dir, cur + DIR_BATCH_STEP);
+        // 確保單目錄分批擴充不會被總列數上限吃掉
+        this.rowBudget = Math.max(this.rowBudget, cur + DIR_BATCH_STEP + 32);
+      }
+      this.render(this.lastGame, this.lastRawBadges);
+    };
+
+    const toggleDir = (dirRow: HTMLElement, forceCollapsed?: boolean) => {
+      if (!this.lastGame) return;
+      const dirPath = dirRow.dataset.dirPath;
+      const currentlyCollapsed = dirRow.dataset.collapsed === '1';
+      if (!dirPath || dirPath === this.lastGame.world.cwd) return;
+      // 若點擊的是目前 cwd 祖先則不折疊（保持你在這裡可見）
+      if (isInside(this.lastGame.world.cwd, dirPath)) return;
+      const next = forceCollapsed !== undefined ? forceCollapsed : !currentlyCollapsed;
+      if (next === currentlyCollapsed) return;
+      this.collapseOverrides.set(dirPath, next);
+      this.render(this.lastGame, this.lastRawBadges);
+    };
+
     this.body.addEventListener('click', (e) => {
       const target = e.target as HTMLElement | null;
       if (!target || !this.lastGame) return;
@@ -360,24 +446,41 @@ export class FsTreeView {
       const moreBtn = target.closest<HTMLButtonElement>('.fs-more-btn');
       if (moreBtn) {
         const dir = moreBtn.dataset.moreDir;
-        if (dir) {
-          this.expandedBatches.add(dir);
-          this.render(this.lastGame, this.lastRawBadges);
+        if (dir) activateMore(dir);
+        return;
+      }
+
+      const dirRow = target.closest<HTMLElement>('.fs-row.is-dir[data-dir-path]');
+      if (dirRow) toggleDir(dirRow);
+    });
+
+    // 鍵盤操作：Enter/Space 折疊展開、←/→ 折疊/展開、↑/↓ 在可聚焦列間移動
+    this.body.addEventListener('keydown', (e) => {
+      const target = e.target as HTMLElement | null;
+      if (!target || !this.lastGame) return;
+
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        const focusables = [...this.body.querySelectorAll<HTMLElement>('.fs-row.is-collapsible, .fs-more-btn')];
+        const idx = focusables.indexOf(target);
+        if (idx >= 0) {
+          e.preventDefault();
+          const nextIdx = e.key === 'ArrowDown' ? Math.min(focusables.length - 1, idx + 1) : Math.max(0, idx - 1);
+          focusables[nextIdx]?.focus();
         }
         return;
       }
 
       const dirRow = target.closest<HTMLElement>('.fs-row.is-dir[data-dir-path]');
-      if (dirRow) {
-        const dirPath = dirRow.dataset.dirPath;
-        const currentlyCollapsed = dirRow.dataset.collapsed === '1';
-        if (dirPath && dirPath !== this.lastGame.world.cwd) {
-          // 若點擊的是目前 cwd 祖先則不折疊（保持你在這裡可見）
-          if (!isInside(this.lastGame.world.cwd, dirPath)) {
-            this.collapseOverrides.set(dirPath, !currentlyCollapsed);
-            this.render(this.lastGame, this.lastRawBadges);
-          }
-        }
+      if (!dirRow) return;
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        toggleDir(dirRow);
+      } else if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        toggleDir(dirRow, true);
+      } else if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        toggleDir(dirRow, false);
       }
     });
   }
@@ -430,7 +533,8 @@ export class FsTreeView {
     if (game.level.id !== this.lastLevelId) {
       this.lastLevelId = game.level.id;
       this.collapseOverrides.clear();
-      this.expandedBatches.clear();
+      this.batchLimits.clear();
+      this.rowBudget = TREE_MAX_ROWS;
       this.prev.clear();
       this.lastSig = '';
     }
@@ -447,13 +551,19 @@ export class FsTreeView {
 
     const model = buildTreeModel(game, badges, {
       collapseOverrides: this.collapseOverrides,
-      expandedBatches: this.expandedBatches,
+      batchLimits: this.batchLimits,
+      maxRows: this.rowBudget,
     });
 
     // 快照簽章完全一致 → 0 DOM 重繪
     if (model.signature === this.lastSig) return;
     this.lastSig = model.signature;
     this._renderCount++;
+
+    // 重建 DOM 前記錄目前焦點位置，重建後還原以確保鍵盤操作連貫
+    const active = document.activeElement as HTMLElement | null;
+    const focusDir = active && this.body.contains(active) ? active.dataset.dirPath ?? null : null;
+    const focusMore = active && this.body.contains(active) ? active.dataset.moreDir ?? null : null;
 
     const visible = new Set<string>();
     const frag = document.createDocumentFragment();
@@ -474,6 +584,13 @@ export class FsTreeView {
     this.body.replaceChildren(frag);
     this.prev = visible.size ? visible : new Set([model.treeRoot]);
     this.pathLabel.textContent = isInside(cwd, HOME) ? cwd.replace(HOME, '~') : cwd;
+    if (focusDir) {
+      const target = [...this.body.querySelectorAll<HTMLElement>('.fs-row.is-collapsible')].find((el) => el.dataset.dirPath === focusDir);
+      target?.focus({ preventScroll: true });
+    } else if (focusMore) {
+      const target = [...this.body.querySelectorAll<HTMLButtonElement>('.fs-more-btn')].find((el) => el.dataset.moreDir === focusMore);
+      target?.focus({ preventScroll: true });
+    }
     const here = this.body.querySelector<HTMLElement>('.fs-row.cwd');
     here?.scrollIntoView({ block: 'nearest' });
   }
@@ -491,7 +608,13 @@ export class FsTreeView {
 
     if (r.moreFor && r.moreCount) {
       node.classList.add('fs-more');
-      const btn = el('button', 'fs-more-btn', esc(t('tree.moreBtn', { n: r.moreCount })));
+      const label =
+        r.moreFor === TREE_MORE_KEY
+          ? t('tree.globalMoreBtn', { shown: r.moreShown ?? TREE_MAX_ROWS, n: r.moreCount })
+          : r.moreCount > DIR_BATCH_STEP
+            ? t('tree.moreStepBtn', { step: DIR_BATCH_STEP, n: r.moreCount })
+            : t('tree.moreBtn', { n: r.moreCount });
+      const btn = el('button', 'fs-more-btn', esc(label));
       btn.type = 'button';
       btn.dataset.moreDir = r.moreFor;
       node.append(btn);
@@ -506,6 +629,8 @@ export class FsTreeView {
     const collapsible = entry.dir && !isRoot && entry.name !== '.git';
     if (collapsible) {
       node.classList.add('is-collapsible');
+      node.tabIndex = 0;
+      node.setAttribute('role', 'button');
       node.dataset.dirPath = entry.path;
       node.dataset.collapsed = r.collapsed ? '1' : '0';
       node.setAttribute('aria-expanded', String(!r.collapsed));

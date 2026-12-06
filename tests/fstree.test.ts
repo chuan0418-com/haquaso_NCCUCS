@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { Game } from '../src/game/game';
-import { DIR_BATCH_LIMIT, buildTreeModel, formatDirLabel, gitBadges } from '../src/ui/fstree';
+import {
+  DIR_BATCH_LIMIT,
+  DIR_BATCH_STEP,
+  TREE_MAX_ROWS,
+  TREE_MORE_KEY,
+  buildTreeModel,
+  formatDirLabel,
+  gitBadges,
+} from '../src/ui/fstree';
 
 describe('資料夾樹效能優化（簽章快取、折疊與分批渲染）', () => {
   it('唯讀指令（pwd / echo / cat）不改變快照簽章，確保 0 DOM 重繪', () => {
@@ -152,5 +160,51 @@ describe('資料夾樹效能優化（簽章快取、折疊與分批渲染）', (
     expect(formatDirLabel('tmp', true)).toBe('tmp/');
     expect(formatDirLabel('/home', true)).toBe('/home/');
     expect(formatDirLabel('gate.log', false)).toBe('gate.log');
+  });
+
+  it('多目錄寬樹（40 目錄 × 25 檔＝1000 檔）受全域列數上限約束，且永遠保留 cwd 與其祖先路徑', () => {
+    const g = new Game('unix-1-1');
+    g.startSandbox('unix');
+    for (let d = 1; d <= 40; d++) {
+      const dir = `/home/apprentice/dir_${String(d).padStart(2, '0')}`;
+      g.world.fs.mkdirp(dir);
+      for (let f = 1; f <= 25; f++) {
+        g.world.fs.write(`${dir}/f_${String(f).padStart(2, '0')}.txt`, 'x\n');
+      }
+    }
+    // 移進最後一個目錄 dir_40，確認即使超過全域列數上限，dir_40 仍必定出現在樹中
+    g.run('cd dir_40');
+
+    const model = buildTreeModel(g);
+    const nonMoreRows = model.rows.filter((r) => !r.moreFor);
+    expect(nonMoreRows.length).toBeLessThanOrEqual(TREE_MAX_ROWS + DIR_BATCH_LIMIT + 2);
+    expect(model.rows.some((r) => r.entry.path === '/home/apprentice/dir_40')).toBe(true);
+    const globalMore = model.rows.find((r) => r.moreFor === TREE_MORE_KEY);
+    expect(globalMore).toBeDefined();
+    expect(globalMore!.moreCount).toBeGreaterThan(0);
+
+    // 擴增預算後可瀏覽更多項目
+    const bigger = buildTreeModel(g, {}, { maxRows: TREE_MAX_ROWS + 80 });
+    expect(bigger.rows.filter((r) => !r.moreFor).length).toBeGreaterThan(nonMoreRows.length);
+  });
+
+  it('單一大目錄透過 batchLimits 逐批增量展開，不會一次倒出上千筆', () => {
+    const g = new Game('unix-1-1');
+    g.startSandbox('unix');
+    g.world.fs.mkdirp('/home/apprentice/huge');
+    for (let i = 1; i <= 500; i++) {
+      g.world.fs.write(`/home/apprentice/huge/item_${String(i).padStart(4, '0')}.txt`, 'ok\n');
+    }
+    g.run('cd huge');
+
+    const page1 = buildTreeModel(g);
+    const p1Files = page1.rows.filter((r) => !r.moreFor && r.entry.path.startsWith('/home/apprentice/huge/item_'));
+    expect(p1Files.length).toBe(DIR_BATCH_LIMIT);
+
+    const page2 = buildTreeModel(g, {}, { batchLimits: new Map([['/home/apprentice/huge', DIR_BATCH_LIMIT + DIR_BATCH_STEP]]) });
+    const p2Files = page2.rows.filter((r) => !r.moreFor && r.entry.path.startsWith('/home/apprentice/huge/item_'));
+    expect(p2Files.length).toBe(DIR_BATCH_LIMIT + DIR_BATCH_STEP);
+    const more = page2.rows.find((r) => r.moreFor === '/home/apprentice/huge');
+    expect(more?.moreCount).toBe(500 - (DIR_BATCH_LIMIT + DIR_BATCH_STEP));
   });
 });
