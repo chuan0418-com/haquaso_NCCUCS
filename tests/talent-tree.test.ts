@@ -3,6 +3,11 @@ import { BASH_LABS } from '../src/game/bash-labs';
 import { LEVELS, levelsOfTrack, type TrackId } from '../src/game/levels';
 import {
   TALENT_TREES,
+  TALENT_ZOOM_MAX,
+  TALENT_ZOOM_MIN,
+  clampTalentZoom,
+  computeDefaultZoom,
+  computeFitZoom,
   evaluateTalentTree,
   findNearestNodeInDirection,
   loadLevelViewMode,
@@ -102,13 +107,13 @@ describe('RPG 天賦樹拓撲完整性（61 關＋4 特殊節點）', () => {
         expect(br.subtitle.en).not.toMatch(/[\u4e00-\u9fff]/);
       }
 
-      // 任意兩節點中心距離不得過近（避免圖示與文字重疊）
+      // 任意兩節點中心距離不得過近（緊湊排版同時確保圖示、星數與文字不重疊）
       for (let i = 0; i < spec.nodes.length; i++) {
         for (let j = i + 1; j < spec.nodes.length; j++) {
           const a = spec.nodes[i];
           const b = spec.nodes[j];
           const dist = Math.hypot(a.x - b.x, a.y - b.y);
-          expect(dist, `${a.id} vs ${b.id}`).toBeGreaterThanOrEqual(105);
+          expect(dist, `${a.id} vs ${b.id}`).toBeGreaterThanOrEqual(98);
         }
       }
     }
@@ -223,5 +228,34 @@ describe('RPG 天賦樹狀態計算、前置路徑預覽與導覽', () => {
     expect(loadLevelViewMode()).toBe('list');
     saveLevelViewMode('tree');
     expect(loadLevelViewMode()).toBe('tree');
+  });
+
+  it('全景總覽（computeFitZoom）與預設縮放（computeDefaultZoom）應計算合理倍率且完整容納畫布', () => {
+    expect(clampTalentZoom(0.1)).toBe(TALENT_ZOOM_MIN);
+    expect(clampTalentZoom(3)).toBe(TALENT_ZOOM_MAX);
+    expect(clampTalentZoom(Number.NaN)).toBe(1);
+
+    // 桌機 1440×900 可視區（約 1040×700）：全景總覽應將整棵樹（從起點到終極試煉）完整縮入畫面內
+    for (const tr of TRACKS) {
+      const spec = TALENT_TREES[tr];
+      const fit = computeFitZoom(spec, 1040, 700);
+      expect(fit).toBeGreaterThanOrEqual(TALENT_ZOOM_MIN);
+      expect(fit).toBeLessThanOrEqual(1);
+      expect(spec.width * fit).toBeLessThanOrEqual(1040);
+      expect(spec.height * fit).toBeLessThanOrEqual(700);
+
+      // 桌機預設縮放：應讓上方主幹與 4/3/2 條專精支線開頭節點（y <= 470）同框可見
+      const def1440 = computeDefaultZoom(spec, 1040, 700);
+      expect(def1440).toBeGreaterThanOrEqual(0.68);
+      expect(def1440).toBeLessThanOrEqual(0.96);
+      expect(470 * def1440).toBeLessThanOrEqual(700);
+
+      const def1280 = computeDefaultZoom(spec, 880, 590);
+      expect(def1280).toBeGreaterThanOrEqual(0.68);
+      expect(470 * def1280).toBeLessThanOrEqual(590);
+    }
+
+    // 手機窄螢幕：維持方便點擊的 0.86 預設倍率
+    expect(computeDefaultZoom(TALENT_TREES.unix, 360, 480)).toBe(0.86);
   });
 });

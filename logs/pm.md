@@ -1,6 +1,10 @@
 # 專案管理員｜即時進度紀錄
 > 寫法見 [README.md](README.md)。新的寫在最上面。
 
+### 12/06 14:17｜✅ 完成｜合併 RPG 天賦樹三項視野升級進 main
+- 合併 `frontend/talent-tree-viewport`（`6d38dcc`）進 `main`：近滿版彈窗＋單行精簡頂欄＋桌機右側技能詳情欄、縮放／全景總覽／按住拖曳平移、收緊節點層距（預設一眼同框顯示主幹＋四系專精支線）。
+- 驗證：`npx tsc --noEmit` 0 錯誤、`npx vitest run` 53 檔 1,292 通過 / 16 略過、`npm run build` 通過；已目視檢視桌機預設、全景總覽、Bash 與手機 390 截圖，待 Sean 推送至正式站。
+
 ### 12/06 13:47｜✅ 完成｜合併 RPG 天賦樹版關卡選單進 main
 - 合併 `frontend/talent-tree`（`02a2f92`）進 `main`，保留雙方 `logs/frontend.md` 與 `src/styles.css` 檔尾樣式。
 - 驗證：`npx tsc --noEmit` 0 錯誤、`npx vitest run` 53 檔 1,291 通過 / 16 略過、`npm run build` 通過；已目視檢視桌機（UNIX／Bash／Git／EN）與手機截圖，待 Sean `git push origin main` 推上正式站。

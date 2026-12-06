@@ -1,16 +1,20 @@
 /**
- * RPG 天賦樹（符文星盤）互動介面：
- * - SVG 貝茲能量連線＋星盤背景＋高光前置路徑預覽
- * - 專精分枝快捷列（顯示各分枝已點天賦數，點擊平滑捲動）
- * - 三種視覺狀態（已點亮 cleared／可挑戰 available／自由探索 unexplored），絕不鎖死跳關
- * - 固定底部 RPG 技能詳情卡（習得咒語／指令、星數、專精歸屬、「點亮此天賦」按鈕）
- * - 桌機單擊即進關；手機／觸控初次輕觸預覽、再點或按詳情卡按鈕進關；支援 Tab／方向鍵／Enter／Esc
+ * RPG 天賦樹（符文星盤）互動介面（視野升級版）：
+ * - 桌機寬螢幕（>=1024px）採左畫布＋右側固定技能詳情欄，垂直吃滿剩餘高度；手機維持底部詳情卡
+ * - 支援滑鼠按住拖曳平移（5px 門檻防誤觸點擊）、滑鼠滾輪以游標為錨點縮放（0.4～1.35）
+ * - 浮動縮放控制列：−／比例％／+／「全景總覽（Fit）」／「聚焦目前（Center）」
+ * - SVG 貝茲能量連線＋星盤背景＋hover／focus 前置能量路徑高光
+ * - 三狀態符文（已點亮／可挑戰／未探索皆不鎖死跳關）＋專精分枝快捷列與已點天賦數
  */
 import { BASH_LABS, type BashLab, type BashLabId } from '../game/bash-labs';
 import { bashLabsLabel } from './bash-labs-view';
 import type { LevelProgressMap } from '../game/badges';
 import { levelById, stageOf, type Level, type TrackId } from '../game/levels';
 import {
+  TALENT_ZOOM_STEP,
+  clampTalentZoom,
+  computeDefaultZoom,
+  computeFitZoom,
   evaluateTalentTree,
   findNearestNodeInDirection,
   traceAncestorPath,
@@ -24,6 +28,7 @@ import { getLocale, t, tRank } from '../i18n/locale';
 import { button, el, esc } from './dom';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
+const DRAG_THRESHOLD_PX = 5;
 
 export interface TalentTreeViewOptions {
   trackId: TrackId;
@@ -63,7 +68,7 @@ function edgePathD(from: TalentNodeSpec, to: TalentNodeSpec): string {
   }
   if (Math.abs(dy) < 4) {
     const midX = (from.x + to.x) / 2;
-    const lift = -22;
+    const lift = -20;
     return `M ${from.x} ${from.y} Q ${midX} ${from.y + lift} ${to.x} ${to.y}`;
   }
   const c1y = Math.round(from.y + dy * 0.52);
@@ -136,7 +141,7 @@ export function renderTalentTreeView(opts: TalentTreeViewOptions): HTMLElement {
 
   const root = el('div', `talent-tree-wrap track-${opts.trackId}`);
 
-  // 1. 上方專精分枝快捷列＋狀態圖例
+  // 1. 單行精簡專精分枝快捷列＋圖例
   const topBar = el('div', 'tt-topbar');
   const specStrip = el('div', 'tt-spec-strip');
   specStrip.setAttribute('role', 'navigation');
@@ -148,16 +153,22 @@ export function renderTalentTreeView(opts: TalentTreeViewOptions): HTMLElement {
     `<span class="tt-leg cleared"><i></i>${esc(t('talent.legendCleared'))}</span><span class="tt-leg available"><i></i>${esc(t('talent.legendAvailable'))}</span><span class="tt-leg unexplored"><i></i>${esc(t('talent.legendFree'))}</span>`,
   );
 
-  // 2. 符文星盤畫布視口
+  // 2. 主雙欄區（桌機左畫布＋右側詳情欄；窄螢幕上下堆疊）
+  const workspace = el('div', 'tt-workspace');
+
+  // 2a. 畫布外殼（含可滾動拖曳視口＋角落浮動縮放列）
+  const canvasShell = el('div', 'tt-canvas-shell');
   const viewport = el('div', 'tt-viewport');
   viewport.setAttribute('role', 'region');
   viewport.setAttribute('aria-label', t('talent.canvasAria'));
 
+  const sizer = el('div', 'tt-stage-sizer');
+  const frame = el('div', 'tt-stage-frame');
   const stage = el('div', 'tt-stage');
   stage.style.width = `${spec.width}px`;
   stage.style.height = `${spec.height}px`;
 
-  // 2a. SVG 星盤底紋與能量連線層
+  // SVG 星盤底紋與能量連線層
   const svg = svgEl('svg', {
     class: 'tt-svg',
     width: spec.width,
@@ -166,14 +177,13 @@ export function renderTalentTreeView(opts: TalentTreeViewOptions): HTMLElement {
     'aria-hidden': 'true',
   });
 
-  // 淡雅星盤同心環裝飾（純離線 SVG）
   const bgGroup = svgEl('g', { class: 'tt-astrolabe-bg' });
   const cx = Math.round(spec.width / 2);
   for (const [cy, r] of [
-    [190, 140],
-    [190, 235],
-    [Math.round(spec.height * 0.52), 280],
-    [spec.height - 230, 190],
+    [170, 128],
+    [170, 215],
+    [Math.round(spec.height * 0.5), 255],
+    [spec.height - 200, 175],
   ]) {
     bgGroup.append(svgEl('circle', { cx, cy, r, class: 'tt-astro-ring' }));
   }
@@ -202,7 +212,7 @@ export function renderTalentTreeView(opts: TalentTreeViewOptions): HTMLElement {
   svg.append(edgeGroup);
   stage.append(svg);
 
-  // 2b. 分枝專精浮標（直接標示專精名稱＋已點天賦數）
+  // 分枝專精浮標
   const bannerLayer = el('div', 'tt-banners');
   for (const br of branches) {
     const title = locale === 'en' ? br.spec.title.en : br.spec.title.zh;
@@ -219,14 +229,230 @@ export function renderTalentTreeView(opts: TalentTreeViewOptions): HTMLElement {
   }
   stage.append(bannerLayer);
 
-  // 2c. 互動符文節點層
+  // 互動符文節點層
   const nodeLayer = el('div', 'tt-nodes');
   const nodeBtns = new Map<string, HTMLButtonElement>();
 
-  // 3. 底部固定 RPG 技能詳情卡
-  const inspector = el('div', 'tt-inspector');
+  // 2b. 右側（桌機）／底部（手機）RPG 技能詳情欄
+  const inspector = el('aside', 'tt-inspector');
   inspector.setAttribute('aria-live', 'polite');
 
+  // ── 縮放與平移狀態 ──
+  let zoom = 1;
+  let suppressNextClick = false;
+  const zoomPctEl = el('span', 'tt-zoom-pct', '100%');
+  zoomPctEl.dataset.zoomValue = '100';
+
+  const applyZoom = (nextZoom: number, anchor?: { clientX: number; clientY: number }): void => {
+    const clamped = clampTalentZoom(nextZoom);
+    const prevZoom = zoom;
+    const vw = viewport.clientWidth;
+    const vh = viewport.clientHeight;
+
+    // 計算縮放前錨點在邏輯畫布上的位置
+    let logicalX = spec.width / 2;
+    let logicalY = spec.height / 2;
+    let relX = vw / 2;
+    let relY = vh / 2;
+
+    if (vw > 0 && vh > 0) {
+      const vpRect = viewport.getBoundingClientRect();
+      const frameRect = frame.getBoundingClientRect();
+      if (anchor) {
+        relX = anchor.clientX - vpRect.left;
+        relY = anchor.clientY - vpRect.top;
+      }
+      logicalX = (vpRect.left + relX - frameRect.left) / prevZoom;
+      logicalY = (vpRect.top + relY - frameRect.top) / prevZoom;
+    }
+
+    zoom = clamped;
+    const scaledW = Math.round(spec.width * zoom);
+    const scaledH = Math.round(spec.height * zoom);
+    frame.style.width = `${scaledW}px`;
+    frame.style.height = `${scaledH}px`;
+    stage.style.transform = `scale(${zoom})`;
+    sizer.classList.toggle('is-fit', scaledW <= vw && scaledH <= vh);
+
+    const pct = Math.round(zoom * 100);
+    zoomPctEl.textContent = `${pct}%`;
+    zoomPctEl.dataset.zoomValue = String(pct);
+    viewport.dataset.zoom = String(zoom);
+
+    if (anchor && vw > 0 && vh > 0) {
+      const padLeft = Math.max(0, (sizer.clientWidth - scaledW) / 2);
+      const padTop = Math.max(0, (sizer.clientHeight - scaledH) / 2);
+      viewport.scrollLeft = Math.max(0, padLeft + logicalX * zoom - relX);
+      viewport.scrollTop = Math.max(0, padTop + logicalY * zoom - relY);
+    }
+  };
+
+  const scrollNodeIntoView = (targetId: string, smooth = true): void => {
+    const n = nodeMap.get(targetId)?.spec;
+    if (!n) return;
+    const scaledW = spec.width * zoom;
+    const scaledH = spec.height * zoom;
+    const padLeft = Math.max(0, (sizer.clientWidth - scaledW) / 2);
+    const padTop = Math.max(0, (sizer.clientHeight - scaledH) / 2);
+    const left = Math.max(0, padLeft + n.x * zoom - viewport.clientWidth / 2);
+    const top = Math.max(0, padTop + n.y * zoom - viewport.clientHeight * 0.42);
+    if (typeof viewport.scrollTo === 'function') {
+      viewport.scrollTo({ left, top, behavior: smooth ? 'smooth' : 'auto' });
+    } else {
+      viewport.scrollLeft = left;
+      viewport.scrollTop = top;
+    }
+  };
+
+  const fitOverview = (): void => {
+    const vw = viewport.clientWidth || 960;
+    const vh = viewport.clientHeight || 640;
+    applyZoom(computeFitZoom(spec, vw, vh));
+    if (typeof viewport.scrollTo === 'function') {
+      viewport.scrollTo({ left: 0, top: 0, behavior: 'smooth' });
+    } else {
+      viewport.scrollLeft = 0;
+      viewport.scrollTop = 0;
+    }
+  };
+
+  const centerOnCurrent = (smooth = true): void => {
+    const vw = viewport.clientWidth || 960;
+    const vh = viewport.clientHeight || 640;
+    applyZoom(computeDefaultZoom(spec, vw, vh));
+    const focusNode = nodeMap.get(selectedId)?.spec;
+    if (!focusNode) return;
+    // 若焦點節點位於上半部（如 0-0 或 Ch1 主幹），桌機預設頂部對齊，一眼看盡起點主幹＋下方專精分岔
+    if (vw >= 640 && focusNode.y * zoom < vh * 0.72) {
+      const scaledW = spec.width * zoom;
+      const padLeft = Math.max(0, (sizer.clientWidth - scaledW) / 2);
+      const left = Math.max(0, padLeft + (spec.width / 2) * zoom - vw / 2);
+      if (typeof viewport.scrollTo === 'function') {
+        viewport.scrollTo({ left, top: 0, behavior: smooth ? 'smooth' : 'auto' });
+      } else {
+        viewport.scrollLeft = left;
+        viewport.scrollTop = 0;
+      }
+      return;
+    }
+    scrollNodeIntoView(selectedId, smooth);
+  };
+
+  // 浮動縮放控制列（中英雙語）
+  const zoomBar = el('div', 'tt-zoom-bar');
+  zoomBar.setAttribute('role', 'toolbar');
+  zoomBar.setAttribute('aria-label', t('talent.zoomAria'));
+
+  const zoomOutBtn = button(
+    'tt-zoom-btn',
+    '−',
+    () => {
+      const r = viewport.getBoundingClientRect();
+      applyZoom(zoom - TALENT_ZOOM_STEP, { clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 });
+    },
+    t('talent.zoomOut'),
+  );
+  zoomOutBtn.dataset.zoomAction = 'out';
+
+  const zoomInBtn = button(
+    'tt-zoom-btn',
+    '+',
+    () => {
+      const r = viewport.getBoundingClientRect();
+      applyZoom(zoom + TALENT_ZOOM_STEP, { clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 });
+    },
+    t('talent.zoomIn'),
+  );
+  zoomInBtn.dataset.zoomAction = 'in';
+
+  const fitBtn = button(
+    'tt-zoom-btn tt-zoom-text',
+    esc(t('talent.zoomFit')),
+    () => fitOverview(),
+    t('talent.zoomFitAria'),
+  );
+  fitBtn.dataset.zoomAction = 'fit';
+
+  const centerBtn = button(
+    'tt-zoom-btn tt-zoom-text',
+    esc(t('talent.zoomCenter')),
+    () => centerOnCurrent(true),
+    t('talent.zoomCenterAria'),
+  );
+  centerBtn.dataset.zoomAction = 'center';
+
+  zoomBar.append(zoomOutBtn, zoomPctEl, zoomInBtn, el('span', 'tt-zoom-sep'), fitBtn, centerBtn);
+
+  // ── 滑鼠拖曳平移（5px 門檻避免干擾節點點擊） ──
+  let pointerId: number | null = null;
+  let dragStartX = 0;
+  let dragStartY = 0;
+  let dragScrollLeft = 0;
+  let dragScrollTop = 0;
+  let dragging = false;
+
+  viewport.addEventListener('pointerdown', (e) => {
+    if (e.pointerType !== 'mouse' || e.button !== 0) return;
+    pointerId = e.pointerId;
+    dragStartX = e.clientX;
+    dragStartY = e.clientY;
+    dragScrollLeft = viewport.scrollLeft;
+    dragScrollTop = viewport.scrollTop;
+    dragging = false;
+  });
+
+  viewport.addEventListener('pointermove', (e) => {
+    if (pointerId === null || e.pointerId !== pointerId) return;
+    const dx = e.clientX - dragStartX;
+    const dy = e.clientY - dragStartY;
+    if (!dragging && Math.hypot(dx, dy) >= DRAG_THRESHOLD_PX) {
+      dragging = true;
+      viewport.classList.add('is-dragging');
+      try {
+        viewport.setPointerCapture(e.pointerId);
+      } catch {
+        /* 模擬環境不支援時忽略 */
+      }
+    }
+    if (dragging) {
+      viewport.scrollLeft = dragScrollLeft - dx;
+      viewport.scrollTop = dragScrollTop - dy;
+    }
+  });
+
+  const endDrag = (e: PointerEvent) => {
+    if (pointerId === null || e.pointerId !== pointerId) return;
+    if (dragging) {
+      suppressNextClick = true;
+      window.setTimeout(() => {
+        suppressNextClick = false;
+      }, 60);
+    }
+    pointerId = null;
+    dragging = false;
+    viewport.classList.remove('is-dragging');
+    try {
+      if (viewport.hasPointerCapture(e.pointerId)) viewport.releasePointerCapture(e.pointerId);
+    } catch {
+      /* 忽略 */
+    }
+  };
+  viewport.addEventListener('pointerup', endDrag);
+  viewport.addEventListener('pointercancel', endDrag);
+
+  // ── 滑鼠滾輪以游標為中心平滑縮放 ──
+  viewport.addEventListener(
+    'wheel',
+    (e) => {
+      if (Math.abs(e.deltaY) < 1) return;
+      e.preventDefault();
+      const dir = e.deltaY < 0 ? 1 : -1;
+      applyZoom(zoom + dir * TALENT_ZOOM_STEP * 0.75, { clientX: e.clientX, clientY: e.clientY });
+    },
+    { passive: false },
+  );
+
+  // ── 節點啟用與詳情卡 ──
   const activateNode = (ev: TalentNodeEval): void => {
     const n = ev.spec;
     if (n.kind === 'intro') {
@@ -248,7 +474,7 @@ export function renderTalentTreeView(opts: TalentTreeViewOptions): HTMLElement {
     nodes.find((n) => n.spec.kind === 'level' && n.state === 'available')?.spec.id ??
     nodes[0]?.spec.id ??
     '';
-  /** 手機／觸控模式防誤觸：需明確點過一次該節點才算「準備出發」，避免 focus/mouseenter 搶先觸發直接進關 */
+  /** 手機／觸控模式防誤觸：需明確點過一次該節點才算「準備出發」 */
   let armedTapId: string | null = null;
 
   const applyHighlight = (targetId: string): void => {
@@ -305,7 +531,11 @@ export function renderTalentTreeView(opts: TalentTreeViewOptions): HTMLElement {
     );
     cta.dataset.talentLaunch = ev.spec.id;
     right.append(cta);
-    if (touchTip) right.insertAdjacentHTML('beforeend', touchTip);
+    if (touchTip) {
+      right.insertAdjacentHTML('beforeend', touchTip);
+    } else {
+      right.append(el('p', 'tt-desk-hint', esc(t('talent.navHintDesktop'))));
+    }
 
     inspector.append(left, right);
   };
@@ -315,19 +545,6 @@ export function renderTalentTreeView(opts: TalentTreeViewOptions): HTMLElement {
     selectedId = targetId;
     applyHighlight(targetId);
     renderInspector(targetId);
-  };
-
-  const scrollNodeIntoView = (targetId: string, smooth = true): void => {
-    const n = nodeMap.get(targetId)?.spec;
-    if (!n) return;
-    const left = Math.max(0, n.x - viewport.clientWidth / 2);
-    const top = Math.max(0, n.y - viewport.clientHeight * 0.42);
-    if (typeof viewport.scrollTo === 'function') {
-      viewport.scrollTo({ left, top, behavior: smooth ? 'smooth' : 'auto' });
-    } else {
-      viewport.scrollLeft = left;
-      viewport.scrollTop = top;
-    }
   };
 
   // 建立上方專精分枝快捷按鈕
@@ -341,6 +558,11 @@ export function renderTalentTreeView(opts: TalentTreeViewOptions): HTMLElement {
           br.spec.nodeIds.find((id) => nodeMap.get(id)?.state === 'available') ??
           br.spec.nodeIds[0];
         if (!pick) return;
+        // 若正處於全景總覽極小縮放，切回舒適閱讀比例再定位該支線
+        const vw = viewport.clientWidth || 960;
+        const vh = viewport.clientHeight || 640;
+        const minBranchZoom = computeDefaultZoom(spec, vw, vh);
+        if (zoom < minBranchZoom - 0.05) applyZoom(minBranchZoom);
         selectNode(pick);
         scrollNodeIntoView(pick, true);
         nodeBtns.get(pick)?.focus({ preventScroll: true });
@@ -377,6 +599,7 @@ export function renderTalentTreeView(opts: TalentTreeViewOptions): HTMLElement {
       `tt-node shape-${n.shape} state-${ev.state} accent-${br?.accent ?? 'teal'}${ev.isCurrent ? ' current' : ''}${n.kind === 'intro' ? ' is-intro' : ''}${n.kind === 'bash-lab' ? ' is-lab' : ''}`,
       `<span class="tt-medallion"><span class="tt-ring" aria-hidden="true"></span><span class="tt-code">${esc(n.code)}</span></span>${starsHtml}<span class="tt-caption">${esc(meta.title)}</span>`,
       () => {
+        if (suppressNextClick) return;
         if (isTouchPreviewMode() && armedTapId !== n.id) {
           armedTapId = n.id;
           selectNode(n.id);
@@ -400,7 +623,9 @@ export function renderTalentTreeView(opts: TalentTreeViewOptions): HTMLElement {
     if (n.kind === 'bash-lab' && n.labId) btn.dataset.bashLabId = n.labId;
     if (ev.isCurrent) btn.dataset.autofocus = '';
 
-    btn.addEventListener('mouseenter', () => selectNode(n.id));
+    btn.addEventListener('mouseenter', () => {
+      if (!dragging) selectNode(n.id);
+    });
     btn.addEventListener('focus', () => selectNode(n.id));
     btn.addEventListener('keydown', (e) => {
       const dirMap: Record<string, 'up' | 'down' | 'left' | 'right' | undefined> = {
@@ -424,16 +649,29 @@ export function renderTalentTreeView(opts: TalentTreeViewOptions): HTMLElement {
   }
 
   stage.append(nodeLayer);
-  viewport.append(stage);
+  frame.append(stage);
+  sizer.append(frame);
+  viewport.append(sizer);
+  canvasShell.append(viewport, zoomBar);
 
   topBar.append(specStrip, legend);
-  root.append(topBar, viewport, inspector);
+  workspace.append(canvasShell, inspector);
+  root.append(topBar, workspace);
 
   if (selectedId) {
     selectNode(selectedId);
-    if (typeof requestAnimationFrame === 'function') {
-      requestAnimationFrame(() => scrollNodeIntoView(selectedId, false));
-    }
+  }
+
+  // 初始套用舒適縮放並對齊起點主幹＋專精分岔視野
+  const initViewport = () => centerOnCurrent(false);
+  if (typeof requestAnimationFrame === 'function') {
+    requestAnimationFrame(() => {
+      initViewport();
+      // 二次校準：避免彈窗進場動畫尚未定型時 clientWidth/Height 為 0
+      window.setTimeout(initViewport, 60);
+    });
+  } else {
+    applyZoom(1);
   }
 
   return root;

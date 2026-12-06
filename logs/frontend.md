@@ -1,6 +1,12 @@
 # 前端工程師｜即時進度紀錄
 > 寫法見 [README.md](README.md)。新的寫在最上面。
 
+### 12/06｜✅ 完成｜RPG 天賦樹視野大升級（滿版瘦身＋縮放全景拖曳＋緊湊間距）
+- 已做：於獨立 worktree 分支 `frontend/talent-tree-viewport` 完成三項視野升級：（1）滿版大視窗 `.level-select.mode-tree`（`min(96vw, 1440px) × min(94vh, 920px)`）＋單行整合瘦身頂欄（標題、路線頁籤、精簡進度條與切換控制）＋桌機 `>=1024px` 右側 `284px` 固定 RPG 技能詳情欄（手機 `<1024px` 維持底部精簡卡），左側星盤垂直吃滿 100% 剩餘高度；（2）新增 `clampTalentZoom`／`computeFitZoom`／`computeDefaultZoom` 與角落半透明浮動控制列（`−`／比例％／`+`／「全景總覽」／「聚焦目前」），支援滑鼠 5px 門檻拖曳平移（`grab`/`grabbing`，不誤觸點擊）與以游標為錨點的滾輪縮放（0.4～1.35），桌機預設開啟即一眼同框看見 `0-0`、Ch1 主幹與下方專精支線前 3～4 層；（3）收緊 UNIX／Bash／Git 三路線節點層距並確保全 65 節點零重疊。未動桌面主目錄、61 關判定、存檔、雲端或引擎，清單模式維持原版。
+- 改了：`src/game/talent-tree.ts`、`src/ui/talent-tree.ts`、`src/ui/app.ts`、`src/i18n/locale.ts`、`src/styles.css`、`tests/talent-tree.test.ts`、`logs/frontend.md`。
+- 測試：`tsc --noEmit` 0 錯誤、`vitest` 53 檔 1292 passed / 16 skipped、`npm run build` 通過、OpenCC `s2tw` 新改 UI 文案 0 簡體字；離線 `dist/index.html` Playwright 實測 1440×900、1280×800、390×844 共 22/22 通過（預設視野同框驗證、全景總覽 49% 完整納樹、`+`/`−`/`聚焦目前`、滾輪縮放、拖曳平移、點節點進關、清單模式、EN 模式 0 漢字、0 console 錯誤、0 外部請求、0 整頁橫向溢位），6 張截圖存於 `preview/sq/talent-tree-v2/` 並全部目視確認。
+- 程式在哪：worktree `wt-talent-tree-viewport` 分支 `frontend/talent-tree-viewport`（基於 `main @ 9b510f3`，未合回 main、未推遠端、未部署）
+
 ### 12/06｜✅ 完成｜選擇路線與關卡升級 RPG 天賦樹（符文星盤）模式
 - 已做：於獨立 worktree 分支 `frontend/talent-tree` 實作純資料拓撲模組 `src/game/talent-tree.ts` 與 SVG 符文星盤渲染元件 `src/ui/talent-tree.ts`，並在 `showLevelSelect` 預設啟用天賦樹模式（提供「天賦樹／清單」切換存於 `localStorage`）。完整涵蓋 UNIX 30 關＋`0-0`（霧語初階幹→四系專精枝→大咒術師終極試煉）、Bash 15 關＋3 題腳本工坊（符文卷軸幹→結界迴圈／自創函式／實戰試煉三枝→自動化高塔終極試煉）、Git 16 關（時之書初頁幹→平行時間線／逆時修補雙枝→大史官時空秘技）；支援三狀態符文（已點亮／可挑戰／未探索皆可自由跳關）、專精分枝快捷列與已點天賦數、hover／選取前置能量路徑高光、固定底部 RPG 技能詳情卡（「習得咒語／指令」「點亮此天賦」）、桌機單擊進關／手機先預覽防誤觸、方向鍵空間導覽與繁中／EN 即時切換。未動引擎、存檔格式、雲端與 61 關判定。
 - 改了：`src/game/talent-tree.ts`、`src/ui/talent-tree.ts`、`tests/talent-tree.test.ts`（皆新）、`src/ui/app.ts`、`src/i18n/locale.ts`、`src/styles.css`、`logs/frontend.md`。
