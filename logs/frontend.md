@@ -1,6 +1,10 @@
 # 前端工程師｜即時進度紀錄
 > 寫法見 [README.md](README.md)。新的寫在最上面。
 
+### 12/06｜🟡 進行中｜骨架照介面實際長相畫（Claude Code）
+- 要做：開機骨架改成首頁真實版型（HUD、主視覺、路線卡）；咒語工具、排行榜、班級、學生名單骨架照各自實際欄位與排版。
+- 會動：`index.html`、`src/ui/skeleton.ts`、`src/ui/app.ts`、`src/ui/cloud-view.ts`、`src/styles.css` 檔尾骨架段、`tests/skeleton.test.ts`。在獨立 worktree 做。
+
 ### 12/06｜✅ 完成｜載入中顯示空狀態骨架框架（Claude Code）
 - 要做：介面或元素還在載入時顯示骨架（shimmer 框）而不是空白或「讀取中…」文字：首屏開機、咒語工具分包、排行榜／班級／學生名單、場景圖。
 - 會動：新 `src/ui/skeleton.ts`、`index.html`（#app 內開機骨架）、`src/ui/app.ts`（devtools 載入一行）、`src/ui/cloud-view.ts`（三處讀取中）、`src/styles.css` 檔尾、新測試 `tests/skeleton.test.ts`。在獨立 worktree 做。
