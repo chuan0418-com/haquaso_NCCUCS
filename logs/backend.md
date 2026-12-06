@@ -1,6 +1,11 @@
 # 後端工程師｜即時進度紀錄
 > 寫法見 [README.md](README.md)。新的寫在最上面。
 
+### 12/06 12:40｜🟡 進行中｜指令解析器強化：陣列、間接展開、alias 細節（Claude Code，回應主辦單位 AI 建議）
+- 要做：`arr=(a b c)`、`arr[i]=v`、`arr+=(d)`、`${arr[i]}`、`"${arr[@]}"`、`${#arr[@]}`、`${!arr[@]}`、`declare -a/-A` 關聯陣列、`unset 'arr[i]'`；`${!name}` 間接展開；`type`／新增 `command` 認得 alias；`\ls`、`'ls'` 跳過 alias；`ls -F`。
+- 會動：`src/engine/bash.ts`、`src/engine/types.ts`、`src/engine/docs.ts`、新測試 `tests/bash-arrays.test.ts`（不動 `src/ui/`）。
+- 程式在哪：分支 `feat/parser-arrays`（worktree `../hq-parser`），通過測試後推 main。
+
 ### 12/06｜✅ 完成｜GitHub Actions 自動部署到 Firebase Hosting
 - 已做：`firebase init hosting:github` 建好服務帳戶並寫入 repo Secret `FIREBASE_SERVICE_ACCOUNT_SHELL_QUEST_WEB`；新增 `.github/workflows/firebase-hosting-merge.yml`（推 main → 測試 → build → 部署 live）與 `firebase-hosting-pull-request.yml`（PR 預覽）。
 - 改動：加 Node 22；build 前從 `https://shell-quest-web.web.app/__/firebase/init.json` 讀 Firebase 網頁設定（不需額外 Secret、repo 不放金鑰，log 會遮蔽）；測試失敗就不部署；連續推送時只部署最新一次。
