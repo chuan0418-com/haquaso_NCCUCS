@@ -4,7 +4,7 @@ import { cursorImg } from './art';
 import { button, el, esc } from './dom';
 import { Spotlight } from './spotlight';
 
-const TOUR_KEY = 'sq_tour_seen';
+const TOUR_KEY = 'sq_panel_tour_seen';
 
 export interface TourStep {
   selector: string;
@@ -15,10 +15,9 @@ export interface TourStep {
 }
 
 export const TOUR_STEPS: TourStep[] = [
-  { selector: '.story', titleKey: 'tour.s1.title', bodyKey: 'tour.s1.body', mobileTab: 'mission' },
-  { selector: '.quest-notes', titleKey: 'tour.s2.title', bodyKey: 'tour.s2.body', mobileTab: 'mission' },
-  { selector: '.term-live', titleKey: 'tour.s3.title', bodyKey: 'tour.s3.body', mobileTab: null },
-  { selector: '.hint-btn', titleKey: 'tour.s4.title', bodyKey: 'tour.s4.body', mobileTab: 'mission' },
+  { selector: '.quest-notes', titleKey: 'tour.s1.title', bodyKey: 'tour.s1.body', mobileTab: 'mission' },
+  { selector: '.term-live', titleKey: 'tour.s2.title', bodyKey: 'tour.s2.body', mobileTab: null },
+  { selector: '.fs-mode-bar', titleKey: 'tour.s3.title', bodyKey: 'tour.s3.body', mobileTab: 'tree' },
 ];
 
 export function hasSeenTour(): boolean {
@@ -49,6 +48,8 @@ export class OnboardingTour {
     private readonly onSwitchMobileTab: (tab: 'mission' | 'tree') => void,
   ) {}
 
+  private readonly onResize = () => this.focusStep();
+
   get active(): boolean {
     return this.card !== null;
   }
@@ -67,6 +68,7 @@ export class OnboardingTour {
       if (e.key === 'Escape') this.close(true);
     };
     window.addEventListener('keydown', this.onKeyBound);
+    window.addEventListener('resize', this.onResize);
     this.render();
   }
 
@@ -78,7 +80,11 @@ export class OnboardingTour {
   }
 
   close(markSeen = true): void {
-    if (markSeen) markTourSeen();
+    if (markSeen && this.card) {
+      markTourSeen();
+      this.onSwitchMobileTab('mission');
+    }
+    window.removeEventListener('resize', this.onResize);
     this.spot?.destroy();
     this.spot = null;
     if (this.card) {
@@ -91,16 +97,23 @@ export class OnboardingTour {
     }
   }
 
-  private render(): void {
+  private focusStep(): void {
     if (!this.card) return;
     const s = TOUR_STEPS[this.step];
     if (s.mobileTab && window.innerWidth <= 720) {
       this.onSwitchMobileTab(s.mobileTab);
     }
-    const target = this.host.querySelector<HTMLElement>(s.selector);
+    const current = this.step === 0 ? this.host.querySelector<HTMLElement>('.now-goal') : null;
+    const target = current?.getClientRects().length ? current : this.host.querySelector<HTMLElement>(s.selector);
     // 手機上終端機常駐、不用捲；其他區塊在任務分頁裡，要捲進畫面
     this.spot?.focus(target, window.innerWidth > 720 || s.mobileTab === 'mission');
 
+  }
+
+  private render(): void {
+    if (!this.card) return;
+    const s = TOUR_STEPS[this.step];
+    this.focusStep();
     const dots = TOUR_STEPS.map((_, i) => `<i class="${i === this.step ? 'on' : ''}"></i>`).join('');
     this.card.innerHTML = `<div class="tour-head">${cursorImg(32, 'happy')}<div class="tour-head-text"><span class="tour-kicker">${esc(t('tour.kicker', { cur: this.step + 1, total: TOUR_STEPS.length }))}</span><h3>${esc(t(s.titleKey))}</h3></div></div><p class="tour-body">${esc(t(s.bodyKey))}</p><div class="tour-foot"><div class="tour-dots" aria-hidden="true">${dots}</div><div class="tour-btns"></div></div>`;
 
@@ -122,5 +135,7 @@ export class OnboardingTour {
       }
     });
     btns.append(skipBtn, prevBtn, nextBtn);
+    this.card.dataset.panel = s.mobileTab ?? 'terminal';
+    nextBtn.focus({ preventScroll: true });
   }
 }

@@ -4732,6 +4732,11 @@ code {
     padding: 11px 12px;
   }
 
+  .tour-card[data-panel='terminal'] {
+    top: 56px;
+    bottom: auto;
+  }
+
   .rps-subs {
     grid-template-columns: minmax(0, 1fr);
   }

@@ -491,7 +491,7 @@ export class App {
 
   private maybeStartTour(): void {
     if (this.game.sandbox || this.overlay) return;
-    if (this.game.level.id.endsWith('-1-1') && !hasSeenTour()) {
+    if (!hasSeenTour()) {
       this.tour.start();
     }
   }
@@ -1218,7 +1218,7 @@ export class App {
     this.closeOverlay();
     const same = level.id === this.game.level.id;
     this.enterLevel(level, !same || this.game.completed);
-    this.term.focus();
+    if (!this.tour.active) this.term.focus();
   }
 
   // ───────────── 鍵盤快速鍵 ─────────────
@@ -1588,7 +1588,7 @@ export class App {
         this.closeOverlay();
         if (this.game.sandbox) this.enterLevel(resume, false);
         else this.maybeStartTour();
-        this.term.focus();
+        if (!this.tour.active) this.term.focus();
       },
     );
     cont.dataset.autofocus = '';
