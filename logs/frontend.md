@@ -1,6 +1,13 @@
 # 前端工程師｜即時進度紀錄
 > 寫法見 [README.md](README.md)。新的寫在最上面。
 
+### 12/06｜✅ 完成｜雲端同步補齊所有存檔（勳章、星塵幣、試煉工坊、已學指令、快照、語言…）（Claude Code）
+- 已做：新增 `src/cloud/extra.ts`（合併規則）、`extra-io.ts`（本機讀寫），`service.ts` 在每次同步後多做 `syncExtra`（下載→合併→寫回本機→上傳 `users/{uid}/extra/main`），存檔變動 4 秒後自動上傳；`storage.ts` 加 `loadRaw`/`saveRaw`、`badges.ts` 加 `reload()`、`local-reset.ts` 保留 `extra-meta`（讓「重新開始進度」能同步成已清除）、`firestore.rules` 加 `users/{uid}/extra/{docId}`。
+- 不同步：面板版面 `dockLayout.v2`、登入資訊。失敗只記 `extraError`，不會暫停進度同步。
+- **需要人工做**：把 `firestore.rules` 重新發布到 Firebase（未發布前其他存檔不會上傳，進度不受影響）。
+- 測試：`tsc` 0 錯誤、`vitest` 54 檔 1309 passed / 16 skipped（新 `tests/cloud-extra.test.ts`）、`npm run build` 通過。未在真實 Firebase 與瀏覽器實測。
+- 程式在哪：分支 `feat/cloud-extra-sync`，推 `main`（見 commit）
+
 ### 12/06｜✅ 完成｜深度升級 Mini-Vim 模擬器（進階快捷鍵、VISUAL 視覺選取、次數前綴、Redo、搜尋高亮與相對行號）
 - 已做：於獨立 worktree 分支 `frontend/vim-depth` 嚴格在 6 個指定檔案內完成深度升級：（1）`src/engine/vim.ts` 新增單字與行內移動（`w`/`b`/`e`/`^`）、流暢插入（`I`/`A`）、常用組合鍵（`dw`/`cw`/`cc`/`D`/`C`/`r<char>`/`J`/`P`/字元級與行級 `p`/`P`/`N`/`ZZ`/`ZQ`）、數字次數前綴（`3j`/`2dd`/`4w`/`3x`/`5l`，單按 `0` 仍回行首、`Esc` 清除）、`Ctrl+r` Redo（`redoStack`）、`VISUAL`（`v`）／`VISUAL_LINE`（`V`）視覺選取與 `y`/`d`/`x`/`c`/`v`↔`V` 互切、`getSelectionRange()`，以及 `:noh`/`:nohlsearch` 與 `:set rnu`/`:set nornu`；（2）`src/ui/vim-view.ts` 與 `src/styles.css` 檔尾實作 `Ctrl+r`、`Ctrl+c`/`Ctrl+[`、`.vim-sel` 選區反白、`.vim-match` 跨行搜尋高亮、6 種模式色標與平滑過渡（含淺色羊皮紙主題與 `prefers-reduced-motion`）、相對行號顯示、底部輔助列加註 `w/b`、`v`、`Ctrl+r` 與觸控 `v` 鍵，完整保留既有 Vim 關卡、`-c` 批次模式與注音 IME。
 - 改了：`src/engine/vim.ts`、`src/ui/vim-view.ts`、`src/styles.css`（檔尾）、`src/i18n/locale.ts`、`tests/vim.test.ts`、`logs/frontend.md`。

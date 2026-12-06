@@ -36,6 +36,29 @@ export function load<T>(key: string, fallback: T): T {
   }
 }
 
+/** 讀原始字串（不解析 JSON），雲端同步用。 */
+export function loadRaw(key: string): string | null {
+  try {
+    return backend ? backend.getItem(PREFIX + key) : (memory.get(key) ?? null);
+  } catch {
+    return null;
+  }
+}
+
+/** 寫原始字串，不觸發 onSave（雲端把別台裝置的存檔帶下來時用）；null 代表刪除。 */
+export function saveRaw(key: string, raw: string | null): void {
+  if (raw === null) {
+    remove(key);
+    return;
+  }
+  try {
+    if (backend) backend.setItem(PREFIX + key, raw);
+    else memory.set(key, raw);
+  } catch {
+    memory.set(key, raw);
+  }
+}
+
 export function save(key: string, value: unknown): void {
   const raw = JSON.stringify(value);
   try {

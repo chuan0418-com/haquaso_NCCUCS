@@ -139,10 +139,19 @@ export class App {
   constructor(private readonly root: HTMLElement) {
     this.game = new Game();
     // 雲端（有設定 Firebase 才啟用）：登入後別台裝置的進度合併回來，每關取較好的成績
-    cloud.start((merged) => {
-      Object.assign(this.game.progress.completed, merged.completed);
-      if (this.overlayKind?.kind === 'title') this.showTitle();
-    });
+    cloud.start(
+      (merged) => {
+        Object.assign(this.game.progress.completed, merged.completed);
+        if (this.overlayKind?.kind === 'title') this.showTitle();
+      },
+      (keys) => {
+        // 別台裝置的勳章與星塵幣帶下來了：重新讀取，之後存檔才不會把它蓋回去
+        if (keys.includes('rewards')) {
+          this.rewards.reload();
+          if (this.overlayKind?.kind === 'title') this.showTitle();
+        }
+      },
+    );
     cloud.subscribe(() => this.refreshAccountBtns());
     this.accountKey = `${cloud.signedIn}|${cloud.name}`;
     // 指令總表：延遲補記既有過關進度的已學指令，不佔用首屏同步初始化時間

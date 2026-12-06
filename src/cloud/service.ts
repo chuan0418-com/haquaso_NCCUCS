@@ -3,6 +3,7 @@
  *
  * Firestore 資料結構（權限見 firestore.rules）：
  *   users/{uid}                      自己的名稱、完整進度、加入的班級代碼（只有本人能讀寫）
+ *   users/{uid}/extra/main           其他所有存檔（勳章、星塵幣、試煉工坊、已學指令…，見 extra.ts；只有本人能讀寫）
  *   leaderboard/{uid}                名稱、星數、過關數、各路線過關數（大家都能讀，本人寫）
  *   classes/{code}                   班級名稱、導師 uid 與名稱（登入者可讀，導師建立）
  *   classes/{code}/students/{uid}    學生進度摘要（學生本人寫，導師與本人可讀，導師可移除）
@@ -12,10 +13,14 @@ import { load, onSave, remove, save } from '../game/storage';
 import * as api from './api';
 import { classifyCloudError, CloudError, type CloudErrorKind, type Doc, type Session } from './api';
 import { cloudEnabled } from './config';
+import { EXTRA_KEYS, META_KEY, mergeExtra, parseBlob, serializeBlob } from './extra';
+import { extraIO } from './extra-io';
 import { googleSignIn, type GoogleResult } from './google';
 import { cleanName, makeClassCode, mergeProgress, normalizeClassCode, progressFromCloud, progressToCloud, summarize } from './model';
 
 const SESSION_KEY = 'cloud-session';
+/** 其他存檔（非進度）變動後，等這麼久再上傳 */
+const EXTRA_PUSH_DELAY = 4000;
 
 export type SyncState = 'idle' | 'syncing' | 'ok' | 'error';
 
@@ -94,6 +99,11 @@ export class CloudService {
   private listeners = new Set<() => void>();
   private applyProgress: ((p: Progress) => void) | null = null;
   private pushTimer: ReturnType<typeof setTimeout> | null = null;
+  private extraTimer: ReturnType<typeof setTimeout> | null = null;
+  /** 雲端的其他存檔合併回本機後通知畫面（參數是被改動的鍵） */
+  private applyExtra: ((keys: string[]) => void) | null = null;
+  /** 最近一次「其他存檔」同步失敗的原因（例如雲端規則還沒更新）；不影響進度同步 */
+  extraError = '';
   private refreshInFlight: Promise<Session> | null = null;
   private started = false;
   /** 雲端還沒有名稱時用的預設名稱（Google 帳號名稱） */
@@ -113,12 +123,15 @@ export class CloudService {
   }
 
   /** 啟動：恢復上次登入，並在進度存檔時自動上傳。applyProgress：雲端進度合併回本機時通知遊戲。 */
-  start(applyProgress: (p: Progress) => void): void {
+  start(applyProgress: (p: Progress) => void, applyExtra?: (keys: string[]) => void): void {
     if (!cloudEnabled || this.started) return;
     this.started = true;
     this.applyProgress = applyProgress;
+    this.applyExtra = applyExtra ?? null;
     onSave((key) => {
-      if (key === 'progress' && this.session && !this.autoSyncPaused) this.schedulePush();
+      if (!this.session || this.autoSyncPaused) return;
+      if (key === 'progress') this.schedulePush();
+      else if (EXTRA_KEYS.includes(key)) this.scheduleExtraPush();
     });
     const saved = load<unknown>(SESSION_KEY, null);
     if (isSession(saved)) {
@@ -150,6 +163,8 @@ export class CloudService {
   private expireSession(code: string, kind: CloudErrorKind): void {
     if (this.pushTimer) clearTimeout(this.pushTimer);
     this.pushTimer = null;
+    if (this.extraTimer) clearTimeout(this.extraTimer);
+    this.extraTimer = null;
     this.refreshInFlight = null;
     if (this.session?.email) this.lastEmail = this.session.email;
     this.session = null;
@@ -283,6 +298,8 @@ export class CloudService {
   logout(keepEmail = false): void {
     if (this.pushTimer) clearTimeout(this.pushTimer);
     this.pushTimer = null;
+    if (this.extraTimer) clearTimeout(this.extraTimer);
+    this.extraTimer = null;
     this.refreshInFlight = null;
     if (keepEmail && this.session?.email) this.lastEmail = this.session.email;
     else if (!keepEmail) this.lastEmail = '';
@@ -295,8 +312,10 @@ export class CloudService {
     this.lastError = '';
     this.lastErrorKind = null;
     this.autoSyncPaused = false;
+    this.extraError = '';
     remove(SESSION_KEY);
     remove('cloud-name');
+    remove(META_KEY);
     this.emit();
   }
 
@@ -351,6 +370,43 @@ export class CloudService {
     }, 1500);
   }
 
+  private scheduleExtraPush(): void {
+    if (this.autoSyncPaused || !this.session) return;
+    if (this.extraTimer) clearTimeout(this.extraTimer);
+    this.extraTimer = setTimeout(() => {
+      this.extraTimer = null;
+      if (this.autoSyncPaused || !this.session) return;
+      void this.syncExtra();
+    }, EXTRA_PUSH_DELAY);
+  }
+
+  /**
+   * 其他所有存檔（勳章、星塵幣、試煉工坊、已學指令、關卡快照、語言…）：下載雲端那份、和本機合併、
+   * 把結果寫回本機再上傳。失敗只記在 extraError，不影響進度同步，也不會暫停自動同步
+   * （例如雲端安全規則還沒更新時，進度照常同步）。
+   */
+  async syncExtra(): Promise<void> {
+    if (!this.session) return;
+    if (this.extraTimer) {
+      clearTimeout(this.extraTimer);
+      this.extraTimer = null;
+    }
+    const path = `users/${this.session.uid}/extra/main`;
+    try {
+      const tok = await this.token(false);
+      const doc = await api.getDoc(tok, path);
+      if (!this.session) return;
+      const remoteRaw = typeof doc?.data.blob === 'string' ? doc.data.blob : '';
+      const { blob, applied } = mergeExtra(parseBlob(remoteRaw), extraIO);
+      if (applied.length) this.applyExtra?.(applied);
+      const next = serializeBlob(blob);
+      if (next !== remoteRaw) await api.setDoc(tok, path, { blob: next, updatedAt: Date.now() });
+      this.extraError = '';
+    } catch (e) {
+      this.extraError = e instanceof CloudError ? e.code : String(e);
+    }
+  }
+
   async push(): Promise<void> {
     if (!this.session) return;
     this.autoSyncPaused = false;
@@ -388,6 +444,7 @@ export class CloudService {
     this.classes = kept;
     await this.withToken((tok) => api.setDoc(tok, `users/${uid}`, { name: this.name, classes: kept, progress: cloudProgress, updatedAt: now }));
     await this.withToken((tok) => api.setDoc(tok, `leaderboard/${uid}`, board));
+    await this.syncExtra();
     this.lastSync = now;
     this.lastError = '';
     this.lastErrorKind = null;

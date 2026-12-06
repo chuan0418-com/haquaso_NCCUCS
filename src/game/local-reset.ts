@@ -6,8 +6,8 @@
  */
 import { clearAll, restoreAll, type StorageBackup } from './storage';
 
-/** 介面偏好，不算「紀錄」 */
-const KEEP_PREFS = ['dockLayout.v2'];
+/** 介面偏好，不算「紀錄」；extra-meta 是雲端同步的版本記錄（留著，清除才會同步成「已清除」，登出時由 cloud.logout 刪除） */
+const KEEP_PREFS = ['dockLayout.v2', 'extra-meta'];
 /** 雲端登入資訊（cloud/service.ts） */
 const SESSION_KEYS = ['cloud-session', 'cloud-name'];
 /** 沒走 storage.ts、直接寫 localStorage 的「看過了」旗標（語言 sq_locale 保留） */

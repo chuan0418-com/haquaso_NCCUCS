@@ -172,6 +172,11 @@ export class RewardStore {
     this.state = sanitizeRewards(load<unknown>(this.persistKey, {}));
   }
 
+  /** 雲端把別台裝置的勳章與星塵幣帶下來後，重新讀本機存檔。 */
+  reload(): void {
+    this.state = sanitizeRewards(load<unknown>(this.persistKey, {}));
+  }
+
   private persist(): void {
     save(this.persistKey, this.state);
   }
