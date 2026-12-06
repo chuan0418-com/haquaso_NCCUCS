@@ -1,6 +1,12 @@
 # 前端工程師｜即時進度紀錄
 > 寫法見 [README.md](README.md)。新的寫在最上面。
 
+### 12/06｜✅ 完成｜動態成就牆（近期達成、接近解鎖與可選下一步）
+- 已做：沿用既有 `BADGES` 與本機舊存檔（不新增個資欄位），實作 `src/game/achievement-wall.ts` 與 `src/ui/achievement-wall.ts`；勳章殿堂依目前進度即時呈現「接近解鎖・推薦下一步」（點擊直接進對應關卡或回終端機試 `tldr`）、「近期達成」（最新在前含「最新」標記）與可鍵盤方向鍵切換的 4 類篩選列（全部／接近解鎖／已解鎖／未解鎖），並支援殿堂內即時切換繁中／EN 與手機 390／320 響應式。未碰 `cloud-view.ts`、`src/cloud`、`fstree.ts`，`app.ts` 僅改勳章畫面。
+- 改了：`src/game/achievement-wall.ts`、`src/ui/achievement-wall.ts`、`tests/achievement-wall.test.ts`（皆新）、`src/ui/app.ts`、`src/i18n/locale.ts`、`src/styles.css`、`logs/frontend.md`。
+- 測試：`tsc --noEmit` 0 錯誤、`vitest` 46 檔 1213 passed / 16 skipped、`npm run build` 通過；離線 `file://` Playwright 1440／390／320 實測 33/33 通過（解鎖前後、`Alt+B`/`ArrowRight`/`Enter`/`Esc` 鍵盤操作、繁中／EN 切換 0 漢字殘留、舊存檔相容、0 console 錯誤、0 外部請求、0 橫向溢位），OpenCC `s2tw` 新文案 0 簡體字。
+- 程式在哪：分支 `frontend/achievement-wall`（基於 `main @ 577b4d6`，未推遠端、未部署）
+
 ### 12/06｜✅ 完成｜劇情對話框與操作按鈕固定位置
 - 已做：劇情一格輪播、按鈕列在對話上方；繼續／讀完了同一格；提示／重新開始釘在底部（手機提示框排在按鈕下）；目前目標列不隨捲動切換。細節見 WORKLOG。
 - 改了：`src/ui/app.ts`、`src/i18n/locale.ts`、`src/styles.css`、README、WORKLOG。
