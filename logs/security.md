@@ -4,7 +4,7 @@
 ### 12/06｜✅ 完成｜第三輪檢查：雲端功能（Firestore 規則、班級）與錯誤分析當機
 - 改了：`src/cloud/api.ts`、`service.ts`、`model.ts`、`firestore.rules`、`src/engine/explain.ts`（一行）、`tests/cloud.test.ts`、`tests/security-2.test.ts`、README、WORKLOG。在獨立 worktree 做，沒動主工作目錄。
 - 修了：① 導師移除學生後學生下次同步又回到班上；② 規則加欄位白名單與數量上限（公開排行榜原本可塞約 1 MB）；③ 班級代碼改密碼學亂數；④ `constructor`／`__proto__` 讓 explain.ts 當機。
-- 驗證：tsc 0 錯誤、vitest 1205 passed／16 skipped、build 通過、金鑰掃描 0 命中；規則 `--dry-run` 編譯通過。
+- 驗證：tsc 0 錯誤、vitest 1204 passed／16 skipped、build 通過、金鑰掃描 0 命中；規則 `--dry-run` 編譯通過。
 - **待人處理**：規則還沒發布到線上（CI 只部署 Hosting），要有權限的人跑 `firebase deploy --only firestore:rules`。
 - 檢查過沒問題：雲端畫面所有玩家名稱／班級名稱都有跳脫（沒有 XSS）；學生看不到同學；文件路徑有編碼。
 
