@@ -156,6 +156,9 @@ export class Game {
       this.revealDirs.add(d);
       this.known.add(d);
     }
+    for (const d of level.known ?? []) {
+      this.known.add(d);
+    }
     this.persist();
   }
 

@@ -1,6 +1,12 @@
 # Sean 另一台電腦（agy／Antigravity）｜即時進度紀錄
 > 寫法見 [README.md](README.md)。新的寫在最上面。開工前先 `git pull --rebase origin main`，看其他 log 最上面一筆，避開別人 `🟡 進行中` 的檔案。
 
+### 12/06 09:45｜✅ 完成｜修復 UNIX 3-2 `/var/log` 與 3-3 `/tmp` 未 `ls` 前就暴雷子檔名的問題（新增 `Level.known`）
+- 改了：`src/game/levels.ts`、`src/game/game.ts`、`src/game/levels-unix-adv.ts`、`src/ui/fstree.ts`、`src/ui/kingdom-map.ts`、`tests/fstree.test.ts`、`WORKLOG.md`、`README.md`。
+- 根因：`unix-3-2` 的 `/var/log` 與 `unix-3-3` 的 `/tmp` 原本寫在 `reveal`（會直接攤開子檔名），導致還沒執行 `ls` 就先露出 `gate.log`、`junk_note.tmp`、`mine_blueprint.txt`，而底下的 `? 還沒看過，用 ls 探索` 其實是 `/` 的迷霧。
+- 修法：於 `Level` 新增 `known?: string[]`（看得到資料夾節點本身，但裡面的檔案維持迷霧遮蔽直到 `ls`），將 `unix-3-2` 改為 `known: ['/var/log']`、`unix-3-3` 改為 `known: ['/tmp']`，`pickTreeRoot` 同步納入 `level.known`。
+- 驗證：`tsc --noEmit`、vitest 專案 44 檔 1203 passed / 16 skipped、`npm run build`、金鑰掃描 0 命中。
+
 ### 12/06 08:03｜✅ 完成｜資料夾樹與王國地圖改依已揭露路徑自動拉升共同上層根目錄（修復 UNIX 3-2／3-3／4-2／6-3、Bash 4-4 看不到系統路徑）
 - 改了：`src/ui/fstree.ts`、`src/ui/kingdom-map.ts`、`src/game/levels-unix-adv.ts`（`unix-6-3` 補上 `/mnt/echomine/level3/deep_shaft` 揭露）、`tests/fstree.test.ts`、`WORKLOG.md`、`README.md`。
 - 內容：`pickTreeRoot(cwd, extraPaths)` 會同時考量目前位置與 `level.reveal`／`revealDirs` 裡所有已揭露路徑並取共同上層目錄（LCA），讓涉及 `/tmp`、`/var/log`、`/root`、`/mnt/echomine`、`/home/new_tablet` 的關卡從一開始就正確顯示完整階層（例如 UNIX 3-3 直接呈現 `/` → `home/apprentice/satchel` 與 `tmp/{junk_note.tmp, mine_blueprint.txt}`），而純家目錄關卡仍維持從 `~` 顯示。

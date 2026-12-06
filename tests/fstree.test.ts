@@ -93,26 +93,39 @@ describe('資料夾樹效能優化（簽章快取、折疊與分批渲染）', (
     expect(model.rows.some((r) => r.entry.path === '/home/apprentice/notes/deep_archive/log_1.txt')).toBe(false);
   });
 
-  it('關卡涉及家目錄以外的系統路徑（unix-3-2 / unix-3-3 / unix-4-2 / unix-6-3 / bash-4-4）時，資料夾樹自動從共同上層根目錄顯示', () => {
-    // unix-3-3：同時顯示 /home/apprentice/satchel 與 /tmp/{junk_note.tmp, mine_blueprint.txt}
+  it('關卡涉及家目錄以外的系統路徑（unix-3-2 / unix-3-3 / unix-4-2 / unix-6-3 / bash-4-4）時，資料夾樹自動從共同上層根目錄顯示，且未 ls 的目錄保持迷霧遮蔽', () => {
+    // unix-3-3：開場看到 /home/apprentice/satchel 與 /tmp，但 /tmp 裡未 ls 前不暴雷檔名
     const g33 = new Game('unix-3-3');
     g33.start(g33.level);
-    const m33 = buildTreeModel(g33);
-    expect(m33.treeRoot).toBe('/');
-    const paths33 = m33.rows.filter((r) => !r.fog).map((r) => r.entry.path);
-    expect(paths33).toContain('/home');
-    expect(paths33).toContain('/home/apprentice');
-    expect(paths33).toContain('/home/apprentice/satchel');
-    expect(paths33).toContain('/tmp');
-    expect(paths33).toContain('/tmp/junk_note.tmp');
-    expect(paths33).toContain('/tmp/mine_blueprint.txt');
+    const m33Before = buildTreeModel(g33);
+    expect(m33Before.treeRoot).toBe('/');
+    const paths33Before = m33Before.rows.filter((r) => !r.fog).map((r) => r.entry.path);
+    expect(paths33Before).toContain('/home');
+    expect(paths33Before).toContain('/home/apprentice');
+    expect(paths33Before).toContain('/home/apprentice/satchel');
+    expect(paths33Before).toContain('/tmp');
+    expect(paths33Before).not.toContain('/tmp/junk_note.tmp');
+    expect(paths33Before).not.toContain('/tmp/mine_blueprint.txt');
+    expect(m33Before.rows.some((r) => r.fog && r.entry.path === '/tmp/…')).toBe(true);
 
-    // unix-3-2：同時顯示 /home/apprentice 與 /var/log/gate.log
+    // 執行 ls /tmp 後，迷霧散開、顯示兩個暫存檔
+    g33.run('ls /tmp');
+    const paths33After = buildTreeModel(g33).rows.filter((r) => !r.fog).map((r) => r.entry.path);
+    expect(paths33After).toContain('/tmp/junk_note.tmp');
+    expect(paths33After).toContain('/tmp/mine_blueprint.txt');
+
+    // unix-3-2：開場看到 /var/log 但裡面的 gate.log 由迷霧遮蔽，cd + ls 後才顯示
     const g32 = new Game('unix-3-2');
     g32.start(g32.level);
-    const m32 = buildTreeModel(g32);
-    expect(m32.treeRoot).toBe('/');
-    expect(m32.rows.some((r) => r.entry.path === '/var/log/gate.log')).toBe(true);
+    const m32Before = buildTreeModel(g32);
+    expect(m32Before.treeRoot).toBe('/');
+    expect(m32Before.rows.some((r) => !r.fog && r.entry.path === '/var/log')).toBe(true);
+    expect(m32Before.rows.some((r) => !r.fog && r.entry.path === '/var/log/gate.log')).toBe(false);
+    expect(m32Before.rows.some((r) => r.fog && r.entry.path === '/var/log/…')).toBe(true);
+
+    g32.run('cd /var/log');
+    g32.run('ls');
+    expect(buildTreeModel(g32).rows.some((r) => !r.fog && r.entry.path === '/var/log/gate.log')).toBe(true);
 
     // unix-4-2：同時顯示 /home/apprentice 與 /root
     const g42 = new Game('unix-4-2');

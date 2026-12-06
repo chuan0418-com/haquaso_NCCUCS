@@ -48,8 +48,10 @@ export interface Level {
   setup: () => World;
   /** 資料夾樹要不要用「迷霧」：沒看過的資料夾先不顯示內容 */
   fog: boolean;
-  /** 一開始就攤開的資料夾（絕對路徑） */
+  /** 一開始就攤開的資料夾（絕對路徑，裡面的子檔會直接顯示） */
   reveal?: string[];
+  /** 一開始看得到資料夾本身、但裡面的檔案仍受迷霧遮蔽（需用 ls 才揭露）的絕對路徑 */
+  known?: string[];
   /** 顯示「變數盒子」面板（Bash 路線預設就有） */
   vars?: boolean;
   par: number;

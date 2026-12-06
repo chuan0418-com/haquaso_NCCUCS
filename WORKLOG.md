@@ -76,6 +76,9 @@
 直接推 `main`、不要 force push；推之前 `git pull --rebase`；每一版都要能 build；每加一個指令就加測試。
 
 ## 工作紀錄（新的在上面）
+### 12/06 09:45｜Antigravity AI 助手（agy）｜修復 UNIX 3-2 `/var/log` 與 3-3 `/tmp` 未 `ls` 前就顯示子檔名的迷霧問題
+- `Level` 新增 `known?: string[]`（在資料夾樹顯示資料夾名稱但以迷霧遮蔽其內容，需執行 `ls` 才揭露）；`unix-3-2` 改為 `reveal: [HOME], known: ['/var/log']`、`unix-3-3` 改為 `reveal: [HOME, H('satchel')], known: ['/tmp']`，`fstree.ts` 與 `kingdom-map.ts` 同步納入 `level.known`。
+- 更新 `tests/fstree.test.ts` 驗證未 `ls` 前 `/var/log/gate.log` 與 `/tmp/{junk_note.tmp, mine_blueprint.txt}` 皆被迷霧遮蔽、`ls` 後即刻顯示。驗證：`tsc`、vitest 1203 passed、`build`、金鑰掃描 0 命中。
 ### 12/06 08:03｜Antigravity AI 助手（agy）｜資料夾樹與王國地圖自動拉升至共同上層根目錄（修復 UNIX 3-2／3-3／4-2／6-3、Bash 4-4 看不到系統路徑）
 - `src/ui/fstree.ts` 的 `pickTreeRoot(cwd, extraPaths)` 改為計算 `cwd` 基底與所有已揭露路徑（`level.reveal`、`revealDirs`）的共同上層目錄，並同步接入 `src/ui/kingdom-map.ts`；`unix-6-3` 補上 `/mnt/echomine/level3/deep_shaft` 揭露。
 - 現在如 UNIX 3-3 開場即顯示 `/` → `home/apprentice/satchel` 與 `tmp/{junk_note.tmp, mine_blueprint.txt}`（UNIX 3-2 顯示 `/var/log`、4-2 顯示 `/root`、Bash 4-4 顯示 `/home/{apprentice,new_tablet}`），純家目錄關卡維持從 `~` 顯示。新增 `tests/fstree.test.ts` 測試；`tsc`、vitest 1203 passed、`build` 全過。

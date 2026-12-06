@@ -191,7 +191,7 @@ export function buildTreeModel(game: Game, rawBadges: TreeBadges = {}, opts: Tre
   const expandedBatches = opts.expandedBatches ?? new Set<string>();
   const limit = opts.batchLimit ?? DIR_BATCH_LIMIT;
 
-  const treeRoot = pickTreeRoot(cwd, [...(game.level.reveal ?? []), ...game.revealDirs]);
+  const treeRoot = pickTreeRoot(cwd, [...(game.level.reveal ?? []), ...(game.level.known ?? []), ...game.revealDirs]);
   const rootLabel = treeRoot === HOME ? '~' : treeRoot;
   const rows: TreeRow[] = [];
 

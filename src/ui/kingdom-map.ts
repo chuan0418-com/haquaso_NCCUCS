@@ -72,7 +72,7 @@ export interface KingdomMapModel {
 /** 純函式建構王國地圖節點模型與簽章（無 DOM 依賴，嚴格遵守未探索迷霧不暴雷原則）。 */
 export function buildKingdomMapModel(game: Game): KingdomMapModel {
   const { fs, cwd } = game.world;
-  const treeRoot = pickTreeRoot(cwd, [...(game.level.reveal ?? []), ...game.revealDirs]);
+  const treeRoot = pickTreeRoot(cwd, [...(game.level.reveal ?? []), ...(game.level.known ?? []), ...game.revealDirs]);
 
   const visibleChildren = (dir: string) => {
     const all = fs.children(dir);
