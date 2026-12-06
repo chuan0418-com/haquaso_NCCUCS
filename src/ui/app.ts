@@ -45,6 +45,8 @@ import { deferSeedLearned, ensureDevToolsPack, isDevToolsPackLoaded, recordLearn
 import { ensureEnPack, isEnPackLoaded } from '../lazy/en-pack';
 import { PlacementView, placementLabel } from './placement-view';
 import { loadPlacement } from '../game/placement';
+import { BASH_LABS, loadBashLabProgress, type BashLabId } from '../game/bash-labs';
+import { BashLabsView, bashLabsLabel } from './bash-labs-view';
 import { CloudView, cloudLabel, type CloudTab } from './cloud-view';
 import { cloud } from '../cloud/service';
 import { cloudEnabled } from '../cloud/config';
@@ -102,11 +104,14 @@ export class App {
     | { kind: 'devtools'; tab: DevTab; fromTitle: boolean }
     | { kind: 'linux-intro'; step: number; returnTo: 'none' | 'title' | 'unix-levels'; isFirstStart: boolean }
     | { kind: 'placement' }
+    | { kind: 'bash-labs'; returnTo: 'none' | 'bash-levels' }
     | { kind: 'cloud' } = null;
   /** 雲端對話框（切語系時保留表單內容，關掉才清空） */
   private cloudView: CloudView | null = null;
   /** 程度測驗進行中的狀態（切語系時保留，關掉才清空） */
   private placement: PlacementView | null = null;
+  /** Bash 腳本工坊狀態（切語系時保留草稿與測試結果，關掉才清空） */
+  private bashLabsView: BashLabsView | null = null;
   private lastWinOldTitle: string | null = null;
   /** 目前對話框的關閉方式（null 代表這個對話框不能用 Esc／點外面關，例如首頁） */
   private overlayClose: (() => void) | null = null;
@@ -279,6 +284,7 @@ export class App {
       else if (curOv.kind === 'devtools') this.showDevTools(curOv.tab, curOv.fromTitle);
       else if (curOv.kind === 'linux-intro') this.showLinuxIntro(curOv.returnTo, curOv.step, curOv.isFirstStart);
       else if (curOv.kind === 'placement') this.placement?.render();
+      else if (curOv.kind === 'bash-labs') this.bashLabsView?.render();
       else if (curOv.kind === 'cloud') this.cloudView?.render();
     }
   }
@@ -860,6 +866,15 @@ export class App {
     const actions = el('div', 'mission-actions mission-sticky');
     this.hintBtn = button('btn hint-btn', '', () => this.showHint());
     actions.append(this.hintBtn, button('btn ghost', `${ICONS.restart}<span>${esc(t('mission.restart'))}</span>`, () => this.restartLevel()));
+    if (trackOf(level).id === 'bash') {
+      const labsBtn = button(
+        'btn bash-labs-entry',
+        `${ICONS.flask}<span>${esc(bashLabsLabel())}</span>`,
+        () => this.showBashLabs(undefined, 'none'),
+      );
+      labsBtn.dataset.bashLabsEntry = 'mission';
+      actions.append(labsBtn);
+    }
     const hintBox = el('div', 'hint-box');
     hintBox.hidden = true;
     // 純新手首次進 UNIX 1-1：不阻擋、不強迫的輕量 Linux 環境介紹引導條
@@ -1656,6 +1671,18 @@ export class App {
     this.overlayKind = { kind: 'placement' };
   }
 
+  /** Bash 腳本工坊：原創實作任務，由現有離線 Bash 引擎對多組輸入執行驗證實際輸出。 */
+  private showBashLabs(labId?: BashLabId, returnTo: 'none' | 'bash-levels' = 'none'): void {
+    const close = () => {
+      this.bashLabsView = null;
+      if (returnTo === 'bash-levels') this.showLevelSelect('bash');
+      else this.dismiss();
+    };
+    this.bashLabsView = new BashLabsView(close, labId);
+    this.openOverlay(this.bashLabsView.root, 'center', bashLabsLabel(), true, close);
+    this.overlayKind = { kind: 'bash-labs', returnTo };
+  }
+
   private showLevelSelect(trackId: TrackId): void {
     const box = el('div', 'modal level-select');
     const head = el('div', 'modal-head');
@@ -1703,6 +1730,43 @@ export class App {
       prepGrid.append(prepBtn);
       prepSec.append(prepGrid);
       list.append(prepSec);
+    }
+    // Bash 路線收納原創「腳本工坊」實作任務（不計入 61 關、不改動主線進度）
+    if (trackId === 'bash') {
+      const labProgress = loadBashLabProgress();
+      const solvedN = BASH_LABS.filter((l) => Boolean(labProgress.solved[l.id])).length;
+      const labSec = el('section', 'chapter chapter-labs');
+      labSec.dataset.bashLabs = 'section';
+      labSec.append(
+        el(
+          'div',
+          'chapter-head',
+          `<span class="chapter-no lab-no">實</span><div><h3>${esc(bashLabsLabel())}<span class="rank" data-rank="實作">${esc(
+            bilingual('多測資驗證', 'Hands-on'),
+          )}</span></h3><p>${esc(
+            bilingual(
+              '親手寫 .sh 腳本，由離線引擎代入多組輸入驗證實際輸出，可反覆修改重試',
+              'Write real .sh scripts verified offline across multiple inputs with instant retry',
+            ),
+          )}</p></div><span class="chapter-count">${solvedN}/${BASH_LABS.length}</span>`,
+        ),
+      );
+      const labGrid = el('div', 'level-grid lab-grid');
+      for (const lab of BASH_LABS) {
+        const done = Boolean(labProgress.solved[lab.id]);
+        const labTitle = getLocale() === 'en' ? lab.title.en : lab.title.zh;
+        const b = button(
+          `level-btn lab-level-btn${done ? ' cleared' : ''}`,
+          `<span class="lv-id">${esc(lab.no)}</span><span class="lv-title">${esc(labTitle)}</span><span class="lv-stars lv-lab-tag">${esc(
+            done ? bilingual('✓ 已通過', '✓ Solved') : `${lab.cases.length} ${bilingual('組測資', 'cases')}`,
+          )}</span>`,
+          () => this.showBashLabs(lab.id, 'bash-levels'),
+        );
+        b.dataset.bashLabId = lab.id;
+        labGrid.append(b);
+      }
+      labSec.append(labGrid);
+      list.append(labSec);
     }
     for (const s of STAGES.filter((x) => x.track === trackId)) {
       const levels = levelsOfStage(s.id);
