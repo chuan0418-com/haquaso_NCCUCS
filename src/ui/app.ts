@@ -129,8 +129,6 @@ export class App {
   private hintBtn: HTMLButtonElement | null = null;
   /** 上一次畫面顯示的子任務達成狀態（用來找出「新達成」的線索、播動畫） */
   private lastShown: boolean[] = [];
-  /** 玩家自己勾選的冒險筆記（只影響畫面，過關仍只看 check） */
-  private clueNotes = new Set<number>();
   /** 收起本關劇情（玩家開始輸入指令時呼叫）；沙盒或劇情已收起時不做事。 */
   private foldStory: (() => void) | null = null;
   /** 進入自由沙盒前的正式關卡，離開沙盒時可直接返回 */
@@ -476,7 +474,6 @@ export class App {
     const restarted = fresh || this.game.sandbox !== null || this.game.level.id !== level.id;
     if (restarted) this.game.start(level);
     this.savedCampaignLevel = level;
-    this.loadClueNotes(restarted);
     save('lastLevel', level.id);
     delete this.shell.dataset.sandbox;
     this.shell.dataset.track = trackOf(level).id;
@@ -862,21 +859,15 @@ export class App {
     const ol = el('ol', 'clue-list');
     level.objectives.forEach((_o, i) => {
       const li = el('li', 'clue');
-      const input = el('input', 'clue-check');
-      input.type = 'checkbox';
-      input.id = `clue-${i}`;
-      input.dataset.i = String(i);
       const clueText = tLevelClue(level, i);
       const row = el(
-        'label',
+        'div',
         'clue-row',
         `<span class="clue-mark" aria-hidden="true"></span><span class="clue-text">${clueText ? rich(clueText) : `<span class="clue-unknown">${esc(t('mission.clueUnknown'))}</span>`}</span><span class="clue-tag"></span>`,
       );
-      row.htmlFor = input.id;
-      li.append(input, row);
+      li.append(row);
       ol.append(li);
     });
-    ol.addEventListener('change', (e) => this.onClueToggle(e));
     notes.append(ol);
     // 操作說明只給剛開始玩的人看；過了前幾關就不再重複
     if (Object.keys(this.game.progress.completed).length === 0) notes.append(el('p', 'notes-tip', esc(t('mission.notesTip'))));
@@ -929,29 +920,16 @@ export class App {
     this.updateHintButton();
   }
 
-  /** 依遊戲判定與玩家筆記更新子任務清單；新達成的線索會播放打勾動畫。 */
+  /** 依遊戲判定更新子任務清單；新達成的線索會播放打勾動畫。 */
   private updateClues(): void {
     const items = [...this.mission.querySelectorAll<HTMLLIElement>('.clue')];
     if (!items.length) return;
     const shown = this.game.shownDone();
     const prev = this.lastShown;
-    let notesChanged = false;
-    shown.forEach((v, i) => {
-      if (v && this.clueNotes.delete(i)) notesChanged = true;
-    });
-    if (notesChanged) this.saveClueNotes();
-    const checked = shown.map((v, i) => v || this.clueNotes.has(i));
-    const cur = checked.findIndex((c) => !c);
+    const cur = shown.findIndex((v) => !v);
     items.forEach((li, i) => {
       const verified = !!shown[i];
-      const input = li.querySelector<HTMLInputElement>('.clue-check');
-      if (input) {
-        input.checked = checked[i];
-        input.disabled = verified;
-        input.title = verified ? t('mission.clueCheckDoneTitle') : t('mission.clueCheckNoteTitle');
-      }
       li.classList.toggle('verified', verified);
-      li.classList.toggle('noted', !verified && checked[i]);
       li.classList.toggle('current', i === cur);
       if (verified && !prev[i]) {
         li.classList.remove('fresh');
@@ -959,9 +937,9 @@ export class App {
         li.classList.add('fresh');
       } else if (!verified) li.classList.remove('fresh');
       const mark = li.querySelector('.clue-mark');
-      if (mark) mark.innerHTML = checked[i] ? ICONS.check : String(i + 1);
+      if (mark) mark.innerHTML = verified ? ICONS.check : String(i + 1);
       const tag = li.querySelector('.clue-tag');
-      if (tag) tag.textContent = verified ? t('mission.clueDone') : checked[i] ? t('mission.clueNote') : '';
+      if (tag) tag.textContent = verified ? t('mission.clueDone') : '';
     });
     const count = this.mission.querySelector('.notes-count');
     if (count) count.textContent = `${shown.filter(Boolean).length}/${shown.length}`;
@@ -974,7 +952,7 @@ export class App {
     const box = this.mission.querySelector<HTMLButtonElement>('.now-goal');
     if (!box || this.game.sandbox) return;
     const shown = this.game.shownDone();
-    const cur = shown.findIndex((v, i) => !v && !this.clueNotes.has(i));
+    const cur = shown.findIndex((v) => !v);
     // 劇情收起時清單就在上方，不需要「目前目標」列。不隨捲動出現／消失，避免內容跳動；
     // 桌機版面任務清單本來就看得到，CSS 直接不顯示這列（只在 ≤1100px 的矮任務區出現）
     const storyOpen = !!this.mission.querySelector<HTMLDetailsElement>('.story')?.open;
@@ -987,31 +965,6 @@ export class App {
     box.hidden = false;
     box.innerHTML = `<span class="now-goal-label">${esc(t('mission.nowGoal'))}</span><span class="now-goal-no">${cur + 1}</span><span class="now-goal-text">${clue ? rich(clue) : esc(t('mission.clueUnknown'))}</span><span class="now-goal-count">${done}/${shown.length}</span>`;
     box.setAttribute('aria-label', `${t('mission.nowGoal')} ${cur + 1}: ${(clue ?? '').replace(/\*\*/g, '')} (${done}/${shown.length})`);
-  }
-
-  private onClueToggle(e: Event): void {
-    const input = e.target as HTMLInputElement;
-    if (!input.classList?.contains('clue-check')) return;
-    const i = Number(input.dataset.i);
-    if (this.game.shownDone()[i]) {
-      input.checked = true;
-      return;
-    }
-    if (input.checked) this.clueNotes.add(i);
-    else this.clueNotes.delete(i);
-    this.saveClueNotes();
-    this.updateClues();
-    if (this.vimView) this.vimView.focus();
-  }
-
-  private loadClueNotes(restarted: boolean): void {
-    const saved = load<{ levelId: string; marks: number[] } | null>('clueNotes', null);
-    this.clueNotes = new Set(!restarted && saved?.levelId === this.game.level.id && Array.isArray(saved.marks) ? saved.marks : []);
-    if (restarted) this.saveClueNotes();
-  }
-
-  private saveClueNotes(): void {
-    save('clueNotes', { levelId: this.game.level.id, marks: [...this.clueNotes] });
   }
 
   /** 提示按鈕標出下一次是方向提示（不扣星）還是完整提示（−1★）。 */

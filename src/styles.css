@@ -829,12 +829,8 @@ code {
   border: 1px solid var(--line);
   line-height: 1.55;
   font-size: 14.5px;
-  cursor: pointer;
+  cursor: default;
   transition: border-color 0.2s, background 0.2s, color 0.2s;
-}
-
-.clue-row:hover {
-  border-color: rgba(255, 255, 255, 0.22);
 }
 
 .clue-check:focus-visible + .clue-row {
