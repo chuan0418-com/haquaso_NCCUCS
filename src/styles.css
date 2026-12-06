@@ -2751,9 +2751,15 @@ code {
     color: var(--muted);
     font-weight: 700;
     cursor: pointer;
-    white-space: nowrap;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    font-size: 13px;
+    line-height: 1.15;
+    white-space: normal;
+    overflow-wrap: anywhere;
     overflow: hidden;
-    text-overflow: ellipsis;
   }
 
   .tab.on {
@@ -2765,8 +2771,8 @@ code {
   .tab.ping::after {
     content: '';
     position: absolute;
-    top: 7px;
-    right: 10px;
+    top: 4px;
+    right: 5px;
     width: 8px;
     height: 8px;
     border-radius: 50%;

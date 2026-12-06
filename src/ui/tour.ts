@@ -1,7 +1,7 @@
 /** 純新手第 1 關輕量互動導覽（Onboarding Tour）：不鎖死終端機、支援 Esc／直接打字自動收起、手機自適應、支援即時雙語切換。 */
 import { t, type I18nKey } from '../i18n/locale';
 import { cursorImg } from './art';
-import { button, el, esc } from './dom';
+import { button, el, esc, isMobileLayout } from './dom';
 import { Spotlight } from './spotlight';
 
 const TOUR_KEY = 'sq_panel_tour_seen';
@@ -101,13 +101,13 @@ export class OnboardingTour {
   private focusStep(): void {
     if (!this.card) return;
     const s = TOUR_STEPS[this.step];
-    if (s.mobileTab && window.innerWidth <= 720) {
+    if (s.mobileTab && isMobileLayout()) {
       this.onSwitchMobileTab(s.mobileTab);
     }
     const current = this.step === 0 ? this.host.querySelector<HTMLElement>('.now-goal') : null;
     const target = current?.getClientRects().length ? current : this.host.querySelector<HTMLElement>(s.selector);
     // 手機上終端機分頁整頁就是終端機、不用捲；任務分頁裡的區塊要捲進畫面
-    this.spot?.focus(target, window.innerWidth > 720 || s.mobileTab === 'mission');
+    this.spot?.focus(target, !isMobileLayout() || s.mobileTab === 'mission');
 
   }
 

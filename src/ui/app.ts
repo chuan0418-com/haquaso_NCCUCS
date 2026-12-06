@@ -29,7 +29,7 @@ import { bilingual } from '../i18n/copy';
 import { localReward } from '../i18n/rewards-en';
 import { learnedLabel, localCommandDoc, referenceName } from '../i18n/command-reference';
 import { tLevelClue, tLevelOutro, tLevelStory, tLevelTitle, tPlayerTitle, tSpeaker, tStageSubtitle, tStageTitle } from '../i18n/levels-en';
-import { button, el, esc, rich } from './dom';
+import { button, el, esc, isMobileLayout, rich } from './dom';
 import { installPressFeedback, popIn, popOut, shake } from './motion';
 import { FsTreeView, gitBadges } from './fstree';
 import { GraphView } from './graph';
@@ -451,7 +451,7 @@ export class App {
       const b = button('tab', esc(label), () => {
         this.setTab(id);
         // 手機點「終端機」分頁就直接叫出輸入框
-        if (id === 'term' && window.innerWidth <= 720) this.term.focus();
+        if (id === 'term' && isMobileLayout()) this.term.focus();
       });
       b.dataset.tab = id;
       this.tabs.append(b);
@@ -1159,6 +1159,7 @@ export class App {
   private showDocLink(name: string, via: 'tldr' | 'man'): void {
     const r = via === 'man' ? manLines(name) : tldrLines(name);
     this.term.print([{ text: `${via} ${referenceName(name)}`, kind: 'info' }, ...r.out, ...r.err]);
+    this.pingTab('term');
     this.term.focus();
   }
 
@@ -1172,6 +1173,7 @@ export class App {
       box.hidden = false;
       box.innerHTML = `${ICONS.bulb}<p>${tag}${rich(text)}</p>`;
     }
+    this.pingTab('term');
     this.updateHintButton();
     this.focusActiveInput();
   }

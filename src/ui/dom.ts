@@ -1,3 +1,8 @@
+/** 手機版面斷點：要和 styles.css 的 @media (max-width: 720px) 同步。 */
+export function isMobileLayout(): boolean {
+  return window.matchMedia('(max-width: 720px)').matches;
+}
+
 export function esc(text: string): string {
   return text.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 }
