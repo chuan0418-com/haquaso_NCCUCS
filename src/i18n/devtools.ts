@@ -12,6 +12,7 @@ const NAMES = new Map([
   ['引號', 'quote'],
   ['函式', 'function'],
   ['腳本', 'script'],
+  ['陣列', 'array'],
 ]);
 
 export function devReferenceName(name: string): string {
@@ -97,6 +98,8 @@ const USAGE_EN: Record<string, string> = {
   check_yaml: 'check_yaml FILE.yml',
   yamllint: 'yamllint [-s|--strict] FILE.yml [MORE_FILES...]',
   variable: 'NAME=value; echo "$NAME"',
+  array: 'NAME=(A B); ${NAME[INDEX]}; "${NAME[@]}"',
+  command: 'command [-v] COMMAND',
   quote: "echo \"$NAME\"; echo '$NAME'",
   '&&': 'COMMAND_A && COMMAND_B | COMMAND_A || COMMAND_B',
   '$( )': '$(COMMAND)',

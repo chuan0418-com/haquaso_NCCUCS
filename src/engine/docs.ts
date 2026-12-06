@@ -219,6 +219,16 @@ export const COMMAND_DOCS: CommandDoc[] = [
     tldr: [
       { desc: '建立簡短別名 ll', cmd: "alias ll='ls -la'" },
       { desc: '列出目前所有別名', cmd: 'alias' },
+      { desc: '查某個名字是不是別名', cmd: 'type ll' },
+      { desc: '暫時不用別名，執行原本的指令', cmd: '\\ls' },
+    ],
+  },
+  {
+    group: 'unix', name: 'command', spell: '本尊召喚', usage: 'command [-v] 指令',
+    desc: '跳過別名和同名函式，直接執行真正的指令；command -v 顯示這個名字實際會執行什麼', example: 'command -v ll',
+    tldr: [
+      { desc: '看 ll 實際是什麼', cmd: 'command -v ll' },
+      { desc: '跳過別名執行原本的 ls', cmd: 'command ls' },
     ],
   },
   {
@@ -392,6 +402,19 @@ export const COMMAND_DOCS: CommandDoc[] = [
       { desc: '存入變數（= 兩邊不可留空白）', cmd: 'HERO=見習法師' },
       { desc: '含有空白時用引號包起來', cmd: 'ITEM="月光藥水"' },
       { desc: '在句子中展開變數', cmd: 'echo "$HERO 拿著 $ITEM"' },
+    ],
+  },
+  {
+    group: 'bash', name: '陣列', spell: '符文列', aliases: ['array', 'arr', '${arr[@]}'],
+    usage: '名稱=(值1 值2)　${名稱[索引]}　"${名稱[@]}"',
+    desc: '一個變數裝好幾個值；索引從 0 開始，"${名稱[@]}" 取出全部、${#名稱[@]} 是個數；declare -A 建立用文字當鍵的關聯陣列',
+    example: 'bag=(火把 "月光 藥水"); echo ${bag[1]}',
+    tldr: [
+      { desc: '建立陣列（有空白的值用引號包起來）', cmd: 'bag=(火把 "月光 藥水" 地圖)' },
+      { desc: '取第 2 個（索引從 0 開始）', cmd: 'echo ${bag[1]}' },
+      { desc: '逐一處理每個元素', cmd: 'for item in "${bag[@]}"; do echo "$item"; done' },
+      { desc: '加一個元素、看有幾個', cmd: 'bag+=(鑰匙); echo ${#bag[@]}' },
+      { desc: '關聯陣列：用名字查值', cmd: 'declare -A hp; hp[史萊姆]=5; echo ${hp[史萊姆]}' },
     ],
   },
   {

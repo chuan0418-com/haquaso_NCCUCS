@@ -76,6 +76,12 @@
 直接推 `main`、不要 force push；推之前 `git pull --rebase`；每一版都要能 build；每加一個指令就加測試。
 
 ## 工作紀錄（新的在上面）
+### 12/06 13:10｜Claude Code（後端）｜指令解析器強化：陣列、間接展開、別名細節（回應主辦單位 AI 建議）
+- 新增：Bash 一般／關聯陣列全套語法、`${!name}` 間接展開、`command` 內建、`type` 認得別名、`\cmd`／引號跳過別名、`ls -F`。
+- 改了：`src/engine/bash.ts`、`types.ts`（`ShellState.arrays`）、`limits.ts`（`MAX_ARRAY_ITEMS`）、`commands.ts`（ls -F）、`docs.ts`、`cmdexplain.ts`、`src/i18n/{command-reference,devtools,sandbox-en}.ts`、新測試 `tests/bash-arrays.test.ts`。
+- 關卡動態載入（建議 1）評估後先不做：61 關中文資料約 207 KB 原始碼（gzip 約 50 KB），每關含 `check` 函式無法轉 JSON，英文已按需分包；關卡數到數百關時再沿用 `src/lazy/` 的 classic script 分包方式按路線拆。
+- 驗證：`tsc --noEmit`、`vitest`（46 檔全過）、`npm run build`、金鑰掃描 src／dist 0 命中。
+
 ### 12/06 12:22｜Antigravity AI 助手（agy）｜前端首屏效能優化：classic `<script>` 按需分包＋SW 分層去重預快取＋圖片優先級
 - **相容 `file://` 的 classic IIFE 按需分包**（`scripts/lazy-chunks-plugin.mjs`、`src/lazy/`、`src/game/learned-meta.ts`）：將 61 關英文長文／提示拆出 `dist/assets/chunk-en.js`（93.87 kB），將開發者工具（`devtools-view`／`cmdexplain`／`dryrun`／`devtools`／`i18n/devtools`）透過 `globalThis.__SQ_HOST__` 零重複橋接拆出 `dist/assets/chunk-devtools.js`（109.03 kB）；首屏 `dist/assets/app.js` 由 **1,031.64 kB（365.73 kB gzip）降至 833.38 kB（289.76 kB gzip）**（−198 kB／−20.8% gzip），開發與 vitest 維持同步載入不影響測試。
 - **Service Worker 預快取去重與分層**（`scripts/pwa-plugin.mjs`、`scripts/sw-template.js`）：去除無 `?v=` 的重複 `app.js`／`style.css`（省 ~1.1 MB）；`install` 階段只快取 12 項核心首屏資源，其餘 66 項（完整保留 `world_map.webp`、`victory_banner.webp`、所有圖片與分包）於 `activate` 後每批 4 檔在背景分批預快取。

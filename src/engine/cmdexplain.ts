@@ -237,6 +237,7 @@ const FLAG_DESC: Record<string, Record<string, DevCopy>> = {
     '-r': ['反過來排序', "Reverse the sort order."],
     '-S': ['依檔案大小排序', "Sort by file size."],
     '-1': ['一行一個', "Show one entry per line."],
+    '-F': ['在名稱後面加記號：資料夾 /、可執行檔 *、捷徑 @', "Append a marker: / for directories, * for executables, @ for symlinks."],
   },
   rm: {
     '-r': ['遞迴：連資料夾和裡面所有東西一起刪', "Remove directories and their contents recursively."],

@@ -1,10 +1,12 @@
 # 後端工程師｜即時進度紀錄
 > 寫法見 [README.md](README.md)。新的寫在最上面。
 
-### 12/06 12:40｜🟡 進行中｜指令解析器強化：陣列、間接展開、alias 細節（Claude Code，回應主辦單位 AI 建議）
+### 12/06 13:10｜✅ 完成｜指令解析器強化：陣列、間接展開、alias 細節（Claude Code，回應主辦單位 AI 建議）
 - 要做：`arr=(a b c)`、`arr[i]=v`、`arr+=(d)`、`${arr[i]}`、`"${arr[@]}"`、`${#arr[@]}`、`${!arr[@]}`、`declare -a/-A` 關聯陣列、`unset 'arr[i]'`；`${!name}` 間接展開；`type`／新增 `command` 認得 alias；`\ls`、`'ls'` 跳過 alias；`ls -F`。
 - 會動：`src/engine/bash.ts`、`src/engine/types.ts`、`src/engine/docs.ts`、新測試 `tests/bash-arrays.test.ts`（不動 `src/ui/`）。
-- 程式在哪：分支 `feat/parser-arrays`（worktree `../hq-parser`），通過測試後推 main。
+- 結果：全部完成；`tsc`、`vitest` 46 檔全過、`build` 通過、金鑰掃描 0 命中。陣列鍵 `__proto__` 已防原型汙染、單一陣列上限 1 萬元素。
+- 未做：`(( arr[i]++ ))` 算式裡直接寫陣列元素、`local -a`；關卡動態載入評估後暫不做（見 WORKLOG）。
+- 程式在哪：main（commit 見 git log「feat(engine): Bash 陣列」）。
 
 ### 12/06 12:34｜✅ 完成｜Firebase 權杖到期／撤銷／權限拒絕／離線之繁中／EN 回饋與復原
 - 程式在獨立工作區 `wt-cloud-recovery`，分支 `backend/cloud-recovery`，基底 `577b4d6`（未推遠端、未更動線上資料或部署、無任何真金鑰）。
