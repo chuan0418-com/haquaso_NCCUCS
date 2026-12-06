@@ -1,6 +1,10 @@
 # 專案管理員｜即時進度紀錄
 > 寫法見 [README.md](README.md)。新的寫在最上面。
 
+### 12/06 15:20｜✅ 完成｜合併 Mini-Vim 深度升級進 main
+- 零衝突合併 `frontend/vim-depth`（`ca25d0d`）進 `main`：新增單字移動、常用組合編輯鍵、次數前綴、`Ctrl+r` 重做、`v`/`V` 視覺選取模式高亮、搜尋跨行高亮與 `:noh`、`:set rnu` 相對行號與 6 種模式狀態列色標。
+- 驗證：`npx tsc --noEmit` 0 錯誤、`npx vitest run` 53 檔 1,298 通過 / 16 略過、`npm run build` 通過；已目視檢視桌機視覺選取、搜尋高亮與手機 390 截圖，待 Sean 推送至正式站。
+
 ### 12/06 15:14｜✅ 完成｜移除任務目標手動筆記勾記，僅保留自動過關打勾
 - 依 Sean 回饋移除 `src/ui/app.ts` 的手動勾選筆記（`clueNotes`／`checkbox`），任務目標改為純系統達成狀態顯示，並同步更新中英文說明（`src/i18n/locale.ts`）與游標樣式（`src/styles.css`）。
 - 驗證：`npx tsc --noEmit` 0 錯誤、`npx vitest run` 53 檔 1,292 通過 / 16 略過、`npm run build` 通過。

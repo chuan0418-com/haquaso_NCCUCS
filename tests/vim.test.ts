@@ -244,3 +244,286 @@ describe('vim 指令整合與保護機制', () => {
     expect(r2.completed).toBe(true);
   });
 });
+
+describe('Mini-Vim 深度升級（進階快捷鍵、次數前綴、Redo、VISUAL、搜尋高亮與相對行號）', () => {
+  it('單字移動 w/b/e、行首非空白 ^ 與流暢插入入口 I/A', () => {
+    const v = new VimSession({
+      path: '/home/apprentice/words.txt',
+      displayName: 'words.txt',
+      content: '  hello world\nfoo bar\n',
+    });
+
+    // ^ 跳行首第一個非空白字元
+    v.handleKey('^');
+    expect([v.row, v.col]).toEqual([0, 2]);
+
+    // w 跳下一個單字開頭（含跨行）
+    v.handleKey('w');
+    expect([v.row, v.col]).toEqual([0, 8]);
+    v.handleKey('w');
+    expect([v.row, v.col]).toEqual([1, 0]);
+
+    // e 跳單字結尾、b 跳上一個單字開頭
+    v.handleKey('e');
+    expect([v.row, v.col]).toEqual([1, 2]);
+    v.handleKey('b');
+    expect([v.row, v.col]).toEqual([1, 0]);
+    v.handleKey('b');
+    expect([v.row, v.col]).toEqual([0, 8]);
+
+    // I 在行首第一個非空白字元進 INSERT
+    v.handleKey('I');
+    expect(v.mode).toBe('INSERT');
+    expect([v.row, v.col]).toEqual([0, 2]);
+    v.insertText('>>');
+    v.handleKey('Escape');
+    expect(v.lines[0]).toBe('  >>hello world');
+
+    // A 在行尾進 INSERT
+    v.handleKey('A');
+    expect(v.mode).toBe('INSERT');
+    v.insertText('!');
+    v.handleKey('Escape');
+    expect(v.lines[0]).toBe('  >>hello world!');
+  });
+
+  it('組合編輯：dw/cw/cc/D/C/r/J 與字元級／行級 p/P、N 反向搜尋', () => {
+    const v = new VimSession({
+      path: '/home/apprentice/ops.txt',
+      displayName: 'ops.txt',
+      content: 'alpha beta gamma\n  second line\nthird line\n',
+    });
+
+    // dw 刪單字並存入字元級剪貼簿，再用 P 貼於游標前
+    v.handleKey('d');
+    v.handleKey('w');
+    expect(v.lines[0]).toBe('beta gamma');
+    expect(v.yankMode).toBe('char');
+    v.handleKey('P');
+    expect(v.lines[0]).toBe('alpha beta gamma');
+
+    // cw 刪單字並直接進 INSERT
+    v.handleKey('0');
+    v.handleKey('c');
+    v.handleKey('w');
+    expect(v.mode).toBe('INSERT');
+    v.insertText('ALPHA');
+    v.handleKey('Escape');
+    expect(v.lines[0]).toBe('ALPHA beta gamma');
+
+    // r<char> 單字元替換（不進 INSERT）
+    v.handleKey('0');
+    v.handleKey('r');
+    v.handleKey('X');
+    expect(v.mode).toBe('NORMAL');
+    expect(v.lines[0]).toBe('XLPHA beta gamma');
+
+    // D 刪到行尾
+    v.handleKey('w');
+    v.handleKey('D');
+    expect(v.lines[0]).toBe('XLPHA ');
+
+    // J 合併下一行（單空白）
+    v.handleKey('0');
+    v.handleKey('J');
+    expect(v.lines).toEqual(['XLPHA  second line', 'third line']);
+
+    // cc 清空整行並進 INSERT
+    v.handleKey('j');
+    v.handleKey('c');
+    v.handleKey('c');
+    expect(v.mode).toBe('INSERT');
+    v.insertText('brand new');
+    v.handleKey('Escape');
+    expect(v.lines[1]).toBe('brand new');
+
+    // C 刪到行尾並進 INSERT
+    v.handleKey('0');
+    v.handleKey('w');
+    v.handleKey('C');
+    expect(v.mode).toBe('INSERT');
+    v.insertText('OLD');
+    v.handleKey('Escape');
+    expect(v.lines[1]).toBe('brand OLD');
+
+    // 行級 P 貼到目前行上方
+    v.handleKey('y');
+    v.handleKey('y');
+    v.handleKey('P');
+    expect(v.lines).toEqual(['XLPHA  second line', 'brand OLD', 'brand OLD']);
+
+    // N 往回搜尋上一個命中
+    const s = new VimSession({
+      path: '/home/apprentice/s.txt',
+      displayName: 's.txt',
+      content: 'HIT 1\nmid\nHIT 2\nHIT 3\n',
+    });
+    s.handleKey('/');
+    s.insertText('HIT');
+    s.handleKey('Enter');
+    expect(s.row).toBe(2);
+    s.handleKey('n');
+    expect(s.row).toBe(3);
+    s.handleKey('N');
+    expect(s.row).toBe(2);
+    s.handleKey('N');
+    expect(s.row).toBe(0);
+  });
+
+  it('數字次數前綴（3j、2dd、4w、3x、5l、0 維持行首、Esc 清除）與 Ctrl+r Redo', () => {
+    const v = new VimSession({
+      path: '/home/apprentice/count.txt',
+      displayName: 'count.txt',
+      content: 'one two three four five\nline 2\nline 3\nline 4\nline 5\n',
+    });
+
+    // 4w 跳 4 個單字，0（尚無前綴）仍跳行首，5l 往右 5 格
+    v.handleKey('4');
+    expect(v.pendingDisplay).toBe('4');
+    v.handleKey('w');
+    expect([v.row, v.col]).toEqual([0, 19]);
+    v.handleKey('0');
+    expect(v.col).toBe(0);
+    v.handleKey('5');
+    v.handleKey('l');
+    expect(v.col).toBe(5);
+
+    // 3x 連刪 3 字元
+    v.handleKey('0');
+    v.handleKey('3');
+    v.handleKey('x');
+    expect(v.lines[0]).toBe(' two three four five');
+
+    // Esc 清除前綴
+    v.handleKey('2');
+    v.handleKey('d');
+    expect(v.pendingDisplay).toBe('2d');
+    v.handleKey('Escape');
+    expect(v.pendingDisplay).toBe('');
+
+    // 3j 下移 3 行，2dd 刪 2 行
+    v.handleKey('3');
+    v.handleKey('j');
+    expect(v.row).toBe(3);
+    v.handleKey('2');
+    v.handleKey('d');
+    v.handleKey('d');
+    expect(v.lines).toEqual([' two three four five', 'line 2', 'line 3']);
+
+    // u 復原 + Ctrl+r Redo 重做 + 新編輯清空 redoStack
+    v.handleKey('u');
+    expect(v.lines).toHaveLength(5);
+    v.handleKey('Ctrl+r');
+    expect(v.lines).toHaveLength(3);
+    v.handleKey('u');
+    expect(v.lines).toHaveLength(5);
+    // 新編輯後 Ctrl+r 不可再套用舊 redo
+    v.handleKey('x');
+    const afterNewEdit = [...v.lines];
+    v.handleKey('Ctrl+r');
+    expect(v.lines).toEqual(afterNewEdit);
+  });
+
+  it('ZZ 快捷存檔離開與 ZQ 快捷強制離開', () => {
+    const a = new VimSession({
+      path: '/home/apprentice/z1.txt',
+      displayName: 'z1.txt',
+      content: 'abc\n',
+    });
+    a.handleKey('x');
+    a.handleKey('Z');
+    const zz = a.handleKey('Z');
+    expect(zz.action).toBe('save-close');
+    expect(a.savedOnce).toBe(true);
+    expect(a.closed).toBe(true);
+
+    const b = new VimSession({
+      path: '/home/apprentice/z2.txt',
+      displayName: 'z2.txt',
+      content: 'abc\n',
+    });
+    b.handleKey('x');
+    b.handleKey('Z');
+    const zq = b.handleKey('Q');
+    expect(zq.action).toBe('force-quit');
+    expect(b.forcedQuit).toBe(true);
+    expect(b.closed).toBe(true);
+  });
+
+  it('VISUAL（v）與 VISUAL_LINE（V）選區、互切、y/d/c 操作與 Esc/Ctrl+c 退出', () => {
+    const v = new VimSession({
+      path: '/home/apprentice/vis.txt',
+      displayName: 'vis.txt',
+      content: 'hello world\nsecond row\nthird row\n',
+    });
+
+    // v 字元級選區 + 移動 + y 複製
+    v.handleKey('v');
+    expect(v.mode).toBe('VISUAL');
+    v.handleKey('e');
+    expect(v.getSelectionRange()).toEqual({
+      startRow: 0,
+      startCol: 0,
+      endRow: 0,
+      endCol: 4,
+      linewise: false,
+    });
+    v.handleKey('y');
+    expect(v.mode).toBe('NORMAL');
+    expect(v.getSelectionRange()).toBeNull();
+    expect(v.yankMode).toBe('char');
+    expect(v.yankReg).toEqual(['hello']);
+
+    // v ↔ V 互切 + Ctrl+c 退出
+    v.handleKey('v');
+    expect(v.mode).toBe('VISUAL');
+    v.handleKey('V');
+    expect(v.mode).toBe('VISUAL_LINE');
+    v.handleKey('Ctrl+c');
+    expect(v.mode).toBe('NORMAL');
+
+    // V 整行選取兩行並 d 刪除
+    v.handleKey('j');
+    v.handleKey('V');
+    v.handleKey('j');
+    expect(v.getSelectionRange()).toMatchObject({ startRow: 1, endRow: 2, linewise: true });
+    v.handleKey('d');
+    expect(v.mode).toBe('NORMAL');
+    expect(v.lines).toEqual(['hello world']);
+
+    // v 選取並 c 刪除後直接進 INSERT
+    v.handleKey('0');
+    v.handleKey('v');
+    v.handleKey('e');
+    v.handleKey('c');
+    expect(v.mode).toBe('INSERT');
+    v.insertText('HI');
+    v.handleKey('Escape');
+    expect(v.lines[0]).toBe('HI world');
+  });
+
+  it('搜尋高亮與 :noh 關閉高亮、:set rnu / :set nornu 相對行號切換', () => {
+    const v = new VimSession({
+      path: '/home/apprentice/hl.txt',
+      displayName: 'hl.txt',
+      content: 'foo 1\nbar 2\nfoo 3\n',
+    });
+
+    expect(v.searchHighlight).toBe(false);
+    v.handleKey('/');
+    v.insertText('foo');
+    v.handleKey('Enter');
+    expect(v.searchHighlight).toBe(true);
+
+    v.execEx('noh');
+    expect(v.searchHighlight).toBe(false);
+
+    expect(v.relativeNumber).toBe(false);
+    v.execEx('set rnu');
+    expect(v.relativeNumber).toBe(true);
+    v.execEx('set nornu');
+    expect(v.relativeNumber).toBe(false);
+    v.execEx('set relativenumber');
+    expect(v.relativeNumber).toBe(true);
+  });
+});

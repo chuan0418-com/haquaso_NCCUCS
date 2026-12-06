@@ -1,6 +1,12 @@
 # 前端工程師｜即時進度紀錄
 > 寫法見 [README.md](README.md)。新的寫在最上面。
 
+### 12/06｜✅ 完成｜深度升級 Mini-Vim 模擬器（進階快捷鍵、VISUAL 視覺選取、次數前綴、Redo、搜尋高亮與相對行號）
+- 已做：於獨立 worktree 分支 `frontend/vim-depth` 嚴格在 6 個指定檔案內完成深度升級：（1）`src/engine/vim.ts` 新增單字與行內移動（`w`/`b`/`e`/`^`）、流暢插入（`I`/`A`）、常用組合鍵（`dw`/`cw`/`cc`/`D`/`C`/`r<char>`/`J`/`P`/字元級與行級 `p`/`P`/`N`/`ZZ`/`ZQ`）、數字次數前綴（`3j`/`2dd`/`4w`/`3x`/`5l`，單按 `0` 仍回行首、`Esc` 清除）、`Ctrl+r` Redo（`redoStack`）、`VISUAL`（`v`）／`VISUAL_LINE`（`V`）視覺選取與 `y`/`d`/`x`/`c`/`v`↔`V` 互切、`getSelectionRange()`，以及 `:noh`/`:nohlsearch` 與 `:set rnu`/`:set nornu`；（2）`src/ui/vim-view.ts` 與 `src/styles.css` 檔尾實作 `Ctrl+r`、`Ctrl+c`/`Ctrl+[`、`.vim-sel` 選區反白、`.vim-match` 跨行搜尋高亮、6 種模式色標與平滑過渡（含淺色羊皮紙主題與 `prefers-reduced-motion`）、相對行號顯示、底部輔助列加註 `w/b`、`v`、`Ctrl+r` 與觸控 `v` 鍵，完整保留既有 Vim 關卡、`-c` 批次模式與注音 IME。
+- 改了：`src/engine/vim.ts`、`src/ui/vim-view.ts`、`src/styles.css`（檔尾）、`src/i18n/locale.ts`、`tests/vim.test.ts`、`logs/frontend.md`。
+- 測試：`tsc --noEmit` 0 錯誤、`vitest` 53 檔 1298 passed / 16 skipped、`npm run build` 通過、OpenCC `s2tw` 新檔 0 簡體字；離線 `dist/index.html` Playwright 實測 1440／390 共 18/18 通過（`i`→`Esc`→`v` 選區高亮→`y`→`p`→`u`→`Ctrl+r`→`:set rnu`→`/` 搜尋高亮→`:noh`→EN 0 漢字→`:wq` 與手機觸控 `v` 選取，0 console 錯誤、0 外部請求、0 橫向溢位），4 張截圖存於 `preview/sq/vim-depth/` 並已目視確認。
+- 程式在哪：worktree `wt-vim-depth` 分支 `frontend/vim-depth`（基於 `main @ 2bdf494`，未合回 main、未推遠端、未部署）
+
 ### 12/06｜✅ 完成｜RPG 天賦樹視野大升級（滿版瘦身＋縮放全景拖曳＋緊湊間距）
 - 已做：於獨立 worktree 分支 `frontend/talent-tree-viewport` 完成三項視野升級：（1）滿版大視窗 `.level-select.mode-tree`（`min(96vw, 1440px) × min(94vh, 920px)`）＋單行整合瘦身頂欄（標題、路線頁籤、精簡進度條與切換控制）＋桌機 `>=1024px` 右側 `284px` 固定 RPG 技能詳情欄（手機 `<1024px` 維持底部精簡卡），左側星盤垂直吃滿 100% 剩餘高度；（2）新增 `clampTalentZoom`／`computeFitZoom`／`computeDefaultZoom` 與角落半透明浮動控制列（`−`／比例％／`+`／「全景總覽」／「聚焦目前」），支援滑鼠 5px 門檻拖曳平移（`grab`/`grabbing`，不誤觸點擊）與以游標為錨點的滾輪縮放（0.4～1.35），桌機預設開啟即一眼同框看見 `0-0`、Ch1 主幹與下方專精支線前 3～4 層；（3）收緊 UNIX／Bash／Git 三路線節點層距並確保全 65 節點零重疊。未動桌面主目錄、61 關判定、存檔、雲端或引擎，清單模式維持原版。
 - 改了：`src/game/talent-tree.ts`、`src/ui/talent-tree.ts`、`src/ui/app.ts`、`src/i18n/locale.ts`、`src/styles.css`、`tests/talent-tree.test.ts`、`logs/frontend.md`。

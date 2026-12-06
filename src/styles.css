@@ -10101,3 +10101,107 @@ img[loading='lazy']:not(.is-loaded) {
     transition: none;
   }
 }
+
+/* ───────────────────── Mini-Vim 進階視覺回饋（VISUAL 選區／搜尋高亮／模式色標／相對行號） ───────────────────── */
+
+.vim-pane {
+  transition: border-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.vim-mode {
+  transition: background-color 0.16s ease, color 0.16s ease, border-color 0.16s ease;
+}
+
+.vim-mode.m-visual {
+  background: rgba(183, 139, 255, 0.24);
+  color: #e4d2ff;
+  border: 1px solid rgba(183, 139, 255, 0.55);
+}
+
+.vim-mode.m-visual-line {
+  background: rgba(255, 125, 165, 0.24);
+  color: #ffd3e1;
+  border: 1px solid rgba(255, 125, 165, 0.55);
+}
+
+.vim-pane[data-vim-mode='insert'] .vim-status {
+  box-shadow: inset 3px 0 0 var(--teal);
+}
+
+.vim-pane[data-vim-mode='visual'] .vim-status {
+  box-shadow: inset 3px 0 0 #b78bff;
+}
+
+.vim-pane[data-vim-mode='visual-line'] .vim-status {
+  box-shadow: inset 3px 0 0 #ff7da5;
+}
+
+.vim-pane[data-vim-mode='command'] .vim-status,
+.vim-pane[data-vim-mode='search'] .vim-status {
+  box-shadow: inset 3px 0 0 var(--amber);
+}
+
+.vim-sel {
+  background: rgba(183, 139, 255, 0.34);
+  color: #ffffff;
+  border-radius: 2px;
+}
+
+.vim-line.line-sel {
+  background: rgba(255, 125, 165, 0.14);
+}
+
+.vim-line.line-sel .vim-sel {
+  background: rgba(255, 125, 165, 0.3);
+}
+
+.vim-match {
+  background: rgba(255, 200, 87, 0.32);
+  color: #fff6d6;
+  border-radius: 2px;
+  box-shadow: inset 0 -1.5px 0 rgba(255, 200, 87, 0.85);
+}
+
+.vim-cursor.block.vim-sel {
+  background: #d7b8ff;
+  color: #160e29;
+}
+
+.vim-cursor.block.vim-match {
+  background: var(--amber);
+  color: #1a1230;
+}
+
+.vim-gutter.rel {
+  opacity: 0.72;
+  font-style: italic;
+}
+
+.app[data-theme='theme_parchment'] .vim-mode.m-visual {
+  background: rgba(124, 58, 237, 0.16);
+  color: #5b21b6;
+  border-color: rgba(124, 58, 237, 0.4);
+}
+
+.app[data-theme='theme_parchment'] .vim-mode.m-visual-line {
+  background: rgba(190, 24, 93, 0.16);
+  color: #9d174d;
+  border-color: rgba(190, 24, 93, 0.4);
+}
+
+.app[data-theme='theme_parchment'] .vim-sel {
+  background: rgba(124, 58, 237, 0.22);
+  color: #1f1635;
+}
+
+.app[data-theme='theme_parchment'] .vim-match {
+  background: rgba(217, 119, 6, 0.25);
+  color: #451a03;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vim-pane,
+  .vim-mode {
+    transition: none;
+  }
+}
