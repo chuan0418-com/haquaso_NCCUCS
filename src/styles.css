@@ -8101,3 +8101,370 @@ summary,
   color: var(--dim);
   font-size: 14px;
 }
+
+/* ───────────────────────── Bash 腳本工坊（原創實作任務） ───────────────────────── */
+.chapter-labs {
+  border-color: rgba(255, 200, 87, 0.35);
+  background: linear-gradient(180deg, rgba(255, 200, 87, 0.08), rgba(28, 24, 64, 0.55));
+}
+.chapter-labs .lab-no {
+  background: rgba(255, 200, 87, 0.22);
+  color: var(--amber);
+}
+.lab-level-btn .lv-lab-tag {
+  font-size: 12px;
+  color: var(--amber);
+}
+.lab-level-btn.cleared .lv-lab-tag {
+  color: var(--green);
+}
+.bash-labs-entry {
+  border-color: rgba(255, 200, 87, 0.4);
+  color: var(--amber);
+}
+
+.bash-labs-modal {
+  width: min(860px, 95vw);
+  max-height: 90vh;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.bash-labs-head-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.bash-labs-head-title h2 {
+  margin: 0;
+}
+.bash-labs-progress-pill {
+  font-size: 12px;
+  font-weight: 700;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: rgba(255, 200, 87, 0.16);
+  border: 1px solid rgba(255, 200, 87, 0.35);
+  color: var(--amber);
+}
+.bash-labs-intro {
+  margin: 0;
+  font-size: 13.5px;
+  color: var(--muted);
+  line-height: 1.55;
+}
+.bash-labs-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.bash-lab-tab {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  padding: 9px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--text);
+  cursor: pointer;
+  text-align: left;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+.bash-lab-tab:hover {
+  border-color: rgba(255, 200, 87, 0.45);
+  background: rgba(255, 200, 87, 0.08);
+}
+.bash-lab-tab.on {
+  border-color: var(--amber);
+  background: rgba(255, 200, 87, 0.14);
+}
+.bash-lab-tab.solved .bash-lab-tab-no {
+  color: var(--green);
+}
+.bash-lab-tab-no {
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--amber);
+}
+.bash-lab-tab-name {
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
+.bash-lab-brief {
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: rgba(12, 10, 28, 0.5);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.bash-lab-brief-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.bash-lab-brief-head h3 {
+  margin: 0;
+  font-size: 16px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.bash-lab-sub {
+  margin: 3px 0 0;
+  font-size: 12.5px;
+  color: var(--dim);
+}
+.bash-lab-file-pill {
+  font-family: var(--mono);
+  font-size: 12.5px;
+  padding: 4px 10px;
+  border-radius: 8px;
+  background: rgba(255, 200, 87, 0.14);
+  border: 1px solid rgba(255, 200, 87, 0.35);
+  color: var(--amber);
+}
+.bash-lab-story {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+}
+.bash-lab-story .bubble {
+  flex: 1;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 8px 12px;
+}
+.bash-lab-story .who {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--amber);
+  margin-bottom: 3px;
+}
+.bash-lab-story p {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.55;
+}
+.bash-lab-spec {
+  margin: 0;
+  padding-left: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 13.5px;
+  color: var(--muted);
+  line-height: 1.5;
+}
+.bash-lab-sample-file {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 6px 10px;
+  background: var(--term-bg);
+  font-size: 12.5px;
+}
+.bash-lab-sample-file summary {
+  cursor: pointer;
+  color: var(--blue);
+  font-weight: 600;
+}
+.bash-lab-sample-file pre {
+  margin: 8px 0 2px;
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--text);
+  white-space: pre-wrap;
+  overflow-x: auto;
+}
+
+.bash-lab-editor-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.bash-lab-editor-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 13px;
+  color: var(--muted);
+}
+.bash-lab-shortcut {
+  font-size: 11.5px;
+  color: var(--dim);
+}
+.bash-lab-editor {
+  width: 100%;
+  min-height: 180px;
+  resize: vertical;
+  padding: 12px 14px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 200, 87, 0.35);
+  background: var(--term-bg);
+  color: var(--text);
+  font-family: var(--mono);
+  font-size: 13.5px;
+  line-height: 1.55;
+  tab-size: 2;
+}
+.bash-lab-editor:focus {
+  outline: 2px solid var(--amber);
+  outline-offset: 1px;
+}
+.bash-lab-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.bash-lab-hints {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid rgba(124, 196, 255, 0.35);
+  background: rgba(124, 196, 255, 0.08);
+}
+.bash-lab-hint-item {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--text);
+}
+
+.bash-lab-results {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.bash-lab-summary {
+  padding: 10px 14px;
+  border-radius: 10px;
+  font-size: 13.5px;
+  border: 1px solid var(--line);
+}
+.bash-lab-summary.idle {
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--muted);
+}
+.bash-lab-summary.pass {
+  background: rgba(126, 224, 138, 0.14);
+  border-color: rgba(126, 224, 138, 0.45);
+  color: var(--green);
+}
+.bash-lab-summary.fail {
+  background: rgba(255, 107, 74, 0.14);
+  border-color: rgba(255, 107, 74, 0.45);
+  color: #ffb4a2;
+}
+
+.bash-lab-case-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.bash-lab-case {
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: rgba(12, 10, 28, 0.55);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.bash-lab-case.pass {
+  border-color: rgba(126, 224, 138, 0.35);
+}
+.bash-lab-case.fail {
+  border-color: rgba(255, 107, 74, 0.5);
+  background: rgba(255, 107, 74, 0.06);
+}
+.bash-lab-case-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 13px;
+}
+.bash-lab-badge {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 999px;
+}
+.bash-lab-badge.pass {
+  background: rgba(126, 224, 138, 0.2);
+  color: var(--green);
+}
+.bash-lab-badge.fail {
+  background: rgba(255, 107, 74, 0.22);
+  color: var(--red);
+}
+.bash-lab-badge.pending {
+  background: rgba(255, 255, 255, 0.1);
+  color: var(--muted);
+}
+.bash-lab-cmd {
+  margin-left: auto;
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--blue);
+  background: rgba(124, 196, 255, 0.1);
+  padding: 2px 8px;
+  border-radius: 6px;
+}
+.bash-lab-io {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.bash-lab-io.single {
+  grid-template-columns: 1fr;
+}
+.bash-lab-io-label {
+  display: block;
+  font-size: 11px;
+  color: var(--dim);
+  margin-bottom: 3px;
+}
+.bash-lab-io pre,
+.bash-lab-err pre {
+  margin: 0;
+  padding: 7px 9px;
+  border-radius: 7px;
+  background: var(--term-bg);
+  border: 1px solid var(--line);
+  font-family: var(--mono);
+  font-size: 12.5px;
+  color: var(--text);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.bash-lab-err {
+  font-size: 12px;
+  color: #ffb4a2;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+@media (max-width: 680px) {
+  .bash-labs-tabs {
+    grid-template-columns: 1fr;
+  }
+  .bash-lab-io {
+    grid-template-columns: 1fr;
+  }
+  .bash-lab-cmd {
+    margin-left: 0;
+  }
+}

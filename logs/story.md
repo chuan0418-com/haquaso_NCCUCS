@@ -1,6 +1,12 @@
 # 遊戲敘事設計師｜即時進度紀錄
 > 寫法見 [README.md](README.md)。新的寫在最上面。
 
+### 12/06 12:39｜✅ 完成｜Bash 路線原創腳本實作任務（多測資驗證）
+- 成果：在 Bash 路線新增 3 道原創雙語實作任務（`grade_crystal.sh` 魔力晶石分級 6 測資、`count_alerts.sh` 守望塔警報統計 4 測資、`tally_supply.sh` 補給清單總和 5 測資），透過現有離線 Bash 引擎逐組隔離執行並驗證實際輸出，介面顯示每組通過／失敗、預期與實際輸出、stderr／結束碼、3 層提示與即時修改重試；已於 Bash 關卡選擇頁頂部（`chapter-labs`）與 Bash 關卡操作列加入可發現入口，完全保留既有 15 章 61 關與進度（草稿與通過狀態另存 `bash-labs-v1`）。
+- 改了：`src/game/bash-labs.ts`、`src/ui/bash-labs-view.ts`、`src/ui/app.ts`（僅 Bash 路線入口與語系重繪，未動勳章／雲端／效能檔）、`src/styles.css`、`tests/bash-labs.test.ts`、`logs/story.md`。
+- 驗證：`npx tsc --noEmit` 通過；`npm test` 46 檔 1,228 passed／16 skipped（含 `tests/bash-labs.test.ts` 20/20，覆蓋每題多種等價解、寫死答案／寫死檔名／邊界錯誤皆判失敗、空腳本與缺 `fi` 不崩潰）；`npm run build` 通過；OpenCC 繁體檢查零簡體字、零 MIT Terminus 禁詞。未於瀏覽器做目視驗收。
+- 分支：`story-bash-labs`（獨立 worktree `wt-bash-labs`，基底 `main @ 0dc7a80`，本機分支提交、未推 main、未部署或打包 ZIP）。
+
 ### 12/05 23:29｜✅ 完成｜61 關英文提示與沙盒教材
 - 成果：61 關共 208 則完整提示、5 則救援提示，8 個沙盒共 11 份雙語 README，另補王國告示、工坊、學院和白塔的任務文件。方向提示改用英文速查名稱。教材初始化時提供雙語，切換介面不重建世界或改寫玩家內容。
 - 驗證：61 關既有 QA 與 28 項新測試共 153 項通過。全套 Vitest 33 檔、1,051 通過、16 略過，tsc 與 npm run build 通過，建置有 Vite 大檔警告。
