@@ -1,6 +1,8 @@
 /* Shell Quest service worker（由 vite.config.ts 在建置時產生 dist/sw.js，請改這個範本） */
 const CACHE = 'shell-quest-__CACHE_VERSION__';
 const PRECACHE = __PRECACHE_URLS__;
+const DEFERRED_PRECACHE = __DEFERRED_PRECACHE_URLS__;
+const BG_BATCH_SIZE = 4;
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -11,12 +13,32 @@ self.addEventListener('install', (event) => {
   );
 });
 
+/** 背景分批預快取次要圖片與按需分包，不阻塞首屏載入，同時維持完整離線遊玩。 */
+async function warmDeferredCache() {
+  if (!DEFERRED_PRECACHE.length) return;
+  const cache = await caches.open(CACHE);
+  for (let i = 0; i < DEFERRED_PRECACHE.length; i += BG_BATCH_SIZE) {
+    const batch = DEFERRED_PRECACHE.slice(i, i + BG_BATCH_SIZE);
+    await Promise.allSettled(
+      batch.map(async (url) => {
+        if (await cache.match(url)) return;
+        const res = await fetch(new Request(url, { cache: 'reload' }));
+        if (res.ok) await cache.put(url, res);
+      }),
+    );
+  }
+}
+
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches
       .keys()
       .then((keys) => Promise.all(keys.filter((k) => k.startsWith('shell-quest-') && k !== CACHE).map((k) => caches.delete(k))))
-      .then(() => self.clients.claim()),
+      .then(() => self.clients.claim())
+      .then(() => {
+        // 不阻塞 activate：放進背景分批溫熱次要快取
+        void warmDeferredCache();
+      }),
   );
 });
 
@@ -37,7 +59,7 @@ async function networkFirst(request, fallbackUrl) {
 /** 先用快取，沒有才連網並存起來 */
 async function cacheFirst(request) {
   const cache = await caches.open(CACHE);
-  const hit = await cache.match(request);
+  const hit = (await cache.match(request)) || (await cache.match(request, { ignoreSearch: true }));
   if (hit) return hit;
   const res = await fetch(request);
   if (res.ok) cache.put(request, res.clone());

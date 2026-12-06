@@ -40,8 +40,9 @@ import { buildLinuxIntroModal, hasSeenLinuxIntro, markLinuxIntroSeen } from './l
 import { VimView } from './vim-view';
 import { buildWhyCardHtml } from './why';
 import { DockLayout } from './dock';
-import { DevToolsView, devGroupLabel, devGroupOf, learnedToastText, type DevGroup, type DevTab } from './devtools-view';
-import { recordLearned, seedLearnedFromLevels } from '../game/devtools';
+import { devGroupLabel, devGroupOf, learnedToastText, type DevGroup, type DevTab } from '../game/learned-meta';
+import { deferSeedLearned, ensureDevToolsPack, isDevToolsPackLoaded, recordLearnedLazy } from '../lazy/devtools-pack';
+import { ensureEnPack, isEnPackLoaded } from '../lazy/en-pack';
 import { PlacementView, placementLabel } from './placement-view';
 import { loadPlacement } from '../game/placement';
 import { CloudView, cloudLabel, type CloudTab } from './cloud-view';
@@ -122,6 +123,8 @@ export class App {
   private foldStory: (() => void) | null = null;
   /** 進入自由沙盒前的正式關卡，離開沙盒時可直接返回 */
   private savedCampaignLevel: Level | null = null;
+  /** 開發者工具非同步載入序號，避免使用者取消後才覆蓋畫面 */
+  private devToolsReqId = 0;
 
   constructor(private readonly root: HTMLElement) {
     this.game = new Game();
@@ -132,8 +135,8 @@ export class App {
     });
     cloud.subscribe(() => this.refreshAccountBtns());
     this.accountKey = `${cloud.signedIn}|${cloud.name}`;
-    // 指令總表：這個功能上線前就過關的關卡，把關卡教的指令補記成已學會
-    seedLearnedFromLevels(Object.keys(this.game.progress.completed).map((id) => LEVELS.find((l) => l.id === id)?.learned ?? []));
+    // 指令總表：延遲補記既有過關進度的已學指令，不佔用首屏同步初始化時間
+    deferSeedLearned(() => Object.keys(this.game.progress.completed).map((id) => LEVELS.find((l) => l.id === id)?.learned ?? []));
     this.shell = el('div', 'app');
     this.header = el('header', 'topbar');
     this.stage = el('main', 'stage');
@@ -190,6 +193,15 @@ export class App {
     this.dock.refreshLocale();
     this.enterLevel(this.game.level, false, false);
     this.showTitle();
+    if (getLocale() === 'en' && !isEnPackLoaded()) {
+      void ensureEnPack()
+        .then(() => {
+          if (getLocale() === 'en') this.applyLocaleViews();
+        })
+        .catch(() => {
+          /* 離線且尚未快取英文分包時維持安全降級文字 */
+        });
+    }
   }
 
   // ───────────── 版面 ─────────────
@@ -225,6 +237,19 @@ export class App {
 
   private switchLocale(): void {
     toggleLocale();
+    this.applyLocaleViews();
+    if (getLocale() === 'en' && !isEnPackLoaded()) {
+      void ensureEnPack()
+        .then(() => {
+          if (getLocale() === 'en') this.applyLocaleViews();
+        })
+        .catch(() => {
+          /* 離線且尚未快取英文分包時維持安全降級文字 */
+        });
+    }
+  }
+
+  private applyLocaleViews(): void {
     this.mission.setAttribute('aria-label', t('panel.mission'));
     this.tabs.setAttribute('aria-label', bilingual('切換畫面', 'Switch panels'));
     if (typeof document !== 'undefined') {
@@ -501,7 +526,7 @@ export class App {
     const head = el(
       'div',
       'mission-head',
-      `${sceneSrc ? `<div class="mission-scene"><img class="pixel-art" src="${sceneSrc}" alt="" aria-hidden="true" decoding="async" /></div>` : ''}<div class="chapter-tag">${esc(preset.category === 'scenario' ? t('sandbox.panelTagScenario') : t('sandbox.panelTagFree'))}<span class="rank" data-rank="沙盒">${esc(badgeTag)}</span></div><h1 class="level-title">${esc(sbTitle)}</h1>`,
+      `${sceneSrc ? `<div class="mission-scene"><img class="pixel-art" src="${sceneSrc}" alt="" aria-hidden="true" loading="lazy" decoding="async" /></div>` : ''}<div class="chapter-tag">${esc(preset.category === 'scenario' ? t('sandbox.panelTagScenario') : t('sandbox.panelTagFree'))}<span class="rank" data-rank="沙盒">${esc(badgeTag)}</span></div><h1 class="level-title">${esc(sbTitle)}</h1>`,
     );
     const english = getLocale() === 'en';
     const content = preset.custom
@@ -737,7 +762,7 @@ export class App {
     const head = el(
       'div',
       'mission-head',
-      `${sceneSrc ? `<div class="mission-scene"><img class="pixel-art" src="${sceneSrc}" alt="" aria-hidden="true" decoding="async" /></div>` : ''}<h1 class="level-title"><span class="level-no">${esc(levelLabel(level))}</span>${esc(tLevelTitle(level))}<span class="rank" data-rank="${esc(stage.rank)}">${esc(tRank(stage.rank))}</span></h1>`,
+      `${sceneSrc ? `<div class="mission-scene"><img class="pixel-art" src="${sceneSrc}" alt="" aria-hidden="true" loading="lazy" decoding="async" /></div>` : ''}<h1 class="level-title"><span class="level-no">${esc(levelLabel(level))}</span>${esc(tLevelTitle(level))}<span class="rank" data-rank="${esc(stage.rank)}">${esc(tRank(stage.rank))}</span></h1>`,
     );
     // 「怎麼玩」（導覽、Linux 簡介）收進章節列右側的 ? 小選單，不再佔一整塊版面
     head.append(this.buildHelpMenu());
@@ -1045,8 +1070,7 @@ export class App {
     }
     // 指令總表：成功執行的指令亮起（代表學會了）
     if (res.ok && !answeringRm) {
-      const fresh = recordLearned(res.expanded ?? fullText);
-      if (fresh.length) this.toast(learnedToastText(fresh), 'spark');
+      recordLearnedLazy(res.expanded ?? fullText, (fresh) => this.toast(learnedToastText(fresh), 'spark'));
     }
     this.afterTurn(res);
   }
@@ -1442,21 +1466,41 @@ export class App {
 
   /** 開發者工具（預演室、指令總表、拆解器、匯出小抄）。從首頁開的，關掉回首頁。 */
   private showDevTools(tab: DevTab = 'dry', fromTitle = false): void {
+    const reqId = ++this.devToolsReqId;
     const close = () => {
+      this.devToolsReqId++;
       if (fromTitle) this.backToTitle();
       else this.closeOverlay(true);
     };
-    const view = new DevToolsView(
-      {
-        currentWorld: () => this.game.world,
-        currentLabel: () => (this.game.sandbox ? this.sandboxTitle(this.game.sandbox) : `${trackOf(this.game.level).name} ${levelLabel(this.game.level)} ${tLevelTitle(this.game.level)}`),
-        onLearned: (fresh) => this.toast(learnedToastText(fresh), 'spark'),
-        close,
-      },
-      tab,
-    );
-    this.openOverlay(view.root, 'sheet devtools-sheet', devGroupLabel(devGroupOf(tab)), true, close);
+    const host = {
+      currentWorld: () => this.game.world,
+      currentLabel: () =>
+        this.game.sandbox
+          ? this.sandboxTitle(this.game.sandbox)
+          : `${trackOf(this.game.level).name} ${levelLabel(this.game.level)} ${tLevelTitle(this.game.level)}`,
+      onLearned: (fresh: string[]) => this.toast(learnedToastText(fresh), 'spark'),
+      close,
+    };
+    const openWith = (pack: Awaited<ReturnType<typeof ensureDevToolsPack>>) => {
+      if (reqId !== this.devToolsReqId) return;
+      const view = pack.createView(host, tab);
+      this.openOverlay(view.root, 'sheet devtools-sheet', devGroupLabel(devGroupOf(tab)), true, close);
+      this.overlayKind = { kind: 'devtools', tab, fromTitle };
+    };
+    if (isDevToolsPackLoaded()) {
+      void ensureDevToolsPack().then(openWith);
+      return;
+    }
+    const loading = el('div', 'devtools-loading', `<p>${esc(bilingual('正在開啟咒語工具…', 'Loading tools…'))}</p>`);
+    this.openOverlay(loading, 'sheet devtools-sheet', devGroupLabel(devGroupOf(tab)), true, close);
     this.overlayKind = { kind: 'devtools', tab, fromTitle };
+    void ensureDevToolsPack()
+      .then(openWith)
+      .catch(() => {
+        if (reqId !== this.devToolsReqId) return;
+        this.toast(bilingual('無法載入工具模組，請稍後再試', 'Could not load tools module. Please try again.'));
+        close();
+      });
   }
 
   /**
@@ -1498,7 +1542,7 @@ export class App {
     const card = el('div', 'title-card');
     const hero = el('div', 'title-hero');
     hero.innerHTML = `
-      <img class="pixel-art hero-bg" src="${HERO_BANNER}" alt="" aria-hidden="true" decoding="async" />
+      <img class="pixel-art hero-bg" src="${HERO_BANNER}" alt="" aria-hidden="true" fetchpriority="high" decoding="async" />
       <div class="hero-scrim"></div>
       <div class="hero-content">
         <div class="title-pearl">${cursorImg(104, 'normal', 'bob')}</div>
@@ -1962,7 +2006,7 @@ export class App {
             el(
               'div',
               `badge-card${unlocked ? ' unlocked' : ' locked'}`,
-              `<img class="pixel-art badge-img" src="${b.img}" width="56" height="56" alt="" aria-hidden="true" decoding="async" /><div class="badge-info"><b>${esc(b.name)}</b><p>${esc(b.desc)}</p>${progHtml}<span class="badge-tag">${esc(unlocked ? t('rewards.unlocked') : t('rewards.locked'))}</span></div>`,
+              `<img class="pixel-art badge-img" src="${b.img}" width="56" height="56" alt="" aria-hidden="true" loading="lazy" decoding="async" /><div class="badge-info"><b>${esc(b.name)}</b><p>${esc(b.desc)}</p>${progHtml}<span class="badge-tag">${esc(unlocked ? t('rewards.unlocked') : t('rewards.locked'))}</span></div>`,
             ),
           );
         }
@@ -1978,7 +2022,7 @@ export class App {
         el(
           'div',
           'shop-banner',
-          `<img class="pixel-art" src="${APOTHECARY_SCENE}" alt="" aria-hidden="true" decoding="async" /><div class="shop-banner-text"><b>${esc(t('rewards.shopTitle'))}</b><p>${esc(t('rewards.shopDesc'))}</p></div>`,
+          `<img class="pixel-art" src="${APOTHECARY_SCENE}" alt="" aria-hidden="true" loading="lazy" decoding="async" /><div class="shop-banner-text"><b>${esc(t('rewards.shopTitle'))}</b><p>${esc(t('rewards.shopDesc'))}</p></div>`,
         ),
       );
       const renderShopGroup = (title: string, items: ShopItem[], resetKind?: 'flame' | 'theme') => {
@@ -2017,7 +2061,7 @@ export class App {
             (it.kind === 'flame' && this.rewards.state.flame === it.id) ||
             (it.kind === 'theme' && this.rewards.state.theme === it.id);
           const card = el('div', `shop-card${owned || count > 0 ? ' owned' : ''}${active ? ' active' : ''}`);
-          card.innerHTML = `<img class="pixel-art shop-img" src="${it.img}" width="56" height="56" alt="" aria-hidden="true" decoding="async" /><div class="shop-info"><b>${esc(it.name)}</b><p>${esc(it.desc)}</p></div>`;
+          card.innerHTML = `<img class="pixel-art shop-img" src="${it.img}" width="56" height="56" alt="" aria-hidden="true" loading="lazy" decoding="async" /><div class="shop-info"><b>${esc(it.name)}</b><p>${esc(it.desc)}</p></div>`;
           const act = el('div', 'shop-actions');
           if (it.kind === 'potion') {
             if (count > 0) act.append(el('span', 'owned-count', bilingual(`持有 ${count} 瓶`, `Owned: ${count}`)));

@@ -76,6 +76,12 @@
 直接推 `main`、不要 force push；推之前 `git pull --rebase`；每一版都要能 build；每加一個指令就加測試。
 
 ## 工作紀錄（新的在上面）
+### 12/06 12:22｜Antigravity AI 助手（agy）｜前端首屏效能優化：classic `<script>` 按需分包＋SW 分層去重預快取＋圖片優先級
+- **相容 `file://` 的 classic IIFE 按需分包**（`scripts/lazy-chunks-plugin.mjs`、`src/lazy/`、`src/game/learned-meta.ts`）：將 61 關英文長文／提示拆出 `dist/assets/chunk-en.js`（93.87 kB），將開發者工具（`devtools-view`／`cmdexplain`／`dryrun`／`devtools`／`i18n/devtools`）透過 `globalThis.__SQ_HOST__` 零重複橋接拆出 `dist/assets/chunk-devtools.js`（109.03 kB）；首屏 `dist/assets/app.js` 由 **1,031.64 kB（365.73 kB gzip）降至 833.38 kB（289.76 kB gzip）**（−198 kB／−20.8% gzip），開發與 vitest 維持同步載入不影響測試。
+- **Service Worker 預快取去重與分層**（`scripts/pwa-plugin.mjs`、`scripts/sw-template.js`）：去除無 `?v=` 的重複 `app.js`／`style.css`（省 ~1.1 MB）；`install` 階段只快取 12 項核心首屏資源，其餘 66 項（完整保留 `world_map.webp`、`victory_banner.webp`、所有圖片與分包）於 `activate` 後每批 4 檔在背景分批預快取。
+- **圖片載入與啟動最佳化**：`index.html` 預載 `hero_banner.webp` 並設 `fetchpriority="high"`；勳章／藥舖／場景／NPC 圖片補上 `loading="lazy"`；`seedLearnedFromLevels()` 移出同步建構子延遲執行。
+- 驗證：新增 `tests/lazy-chunks.test.ts`（4 項）；`tsc --noEmit`、vitest 專案 45 檔 1208 passed / 16 skipped、`npm run build`、金鑰掃描 0 命中。
+
 ### 12/06｜Claude Code（資安）｜第三輪資安檢查：雲端功能與錯誤分析
 - **導師移除學生無效**：學生每次同步都整份覆寫 `classes/<代碼>/students/<uid>`，導師刪掉後下次同步又建回來。改成只有「加入班級」時可以建立，其他同步帶 `currentDocument.exists=true`，文件被刪就 NOT_FOUND → 從自己的班級清單拿掉（`api.setDoc` 第 4 個參數改成 `'new' | 'existing'`）。
 - **`firestore.rules`**：排行榜、學生、班級、存檔文件加 `keys().hasOnly([...])` 欄位白名單；路線過關數 0～200、`progress` 最多 200 項、`current` 最多 40 字；班級更新也要檢查名稱。原本任何人都能在公開排行榜那筆塞約 1 MB 的額外欄位，看排行榜的人都要下載。`firebase deploy --only firestore:rules --dry-run` 編譯通過。**規則要另外發布**（GitHub Actions 只部署 Hosting）：`firebase deploy --only firestore:rules`。

@@ -1,6 +1,6 @@
 /** 分層提示：第 1 層只給方向（目前子任務的劇情線索＋可以查哪一本 tldr 小抄，只有指令名、不帶參數），第 2 層才給關卡原本的完整提示。 */
 import { COMMAND_DOCS } from '../engine/docs';
-import { FULL_HINTS_EN, RESCUE_HINTS_EN } from '../i18n/learning-hints-en';
+import { EN_FULL_HINTS_STORE, EN_RESCUE_HINTS_STORE } from '../lazy/en-pack';
 import { tLevelClue } from '../i18n/levels-en';
 import { getLocale } from '../i18n/locale';
 import type { Level } from './levels';
@@ -92,10 +92,10 @@ const ALL_CLUES_DONE = { 'zh-TW': '所有線索都達成了！', en: 'All clues 
 
 export function fullHint(level: Level, index: number): string {
   const locale = getLocale();
-  const english = locale === 'en' ? FULL_HINTS_EN[level.id]?.[index] : undefined;
+  const english = locale === 'en' ? EN_FULL_HINTS_STORE[level.id]?.[index] : undefined;
   return english ?? level.hints[index] ?? ALL_CLUES_DONE[locale];
 }
 
 export function rescueHint(level: Level, original: string): string {
-  return (getLocale() === 'en' ? RESCUE_HINTS_EN[level.id] : undefined) ?? original;
+  return (getLocale() === 'en' ? EN_RESCUE_HINTS_STORE[level.id] : undefined) ?? original;
 }

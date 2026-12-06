@@ -7821,3 +7821,10 @@ summary,
     padding: 3px 7px;
   }
 }
+
+.devtools-loading {
+  padding: 40px 24px;
+  text-align: center;
+  color: var(--dim);
+  font-size: 14px;
+}

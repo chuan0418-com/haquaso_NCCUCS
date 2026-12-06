@@ -57,7 +57,7 @@ export function characterImg(who: string, size = 40): string | null {
   if (who === 'cursor' || who === 'pearl') return cursorImg(size, 'normal');
   const src = NPC_ART[who];
   if (!src) return null;
-  return `<img class="pixel-art npc-sprite" src="${src}" width="${size}" height="${size}" alt="" aria-hidden="true" decoding="async" />`;
+  return `<img class="pixel-art npc-sprite" src="${src}" width="${size}" height="${size}" alt="" aria-hidden="true" loading="lazy" decoding="async" />`;
 }
 
 /** 吉祥物頭像（升級為 16-bit 像素小火精「游標」）。 */

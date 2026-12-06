@@ -1,6 +1,14 @@
 # Sean 另一台電腦（agy／Antigravity）｜即時進度紀錄
 > 寫法見 [README.md](README.md)。新的寫在最上面。開工前先 `git pull --rebase origin main`，看其他 log 最上面一筆，避開別人 `🟡 進行中` 的檔案。
 
+### 12/06 12:22｜✅ 完成｜前端首屏效能優化（方案 B：SW 預快取分層去重＋圖片優先級＋classic `<script>` 按需分包 `chunk-en.js`／`chunk-devtools.js`）
+- 改了：`vite.config.ts`、`index.html`、`scripts/lazy-chunks-plugin.mjs`（新）、`scripts/lazy-chunks-plugin.d.mts`（新）、`scripts/pwa-plugin.mjs`、`scripts/sw-template.js`、`src/lazy/`（`script-loader.ts`、`host-bridge.ts`、`en-inline.ts`、`en-pack.ts`、`chunk-en-entry.ts`、`devtools-inline.ts`、`devtools-pack.ts`、`chunk-devtools-entry.ts`，皆新）、`src/game/learned-meta.ts`（新）、`src/i18n/levels-en.ts`、`src/game/hints.ts`、`src/ui/app.ts`、`src/ui/art.ts`、`src/styles.css`、`tests/lazy-chunks.test.ts`（新，4 項）、`WORKLOG.md`、`README.md`。
+- 成果：
+  1. **相容 `file://` 的 classic IIFE 按需分包**：主包 `dist/assets/app.js` 從 **1,031.64 kB（365.73 kB gzip）降到 833.38 kB（289.76 kB gzip）**（首屏 JS 減少 **198 kB / −20.8% gzip**）；拆出 `chunk-en.js`（93.87 kB，切換英文時按需載入）與 `chunk-devtools.js`（109.03 kB，透過 `globalThis.__SQ_HOST__` 橋接核心零重複，打開咒語書／試煉工坊或背景補記時按需載入）。
+  2. **Service Worker 預快取分層＋去重**：移除 `assets/app.js`／`assets/style.css` 無 `?v=` 重複項目（省 ~1.1 MB）；`install` 階段只預快取 12 個首屏必載檔（~1.5 MB），其餘 66 個檔案（含保留的 `world_map.webp`、`victory_banner.webp`、所有場景／勳章／道具／按需分包）改在 `activate` 後於背景每批 4 檔分批快取，不搶首屏頻寬且維持 100% 離線 PWA。
+  3. **圖片載入優先級與首頁初始化延遲**：`index.html` 預載 `hero_banner.webp` 並加 `fetchpriority="high"`；勳章／藥舖／場景／NPC 圖補上 `loading="lazy"`；`seedLearnedFromLevels()` 改為延遲執行。
+- 驗證：`tsc --noEmit`、vitest 專案 45 檔 **1208 passed / 16 skipped**（含備份共 48 檔 1276 passed）、`npm run build`、金鑰掃描 0 命中。
+
 ### 12/06 10:37｜✅ 完成｜UNIX 3-3 第 4 步改為 `cat` 確認藍圖完好＋修復全關卡資料夾樹根目錄顯示 `//`
 - 改了：`src/ui/fstree.ts`、`src/game/levels-unix-adv.ts`、`src/i18n/levels-en-unix.ts`、`src/i18n/learning-hints-en.ts`、`tests/fstree.test.ts`、`WORKLOG.md`、`README.md`。
 - 內容：

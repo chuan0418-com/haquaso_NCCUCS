@@ -3,19 +3,13 @@
  * 中文介面直接回傳原本的繁中欄位；切換為 en 時自動讀取對應英文譯文，缺漏時安全退回繁中。
  */
 import type { DialogLine, Level, Speaker, Stage } from '../game/levels';
+import { EN_LEVELS_STORE } from '../lazy/en-pack';
 import { getLocale, type Locale } from './locale';
-import { BASH_LEVELS_EN } from './levels-en-bash';
-import { GIT_LEVELS_EN } from './levels-en-git';
 import type { LevelEn } from './levels-en-types';
-import { UNIX_LEVELS_EN } from './levels-en-unix';
 
 export type { LevelEn };
 
-export const LEVELS_EN: Record<string, LevelEn> = {
-  ...UNIX_LEVELS_EN,
-  ...BASH_LEVELS_EN,
-  ...GIT_LEVELS_EN,
-};
+export const LEVELS_EN: Record<string, LevelEn> = EN_LEVELS_STORE;
 
 export const STAGES_EN: Record<string, { title: string; subtitle: string }> = {
   'unix-1': { title: 'First Spells of Mistwood', subtitle: 'pwd, ls, cd, cat, mkdir, cp, mv, rm' },
