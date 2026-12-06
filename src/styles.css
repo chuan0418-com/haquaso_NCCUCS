@@ -8959,3 +8959,821 @@ img[loading='lazy']:not(.is-loaded) {
     animation: skel-img-off 0.01s linear 11.2s forwards;
   }
 }
+
+/* ───────────────────── RPG 天賦樹（符文星盤） ───────────────────── */
+
+.level-select-head {
+  flex-wrap: wrap;
+  row-gap: 8px;
+}
+
+.level-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-left: auto;
+}
+
+.level-view-switch {
+  display: inline-flex;
+  padding: 3px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid var(--line);
+  gap: 3px;
+}
+
+.level-view-btn {
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font-size: 12.5px;
+  font-weight: 700;
+  padding: 5px 11px;
+  min-height: 30px;
+  border-radius: 7px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.16s ease, color 0.16s ease;
+}
+
+.level-view-btn:hover {
+  color: var(--text);
+}
+
+.level-view-btn.on {
+  background: linear-gradient(135deg, rgba(62, 230, 196, 0.22), rgba(255, 200, 87, 0.18));
+  color: var(--text);
+  box-shadow: inset 0 0 0 1px rgba(62, 230, 196, 0.45);
+}
+
+.level-view-btn:focus-visible,
+.tt-spec-chip:focus-visible,
+.tt-cta-btn:focus-visible {
+  outline: 2px solid var(--amber);
+  outline-offset: 2px;
+}
+
+.tt-node:focus-visible {
+  outline: none;
+}
+
+.tt-node:focus-visible .tt-medallion {
+  outline: 2.5px solid var(--amber);
+  outline-offset: 5px;
+}
+
+.sheet .modal.level-select.talent-mode {
+  width: min(1160px, 96vw);
+  height: min(91vh, 880px);
+  max-height: 92vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 16px 18px;
+}
+
+.modal.level-select.talent-mode .track-tabs {
+  margin: 10px 0 8px;
+  flex: none;
+}
+
+.modal.level-select.talent-mode .progress-card {
+  padding: 9px 12px;
+  flex: none;
+}
+
+.modal.level-select.talent-mode .progress-text {
+  margin-bottom: 6px;
+}
+
+.talent-tree-wrap {
+  --tt-accent: #3ee6c4;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.accent-teal {
+  --tt-accent: #3ee6c4;
+}
+.accent-cyan {
+  --tt-accent: #59d5ff;
+}
+.accent-violet {
+  --tt-accent: #b78bff;
+}
+.accent-amber {
+  --tt-accent: #ffbc52;
+}
+.accent-rose {
+  --tt-accent: #ff7da5;
+}
+.accent-gold {
+  --tt-accent: #ffd76b;
+}
+
+/* 上方專精分枝快捷列與圖例 */
+.tt-topbar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.tt-spec-strip {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.tt-spec-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  min-height: 30px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: border-color 0.16s ease, background 0.16s ease, transform 0.14s ease;
+}
+
+.tt-spec-chip:hover {
+  border-color: var(--tt-accent);
+  background: color-mix(in srgb, var(--tt-accent) 14%, transparent);
+  transform: translateY(-1px);
+}
+
+.tt-spec-chip.mastered {
+  border-color: color-mix(in srgb, var(--tt-accent) 65%, transparent);
+  background: color-mix(in srgb, var(--tt-accent) 16%, transparent);
+}
+
+.tt-spec-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--tt-accent);
+  box-shadow: 0 0 8px var(--tt-accent);
+  flex: none;
+}
+
+.tt-spec-chip b {
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--tt-accent);
+}
+
+.tt-legend {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 11.5px;
+  color: var(--muted);
+  flex-wrap: wrap;
+}
+
+.tt-leg {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+}
+
+.tt-leg i {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  display: inline-block;
+}
+
+.tt-leg.cleared i {
+  background: var(--teal);
+  box-shadow: 0 0 7px var(--teal);
+}
+
+.tt-leg.available i {
+  border: 2px solid var(--amber);
+  background: rgba(255, 200, 87, 0.25);
+}
+
+.tt-leg.unexplored i {
+  border: 1.5px solid rgba(155, 178, 235, 0.45);
+  background: rgba(15, 22, 42, 0.7);
+}
+
+/* 星盤畫布視口 */
+.tt-viewport {
+  position: relative;
+  flex: 1;
+  min-height: 220px;
+  overflow: auto;
+  -webkit-overflow-scrolling: touch;
+  border-radius: 14px;
+  border: 1px solid rgba(120, 150, 220, 0.22);
+  background:
+    radial-gradient(circle at 50% 10%, rgba(62, 230, 196, 0.08), transparent 46%),
+    radial-gradient(circle at 18% 55%, rgba(89, 213, 255, 0.06), transparent 40%),
+    radial-gradient(circle at 82% 55%, rgba(183, 139, 255, 0.07), transparent 42%),
+    radial-gradient(circle at 50% 92%, rgba(255, 200, 87, 0.09), transparent 46%),
+    radial-gradient(rgba(255, 255, 255, 0.14) 1px, transparent 1px),
+    #0a1020;
+  background-size: 100% 100%, 100% 100%, 100% 100%, 100% 100%, 44px 44px, 100% 100%;
+  box-shadow: inset 0 0 40px rgba(0, 0, 0, 0.55);
+}
+
+.tt-stage {
+  position: relative;
+  margin: 0 auto;
+}
+
+.tt-svg {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  display: block;
+}
+
+.tt-astro-ring {
+  fill: none;
+  stroke: rgba(145, 170, 235, 0.08);
+  stroke-width: 1;
+  stroke-dasharray: 4 7;
+}
+
+/* SVG 能量連線 */
+.tt-edge-base {
+  fill: none;
+  stroke: rgba(135, 158, 215, 0.14);
+  stroke-width: 6;
+  stroke-linecap: round;
+}
+
+.tt-edge-beam {
+  fill: none;
+  stroke: rgba(155, 178, 235, 0.25);
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  transition: stroke 0.2s ease, stroke-width 0.2s ease, opacity 0.2s ease;
+}
+
+.tt-edge.ready .tt-edge-beam {
+  stroke: var(--tt-accent);
+  stroke-width: 2.6;
+  stroke-dasharray: 8 7;
+  opacity: 0.78;
+  animation: tt-flow 2.4s linear infinite;
+}
+
+.tt-edge.lit .tt-edge-beam {
+  stroke: var(--tt-accent);
+  stroke-width: 3.4;
+  opacity: 0.92;
+  filter: drop-shadow(0 0 5px var(--tt-accent));
+}
+
+.tt-edge.preview-path .tt-edge-base {
+  stroke: color-mix(in srgb, var(--tt-accent) 28%, transparent);
+  stroke-width: 8;
+}
+
+.tt-edge.preview-path .tt-edge-beam {
+  stroke: #fff3c4;
+  stroke-width: 3.6;
+  stroke-dasharray: none;
+  opacity: 1;
+  filter: drop-shadow(0 0 7px var(--tt-accent));
+}
+
+@keyframes tt-flow {
+  from {
+    stroke-dashoffset: 30;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+/* 專精分枝浮標 */
+.tt-banners {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.tt-branch-banner {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  min-width: 178px;
+  max-width: 230px;
+  padding: 6px 11px;
+  border-radius: 10px;
+  background: rgba(12, 18, 34, 0.88);
+  border: 1px solid color-mix(in srgb, var(--tt-accent) 42%, transparent);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.42);
+  text-align: center;
+}
+
+.tt-branch-banner.mastered {
+  border-color: var(--tt-accent);
+  box-shadow: 0 0 18px color-mix(in srgb, var(--tt-accent) 32%, transparent);
+}
+
+.tt-bb-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+.tt-branch-banner b {
+  font-size: 12.5px;
+  color: var(--tt-accent);
+  letter-spacing: 0.02em;
+}
+
+.tt-bb-pts {
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 800;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--tt-accent) 18%, transparent);
+  color: var(--text);
+}
+
+.tt-branch-banner small {
+  display: block;
+  margin-top: 2px;
+  font-size: 10.5px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* 互動符文節點 */
+.tt-nodes {
+  position: absolute;
+  inset: 0;
+}
+
+.tt-node {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  border: 0;
+  background: transparent;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  cursor: pointer;
+  color: var(--text);
+  width: 152px;
+  transition: transform 0.16s ease;
+}
+
+.tt-node:hover,
+.tt-node:focus-visible {
+  transform: translate(-50%, -50%) scale(1.06);
+  z-index: 6;
+}
+
+.tt-node.selected {
+  z-index: 5;
+}
+
+.tt-medallion {
+  position: relative;
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: radial-gradient(circle at 32% 28%, rgba(36, 48, 82, 0.96), rgba(11, 16, 30, 0.98));
+  border: 2px solid rgba(155, 178, 235, 0.34);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.5);
+  transition: border-color 0.18s ease, box-shadow 0.18s ease, background 0.18s ease;
+}
+
+.tt-ring {
+  position: absolute;
+  inset: 4px;
+  border-radius: inherit;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  pointer-events: none;
+}
+
+.tt-node.shape-keystone .tt-medallion {
+  width: 58px;
+  height: 58px;
+  border-radius: 15px;
+}
+
+.tt-node.shape-keystone .tt-ring {
+  inset: 5px;
+  border-radius: 10px;
+  border-style: dashed;
+}
+
+.tt-node.shape-apex .tt-medallion {
+  width: 68px;
+  height: 68px;
+  border-radius: 20px;
+  border-width: 2.5px;
+}
+
+.tt-node.shape-apex .tt-ring {
+  inset: -7px;
+  border-radius: 25px;
+  border: 1.5px dashed color-mix(in srgb, var(--tt-accent) 55%, transparent);
+}
+
+.tt-code {
+  font-family: var(--mono);
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: rgba(215, 226, 252, 0.85);
+}
+
+.tt-node.is-lab .tt-code {
+  font-size: 11px;
+}
+
+/* 狀態 1：已點亮（Cleared） */
+.tt-node.state-cleared .tt-medallion {
+  border-color: var(--tt-accent);
+  background: radial-gradient(
+    circle at 35% 30%,
+    color-mix(in srgb, var(--tt-accent) 42%, #1b2848),
+    color-mix(in srgb, var(--tt-accent) 16%, #0d1528)
+  );
+  box-shadow:
+    0 0 18px color-mix(in srgb, var(--tt-accent) 52%, transparent),
+    inset 0 0 10px color-mix(in srgb, var(--tt-accent) 34%, transparent);
+}
+
+.tt-node.state-cleared .tt-code {
+  color: #ffffff;
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.65);
+}
+
+/* 狀態 2：可挑戰／目前所在（Available） */
+.tt-node.state-available .tt-medallion {
+  border-color: var(--tt-accent);
+  background: radial-gradient(
+    circle at 35% 30%,
+    color-mix(in srgb, var(--tt-accent) 22%, #1d2846),
+    #0d1528
+  );
+  box-shadow:
+    0 0 0 3px color-mix(in srgb, var(--tt-accent) 20%, transparent),
+    0 0 16px color-mix(in srgb, var(--tt-accent) 42%, transparent);
+  animation: tt-pulse 2.2s ease-in-out infinite;
+}
+
+.tt-node.state-available .tt-code {
+  color: #f6fbff;
+}
+
+/* 狀態 3：未探索（仍可點擊自由跳關） */
+.tt-node.state-unexplored .tt-medallion {
+  opacity: 0.86;
+}
+
+.tt-node.state-unexplored:hover .tt-medallion,
+.tt-node.state-unexplored:focus-visible .tt-medallion {
+  opacity: 1;
+  border-color: var(--tt-accent);
+  box-shadow: 0 0 14px color-mix(in srgb, var(--tt-accent) 36%, transparent);
+}
+
+/* 選取與前置路徑高光 */
+.tt-node.in-path .tt-medallion {
+  border-color: color-mix(in srgb, var(--tt-accent) 85%, #ffffff);
+  box-shadow: 0 0 14px color-mix(in srgb, var(--tt-accent) 45%, transparent);
+}
+
+.tt-node.selected .tt-medallion {
+  border-color: #fff3c4;
+  box-shadow:
+    0 0 0 3px rgba(255, 215, 107, 0.34),
+    0 0 22px color-mix(in srgb, var(--tt-accent) 68%, transparent);
+}
+
+@keyframes tt-pulse {
+  0%,
+  100% {
+    box-shadow:
+      0 0 0 2px color-mix(in srgb, var(--tt-accent) 22%, transparent),
+      0 0 12px color-mix(in srgb, var(--tt-accent) 36%, transparent);
+  }
+  50% {
+    box-shadow:
+      0 0 0 6px color-mix(in srgb, var(--tt-accent) 12%, transparent),
+      0 0 22px color-mix(in srgb, var(--tt-accent) 56%, transparent);
+  }
+}
+
+.tt-stars {
+  position: absolute;
+  top: -11px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(10, 15, 28, 0.92);
+  border: 1px solid rgba(255, 200, 87, 0.45);
+  color: var(--amber);
+  font-size: 10px;
+  letter-spacing: 0.04em;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+
+.tt-stars.tt-check {
+  color: var(--teal);
+  border-color: rgba(62, 230, 196, 0.5);
+  font-weight: 800;
+}
+
+.tt-now-pill {
+  position: absolute;
+  top: -12px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--amber);
+  color: #1a1230;
+  font-size: 10px;
+  font-weight: 800;
+  line-height: 1.3;
+  white-space: nowrap;
+  box-shadow: 0 2px 10px rgba(255, 200, 87, 0.45);
+}
+
+.tt-caption {
+  max-width: 146px;
+  padding: 2px 7px;
+  border-radius: 7px;
+  background: rgba(9, 14, 28, 0.84);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 1.3;
+  text-align: center;
+  color: var(--text);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tt-node.state-unexplored .tt-caption {
+  color: #b7c4e0;
+}
+
+.tt-node.selected .tt-caption {
+  border-color: color-mix(in srgb, var(--tt-accent) 55%, transparent);
+  color: #ffffff;
+}
+
+/* 底部固定 RPG 技能詳情卡 */
+.tt-inspector {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--tt-accent) 10%, rgba(16, 23, 42, 0.96)),
+    rgba(13, 19, 36, 0.98)
+  );
+  border: 1px solid color-mix(in srgb, var(--tt-accent) 36%, transparent);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.32);
+}
+
+.tt-insp-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  flex: 1;
+}
+
+.tt-insp-crest {
+  flex: none;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-family: var(--mono);
+  font-size: 13px;
+  font-weight: 800;
+  color: #ffffff;
+  border: 2px solid var(--tt-accent);
+  background: color-mix(in srgb, var(--tt-accent) 18%, #0f172a);
+  box-shadow: 0 0 14px color-mix(in srgb, var(--tt-accent) 32%, transparent);
+}
+
+.tt-insp-crest.shape-keystone,
+.tt-insp-crest.shape-apex {
+  border-radius: 13px;
+}
+
+.tt-insp-main {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.tt-insp-kicker {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  font-size: 11.5px;
+}
+
+.tt-insp-branch {
+  color: var(--tt-accent);
+  font-weight: 700;
+}
+
+.tt-insp-rank {
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.09);
+  color: var(--text);
+  font-size: 11px;
+}
+
+.tt-insp-state {
+  color: var(--amber);
+  font-weight: 600;
+}
+
+.tt-insp-title {
+  margin: 0;
+  font-size: 15.5px;
+  color: var(--text);
+  line-height: 1.3;
+}
+
+.tt-insp-chapter {
+  margin: 0;
+  font-size: 12px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tt-insp-spells {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-top: 2px;
+}
+
+.tt-insp-spells-lbl {
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.tt-spell-chips {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+
+.tt-spell-chips code {
+  font-family: var(--mono);
+  font-size: 11px;
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: var(--teal);
+}
+
+.tt-insp-actions {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+}
+
+.tt-cta-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 8px 16px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.tt-touch-tip {
+  font-size: 11px;
+  color: var(--muted);
+}
+
+/* 響應式：手機與窄螢幕（零整頁橫向溢位） */
+@media (max-width: 720px) {
+  .sheet .modal.level-select.talent-mode {
+    width: 100%;
+    height: min(92vh, 840px);
+    padding: 12px;
+  }
+
+  .tt-topbar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+  }
+
+  .tt-spec-strip {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    padding-bottom: 2px;
+    scrollbar-width: none;
+  }
+
+  .tt-spec-strip::-webkit-scrollbar {
+    display: none;
+  }
+
+  .tt-legend {
+    gap: 8px;
+    font-size: 11px;
+  }
+
+  .tt-inspector {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+    padding: 10px 12px;
+  }
+
+  .tt-insp-crest {
+    width: 40px;
+    height: 40px;
+    font-size: 11.5px;
+  }
+
+  .tt-insp-title {
+    font-size: 14.5px;
+  }
+
+  .tt-insp-actions {
+    align-items: stretch;
+  }
+
+  .tt-cta-btn {
+    width: 100%;
+    justify-content: center;
+  }
+
+  .tt-touch-tip {
+    text-align: center;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tt-edge.ready .tt-edge-beam,
+  .tt-node.state-available .tt-medallion {
+    animation: none;
+  }
+  .tt-node,
+  .tt-spec-chip,
+  .tt-edge-beam {
+    transition: none;
+  }
+}
