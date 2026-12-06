@@ -8548,3 +8548,268 @@ summary,
     margin-left: 0;
   }
 }
+
+/* ───── 手機打橫（矮螢幕橫向）：手遊式左右排版 ─────
+ * 判斷「橫向、高度 ≤ 520px、寬度 600–1100px」（分割畫面窄於 600px 時沿用直式分頁），平板與電腦不受影響（電腦寬度 > 1100px 時仍用可拖曳版面）。
+ * 放在檔尾，同權重時蓋過上面 ≤720px／≤1100px 的直式規則。
+ * 版面：細頂部列（只留圖示）＋左任務／中終端機／右資料夾樹，三欄同時看得到，不用切分頁。 */
+@media (orientation: landscape) and (max-height: 520px) and (min-width: 600px) and (max-width: 1100px) {
+  /* 頂部列：壓成約 40px 的 HUD，按鈕只留圖示 */
+  .topbar {
+    gap: 6px;
+    padding: 3px 10px;
+    padding-top: max(3px, env(safe-area-inset-top));
+    padding-left: max(10px, env(safe-area-inset-left));
+    padding-right: max(10px, env(safe-area-inset-right));
+  }
+
+  .topbar::after {
+    bottom: -6px;
+    height: 6px;
+    background-size: 26px 6px;
+    opacity: 0.5;
+  }
+
+  .brand svg {
+    width: 24px;
+    height: 24px;
+  }
+
+  .brand-text,
+  .player-title small,
+  .dev-btn-text,
+  .coin-label,
+  .coin-sep,
+  .coin-badges,
+  .lang-btn.top-lang .lang-full,
+  .graph-legend,
+  .vars-legend,
+  .term-tip {
+    display: none;
+  }
+
+  .lang-btn.top-lang .lang-short {
+    display: inline;
+  }
+
+  .level-pill {
+    min-height: 0;
+    padding: 3px 10px;
+    gap: 6px;
+  }
+
+  .level-pill svg {
+    width: 15px;
+    height: 15px;
+  }
+
+  .pill-text small {
+    display: none;
+  }
+
+  .pill-text b {
+    font-size: 13px;
+  }
+
+  .top-right {
+    gap: 5px;
+  }
+
+  .dev-btn,
+  .top-lang,
+  .coin-pill,
+  .top-account {
+    min-height: 0;
+    height: 30px;
+    padding: 0 9px;
+    font-size: 12px;
+  }
+
+  .dev-btn svg {
+    width: 15px;
+    height: 15px;
+  }
+
+  .coin-icon {
+    width: 15px;
+    height: 15px;
+  }
+
+  .player-title {
+    font-size: 11.5px;
+    max-width: 6em;
+  }
+
+  /* 不用分頁，三欄同時顯示 */
+  .tabs {
+    display: none;
+  }
+
+  .stage {
+    grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.3fr) minmax(0, 0.8fr);
+    grid-template-rows: minmax(0, 1fr);
+    grid-row: 3;
+    gap: 6px;
+    padding: 8px 6px 6px;
+    padding-left: max(6px, env(safe-area-inset-left));
+    padding-right: max(6px, env(safe-area-inset-right));
+    padding-bottom: max(6px, env(safe-area-inset-bottom));
+  }
+
+  .stage > .mission {
+    grid-row: 1;
+    grid-column: 1;
+    max-height: none;
+  }
+
+  .stage > .term {
+    grid-row: 1;
+    grid-column: 2;
+  }
+
+  .stage > .viz {
+    grid-row: 1;
+    grid-column: 3;
+    max-height: none;
+    gap: 6px;
+  }
+
+  .stage[data-tab] > .mission,
+  .stage[data-tab] > .viz,
+  .stage[data-tab] .fs-panel {
+    display: flex;
+  }
+
+  .app[data-track='git'] .stage[data-tab] .graph-panel {
+    display: flex;
+  }
+
+  .mission {
+    border-top-left-radius: var(--radius);
+    padding: 10px;
+    gap: 10px;
+  }
+
+  .mission-head {
+    margin: -10px -10px 0;
+    padding: 10px 10px 8px;
+  }
+
+  /* 提示／重新開始釘回任務欄底部（直式手機規則把它改成跟著捲動） */
+  .mission-sticky {
+    position: sticky;
+    bottom: -10px;
+    margin: 4px -10px -10px;
+    padding: 6px 10px 8px;
+    background: linear-gradient(180deg, rgba(20, 17, 42, 0.72), rgba(20, 17, 42, 0.98) 28%);
+  }
+
+  .mission > .hint-box {
+    order: 0;
+  }
+
+  .mission-actions.mission-sticky {
+    flex-wrap: nowrap;
+    gap: 6px;
+  }
+
+  .mission-sticky .btn {
+    min-height: 0;
+    min-width: 0;
+    padding: 6px 10px;
+    font-size: 12.5px;
+    white-space: nowrap;
+  }
+
+  .mission-sticky .btn svg {
+    width: 15px;
+    height: 15px;
+  }
+
+  /* 重新開始只留圖示；文字藏起來但讀屏仍念得到 */
+  .mission-sticky .btn.ghost {
+    flex: none;
+    padding: 6px 9px;
+  }
+
+  .mission-sticky .btn.ghost > span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+
+  .story-all {
+    white-space: nowrap;
+    font-size: 12px;
+  }
+
+  .level-title {
+    font-size: 16px;
+  }
+
+  .bubble p,
+  .clue-row {
+    font-size: 13px;
+  }
+
+  .say .avatar,
+  .say .avatar svg {
+    width: 28px;
+    height: 28px;
+  }
+
+  .viz > .panel {
+    border-top-left-radius: var(--radius);
+  }
+
+  .panel-bar {
+    padding: 5px 9px;
+    font-size: 12px;
+    white-space: nowrap;
+  }
+
+  .term-out {
+    font-size: 13px;
+    padding: 8px 8px 14px;
+  }
+
+  /* 觸控輔助鍵留著（Tab 補完、↑↓），但縮小 */
+  .term-mobile-keys {
+    display: flex;
+    gap: 5px;
+    padding: 4px 6px;
+  }
+
+  .term-key-btn {
+    min-height: 28px;
+    padding: 0 9px;
+    font-size: 12px;
+  }
+
+  .toasts {
+    left: 50%;
+    right: auto;
+    top: 46px;
+    bottom: auto;
+    transform: translateX(-50%);
+  }
+
+  .modal {
+    max-height: calc(100dvh - 16px);
+    overflow-y: auto;
+  }
+
+  .overlay {
+    padding: 8px;
+  }
+}
+
+/* 小手機打橫（≤760px 寬）：右欄資料夾樹再窄一點，讓任務欄多點空間 */
+@media (orientation: landscape) and (max-height: 520px) and (min-width: 600px) and (max-width: 760px) {
+  .stage {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) minmax(0, 0.7fr);
+  }
+}

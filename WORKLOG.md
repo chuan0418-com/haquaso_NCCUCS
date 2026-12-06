@@ -76,6 +76,10 @@
 直接推 `main`、不要 force push；推之前 `git pull --rebase`；每一版都要能 build；每加一個指令就加測試。
 
 ## 工作紀錄（新的在上面）
+### 12/06｜Claude Code（前端）｜手機打橫：手遊式橫向版面
+- `src/styles.css` 檔尾新增兩段 `@media (orientation: landscape) and (max-height: 520px) and (min-width: 600px)`：細頂部列、三欄（任務／終端機／資料夾樹＋分支圖）、隱藏分頁、提示列釘底、`.stage` 指定 `grid-row: 3`（分頁隱藏後才不會跑到 auto 列）。≤760px 寬時右欄再窄。
+- 不動 JS；`dock.ts` 仍只在 >1100px 啟用，電腦矮視窗的分割版面不受影響（1280×500 截圖確認）。
+- 驗證：tsc、vitest 1261 passed／16 skipped（整合最新 main 後）、build、金鑰掃描 0 命中。
 
 ### 12/06 12:41｜專案管理員｜四項改進與 Bash 解析器整合
 - Firebase 復原、成就牆、Bash 工坊及大型資料夾樹／Git 圖已驗收；合併遠端 56c22d9 的陣列、間接展開與別名支援。詳見 logs/pm.md。
