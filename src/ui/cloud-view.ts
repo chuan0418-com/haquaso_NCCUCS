@@ -2,7 +2,7 @@
 import { bilingual } from '../i18n/copy';
 import { tLevelTitle } from '../i18n/levels-en';
 import { levelById, levelLabel, trackOf, TRACKS, type TrackId } from '../game/levels';
-import { CloudError } from '../cloud/api';
+import { classifyCloudError, CloudError, type CloudErrorKind } from '../cloud/api';
 import { NAME_MAX, trackTotals } from '../cloud/model';
 import { cloud, type BoardRow, type ClassInfo, type StudentRow } from '../cloud/service';
 import { button, el, esc } from './dom';
@@ -19,10 +19,66 @@ export function cloudLabel(tab: CloudTab): string {
   return cloud.signedIn ? bilingual('我的帳號', 'My account') : bilingual('登入', 'Sign in');
 }
 
+export interface CloudRecoveryInfo {
+  kind: CloudErrorKind;
+  title: string;
+  detail: string;
+  localSafe: string;
+  canRetry: boolean;
+  needSignIn: boolean;
+}
+
 export function errorText(e: unknown): string {
-  const code = e instanceof CloudError ? e.code : '';
+  const code = e instanceof CloudError ? e.code : typeof e === 'string' ? e : '';
   const map: Record<string, [string, string]> = {
-    NETWORK: ['連不上雲端，請確認網路後再試。', 'Cannot reach the cloud. Check your connection.'],
+    OFFLINE: [
+      '目前處於離線狀態，已暫停自動同步。本機存檔完整保留，恢復連線後再手動重試即可。',
+      'You are offline, so auto-sync is paused. Your local progress is safe—retry manually once reconnected.',
+    ],
+    NETWORK: [
+      '連不上雲端，已暫停自動同步。本機存檔完整保留，請確認網路後再手動重試。',
+      'Cannot reach the cloud, so auto-sync is paused. Your local progress is safe—check your connection and retry.',
+    ],
+    UNAVAILABLE: [
+      '雲端服務暫時忙碌或無法連線，已暫停自動同步。本機存檔完整保留，請稍後再手動重試。',
+      'Cloud service is temporarily unavailable, so auto-sync is paused. Your local progress is safe—try again shortly.',
+    ],
+    HTTP_503: [
+      '雲端服務暫時無法使用，已暫停自動同步。本機存檔完整保留，請稍後再手動重試。',
+      'Cloud service is temporarily unavailable, so auto-sync is paused. Your local progress is safe—try again shortly.',
+    ],
+    TOKEN_EXPIRED: [
+      '登入權杖已到期，已安全暫停雲端同步。本機存檔完整保留，請重新登入以恢復同步。',
+      'Your sign-in token expired, so cloud sync is paused. Your local progress is safe—sign in again to resume syncing.',
+    ],
+    ID_TOKEN_EXPIRED: [
+      '登入權杖已到期，已安全暫停雲端同步。本機存檔完整保留，請重新登入以恢復同步。',
+      'Your sign-in token expired, so cloud sync is paused. Your local progress is safe—sign in again to resume syncing.',
+    ],
+    UNAUTHENTICATED: [
+      '登入狀態已失效或到期，已安全暫停雲端同步。本機存檔完整保留，請重新登入以恢復同步。',
+      'Your session is no longer authenticated, so cloud sync is paused. Your local progress is safe—sign in again to resume.',
+    ],
+    HTTP_401: [
+      '登入狀態已失效或到期，已安全暫停雲端同步。本機存檔完整保留，請重新登入以恢復同步。',
+      'Your session is no longer authenticated, so cloud sync is paused. Your local progress is safe—sign in again to resume.',
+    ],
+    TOKEN_REVOKED: [
+      '登入憑證已遭撤銷，已安全登出並停止自動同步。本機存檔完整保留，請重新登入。',
+      'Your sign-in credential was revoked. You have been signed out and auto-sync stopped. Your local progress is safe—sign in again.',
+    ],
+    INVALID_REFRESH_TOKEN: [
+      '登入憑證已遭撤銷或無效，已安全登出並停止自動同步。本機存檔完整保留，請重新登入。',
+      'Your refresh token was revoked or invalidated. You have been signed out and auto-sync stopped. Your local progress is safe—sign in again.',
+    ],
+    USER_TOKEN_EXPIRED: [
+      '帳號安全憑證已更新或失效，已安全登出並停止自動同步。本機存檔完整保留，請重新登入。',
+      'Your account credential changed or expired. You have been signed out and auto-sync stopped. Your local progress is safe—sign in again.',
+    ],
+    USER_NOT_FOUND: [
+      '找不到這個帳號，已停止雲端同步。本機存檔仍完整保留於這台裝置。',
+      'This account no longer exists, so cloud sync has stopped. Your local progress is still safe on this device.',
+    ],
     EMAIL_EXISTS: ['這個電子郵件已經註冊過，請直接登入。', 'This email is already registered. Please sign in.'],
     INVALID_EMAIL: ['電子郵件格式不正確。', 'That email address is not valid.'],
     WEAK_PASSWORD: ['密碼至少要 6 個字元。', 'Password must be at least 6 characters.'],
@@ -37,9 +93,19 @@ export function errorText(e: unknown): string {
     UNAUTHORIZED_DOMAIN: ['這個網域還沒加入 Firebase 已授權網域。', 'This domain is not in Firebase’s authorized domains.'],
     ACCOUNT_EXISTS_WITH_DIFFERENT_CREDENTIAL: ['這個電子郵件已用密碼註冊，請改用電子郵件登入。', 'This email already uses password sign-in. Sign in with email instead.'],
     TOO_MANY_ATTEMPTS_TRY_LATER: ['嘗試太多次，請稍後再試。', 'Too many attempts. Try again later.'],
-    USER_DISABLED: ['這個帳號已停用。', 'This account is disabled.'],
+    USER_DISABLED: [
+      '這個帳號已停用，已停止雲端同步。本機存檔仍完整保留於這台裝置。',
+      'This account is disabled, so cloud sync has stopped. Your local progress is still safe on this device.',
+    ],
     OPERATION_NOT_ALLOWED: ['雲端尚未開啟電子郵件登入（Firebase Authentication）。', 'Email sign-in is not enabled in Firebase Authentication.'],
-    PERMISSION_DENIED: ['沒有權限，請重新登入；若持續發生，請確認已部署 firestore.rules。', 'Permission denied. Sign in again, or check that firestore.rules is deployed.'],
+    PERMISSION_DENIED: [
+      '雲端存取權限遭拒，已暫停自動同步以避免重複錯誤。本機存檔完整保留；請重新登入或確認已部署 firestore.rules。',
+      'Cloud permission was denied, so auto-sync is paused to avoid retry loops. Your local progress is safe—sign in again or verify firestore.rules.',
+    ],
+    HTTP_403: [
+      '雲端存取權限遭拒，已暫停自動同步以避免重複錯誤。本機存檔完整保留；請重新登入或確認已部署 firestore.rules。',
+      'Cloud permission was denied, so auto-sync is paused to avoid retry loops. Your local progress is safe—sign in again or verify firestore.rules.',
+    ],
     NOT_SIGNED_IN: ['請先登入。', 'Please sign in first.'],
     BAD_NAME: [`名稱需要 1～${NAME_MAX} 個字。`, `Names must be 1–${NAME_MAX} characters.`],
     BAD_CODE: ['班級代碼是 6 個英文字母或數字。', 'Class codes are 6 letters or digits.'],
@@ -48,7 +114,64 @@ export function errorText(e: unknown): string {
   };
   const m = map[code];
   if (m) return bilingual(m[0], m[1]);
-  return bilingual(`發生錯誤（${code || String(e)}），請稍後再試。`, `Something went wrong (${code || String(e)}). Try again later.`);
+  return bilingual(`發生錯誤（${code || String(e)}），本機存檔不受影響，請稍後再試。`, `Something went wrong (${code || String(e)}). Your local progress is safe—try again later.`);
+}
+
+export function cloudRecoveryInfo(code: string): CloudRecoveryInfo {
+  const err = new CloudError(code);
+  const kind = classifyCloudError(err);
+  const localSafe = bilingual(
+    '你的本機過關存檔完整保留在這台裝置，不會因雲端錯誤而遺失。',
+    'Your local progress is safely stored on this device and will not be lost.',
+  );
+  if (kind === 'expired') {
+    return {
+      kind,
+      title: bilingual('登入權杖已到期', 'Sign-in session expired'),
+      detail: errorText(err),
+      localSafe,
+      canRetry: false,
+      needSignIn: true,
+    };
+  }
+  if (kind === 'revoked') {
+    return {
+      kind,
+      title: bilingual('登入憑證已撤銷或失效', 'Sign-in credential revoked'),
+      detail: errorText(err),
+      localSafe,
+      canRetry: false,
+      needSignIn: true,
+    };
+  }
+  if (kind === 'permission') {
+    return {
+      kind,
+      title: bilingual('雲端存取權限遭拒（已暫停自動同步）', 'Cloud permission denied (auto-sync paused)'),
+      detail: errorText(err),
+      localSafe,
+      canRetry: true,
+      needSignIn: true,
+    };
+  }
+  if (kind === 'offline') {
+    return {
+      kind,
+      title: bilingual('離線或無法連線（已暫停自動同步）', 'Offline or unreachable (auto-sync paused)'),
+      detail: errorText(err),
+      localSafe,
+      canRetry: true,
+      needSignIn: false,
+    };
+  }
+  return {
+    kind,
+    title: bilingual('雲端同步發生錯誤', 'Cloud sync error'),
+    detail: errorText(err),
+    localSafe,
+    canRetry: true,
+    needSignIn: false,
+  };
 }
 
 function timeAgo(ms: number): string {
@@ -275,6 +398,64 @@ export class CloudView {
     else this.renderAuth(box);
   }
 
+  private renderRecoveryBanner(box: HTMLElement): void {
+    if (cloud.syncState !== 'error' || !cloud.lastError) return;
+    const info = cloudRecoveryInfo(cloud.lastError);
+    const panel = el('div', 'cloud-msg err cloud-recovery');
+    panel.dataset.errorKind = info.kind;
+    panel.setAttribute('role', 'alert');
+    panel.append(
+      el('strong', '', esc(info.title)),
+      el('p', '', esc(info.detail)),
+      el('p', 'dim', esc(info.localSafe)),
+    );
+    const actions = el('div', 'cloud-actions');
+    if (cloud.signedIn && info.canRetry) {
+      actions.append(
+        this.act(
+          info.kind === 'offline' ? bilingual('恢復連線後重試', 'Retry sync') : bilingual('手動重試同步', 'Retry sync'),
+          () =>
+            void this.run(async () => {
+              await cloud.sync();
+              if (cloud.syncState === 'error') throw new CloudError(cloud.lastError);
+              return bilingual('同步完成。', 'Synced.');
+            }),
+          'btn primary',
+        ),
+      );
+    }
+    if (cloud.signedIn && info.needSignIn) {
+      actions.append(
+        this.act(
+          bilingual('重新登入', 'Sign in again'),
+          () => {
+            cloud.logout(true);
+            this.joined = this.mine = this.students = null;
+            this.selected = null;
+            if (!this.form.email && cloud.lastEmail) this.form.email = cloud.lastEmail;
+            this.authMode = 'login';
+            this.msg = null;
+            this.render();
+          },
+          'btn',
+        ),
+      );
+    }
+    actions.append(
+      this.act(
+        bilingual('繼續離線遊玩', 'Keep playing offline'),
+        () => {
+          cloud.clearError();
+          this.msg = null;
+          this.render();
+        },
+        'btn ghost',
+      ),
+    );
+    panel.append(actions);
+    box.append(panel);
+  }
+
   /** 已登入：帳號卡片（頭像、名稱、信箱、同步狀態）＋雲端存檔＋顯示名稱＋登出 */
   private renderProfile(box: HTMLElement): void {
     const s = cloud.session!;
@@ -284,7 +465,11 @@ export class CloudView {
       cloud.syncState === 'syncing'
         ? bilingual('同步中…', 'Syncing…')
         : cloud.syncState === 'error'
-          ? bilingual('同步失敗', 'Sync failed')
+          ? cloud.lastErrorKind === 'offline'
+            ? bilingual('離線（已暫停同步）', 'Offline (sync paused)')
+            : cloud.lastErrorKind === 'permission'
+              ? bilingual('權限不足（已暫停）', 'Permission denied (paused)')
+              : bilingual('同步失敗', 'Sync failed')
           : cloud.lastSync
             ? bilingual(`已同步・${timeAgo(cloud.lastSync)}`, `Synced · ${timeAgo(cloud.lastSync)}`)
             : bilingual('尚未同步', 'Not synced yet');
@@ -303,7 +488,7 @@ export class CloudView {
       el('h3', '', `${ICONS.upload} ${esc(bilingual('雲端存檔', 'Cloud save'))}`),
       el('p', 'cloud-note', esc(bilingual('過關後會自動上傳進度。換電腦時登入同一個帳號，進度會合併，每關保留較好的成績。', 'Progress uploads after each clear. Sign in on another device to merge progress; the best result per level is kept.'))),
     );
-    if (cloud.syncState === 'error') save.append(el('p', 'cloud-msg err', esc(errorText(new CloudError(cloud.lastError)))));
+    if (cloud.syncState === 'error') this.renderRecoveryBanner(save);
     save.append(
       this.act(
         cloud.syncState === 'syncing' ? bilingual('同步中…', 'Syncing…') : bilingual('立即同步', 'Sync now'),
@@ -340,6 +525,8 @@ export class CloudView {
 
   /** 沒登入：好處說明、Google 登入、電子郵件登入／註冊 */
   private renderAuth(box: HTMLElement): void {
+    if (!this.form.email && cloud.lastEmail) this.form.email = cloud.lastEmail;
+    if (cloud.syncState === 'error' && cloud.lastError) this.renderRecoveryBanner(box);
     const reg = this.authMode === 'register';
     const perks: Array<[string, string]> = [
       [ICONS.upload, bilingual('雲端存檔', 'Cloud save')],

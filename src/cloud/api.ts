@@ -36,28 +36,51 @@ const doFetch: Fetch = (input, init) => (fetchImpl ?? globalThis.fetch)(input, i
 /** Firestore 的錯誤看 status（NOT_FOUND 等），訊息是給人看的長句；登入 API 的 status 都是 INVALID_ARGUMENT，代碼在訊息開頭。 */
 const FIRESTORE_STATUS = new Set(['NOT_FOUND', 'ALREADY_EXISTS', 'FAILED_PRECONDITION', 'PERMISSION_DENIED', 'UNAUTHENTICATED', 'RESOURCE_EXHAUSTED', 'UNAVAILABLE']);
 
+export type CloudErrorKind = 'expired' | 'revoked' | 'permission' | 'offline' | 'other';
+
+const EXPIRED_CODES = new Set(['TOKEN_EXPIRED', 'ID_TOKEN_EXPIRED', 'UNAUTHENTICATED', 'HTTP_401']);
+const REVOKED_CODES = new Set(['TOKEN_REVOKED', 'INVALID_REFRESH_TOKEN', 'USER_TOKEN_EXPIRED', 'USER_DISABLED', 'USER_NOT_FOUND']);
+const PERMISSION_CODES = new Set(['PERMISSION_DENIED', 'HTTP_403']);
+const OFFLINE_CODES = new Set(['OFFLINE', 'NETWORK', 'UNAVAILABLE', 'HTTP_503']);
+
+export function classifyCloudError(e: unknown): CloudErrorKind {
+  const code = e instanceof CloudError ? e.code : typeof e === 'string' ? e : '';
+  if (EXPIRED_CODES.has(code)) return 'expired';
+  if (REVOKED_CODES.has(code)) return 'revoked';
+  if (PERMISSION_CODES.has(code)) return 'permission';
+  if (OFFLINE_CODES.has(code)) return 'offline';
+  return 'other';
+}
+
 async function readError(res: Response): Promise<CloudError> {
   let code = `HTTP_${res.status}`;
   try {
     const data = (await res.json()) as { error?: { message?: string; status?: string } } | Array<{ error?: { message?: string; status?: string } }>;
     const err = Array.isArray(data) ? data[0]?.error : data.error;
     if (err?.status && FIRESTORE_STATUS.has(err.status)) code = err.status;
-    // Identity Toolkit 的訊息像「WEAK_PASSWORD : Password should be…」，只取代碼
+    // Identity Toolkit / Secure Token 的訊息像「WEAK_PASSWORD : Password should be…」或「TOKEN_EXPIRED」，只取代碼
     else if (err?.message && /^[A-Z_]+(\s*:|$)/.test(err.message)) code = err.message.split(/\s*:\s*/)[0];
     else if (err?.status) code = err.status;
   } catch {
     /* 不是 JSON */
   }
-  if (res.status === 404 && code.startsWith('HTTP_')) code = 'NOT_FOUND';
+  if (res.status === 401 && code.startsWith('HTTP_')) code = 'UNAUTHENTICATED';
+  else if (res.status === 403 && code.startsWith('HTTP_')) code = 'PERMISSION_DENIED';
+  else if (res.status === 404 && code.startsWith('HTTP_')) code = 'NOT_FOUND';
+  else if (res.status === 503 && code.startsWith('HTTP_')) code = 'UNAVAILABLE';
   return new CloudError(code);
 }
 
 async function send(url: string, init: RequestInit): Promise<Response> {
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    throw new CloudError('OFFLINE');
+  }
   let res: Response;
   try {
     res = await doFetch(url, init);
   } catch {
-    throw new CloudError('NETWORK');
+    const offline = typeof navigator !== 'undefined' && navigator.onLine === false;
+    throw new CloudError(offline ? 'OFFLINE' : 'NETWORK');
   }
   if (!res.ok) throw await readError(res);
   return res;
@@ -101,13 +124,15 @@ export async function sendPasswordReset(email: string): Promise<void> {
 }
 
 export async function refreshSession(s: Session): Promise<Session> {
+  if (!s.refreshToken) throw new CloudError('INVALID_REFRESH_TOKEN');
   const res = await send(`https://securetoken.googleapis.com/v1/token?key=${encodeURIComponent(cloudConfig.apiKey)}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
     body: `grant_type=refresh_token&refresh_token=${encodeURIComponent(s.refreshToken)}`,
   });
   const r = (await res.json()) as { user_id: string; id_token: string; refresh_token: string; expires_in: string };
-  return { uid: r.user_id, email: s.email, idToken: r.id_token, refreshToken: r.refresh_token, expiresAt: Date.now() + (Number(r.expires_in) || 3600) * 1000 };
+  if (!r.id_token || !r.refresh_token) throw new CloudError('INVALID_REFRESH_TOKEN');
+  return { uid: r.user_id || s.uid, email: s.email, idToken: r.id_token, refreshToken: r.refresh_token, expiresAt: Date.now() + (Number(r.expires_in) || 3600) * 1000 };
 }
 
 // ---- 資料庫 ----
