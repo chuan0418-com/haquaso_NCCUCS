@@ -257,7 +257,7 @@ Tokens** during development and testing to bypass standard attestation.
    App Check documentation linked above.
 1. Run your app in the emulator/localhost.
 1. Look at your runtime debugger console / Logcat logs for the generated UUID:
-   - *Example:* `AppCheck debug token: "123a4567-b89c-12d3-e456-789012345678"`
+   - The log entry labeled **AppCheck debug token** displays the generated UUID.
 1. Register this token in the Firebase Console under **Security > App Check >
    Apps > Manage debug tokens**.
 

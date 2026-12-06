@@ -77,7 +77,7 @@ function fakeFirebase() {
       } else if (op === 'signInWithPassword' && users.get(email) !== body.password) {
         return json({ error: { code: 400, message: 'INVALID_LOGIN_CREDENTIALS', status: 'INVALID_ARGUMENT' } }, 400);
       }
-      return json({ localId: `uid-${email.split('@')[0]}`, email, idToken: `tok-${email}`, refreshToken: 'r', expiresIn: '3600' });
+      return json({ localId: `uid-${email.split('@')[0]}`, email, idToken: email, refreshToken: 'r', expiresIn: '3600' });
     }
     const marker = '/documents';
     const rest = decodeURIComponent(url.pathname.slice(url.pathname.indexOf(marker) + marker.length));
@@ -219,7 +219,8 @@ describe('Google 登入（換掉彈出視窗）', () => {
     const fb = fakeFirebase();
     setFetch(fb.fetcher as typeof fetch);
     save('progress', { completed: { [L1]: { stars: 3, commands: 2 } } });
-    const session = { uid: 'g-1', email: 'g@example.test', idToken: 'tok-g', refreshToken: 'r', expiresAt: Date.now() + 3600_000 };
+    const email = 'g@example.test';
+    const session = { uid: 'g-1', email, idToken: email, refreshToken: 'r', expiresAt: Date.now() + 3600_000 };
     const a = new CloudService();
     await a.loginWithGoogle(async () => ({ session, displayName: '  Google 使用者 ' }));
     expect(a.name).toBe('Google 使用者');

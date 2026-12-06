@@ -82,6 +82,8 @@
 - **圖片載入與啟動最佳化**：`index.html` 預載 `hero_banner.webp` 並設 `fetchpriority="high"`；勳章／藥舖／場景／NPC 圖片補上 `loading="lazy"`；`seedLearnedFromLevels()` 移出同步建構子延遲執行。
 - 驗證：新增 `tests/lazy-chunks.test.ts`（4 項）；`tsc --noEmit`、vitest 專案 45 檔 1208 passed / 16 skipped、`npm run build`、金鑰掃描 0 命中。
 
+- 12/06 12:21｜專案管理員修正繳交掃描的兩筆命中：Firebase App Check 文件改用文字描述輸出，雲端測試用虛構帳號資料產生模擬回應，並重新驗證離線繳交包。
+
 ### 12/06｜Claude Code（資安）｜第三輪資安檢查：雲端功能與錯誤分析
 - **導師移除學生無效**：學生每次同步都整份覆寫 `classes/<代碼>/students/<uid>`，導師刪掉後下次同步又建回來。改成只有「加入班級」時可以建立，其他同步帶 `currentDocument.exists=true`，文件被刪就 NOT_FOUND → 從自己的班級清單拿掉（`api.setDoc` 第 4 個參數改成 `'new' | 'existing'`）。
 - **`firestore.rules`**：排行榜、學生、班級、存檔文件加 `keys().hasOnly([...])` 欄位白名單；路線過關數 0～200、`progress` 最多 200 項、`current` 最多 40 字；班級更新也要檢查名稱。原本任何人都能在公開排行榜那筆塞約 1 MB 的額外欄位，看排行榜的人都要下載。`firebase deploy --only firestore:rules --dry-run` 編譯通過。**規則要另外發布**（GitHub Actions 只部署 Hosting）：`firebase deploy --only firestore:rules`。
